@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vehicle_profiles>
+  <!-- Partial override for an existing built-in profile. -->
+  <quadrotor>
+    <performance>
+      <mass_kg>12.0</mass_kg>
+      <payload_kg>1.5</payload_kg>
+      <battery_capacity_j>8500000.0</battery_capacity_j>
+    </performance>
+  </quadrotor>
+
+  <!-- New profiles must provide complete performance and dynamics blocks. -->
+  <cargo_tiltrotor>
+    <label>Cargo Tiltrotor</label>
+    <performance>
+      <mass_kg>32.0</mass_kg>
+      <payload_kg>6.0</payload_kg>
+      <battery_capacity_j>22000000.0</battery_capacity_j>
+      <min_airspeed_mps>0.0</min_airspeed_mps>
+      <max_speed_factor>1.7</max_speed_factor>
+      <max_accel_mps2>1.6</max_accel_mps2>
+      <max_decel_mps2>1.8</max_decel_mps2>
+      <max_climb_rate_mps>3.2</max_climb_rate_mps>
+      <max_descent_rate_mps>2.8</max_descent_rate_mps>
+      <max_vertical_accel_mps2>1.3</max_vertical_accel_mps2>
+      <max_turn_rate_degps>12.0</max_turn_rate_degps>
+      <speed_response_time_constant_s>2.8</speed_response_time_constant_s>
+      <vertical_speed_response_time_constant_s>2.7</vertical_speed_response_time_constant_s>
+      <hover_power_w>3100.0</hover_power_w>
+      <quadratic_speed_power_coeff>5.8</quadratic_speed_power_coeff>
+      <cubic_speed_power_coeff>0.55</cubic_speed_power_coeff>
+      <climb_power_coeff>420.0</climb_power_coeff>
+      <turn_power_coeff>58.0</turn_power_coeff>
+    </performance>
+    <dynamics>
+      <inertia_xx_kgm2>1.6</inertia_xx_kgm2>
+      <inertia_yy_kgm2>2.1</inertia_yy_kgm2>
+      <inertia_zz_kgm2>3.0</inertia_zz_kgm2>
+      <reference_area_m2>0.82</reference_area_m2>
+      <drag_coefficient_x>0.38</drag_coefficient_x>
+      <drag_coefficient_y>0.78</drag_coefficient_y>
+      <drag_coefficient_z>0.95</drag_coefficient_z>
+      <max_control_accel_mps2>3.8</max_control_accel_mps2>
+      <attitude_time_constant_s>0.75</attitude_time_constant_s>
+      <attitude_damping_ratio>0.85</attitude_damping_ratio>
+      <max_roll_deg>28.0</max_roll_deg>
+      <max_pitch_deg>18.0</max_pitch_deg>
+      <max_body_rate_degps>80.0</max_body_rate_degps>
+    </dynamics>
+  </cargo_tiltrotor>
+</vehicle_profiles>

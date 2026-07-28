@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<simulation_config>
+  <input>
+    <network_file>../network/airspace_network_enriched.osm</network_file>
+    <demand_file>demand_config.xml</demand_file>
+    <operation_strategy_file>operation_strategy_4d_volume.xml</operation_strategy_file>
+    <background_osm_file>../network/ann_arbor_north_campus.osm</background_osm_file>
+    <!-- Set to additional.xml to enable optional corridor smoothing. -->
+    <additional_file>additional.xml</additional_file>
+  </input>
+
+  <runtime>
+    <gui>false</gui>
+    <random_seed>2002</random_seed>
+    <randomize_seed>false</randomize_seed>
+  </runtime>
+
+  <time>
+    <begin_s>0</begin_s>
+    <total_duration_s>3600</total_duration_s>
+    <end_s></end_s>
+  </time>
+
+  <separation>
+    <geofencing_buffer_m>40.0</geofencing_buffer_m>
+  </separation>
+
+  <output>
+    <summary>
+      <path>../outputs/preflight/summary.xml</path>
+      <interval_s>60.0</interval_s>
+    </summary>
+    <fcd>
+      <path>../outputs/preflight/fcd.xml</path>
+      <interval_s>1.0</interval_s>
+    </fcd>
+    <tripinfo>
+      <path>../outputs/preflight/tripinfo.xml</path>
+    </tripinfo>
+    <preflight_schedule>
+      <path>../outputs/preflight/preflight_schedule.xml</path>
+    </preflight_schedule>
+    <corridor_output>
+      <path>../outputs/preflight/corridor_output.xml</path>
+      <interval_s>60.0</interval_s>
+    </corridor_output>
+    <safety_metrics>
+      <path>../outputs/preflight/safety_metrics.xml</path>
+      <separation_threshold_m>10.0</separation_threshold_m>
+    </safety_metrics>
+  </output>
+</simulation_config>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="{{ page.lang | default: site.lang | default: 'en' }}">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% seo %}
+    <link rel="icon" type="image/png" sizes="256x256" href="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}">
+    <link rel="apple-touch-icon" href="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}">
+    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+    {% include custom-head.html %}
+  </head>
+  <body>
+    <header class="site-header" role="banner">
+      <div class="wrapper site-header-inner">
+        <a class="site-title" rel="author" href="{{ '/' | relative_url }}">
+          <img class="site-logo" src="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}" alt="" aria-hidden="true">
+          <span>{{ site.title | escape }}</span>
+        </a>
+        <div class="site-header-actions">
+          <nav class="site-nav" aria-label="Primary">
+            <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+            <label for="nav-trigger">
+              <span class="menu-icon">
+                <svg viewBox="0 0 18 15" width="18" height="15" aria-hidden="true">
+                  <path d="M18,1.5c0,0.82-0.66,1.5-1.5,1.5h-15C0.66,3,0,2.32,0,1.5S0.66,0,1.5,0h15C17.34,0,18,0.68,18,1.5z M18,7.5c0,0.82-0.66,1.5-1.5,1.5h-15C0.66,9,0,8.32,0,7.5S0.66,6,1.5,6h15C17.34,6,18,6.68,18,7.5z M18,13.5c0,0.82-0.66,1.5-1.5,1.5h-15C0.66,15,0,14.32,0,13.5S0.66,12,1.5,12h15C17.34,15,18,12.68,18,13.5z"/>
+                </svg>
+              </span>
+            </label>
+            <div class="trigger">
+              {% for path in site.header_pages %}
+                {% assign page_obj = site.pages | where: "path", path | first %}
+                {% if page_obj %}
+                  <a class="page-link" href="{{ page_obj.url | relative_url }}">{{ page_obj.title | escape }}</a>
+                {% endif %}
+              {% endfor %}
+            </div>
+          </nav>
+          <button class="docs-search-toggle" type="button" data-search-open aria-haspopup="dialog" aria-controls="docs-search-modal">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m16.2 16.2 4.3 4.3"></path>
+            </svg>
+            <span>Search</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <div class="docs-search-modal" id="docs-search-modal" role="dialog" aria-modal="true" aria-labelledby="docs-search-title" hidden>
+      <div class="docs-search-backdrop" data-search-close></div>
+      <section class="docs-search-dialog">
+        <header class="docs-search-header">
+          <h2 id="docs-search-title">Search</h2>
+          <button class="docs-search-close" type="button" data-search-close aria-label="Close search">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </header>
+        <div class="docs-search-body">
+          <label for="docs-search-input">Enter your search terms:</label>
+          <div class="docs-search-input-wrap">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m16.2 16.2 4.3 4.3"></path>
+            </svg>
+            <input id="docs-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search LOFT-Sim documentation">
+          </div>
+          <p class="docs-search-status" id="docs-search-status">Type at least two characters to search the documentation.</p>
+          <ol class="docs-search-results" id="docs-search-results"></ol>
+        </div>
+      </section>
+    </div>
+    <main class="page-content" aria-label="Content">
+      <div class="wrapper docs-shell">
+        <aside class="docs-toc" aria-label="On this page">
+          <div class="docs-toc-title">On this page</div>
+          <nav id="docs-toc-list"></nav>
+        </aside>
+        <article class="docs-main" id="docs-main">
+          {{ content }}
+        </article>
+      </div>
+    </main>
+    <footer class="docs-footer">
+      LOFT-Sim &mdash; Low-altitude Fast-time Traffic Simulator.
+      Source on <a href="https://github.com/cherryh2021/LOFT-Sim">GitHub</a>.
+    </footer>
+    <script>
+      window.LOFT_SEARCH_INDEX_URL = "{{ '/search-index.json' | relative_url }}";
+    </script>
+    <script src="{{ '/assets/js/docs-search.js' | relative_url }}" defer></script>
+    <script>
+      // Build the "On this page" TOC from the article headings.
+      (function () {
+        var article = document.getElementById('docs-main');
+        var tocList = document.getElementById('docs-toc-list');
+        if (!article || !tocList) return;
+
+        var headings = article.querySelectorAll('h2[id], h3[id]');
+        if (headings.length < 2) {
+          var tocAside = tocList.closest('.docs-toc');
+          var shell = tocList.closest('.docs-shell');
+          if (tocAside) tocAside.classList.add('is-hidden');
+          if (shell) shell.classList.add('docs-shell-no-toc');
+          return;
+        }
+
+        var ul = document.createElement('ul');
+        headings.forEach(function (h) {
+          var li = document.createElement('li');
+          var a = document.createElement('a');
+          a.href = '#' + h.id;
+          a.textContent = h.textContent;
+          if (h.tagName === 'H3') li.className = 'toc-h3';
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+        tocList.appendChild(ul);
+
+        // Scrollspy: highlight current section.
+        var links = tocList.querySelectorAll('a');
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            var id = entry.target.id;
+            var link = tocList.querySelector('a[href="#' + id + '"]');
+            if (!link) return;
+            if (entry.isIntersecting) {
+              links.forEach(function (l) { l.classList.remove('is-active'); });
+              link.classList.add('is-active');
+            }
+          });
+        }, { rootMargin: '-90px 0px -65% 0px', threshold: 0 });
+        headings.forEach(function (h) { observer.observe(h); });
+      })();
+    </script>
+  </body>
+</html>

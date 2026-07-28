@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<additional>
+  <!-- Optional network post-processing. This file has no effect unless a
+       simulation config points <input><additional_file> to it. Without this
+       file, corridors are drawn and flown as point-to-point linear segments. -->
+  <network_smoothing>
+    <enabled>true</enabled>
+    <!-- Canonical methods shared with the Editor: catmull_rom, bspline,
+         nurbs, and chaikin. Historical spelling aliases are rejected. -->
+    <method>catmull_rom</method>
+    <num_points>50</num_points>
+    <samples_per_segment>30</samples_per_segment>
+    <!-- Higher tension keeps the smoothed path closer to the authored
+         waypoint-to-waypoint corridor and reduces transition-area bulging. -->
+    <tension>0.8</tension>
+    <corridor_types>all</corridor_types>
+    <smooth_z>true</smooth_z>
+  </network_smoothing>
+</additional>

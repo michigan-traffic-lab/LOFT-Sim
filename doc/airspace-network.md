@@ -1,0 +1,144 @@
+---
+layout: page
+title: Airspace Network
+permalink: /airspace-network/
+---
+
+## Overview
+
+The standalone **LOFT-Sim Airspace Network Editor** is a JOSM-based authoring
+environment for LOFT-Sim airspace networks. It uses
+[JOSM](https://josm.openstreetmap.de/) as the underlying GIS editor and adds a
+LOFT-specific plugin, presets, map styling, validation rules, and scenario-file
+utilities on top of it.
+
+The editor builds and checks the airspace network, initializes an independent
+`operation_strategy.xml`, writes scenario files such as `demand_config.xml` and
+`simulation_config.xml`, and exports packages for downstream LOFT-Sim runs. It
+no longer launches simulations directly; simulation execution belongs to this
+repository's `loft-sim` workflow.
+
+A network authored here is saved as a plain `.osm` file, the maintained format
+read by `AirspaceNetwork.load_osm` and the 3D viewer:
+
+```text
+scenario/network/airspace_network.osm           # raw JOSM-authored skeleton
+scenario/network/airspace_network_enriched.osm   # simulation-ready network
+```
+
+## Network Versus Operation Strategy
+
+The network and operation strategy are intentionally separate inputs:
+
+| Network `.osm` | Operation-strategy `.xml` |
+| --- | --- |
+| Element identity, class, geometry, topology, and direction | Strategic admission, assignment, metering, and reservation models |
+| Altitude profile, nominal speed, vehicle eligibility, capacity, and stable classifications | Tactical following/sequencing models, headway, queue, and reservation rules |
+| Geofence/control-region geometry and vertiport pad count | Contingency model and thresholds; class- and element-specific rule overrides |
+
+In short, the network defines **what and where** the airspace resources are;
+the strategy defines **how** they are managed in a run. This lets users compare
+strategies on an unchanged network and demand set. See
+[Operation Strategy Configuration](../configuration/operation-strategy/) for the
+schema and examples.
+
+## Element Identity
+
+Each network element kind carries exactly one semantic ID tag named after the
+kind:
+
+| Element | ID tag |
+| --- | --- |
+| Node (all node types, including vertiports) | `node_id` |
+| Corridor way | `corridor_id` |
+| Route relation | `route_id` |
+
+This semantic ID is **the** public identity of the element: demand configs,
+operation-strategy `element_overrides`, ACI calls, and simulation outputs all
+reference elements by it. IDs share one uniqueness namespace across kinds; a
+duplicate anywhere in the file is rejected. The retired shared-ID tag is
+rejected by the loader with a per-kind rename hint.
+
+The raw integer OSM element id (the id JOSM assigns to `<node>`, `<way>`, and
+`<relation>` elements) is internal XML plumbing only: JOSM manages it and the
+loader uses it to resolve `<nd ref>` / `<member ref>` links while reading the
+file. It never appears in runtime objects, outputs, or APIs, and neither users
+nor code should reference it.
+
+Editor Enrich automatically **pre-splits corridors** so each resulting OSM way
+is one fully independent corridor with its own `corridor_id`. The simulator
+does not split ways at load time: an unenriched corridor whose interior node is
+shared, access-controlled, diverging, or a vertiport is rejected. During
+Enrich, the first segment retains its ID and every later segment receives a new
+globally unique corridor ID. Split siblings have no parent grouping and no
+shared override semantics. The one-time `scripts/migrate_legacy_network.py`
+tool performs the same canonicalization for legacy networks.
+
+Vertiport pad capacity is a node resource. At load time the simulator derives
+departure and arrival terminal zones at corridors whose route endpoints are
+Vertiport nodes, using configured distance, travel-time, and clearance-altitude
+conditions. This shared resource model does not require a separately drawn
+`vertiport_interface` corridor class.
+
+![Airspace Network Editor workflow from base map to separate strategy and simulation-ready package]({{ '/figures/airspace-ide/network-editor-workflow.svg' | relative_url }})
+
+*High-level Airspace Network Editor workflow for turning a base map and study
+area into a network and simulation-ready scenario package.*
+
+Every node referenced by a corridor carries an explicit `altitude`, so ordered
+OSM node references define the complete 3-D path. Simulation Core does not
+insert vertical endpoint legs, infer vertical interfaces from topology, or
+rewrite the geometry at load time. Use the one-time
+`scripts/migrate_legacy_network.py` converter for an older two-dimensional map.
+
+![Airspace network with altitude-encoded corridor coloring in the LOFT-Sim Airspace Network Editor]({{ '/figures/airspace-ide/altitude-coloring-current.png' | relative_url }})
+
+*Priority, arterial, access, and optional compatibility-class corridors rendered by the
+LOFT map style, with direction arrows, geofence casing, and vertiport icons.
+Corridor color is not tied to `corridor_type`: the **Altitude Coloring** overlay
+shades each corridor along its waypoint altitudes (deep blue = low, yellow =
+high) and shows a colorbar legend at the right edge.*
+
+## The Authoring Loop
+
+The typical end-to-end loop in the Editor is:
+
+1. **Base Map / Study Area**: choose the geographic extent and background OSM context.
+2. **Airspace Elements Authoring**: draw 3-D corridors, vertiports, crossing or merging points, layers, and routes with JOSM tools and LOFT presets.
+3. **Schema-Based Attribute Completion (Enrich)**: fill system-required tags,
+   default values, and missing semantic IDs (`node_id` / `corridor_id` /
+   `route_id`), and automatically materialize required corridor splits.
+4. **Static Network Attribute Editing**: review per-element identity, geometry, speed, capacity, eligibility, geofence/control-region, and stable classification values.
+5. **Geometry Smoothing**: condition raw waypoint polylines into smoother corridor geometry when the design requires it.
+6. **Validation and Diagnostics**: check network simulation-readiness and review design diagnostics before export.
+7. **Scenario Configuration And Strategy**: write demand and simulation configuration files, then define strategic, tactical, and contingency behavior in the independent operation-strategy file.
+8. **Simulation-Ready Package**: export the package, run it in this simulation repository with `loft-sim`, and optionally load output metrics back into JOSM with **Analyze and Load Latest Outputs**.
+
+While editing, use **filtering** to isolate one corridor class or altitude
+layer, and the **map style** to read direction, geofence, and altitude at a
+glance.
+
+The Editor and Simulation use the same strict smoothing names:
+`catmull_rom`, `bspline`, `nurbs`, and `chaikin`. Historical spellings are not
+accepted. Smoothing changes runtime/preview geometry only; the OSM file remains
+the authored source.
+
+## The Airspace Network Editor
+
+Networks are authored with the **LOFT-Sim Airspace Network Editor**, a
+JOSM-based authoring toolchain maintained in its own repository:
+
+<https://github.com/cherryh2021/LOFT-Sim-Airspace-Editor>
+
+The editor repository documents launching the editor, the map style,
+schema-based attribute completion, filtering, validation and diagnostics, the
+tag vocabulary, and the CLI. The editor exports the scenario-package layout
+consumed directly by this simulator (see `example/scenarios/`).
+
+## See Also
+
+- [Getting Started](../getting-started/)
+- [Configuration Overview](../configuration/)
+- [Operation Strategy Configuration](../configuration/operation-strategy/)
+- [Simulation Overview](../simulation/)
+- [Tutorials](../tutorials/)

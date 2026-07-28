@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<simulation_config>
+  <input>
+    <network_file>../network/airspace_network_enriched.osm</network_file>
+    <demand_file>demand_config.xml</demand_file>
+    <background_osm_file>../network/ann_arbor_north_campus.osm</background_osm_file>
+    <additional_file></additional_file>
+  </input>
+
+  <runtime>
+    <gui>false</gui>
+    <random_seed>2002</random_seed>
+    <randomize_seed>false</randomize_seed>
+  </runtime>
+
+  <time>
+    <begin_s>0</begin_s>
+    <total_duration_s>600</total_duration_s>
+    <end_s></end_s>
+  </time>
+
+  <output>
+    <summary>
+      <path>../outputs/baseline/summary.xml</path>
+      <interval_s>60.0</interval_s>
+    </summary>
+    <fcd>
+      <path>../outputs/baseline/fcd.xml</path>
+      <interval_s>1.0</interval_s>
+    </fcd>
+    <tripinfo>
+      <path>../outputs/baseline/tripinfo.xml</path>
+    </tripinfo>
+    <corridor_output>
+      <path>../outputs/baseline/corridor_output.xml</path>
+      <interval_s>60.0</interval_s>
+    </corridor_output>
+    <safety_metrics>
+      <path>../outputs/baseline/safety_metrics.xml</path>
+    </safety_metrics>
+  </output>
+</simulation_config>

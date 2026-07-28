@@ -1,0 +1,70 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' generator='JOSM'>
+  <bounds minlat='42.0357983' minlon='-83.9176139' maxlat='42.7118519' maxlon='-83.1986071' origin='LOFT-Sim Airspace Network Editor' />
+  <node id='-25418' action='modify' visible='true' lat='42.28516119062' lon='-83.7272813943'>
+    <tag k='altitude' v='0' />
+    <tag k='node_type' v='vertiport' />
+  </node>
+  <node id='-25421' action='modify' visible='true' lat='42.285157222' lon='-83.72592956096'>
+    <tag k='altitude' v='100' />
+  </node>
+  <node id='-25422' action='modify' visible='true' lat='42.28489727649' lon='-83.72598856956'>
+    <tag k='altitude' v='200' />
+  </node>
+  <node id='-25449' action='modify' visible='true' lat='42.28378607672' lon='-83.70122913837'>
+    <tag k='altitude' v='200' />
+  </node>
+  <node id='-25450' action='modify' visible='true' lat='42.2881038873' lon='-83.6976671648'>
+    <tag k='altitude' v='200' />
+  </node>
+  <node id='-25451' action='modify' visible='true' lat='42.30267428929' lon='-83.69558573842'>
+    <tag k='altitude' v='200' />
+  </node>
+  <node id='-25452' action='modify' visible='true' lat='42.30236482182' lon='-83.69711996198'>
+    <tag k='altitude' v='0' />
+    <tag k='node_type' v='vertiport' />
+  </node>
+  <node id='-25453' action='modify' visible='true' lat='42.3020791582' lon='-83.69603634954'>
+    <tag k='altitude' v='100' />
+  </node>
+  <node id='-25454' action='modify' visible='true' lat='42.28798481018' lon='-83.69828940511'>
+    <tag k='altitude' v='100' />
+  </node>
+  <node id='-25455' action='modify' visible='true' lat='42.28415911073' lon='-83.70172263265'>
+    <tag k='altitude' v='100' />
+  </node>
+  <way id='-5864' action='modify' visible='true'>
+    <nd ref='-25421' />
+    <nd ref='-25418' />
+    <tag k='corridor_type' v='vertiport_interface' />
+  </way>
+  <way id='-5872' action='modify' visible='true'>
+    <nd ref='-25422' />
+    <nd ref='-25449' />
+    <nd ref='-25450' />
+    <nd ref='-25451' />
+    <tag k='corridor_type' v='priority' />
+  </way>
+  <way id='-5903' action='modify' visible='true'>
+    <nd ref='-25451' />
+    <nd ref='-25452' />
+    <tag k='corridor_type' v='vertiport_interface' />
+  </way>
+  <way id='-5907' action='modify' visible='true'>
+    <nd ref='-25453' />
+    <nd ref='-25454' />
+    <nd ref='-25455' />
+    <nd ref='-25421' />
+    <tag k='corridor_type' v='priority' />
+  </way>
+  <way id='-5912' action='modify' visible='true'>
+    <nd ref='-25418' />
+    <nd ref='-25422' />
+    <tag k='corridor_type' v='vertiport_interface' />
+  </way>
+  <way id='-5918' action='modify' visible='true'>
+    <nd ref='-25452' />
+    <nd ref='-25453' />
+    <tag k='corridor_type' v='vertiport_interface' />
+  </way>
+</osm>

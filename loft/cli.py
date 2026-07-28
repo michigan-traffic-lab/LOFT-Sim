@@ -1,0 +1,465 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from loft.config.loader import (
+    config_dir_for_path,
+    load_simulation_config,
+    resolve_output_cfg,
+    resolve_path,
+    validate_simulation_config,
+)
+from loft.integration.aci_api import ACIException
+from loft.runtime.runner import (
+    SimulationClosed,
+    SimulationProgressReporter,
+    resolve_time_window,
+    start_simulation_session,
+)
+from loft.telemetry.webui import WebUIRuntime, add_webui_arguments
+
+
+COMMANDS = {"run", "batch", "validate", "dump-effective-config", "ui"}
+
+
+def main(argv=None, *, prog: str | None = None, default_command: str | None = None) -> int:
+    """Dispatch the LOFT-Sim command line interface."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    prog = prog or "loft-sim"
+
+    if default_command == "run":
+        return _run_command(argv, prog=prog)
+
+    if argv and argv[0] in COMMANDS:
+        command = argv.pop(0)
+        if command == "run":
+            return _run_command(argv, prog=f"{prog} run")
+        if command == "batch":
+            return _batch_command(argv, prog=f"{prog} batch")
+        if command == "validate":
+            return _validate_command(argv, prog=f"{prog} validate")
+        if command == "dump-effective-config":
+            return _dump_effective_config_command(argv, prog=f"{prog} dump-effective-config")
+        if command == "ui":
+            return _ui_command(argv, prog=f"{prog} ui")
+
+    if argv and argv[0] in {"-h", "--help"}:
+        _build_root_parser(prog).parse_args(argv)
+        return 0
+
+    return _run_command(argv, prog=prog)
+
+
+def _build_root_parser(prog: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=prog,
+        description="LOFT-Sim command line interface.",
+    )
+    parser.add_argument(
+        "command",
+        nargs="?",
+        choices=sorted(COMMANDS),
+        help=(
+            "Command to run. Omit the command for backwards-compatible single-run "
+            "execution, equivalent to 'run'."
+        ),
+    )
+    return parser
+
+
+def _build_run_parser(prog: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=prog, description="Run a LOFT-Sim scenario.")
+    _add_config_argument(parser)
+    _add_visualization_arguments(parser)
+    _add_progress_arguments(parser)
+    add_webui_arguments(parser)
+    _add_legacy_batch_arguments(parser)
+    parser.set_defaults(gui=None)
+    return parser
+
+
+def _build_batch_parser(prog: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=prog,
+        description="Run independent LOFT-Sim replications in parallel.",
+    )
+    _add_config_argument(parser)
+    _add_batch_arguments(parser)
+    return parser
+
+
+def _build_validate_parser(prog: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=prog, description="Validate a LOFT-Sim simulation config.")
+    _add_config_argument(parser)
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print machine-readable validation results.",
+    )
+    return parser
+
+
+def _build_dump_effective_parser(prog: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=prog,
+        description="Print the effective simulation config after defaults are applied.",
+    )
+    _add_config_argument(parser)
+    parser.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Optional output path. Defaults to stdout.",
+    )
+    return parser
+
+
+def _add_config_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "-c",
+        "--config",
+        default="example/scenarios/default/config/simulation_config.xml",
+        help="Path to the simulation configuration file.",
+    )
+
+
+def _add_visualization_arguments(parser: argparse.ArgumentParser) -> None:
+    ui_group = parser.add_mutually_exclusive_group()
+    ui_group.add_argument(
+        "--visualization",
+        "--interface",
+        choices=("vispy", "web", "none"),
+        default=None,
+        help=(
+            "Visualization backend to use. 'vispy' opens the Qt/VisPy "
+            "viewer, 'web' serves the browser UI, and 'none' runs headless."
+        ),
+    )
+    ui_group.add_argument(
+        "--gui",
+        dest="gui",
+        action="store_true",
+        help="Open the default GUI backend, currently vispy, regardless of the config file.",
+    )
+    ui_group.add_argument(
+        "--nogui",
+        dest="gui",
+        action="store_false",
+        help="Force headless mode without opening a UI.",
+    )
+
+
+def _add_progress_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--progress-interval-s",
+        type=float,
+        default=100.0,
+        help="Headless progress print interval in simulation seconds. Default: 100.",
+    )
+    parser.add_argument(
+        "--progress-interval-steps",
+        type=int,
+        default=1000,
+        help="Headless progress print interval in simulation steps. Default: 1000.",
+    )
+    parser.add_argument(
+        "--no-progress",
+        action="store_true",
+        help="Disable periodic headless progress output.",
+    )
+
+
+def _add_batch_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--batch-runs",
+        type=int,
+        default=1,
+        help="Number of independent replications to run.",
+    )
+    parser.add_argument(
+        "--batch-workers",
+        type=int,
+        default=None,
+        help="Number of worker processes; defaults to min(runs, CPU count).",
+    )
+    parser.add_argument(
+        "--batch-seed-base",
+        type=int,
+        default=None,
+        help="First random seed; run i uses seed_base + i - 1.",
+    )
+    parser.add_argument(
+        "--batch-output-dir",
+        default=None,
+        help="Directory for batch run configs, per-run outputs, and summary.json.",
+    )
+    parser.add_argument(
+        "--batch-disable-xml-outputs",
+        action="store_true",
+        help="Disable XML output writers inside batch replications for timing-oriented studies.",
+    )
+
+
+def _add_legacy_batch_arguments(parser: argparse.ArgumentParser) -> None:
+    batch_group = parser.add_argument_group("batch replication")
+    batch_group.add_argument(
+        "--batch",
+        action="store_true",
+        help="Run multiple independent headless replications in parallel.",
+    )
+    _add_batch_arguments(batch_group)
+
+
+def _get_enabled_outputs(cfg: dict, *, base_dir: str | None = None) -> dict:
+    enabled = {}
+    for name, section in resolve_output_cfg(cfg.get("output", {}), base_dir=base_dir).items():
+        if isinstance(section, dict) and section.get("path"):
+            enabled[name] = section["path"]
+    return enabled
+
+
+def _resolve_visualization_backend(args, cfg: dict) -> str:
+    if args.webui:
+        return "web"
+    if args.visualization is not None:
+        return args.visualization
+    if args.gui is True:
+        return "vispy"
+    if args.gui is False:
+        return "none"
+    return "vispy" if cfg["runtime"]["gui"] else "none"
+
+
+def _run_command(argv: list[str], *, prog: str) -> int:
+    parser = _build_run_parser(prog)
+    args = parser.parse_args(argv)
+    if args.batch:
+        if args.webui or args.visualization in {"vispy", "web"} or args.gui is True:
+            parser.error("--batch runs headless and cannot be combined with GUI or web visualization.")
+        return _run_batch_from_args(args)
+
+    if args.webui and args.gui is not None:
+        parser.error("--webui cannot be combined with --gui or --nogui; use --visualization web instead.")
+    if args.webui and args.visualization not in {None, "web"}:
+        parser.error("--webui cannot be combined with --visualization other than 'web'.")
+
+    cfg = load_simulation_config(args.config)
+    config_base_dir = config_dir_for_path(args.config)
+    visualization_backend = _resolve_visualization_backend(args, cfg)
+    session_backend = "vispy" if visualization_backend == "vispy" else "none"
+    _, begin_s, configured_end_s = resolve_time_window(cfg)
+    progress_reporter = None
+    if visualization_backend == "none":
+        progress_reporter = SimulationProgressReporter(
+            total_duration=configured_end_s,
+            interval_s=0.0 if args.no_progress else args.progress_interval_s,
+            interval_steps=0 if args.no_progress else args.progress_interval_steps,
+            begin_time=begin_s,
+        )
+
+    session = None
+    webui_runtime = None
+    final_time = 0.0
+    completed = False
+    stopped_early = False
+    enabled_outputs = _get_enabled_outputs(cfg, base_dir=config_base_dir)
+
+    try:
+        session = start_simulation_session(
+            config_file=args.config,
+            visualization_backend=session_backend,
+        )
+        final_time = session.time
+
+        if visualization_backend == "web":
+            from loft.telemetry.fetch import WebUIError, resolve_web_ui_dir
+
+            network_file = resolve_path(cfg["input"]["network_file"], base_dir=config_base_dir)
+            background_osm_file = (
+                cfg["input"].get("background_osm_file")
+                or cfg["input"].get("map_file")
+                or ""
+            )
+            background_osm_file = (
+                resolve_path(background_osm_file, base_dir=config_base_dir)
+                if background_osm_file
+                else None
+            )
+            try:
+                ui_dir = resolve_web_ui_dir()
+            except WebUIError as exc:
+                print(str(exc), file=sys.stderr)
+                return 1
+            webui_runtime = WebUIRuntime.from_args(
+                args,
+                ui_dir=ui_dir,
+                network_file=network_file,
+                background_osm_file=background_osm_file,
+            )
+            webui_runtime.start()
+
+        try:
+            if webui_runtime is not None:
+                webui_runtime.run_until_complete(
+                    total_duration=session.total_duration,
+                    get_time=lambda: session.time,
+                    get_delta_t=lambda: session.time_step,
+                    step=session.step,
+                    get_sim=lambda: session.sim,
+                )
+                final_time = session.time
+            else:
+                if progress_reporter is not None:
+                    progress_reporter.start(
+                        current_time=session.time,
+                        delta_t=session.time_step,
+                    )
+                while session.time < session.total_duration:
+                    session.step()
+                    final_time = session.time
+                    if progress_reporter is not None:
+                        progress_reporter.step(final_time)
+            completed = final_time >= session.total_duration
+        except (ACIException, SimulationClosed):
+            stopped_early = True
+            final_time = session.time if session is not None else 0.0
+    finally:
+        if webui_runtime is not None:
+            webui_runtime.stop()
+        if session is not None:
+            session.close()
+
+    if progress_reporter is not None:
+        progress_reporter.finish(current_time=final_time, completed=completed and not stopped_early)
+    else:
+        status = "Simulation complete" if completed and not stopped_early else "Simulation stopped before completion"
+        total_duration = float(
+            session.total_duration if session is not None else configured_end_s
+        )
+        print(f"{status}: sim_time={final_time:.1f}/{total_duration:.1f}s", flush=True)
+
+    if enabled_outputs:
+        print("Generated output files:")
+        for name, path in enabled_outputs.items():
+            print(f"  {name}: {path}")
+
+    return 0
+
+
+def _batch_command(argv: list[str], *, prog: str) -> int:
+    parser = _build_batch_parser(prog)
+    args = parser.parse_args(argv)
+    return _run_batch_from_args(args)
+
+
+def _run_batch_from_args(args) -> int:
+    from loft.runtime.batch import run_batch_simulations
+
+    summary = run_batch_simulations(
+        config_path=args.config,
+        runs=args.batch_runs,
+        workers=args.batch_workers,
+        seed_base=args.batch_seed_base,
+        output_dir=args.batch_output_dir,
+        disable_xml_outputs=args.batch_disable_xml_outputs,
+    )
+    print("Batch simulation complete.")
+    print(f"  runs: {summary['run_count']}")
+    print(f"  workers: {summary['workers']}")
+    print(f"  output_dir: {summary['batch_output_dir']}")
+    print(f"  batch_wall_s: {summary['batch_wall_s']:.3f}")
+    print(f"  batch_effective_fast_time_factor: {summary.get('batch_effective_fast_time_factor', 0.0):.3f}x")
+    print(f"  summary: {Path(summary['batch_output_dir']) / 'summary.json'}")
+    return 0
+
+
+def _ui_command(argv: list[str], *, prog: str) -> int:
+    from loft.telemetry import fetch, web_ui_pin
+
+    parser = argparse.ArgumentParser(
+        prog=prog,
+        description="Manage the downloaded browser UI assets.",
+    )
+    sub = parser.add_subparsers(dest="action")
+    fetch_parser = sub.add_parser("fetch", help="Download the pinned web UI build.")
+    fetch_parser.add_argument(
+        "--version",
+        default=None,
+        help=f"UI version to fetch. Default: pinned {web_ui_pin.WEB_UI_VERSION}.",
+    )
+    fetch_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-download even if the version is already installed.",
+    )
+    sub.add_parser("status", help="Show the installed web UI location and version.")
+    sub.add_parser("clear", help="Remove downloaded web UI assets.")
+    args = parser.parse_args(argv)
+
+    if args.action == "fetch":
+        try:
+            path = fetch.ensure_web_ui(version=args.version, force=args.force)
+        except fetch.WebUIError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(f"Web UI ready at {path}")
+        return 0
+
+    if args.action == "status":
+        path, version = fetch.current_install()
+        print(f"pinned version: {web_ui_pin.WEB_UI_VERSION}")
+        if path is not None and fetch._is_present(path):
+            print(f"installed:      {version or 'unknown'} at {path}")
+        else:
+            print("installed:      none (run `loft-sim ui fetch`)")
+        return 0
+
+    if args.action == "clear":
+        removed = fetch.clear_web_ui()
+        if removed:
+            for directory in removed:
+                print(f"removed {directory}")
+        else:
+            print("nothing to remove")
+        return 0
+
+    parser.print_help()
+    return 1
+
+
+def _validate_command(argv: list[str], *, prog: str) -> int:
+    parser = _build_validate_parser(prog)
+    args = parser.parse_args(argv)
+    result = validate_simulation_config(args.config)
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        status = "OK" if result["ok"] else "FAILED"
+        print(f"Validation {status}: {result['path']}")
+        for warning in result.get("warnings", []):
+            print(f"  warning: {warning}")
+        for error in result.get("errors", []):
+            print(f"  error: {error}")
+    return 0 if result["ok"] else 1
+
+
+def _dump_effective_config_command(argv: list[str], *, prog: str) -> int:
+    parser = _build_dump_effective_parser(prog)
+    args = parser.parse_args(argv)
+    cfg = load_simulation_config(args.config)
+    text = json.dumps(cfg, indent=2) + "\n"
+    if args.output:
+        output_path = Path(args.output)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(text, encoding="utf-8")
+        print(f"Wrote effective config: {output_path}")
+    else:
+        print(text, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

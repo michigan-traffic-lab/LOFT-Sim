@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Explicitly empty request stream for ACI scripts that inject all demand. -->
+<demand_config>
+  <traffic>
+    <arrival_rate_per_sec>0</arrival_rate_per_sec>
+  </traffic>
+</demand_config>

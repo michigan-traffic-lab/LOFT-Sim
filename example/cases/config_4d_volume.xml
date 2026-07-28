@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<simulation_config>
+  <input>
+    <network_file>example/scenarios/default/network/airspace_network_enriched.osm</network_file>
+    <demand_file>example/scenarios/default/config/demand_config.xml</demand_file>
+    <background_osm_file>example/scenarios/default/network/ann_arbor_north_campus.osm</background_osm_file>
+    <additional_file>example/scenarios/default/config/additional.xml</additional_file>
+    <operation_strategy_file>operation_strategy_4d_volume.xml</operation_strategy_file>
+  </input>
+  <runtime>
+    <gui>false</gui>
+    <random_seed>2002</random_seed>
+    <randomize_seed>false</randomize_seed>
+  </runtime>
+  <time>
+    <begin_s>0</begin_s>
+    <step_s>0.2</step_s>
+    <total_duration_s>300.0</total_duration_s>
+    <end_s></end_s>
+  </time>
+  <output>
+    <summary>
+      <path>outputs/examples/4d_volume/summary.xml</path>
+      <interval_s>30.0</interval_s>
+    </summary>
+    <preflight_schedule>
+      <path>outputs/examples/4d_volume/preflight_schedule.xml</path>
+    </preflight_schedule>
+    <tripinfo>
+      <path>outputs/examples/4d_volume/tripinfo.xml</path>
+    </tripinfo>
+  </output>
+</simulation_config>

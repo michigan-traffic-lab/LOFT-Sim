@@ -1,0 +1,1224 @@
+import math
+import os
+import xml.etree.ElementTree as ET
+import networkx as nx
+
+from loft.config import settings
+from loft.core.infrastructure import AirspaceUnit, Building, Corridor, Node, NodeType, TerminalZone
+from loft.core.osm_schema import (
+    CANONICAL_CORRIDOR_DIRECTIONS,
+    CANONICAL_NODE_TYPES,
+    LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES,
+    LEGACY_CORRIDOR_TYPE_ALIASES,
+    SEMANTIC_ID_TAG_BY_KIND,
+    SEMANTIC_ID_TAGS,
+    forbidden_network_tags,
+    is_legacy_raw_derived_semantic_id,
+    parse_canonical_bool,
+    parse_finite_float,
+    parse_measurement_m,
+    parse_positive_integer,
+)
+from loft.core.smoothing import CANONICAL_SMOOTHING_METHODS
+from loft.models import normalize_vehicle_type
+
+class _OsmProjection:
+    def __init__(self, min_lat, min_lon, max_lat, max_lon):
+        self.min_lat = float(min_lat)
+        self.min_lon = float(min_lon)
+        self.max_lat = float(max_lat)
+        self.max_lon = float(max_lon)
+        lat0 = math.radians((self.min_lat + self.max_lat) / 2.0)
+        self.m_per_deg_lat = 111_320.0
+        self.m_per_deg_lon = 111_320.0 * max(math.cos(lat0), 1e-6)
+
+    def to_xy(self, lat, lon):
+        x = (float(lon) - self.min_lon) * self.m_per_deg_lon
+        y = (float(lat) - self.min_lat) * self.m_per_deg_lat
+        return x, y
+
+    def map_bounds(self):
+        width = (self.max_lon - self.min_lon) * self.m_per_deg_lon
+        height = (self.max_lat - self.min_lat) * self.m_per_deg_lat
+        return (0.0, width, 0.0, height)
+
+
+class Route:
+    """A named, user-defined path through the network: an ordered chain of
+    consecutive directed corridors (typically authored as an OSM relation of
+    type=route whose members are corridor ways)."""
+
+    def __init__(self, route_id, corridors, name=""):
+        route_id = str(route_id)
+        corridor_list = list(corridors)
+        if not corridor_list:
+            raise ValueError(f"Route {route_id} must contain at least one corridor.")
+        if any(
+            upstream.end_node is not downstream.start_node
+            for upstream, downstream in zip(corridor_list, corridor_list[1:])
+        ):
+            raise ValueError(
+                f"Route {route_id} must be a consecutive head-to-tail corridor chain."
+            )
+        interior_vertiports = [
+            corridor.end_node
+            for corridor in corridor_list[:-1]
+            if corridor.end_node.node_type == NodeType.VERTIPORT
+        ]
+        if interior_vertiports:
+            ids = ", ".join(str(node.node_id) for node in interior_vertiports)
+            raise ValueError(
+                f"Route {route_id} contains interior vertiport(s) {ids}. "
+                "Terminal resources are defined only at route endpoints; "
+                "split a multi-stop itinerary into separate route legs."
+            )
+        self.route_id = route_id
+        self.name = str(name or "")
+        self.corridors = corridor_list
+
+    @property
+    def start_node(self):
+        return self.corridors[0].start_node
+
+    @property
+    def end_node(self):
+        return self.corridors[-1].end_node
+
+    def allows_vehicle(self, vehicle_type):
+        if vehicle_type in {None, "", "all", "any"}:
+            return True
+        return all(corridor.allows_vehicle(vehicle_type) for corridor in self.corridors)
+
+    def __repr__(self):
+        return (
+            f"Route({self.route_id}: "
+            f"{self.start_node.node_id}->{self.end_node.node_id}, "
+            f"{len(self.corridors)} corridors)"
+        )
+
+
+class AirspaceNetwork:
+    def __init__(self):
+        self.graph = nx.DiGraph()
+        self.nodes = {}
+        self.corridors = {}
+        self.routes = {}
+        # Semantic ids (node_id / corridor_id / route_id) share ONE uniqueness
+        # namespace: a value may identify at most one element of any kind.
+        self._element_id_kinds = {}
+
+    def find_route(self, key):
+        """Resolve a route by its semantic route_id."""
+        text = str(key or "").strip()
+        if not text:
+            return None
+        return self.routes.get(text)
+
+    def find_node(self, key):
+        """Resolve a node by its semantic node_id."""
+        text = str(key or "").strip()
+        if not text:
+            return None
+        return self.nodes.get(text)
+
+    def find_corridor(self, key):
+        """Resolve a corridor by its semantic corridor_id."""
+        text = str(key or "").strip()
+        if not text:
+            return None
+        return self.corridors.get(text)
+
+    def _claim_element_id(self, element_id, kind):
+        element_id = str(element_id or "").strip()
+        if not element_id:
+            raise ValueError(f"Cannot register a {kind} without a semantic id")
+        previous = self._element_id_kinds.get(element_id)
+        if previous is not None:
+            if previous == kind:
+                raise ValueError(f"Duplicate {kind} id: {element_id}")
+            raise ValueError(
+                f"Duplicate element id {element_id!r}: used by both a {previous} and a {kind}"
+            )
+        self._element_id_kinds[element_id] = kind
+
+    def _register_node(self, node):
+        self._claim_element_id(node.node_id, "node")
+        self.nodes[node.node_id] = node
+        self.graph.add_node(node.node_id, obj=node)
+
+    def _register_corridor(self, corridor):
+        self._claim_element_id(corridor.corridor_id, "corridor")
+        self.corridors[corridor.corridor_id] = corridor
+        self.graph.add_edge(
+            corridor.start_node.node_id,
+            corridor.end_node.node_id,
+            weight=self._corridor_routing_weight(corridor),
+            object=corridor,
+        )
+
+    def _register_route(self, route):
+        self._claim_element_id(route.route_id, "route")
+        self.routes[route.route_id] = route
+
+    # ------------------------------------------------------------------
+    # Airspace-unit zone computation
+    # ------------------------------------------------------------------
+
+    def compute_airspace_zones(
+        self,
+        intersection_radius_m: float = 40.0,
+        terminal_distance_m: float = 50.0,
+        terminal_time_s: float = 5.0,
+        clearance_altitude_m: float = 30.0,
+    ):
+        """Annotate every corridor with a spatially-explicit airspace-unit zone list.
+
+        This post-processing step runs after the network topology is finalised.
+        OSM/JOSM networks compute these zones at load time so the simulator can
+        dispatch the correct airspace-unit tactic along each corridor.
+
+        Zone design
+        -----------
+        Each corridor is divided into up to three ordered zones:
+
+        1. **Start zone** (dist 0 → ``intersection_radius_m``): if the
+           corridor's start node is an intersection, the first section of the
+           corridor is still inside that node's control region (the drone has
+           just cleared it and is in the protected-exit phase).
+        2. **Middle zone** (``start_zone_end`` → ``end_zone_start``): pure
+           corridor cruising; ``CorridorTactic`` governs here.
+        3. **End zone** (``end_zone_start`` → ``corridor.length``): the drone
+           is approaching the next controlled node and enters that node's
+           airspace unit.  The zone boundary coincides with the FCFS stop line.
+
+        Vertiport endpoint intervals are derived from distance, nominal travel
+        time, and clearance altitude. They are independent of corridor type.
+        """
+        for corridor in self.corridors.values():
+            corridor.terminal_zones = self._derive_terminal_zones(
+                corridor,
+                terminal_distance_m=terminal_distance_m,
+                terminal_time_s=terminal_time_s,
+                clearance_altitude_m=clearance_altitude_m,
+            )
+            corridor.airspace_zones = self._zones_for_corridor(
+                corridor, intersection_radius_m
+            )
+
+    def recompute_airspace_zones_from_settings(self):
+        """Recompute airspace-unit zones from the active separation settings.
+
+        Single entry point for callers that changed zone-relevant element
+        state (access control, geometry) and need the derived zones refreshed
+        without knowing the individual separation parameters.
+        """
+        self.compute_airspace_zones(
+            settings.active.separation.intersection_control_radius_m,
+            settings.active.separation.vertiport_terminal_distance_m,
+            settings.active.separation.vertiport_terminal_time_s,
+            settings.active.separation.vertiport_clearance_altitude_m,
+        )
+
+    def apply_additional_config(self, additional_cfg):
+        """Apply optional network post-processing configured outside the base scenario."""
+        if not isinstance(additional_cfg, dict):
+            return
+        smoothing_cfg = additional_cfg.get("network_smoothing") or {}
+        if not isinstance(smoothing_cfg, dict) or not self._cfg_bool(smoothing_cfg.get("enabled"), False):
+            return
+        self.apply_network_smoothing(smoothing_cfg)
+
+    def apply_network_smoothing(self, smoothing_cfg):
+        method = smoothing_cfg.get("method", "catmull_rom")
+        if method not in CANONICAL_SMOOTHING_METHODS:
+            raise ValueError(f"Unsupported network smoothing method: {method}")
+
+        samples = int(float(smoothing_cfg.get("samples_per_segment", 12)))
+        num_points = int(float(smoothing_cfg.get("num_points", 50)))
+        tension = float(smoothing_cfg.get("tension", 0.8))
+        chaikin_iterations = int(float(smoothing_cfg.get("chaikin_iterations", 2)))
+        smooth_z = self._cfg_bool(smoothing_cfg.get("smooth_z"), False)
+        corridor_types = self._cfg_set(smoothing_cfg.get("corridor_types", "all"))
+
+        for corridor in self.corridors.values():
+            if corridor_types and "all" not in corridor_types and str(corridor.corridor_type).lower() not in corridor_types:
+                continue
+            weights, anchors = self._corridor_smoothing_metadata(corridor)
+            corridor.apply_smoothing(
+                method=method,
+                node_lookup=self.nodes,
+                smooth_z=smooth_z,
+                samples_per_segment=samples,
+                num_points=num_points,
+                chaikin_iterations=chaikin_iterations,
+                tension=tension,
+                weights=weights,
+                anchors=anchors,
+            )
+
+        self._refresh_graph_weights()
+        self.recompute_airspace_zones_from_settings()
+
+    def _corridor_smoothing_metadata(self, corridor):
+        weights = []
+        anchors = []
+        for item in corridor.route_points:
+            node = self.nodes.get(item.get("node_id")) if item.get("kind") == "node" else None
+            weights.append(float(getattr(node, "smoothing_weight", 1.0)))
+            anchors.append(bool(getattr(node, "smoothing_anchor", False)))
+        return weights, anchors
+
+    def _refresh_graph_weights(self):
+        for start_id, end_id, data in self.graph.edges(data=True):
+            corridor = data.get("object")
+            if corridor is not None:
+                data["weight"] = self._corridor_routing_weight(corridor)
+
+    def refresh_routing_weights(self):
+        """Refresh shortest-path edge weights after runtime speed changes."""
+        self._refresh_graph_weights()
+
+    @staticmethod
+    def _cfg_bool(value, default=False):
+        if value in {None, ""}:
+            return default
+        if isinstance(value, bool):
+            return value
+        return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+    @staticmethod
+    def _cfg_set(value):
+        if value in {None, ""}:
+            return set()
+        if isinstance(value, (list, tuple, set)):
+            items = value
+        else:
+            items = str(value).split(",")
+        return {str(item).strip().lower() for item in items if str(item).strip()}
+
+    def _zones_for_corridor(
+        self,
+        corridor: Corridor,
+        int_r: float,
+    ) -> list:
+        """Return non-overlapping execution-unit intervals for one corridor."""
+        L = corridor.length
+        if L < 1e-6:
+            return [{"start_dist": 0.0, "end_dist": max(L, 0.0), "unit": AirspaceUnit.CORRIDOR}]
+
+        candidates = []
+        if corridor.start_node.requires_access_control():
+            radius = float(corridor.start_node.control_radius_m or int_r)
+            candidates.append((0.0, min(L, radius), AirspaceUnit.INTERSECTION))
+        if corridor.end_node.requires_access_control():
+            radius = float(corridor.end_node.control_radius_m or int_r)
+            candidates.append((max(0.0, L - radius), L, AirspaceUnit.INTERSECTION))
+        candidates.extend(
+            (zone.start_dist, zone.end_dist, AirspaceUnit.VERTIPORT_TERMINAL)
+            for zone in corridor.terminal_zones
+        )
+
+        boundaries = {0.0, L}
+        for start, end, _unit in candidates:
+            boundaries.add(min(L, max(0.0, float(start))))
+            boundaries.add(min(L, max(0.0, float(end))))
+        ordered = sorted(boundaries)
+        priority = {
+            AirspaceUnit.INTERSECTION: 2,
+            AirspaceUnit.VERTIPORT_TERMINAL: 1,
+            AirspaceUnit.CORRIDOR: 0,
+        }
+        zones = []
+        for start, end in zip(ordered, ordered[1:]):
+            if end <= start + 1e-9:
+                continue
+            midpoint = 0.5 * (start + end)
+            active = [
+                unit for zone_start, zone_end, unit in candidates
+                if zone_start <= midpoint < zone_end
+            ]
+            unit = max(active, key=priority.get) if active else AirspaceUnit.CORRIDOR
+            if zones and zones[-1]["unit"] == unit:
+                zones[-1]["end_dist"] = end
+            else:
+                zones.append({"start_dist": start, "end_dist": end, "unit": unit})
+        return zones or [{"start_dist": 0.0, "end_dist": L, "unit": AirspaceUnit.CORRIDOR}]
+
+    def _derive_terminal_zones(
+        self,
+        corridor: Corridor,
+        *,
+        terminal_distance_m: float,
+        terminal_time_s: float,
+        clearance_altitude_m: float,
+    ) -> list[TerminalZone]:
+        """Build endpoint terminal intervals from topology and 3-D geometry."""
+        if corridor.length <= 1e-9:
+            return []
+        speed = float(
+            corridor.speed_mps or settings.active.vehicle.cruise_speed_mps
+        )
+        base_extent = max(
+            0.0,
+            float(terminal_distance_m),
+            speed * max(0.0, float(terminal_time_s)),
+        )
+        clearance = max(0.0, float(clearance_altitude_m))
+        explicit_override = str(corridor.corridor_type or "").strip() == "vertiport_interface"
+        source = "derived+explicit-corridor-override" if explicit_override else "derived"
+        zones = []
+
+        if corridor.start_node.node_type == NodeType.VERTIPORT:
+            clearance_extent = self._clearance_distance(
+                corridor, corridor.start_node.z, clearance, from_start=True
+            )
+            end = min(corridor.length, max(base_extent, clearance_extent))
+            zones.append(TerminalZone(
+                role="departure",
+                node=corridor.start_node,
+                start_dist=0.0,
+                end_dist=end,
+                clearance_altitude_m=clearance,
+                source=source,
+            ))
+
+        if corridor.end_node.node_type == NodeType.VERTIPORT:
+            clearance_extent = self._clearance_distance(
+                corridor, corridor.end_node.z, clearance, from_start=False
+            )
+            start = max(0.0, corridor.length - max(base_extent, clearance_extent))
+            zones.append(TerminalZone(
+                role="arrival",
+                node=corridor.end_node,
+                start_dist=start,
+                end_dist=corridor.length,
+                clearance_altitude_m=clearance,
+                source=source,
+            ))
+        return zones
+
+    @staticmethod
+    def _clearance_distance(corridor, reference_z, clearance_altitude_m, *, from_start):
+        """Distance from one endpoint until the path clears its altitude band."""
+        threshold = max(0.0, float(clearance_altitude_m))
+        if threshold <= 0.0:
+            return 0.0
+        points = corridor.path_points if from_start else list(reversed(corridor.path_points))
+        lengths = corridor.segment_lengths if from_start else list(reversed(corridor.segment_lengths))
+        travelled = 0.0
+        previous_delta = abs(float(points[0][2]) - float(reference_z))
+        if previous_delta >= threshold:
+            return 0.0
+        for point, segment_length in zip(points[1:], lengths):
+            delta = abs(float(point[2]) - float(reference_z))
+            if delta >= threshold:
+                span = delta - previous_delta
+                ratio = 1.0 if span <= 1e-12 else (threshold - previous_delta) / span
+                return min(corridor.length, travelled + max(0.0, min(1.0, ratio)) * segment_length)
+            travelled += segment_length
+            previous_delta = delta
+        return corridor.length
+
+    @staticmethod
+    def _corridor_routing_weight(corridor):
+        speed = getattr(corridor, "speed_mps", None)
+        if speed is not None and float(speed) > 0.0:
+            return float(corridor.length) / float(speed)
+        return float(corridor.length)
+
+    def _vehicle_allowed_edge_view(self, graph, vehicle_type=None):
+        """Read-only view of *graph* keeping only vehicle-accessible edges.
+
+        A lazy ``subgraph_view`` avoids copying the graph on every routing
+        query; edge-data (weights) and vehicle-access changes are reflected
+        automatically because the view shares the underlying data dicts.
+        """
+        if vehicle_type in {None, "", "all", "any"}:
+            return graph
+        normalized = normalize_vehicle_type(vehicle_type)
+
+        def edge_allowed(u, v):
+            corridor = graph[u][v].get("object")
+            return corridor is None or corridor.allows_vehicle(normalized)
+
+        return nx.subgraph_view(graph, filter_edge=edge_allowed)
+
+    def _open_resource_edge_view(self, graph, current_time=None):
+        """Read-only view of *graph* keeping only currently open resources."""
+
+        def edge_open(u, v):
+            corridor = graph[u][v].get("object")
+            if corridor is not None and corridor.is_temporarily_closed(current_time):
+                return False
+            start = self.nodes.get(u)
+            if start is not None and start.is_temporarily_closed(current_time):
+                return False
+            end = self.nodes.get(v)
+            return end is None or not end.is_temporarily_closed(current_time)
+
+        return nx.subgraph_view(graph, filter_edge=edge_open)
+
+    def find_path(self, start_node, end_node, vehicle_type=None, current_time=None, avoid_closed=False):
+        """
+        Return a list of Node objects along the shortest travel-time path.
+        """
+        try:
+            if avoid_closed and (
+                start_node.is_temporarily_closed(current_time)
+                or end_node.is_temporarily_closed(current_time)
+            ):
+                return None
+            allowed_node_ids = {
+                node_id
+                for node_id, node in self.nodes.items()
+                if node.node_type != NodeType.VERTIPORT
+                or node_id in {start_node.node_id, end_node.node_id}
+            }
+            routing_graph = self.graph.subgraph(allowed_node_ids)
+            routing_graph = self._vehicle_allowed_edge_view(routing_graph, vehicle_type)
+            if avoid_closed:
+                routing_graph = self._open_resource_edge_view(routing_graph, current_time)
+            path_ids = nx.shortest_path(
+                routing_graph,
+                source=start_node.node_id,
+                target=end_node.node_id,
+                weight="weight",
+            )
+            return [self.nodes[node_id] for node_id in path_ids]
+        except (nx.NetworkXNoPath, nx.NodeNotFound):
+            return None
+
+    def nodes_to_corridors(self, path_nodes):
+        """
+        Convert a node path into the corresponding ordered corridor list.
+        """
+        if not path_nodes or len(path_nodes) < 2:
+            return []
+
+        path_corridors = []
+        for i in range(len(path_nodes) - 1):
+            u = path_nodes[i].node_id
+            v = path_nodes[i + 1].node_id
+            edge_data = self.graph.get_edge_data(u, v)
+            if edge_data and "object" in edge_data:
+                path_corridors.append(edge_data["object"])
+            else:
+                return []
+        return path_corridors
+
+    @classmethod
+    def load_osm(cls, filepath, context_osm_file=None):
+        """Load the canonical 3-D OSM network representation."""
+        if os.path.splitext(str(filepath))[1].lower() != ".osm":
+            raise ValueError(
+                f"Network files must use the canonical .osm format: {filepath}. "
+                "Run scripts/migrate_legacy_network.py once for an older map."
+            )
+        print(f"Loading network from {filepath}...")
+        network, buildings, map_bounds = cls._load_osm_airspace(filepath, context_osm_file)
+        print(f"Loaded {len(network.nodes)} nodes and {len(network.corridors)} corridors.")
+        return network, buildings, map_bounds
+
+    @classmethod
+    def _load_osm_airspace(cls, filepath, context_osm_file=None):
+        tree = ET.parse(filepath)
+        root = tree.getroot()
+        if root.tag != "osm":
+            raise ValueError(
+                f"Network file root must be <osm>, found <{root.tag}> in {filepath}"
+            )
+
+        # Validate the entire document before selecting corridor elements. An
+        # unused node, non-corridor way, or non-route relation must not become
+        # a hiding place for policy or retired geometry semantics.
+        for element_kind in ("node", "way", "relation"):
+            raw_id_ordinals = {}
+            for index, element in enumerate(root.findall(element_kind)):
+                raw_id = str(element.get("id") or "").strip()
+                previous_ordinal = raw_id_ordinals.get(raw_id) if raw_id else None
+                if previous_ordinal is not None:
+                    raise ValueError(
+                        f"Duplicate OSM {element_kind} structural id on "
+                        f"{element_kind} #{previous_ordinal} and {element_kind} #{index + 1}"
+                    )
+                if raw_id:
+                    raw_id_ordinals[raw_id] = index + 1
+                tags = cls._osm_tags(element)
+                label = cls._semantic_element_label(element_kind, tags, index)
+                cls._validate_identity_tag_shape(
+                    element,
+                    element_kind=element_kind,
+                    label=label,
+                )
+                cls._validate_osm_network_tags(
+                    tags,
+                    element=label,
+                    element_kind=element_kind,
+                )
+                if element_kind == "node" and tags.get("node_type"):
+                    node_type = str(tags["node_type"]).strip()
+                    if node_type not in CANONICAL_NODE_TYPES:
+                        raise ValueError(
+                            f"OSM {label} has unsupported node_type "
+                            f"{node_type!r}; run scripts/migrate_legacy_network.py"
+                        )
+                if element_kind == "way":
+                    corridor_type = str(tags.get("corridor_type") or "").strip()
+                    if corridor_type in LEGACY_CORRIDOR_TYPE_ALIASES:
+                        raise ValueError(
+                            f"OSM {label} uses legacy corridor_type "
+                            f"{corridor_type!r}; run scripts/migrate_legacy_network.py"
+                        )
+                    resource_type = str(tags.get("resource_type") or "").strip()
+                    if corridor_type and resource_type and resource_type != "corridor":
+                        hint = (
+                            "; terminal resources belong to vertiport nodes"
+                            if resource_type in LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES
+                            else ""
+                        )
+                        raise ValueError(
+                            f"OSM {label} has invalid corridor resource_type "
+                            f"{resource_type!r}; expected 'corridor'{hint}. Run "
+                            "scripts/migrate_legacy_network.py"
+                        )
+
+        # Authored semantic ids share one uniqueness namespace across kinds.
+        semantic_id_owners = {}
+        for element_kind, id_tag in SEMANTIC_ID_TAG_BY_KIND.items():
+            for index, element in enumerate(root.findall(element_kind)):
+                semantic_id = str(cls._osm_tags(element).get(id_tag) or "").strip()
+                if not semantic_id:
+                    continue
+                public_kind = {
+                    "node": "node",
+                    "way": "corridor",
+                    "relation": "route",
+                }[element_kind]
+                previous_kind = semantic_id_owners.get(semantic_id)
+                if previous_kind is not None:
+                    raise ValueError(
+                        f"Duplicate OSM semantic id {semantic_id!r}: used more than "
+                        f"once across network elements ({previous_kind}, {public_kind})"
+                    )
+                semantic_id_owners[semantic_id] = public_kind
+
+        node_elements_by_id = {
+            str(node.get("id")): node
+            for node in root.findall("node")
+            if node.get("id") not in {None, ""}
+        }
+        corridor_way_refs = {}
+        used_node_ids = set()
+        for index, way_elem in enumerate(root.findall("way")):
+            tags = cls._osm_tags(way_elem)
+            if not tags.get("corridor_type"):
+                continue
+            label = cls._semantic_element_label("way", tags, index)
+            corridor_id = cls._require_semantic_id(
+                tags,
+                element_kind="way",
+                label=label,
+            )
+            label = f"corridor {corridor_id!r}"
+            nd_elements = list(way_elem.findall("nd"))
+            if len(nd_elements) < 2:
+                raise ValueError(
+                    f"OSM {label} must contain at least two authored nd refs"
+                )
+            refs = []
+            for position, nd in enumerate(nd_elements):
+                ref = str(nd.get("ref") or "").strip()
+                if not ref:
+                    raise ValueError(
+                        f"OSM {label} waypoint #{position + 1} has no structural ref"
+                    )
+                refs.append(ref)
+            missing_positions = [
+                position + 1
+                for position, ref in enumerate(refs)
+                if ref not in node_elements_by_id
+            ]
+            if missing_positions:
+                raise ValueError(
+                    f"OSM {label} references missing node(s) at waypoint position(s) "
+                    + ", ".join(str(position) for position in missing_positions)
+                )
+            direction = str(tags.get("direction") or "").strip()
+            if direction not in CANONICAL_CORRIDOR_DIRECTIONS:
+                raise ValueError(
+                    f"OSM {label} has unsupported direction {direction!r}; "
+                    "only 'forward' (the authored nd order) is supported"
+                )
+            corridor_way_refs[way_elem] = refs
+            used_node_ids.update(refs)
+
+        node_ids_by_raw_ref = {}
+        for index, node_elem in enumerate(root.findall("node")):
+            raw_node_id = str(node_elem.get("id") or "")
+            tags = cls._osm_tags(node_elem)
+            is_authored_airspace_node = (
+                raw_node_id in used_node_ids
+                or str(tags.get("airspace") or "").strip().lower() == "yes"
+                or bool(str(tags.get("node_type") or "").strip())
+            )
+            if not is_authored_airspace_node:
+                continue
+            label = cls._semantic_element_label("node", tags, index)
+            node_id = cls._require_semantic_id(
+                tags,
+                element_kind="node",
+                label=label,
+            )
+            if raw_node_id not in used_node_ids:
+                continue
+            node_ids_by_raw_ref[raw_node_id] = node_id
+            label = f"node {node_id!r}"
+            for coordinate in ("lat", "lon"):
+                raw_value = node_elem.get(coordinate)
+                if raw_value is None or not str(raw_value).strip():
+                    raise ValueError(
+                        f"OSM corridor {label} has no {coordinate}; explicit "
+                        "latitude and longitude are required"
+                    )
+                try:
+                    value = float(raw_value)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"OSM corridor {label} has invalid {coordinate}={raw_value!r}"
+                    ) from exc
+                if not math.isfinite(value):
+                    raise ValueError(
+                        f"OSM corridor {label} has non-finite {coordinate}={raw_value!r}"
+                    )
+
+        projection = cls._projection_from_osm_root(root)
+        map_bounds = projection.map_bounds()
+        network = cls()
+        # Register nodes in OSM document order, NOT set-iteration order:
+        # element registration order propagates into node/vertiport listings
+        # and OD-pair ordering, and set iteration over string ids varies with
+        # per-process hash randomization, making runs irreproducible across
+        # processes for demand modes that sample from those listings.
+        #
+        # Nodes are registered under their SEMANTIC node_id. The raw OSM
+        # element id exists only in this loader-local map used to resolve
+        # <nd ref> and route relation members; it is discarded after loading.
+        nodes_by_raw_ref = {}
+        for node_elem in root.findall("node"):
+            raw_node_id = node_elem.get("id")
+            if raw_node_id not in used_node_ids:
+                continue
+
+            tags = cls._osm_tags(node_elem)
+            node_id = node_ids_by_raw_ref[raw_node_id]
+            node_label = f"node {node_id!r}"
+            x, y = projection.to_xy(node_elem.get("lat"), node_elem.get("lon"))
+            node_type = cls._osm_node_type(tags.get("node_type", "waypoint"))
+            altitude = cls._osm_optional_measurement(
+                tags,
+                "altitude",
+                element=node_label,
+            )
+            if altitude is None:
+                raise ValueError(
+                    f"OSM corridor {node_label} has no altitude. The Simulation Core "
+                    "requires every corridor node, including vertiports, to provide an "
+                    "explicit 3-D waypoint; run scripts/migrate_legacy_network.py once "
+                    "for a 2-D map."
+                )
+            pad_counts = cls._osm_optional_positive_integer(
+                tags,
+                "pad_counts",
+                element=node_label,
+            )
+            smoothing_weight = cls._osm_optional_float(
+                tags,
+                "smoothing_weight",
+                element=node_label,
+                positive=True,
+            )
+            smoothing_anchor = cls._osm_optional_bool(
+                tags,
+                "smoothing_anchor",
+                element=node_label,
+            )
+
+            node = Node(
+                node_id=node_id,
+                x=x,
+                y=y,
+                node_type=node_type,
+                z=altitude,
+                access_controlled=node_type == NodeType.INTERSECTION,
+                access_control_exempt=False,
+                resource_type=tags.get("resource_type"),
+                pad_counts=pad_counts,
+                smoothing_weight=1.0 if smoothing_weight is None else smoothing_weight,
+                smoothing_anchor=False if smoothing_anchor is None else smoothing_anchor,
+            )
+            network._register_node(node)
+            nodes_by_raw_ref[raw_node_id] = node
+
+        ref_use_counts = {}
+        for way_elem in root.findall("way"):
+            refs = corridor_way_refs.get(way_elem)
+            if refs is None:
+                continue
+            for ref in refs:
+                ref_use_counts[ref] = ref_use_counts.get(ref, 0) + 1
+
+        corridors_by_way = {}
+        for index, way_elem in enumerate(root.findall("way")):
+            tags = cls._osm_tags(way_elem)
+            corridor_type = tags.get("corridor_type")
+            if not corridor_type:
+                continue
+            refs = corridor_way_refs[way_elem]
+
+            raw_way_id = str(way_elem.get("id") or "")
+            corridor_id = str(tags["corridor_id"]).strip()
+            corridor_label = f"corridor {corridor_id!r}"
+            speed_mps = cls._osm_corridor_speed(
+                corridor_type,
+                tags,
+                element=corridor_label,
+            )
+            geofencing_buffer_m = cls._osm_optional_measurement(
+                tags,
+                "geofencing_buffer",
+                element=corridor_label,
+                nonnegative=True,
+            )
+            cls._reject_unmaterialized_split(
+                corridor_id,
+                refs,
+                nodes_by_raw_ref,
+                ref_use_counts,
+            )
+            route_points = [
+                {"kind": "node", "node_id": nodes_by_raw_ref[ref].node_id}
+                for ref in refs
+            ]
+
+            corridor = Corridor(
+                corridor_id=corridor_id,
+                start_node=nodes_by_raw_ref[refs[0]],
+                end_node=nodes_by_raw_ref[refs[-1]],
+                route_points=route_points,
+                node_lookup=network.nodes,
+                corridor_type=corridor_type,
+                speed_mps=speed_mps,
+                direction="forward",
+                resource_type=tags.get("resource_type", "corridor"),
+                geofencing_buffer_m=geofencing_buffer_m,
+                vehicle_access=tags.get("vehicle_access"),
+                service_class=tags.get("service_class"),
+                priority_level=tags.get("priority_level"),
+            )
+            network._register_corridor(corridor)
+            corridors_by_way[raw_way_id] = corridor
+
+        cls._load_osm_routes(root, network, corridors_by_way)
+        network.recompute_airspace_zones_from_settings()
+        buildings = cls._load_osm_context_buildings(context_osm_file, projection)
+        return network, buildings, map_bounds
+
+    @classmethod
+    def _load_osm_routes(cls, root, network, corridors_by_way):
+        """Parse OSM route relations into Route objects.
+
+        A route relation lists corridor ways as ordered members; each member
+        way must continue where the previous one ends (head-to-tail in the
+        way's nd direction), so the resolved corridor chain is consecutive.
+        """
+        for index, rel_elem in enumerate(root.findall("relation")):
+            tags = cls._osm_tags(rel_elem)
+            if tags.get("type") != "route" and tags.get("object_type") != "route":
+                continue
+            generic_label = cls._semantic_element_label("relation", tags, index)
+            route_id = cls._require_semantic_id(
+                tags,
+                element_kind="relation",
+                label=generic_label,
+            )
+            label = f"route {route_id!r}"
+            members = list(rel_elem.findall("member"))
+            if not members:
+                raise ValueError(f"OSM {label} has no corridor members")
+            member_way_refs = []
+            for position, member in enumerate(members):
+                member_type = str(member.get("type") or "").strip()
+                member_ref = str(member.get("ref") or "").strip()
+                if member_type != "way" or not member_ref:
+                    raise ValueError(
+                        f"OSM {label} member #{position + 1} must reference "
+                        "a corridor way"
+                    )
+                member_way_refs.append(member_ref)
+
+            corridors = []
+            missing_positions = [
+                position + 1
+                for position, raw_ref in enumerate(member_way_refs)
+                if raw_ref not in corridors_by_way
+            ]
+            if missing_positions:
+                raise ValueError(
+                    f"OSM {label} references missing or non-corridor member(s) at "
+                    "position(s) "
+                    + ", ".join(str(position) for position in missing_positions)
+                )
+            for raw_ref in member_way_refs:
+                corridors.append(corridors_by_way[raw_ref])
+
+            connected = all(
+                upstream.end_node is downstream.start_node
+                for upstream, downstream in zip(corridors, corridors[1:])
+            )
+            if not corridors or not connected:
+                raise ValueError(
+                    f"OSM {label} is not a consecutive corridor chain; "
+                    "each member way must start where the previous one ends"
+                )
+
+            route_node_ids = []
+            for corridor in corridors:
+                node_ids = [
+                    str(point["node_id"])
+                    for point in corridor.route_points
+                    if point.get("kind") == "node"
+                ]
+                if route_node_ids and node_ids and route_node_ids[-1] == node_ids[0]:
+                    node_ids = node_ids[1:]
+                route_node_ids.extend(node_ids)
+            interior_vertiports = [
+                node_id
+                for node_id in route_node_ids[1:-1]
+                if network.nodes[node_id].node_type == NodeType.VERTIPORT
+            ]
+            if interior_vertiports:
+                raise ValueError(
+                    f"OSM {label} contains interior vertiport(s) "
+                    f"{interior_vertiports}; split a multi-stop itinerary into route legs"
+                )
+
+            route = Route(
+                route_id=route_id,
+                corridors=corridors,
+                name=tags.get("name", ""),
+            )
+            network._register_route(route)
+
+    @classmethod
+    def _projection_from_osm_root(cls, root):
+        bounds = root.find("bounds")
+        if bounds is not None:
+            return _OsmProjection(
+                bounds.get("minlat", "0.0"),
+                bounds.get("minlon", "0.0"),
+                bounds.get("maxlat", "0.0"),
+                bounds.get("maxlon", "0.0"),
+            )
+
+        lats = [float(n.get("lat", "0.0")) for n in root.findall("node")]
+        lons = [float(n.get("lon", "0.0")) for n in root.findall("node")]
+        if not lats or not lons:
+            raise ValueError("OSM file has no <bounds> and no node coordinates.")
+        return _OsmProjection(min(lats), min(lons), max(lats), max(lons))
+
+    @staticmethod
+    def _osm_tags(elem):
+        return {
+            tag.get("k"): tag.get("v", "")
+            for tag in elem.findall("tag")
+            if tag.get("k")
+        }
+
+    @staticmethod
+    def _semantic_element_label(element_kind, tags, index):
+        id_tag = SEMANTIC_ID_TAG_BY_KIND[element_kind]
+        semantic_id = str(tags.get(id_tag) or "").strip()
+        public_kind = {"node": "node", "way": "corridor", "relation": "route"}[
+            element_kind
+        ]
+        if semantic_id and not is_legacy_raw_derived_semantic_id(semantic_id):
+            return f"{public_kind} {semantic_id!r}"
+        return f"{public_kind} #{index + 1}"
+
+    @staticmethod
+    def _require_semantic_id(tags, *, element_kind, label):
+        id_tag = SEMANTIC_ID_TAG_BY_KIND[element_kind]
+        semantic_id = str(tags.get(id_tag) or "").strip()
+        if not semantic_id:
+            raise ValueError(
+                f"OSM {label} is missing required semantic {id_tag}; "
+                "run Editor Enrich or scripts/migrate_legacy_network.py"
+            )
+        if is_legacy_raw_derived_semantic_id(semantic_id):
+            raise ValueError(
+                f"OSM {label} uses a legacy raw-derived {id_tag}; assign a stable "
+                "semantic ID or run scripts/migrate_legacy_network.py"
+            )
+        return semantic_id
+
+    @staticmethod
+    def _validate_identity_tag_shape(element, *, element_kind, label):
+        expected = SEMANTIC_ID_TAG_BY_KIND[element_kind]
+        identity_keys = [
+            str(tag.get("k") or "")
+            for tag in element.findall("tag")
+            if str(tag.get("k") or "") in SEMANTIC_ID_TAGS
+        ]
+        misplaced = sorted({key for key in identity_keys if key != expected})
+        if misplaced:
+            raise ValueError(
+                f"OSM {label} carries identity tag(s) for another element kind: "
+                f"{misplaced}; expected only {expected}"
+            )
+        if identity_keys.count(expected) > 1:
+            raise ValueError(f"OSM {label} carries duplicate {expected} tags")
+        value = next(
+            (
+                str(tag.get("v") or "").strip()
+                for tag in element.findall("tag")
+                if str(tag.get("k") or "") == expected
+            ),
+            "",
+        )
+        if value and is_legacy_raw_derived_semantic_id(value):
+            raise ValueError(
+                f"OSM {label} uses a legacy raw-derived {expected}; assign a stable "
+                "semantic ID or run scripts/migrate_legacy_network.py"
+            )
+
+    @staticmethod
+    def _validate_osm_network_tags(tags, *, element, element_kind):
+        strategy_tags, geometry_tags, static_alias_tags, legacy_id_target = (
+            forbidden_network_tags(
+                tags,
+                element_kind=element_kind,
+            )
+        )
+        if (
+            not strategy_tags
+            and not geometry_tags
+            and not static_alias_tags
+            and legacy_id_target is None
+        ):
+            return
+        details = []
+        if strategy_tags:
+            details.append(
+                f"operation-strategy tags {strategy_tags} belong in operation_strategy.xml"
+            )
+        if geometry_tags:
+            details.append(
+                f"legacy geometry flags {geometry_tags} must be materialized as 3-D waypoints"
+            )
+        if static_alias_tags:
+            details.append(
+                f"legacy static tag aliases {static_alias_tags} must be renamed by the migration tool"
+            )
+        if legacy_id_target is not None:
+            details.append(
+                f"legacy shared-ID tag must be renamed to '{legacy_id_target}'"
+            )
+        raise ValueError(
+            f"OSM {element} is not a canonical network representation: "
+            + "; ".join(details)
+            + ". Run scripts/migrate_legacy_network.py once."
+        )
+
+    @staticmethod
+    def _osm_node_type(value):
+        normalized = str(value or "waypoint").strip()
+        if normalized == "vertiport":
+            return NodeType.VERTIPORT
+        if normalized == "intersection":
+            return NodeType.INTERSECTION
+        if normalized == "diverging_point":
+            return NodeType.DIVERGING_POINT
+        if normalized == "waypoint":
+            return NodeType.WAYPOINT
+        raise ValueError(f"Unsupported canonical node_type: {normalized!r}")
+
+    @classmethod
+    def _osm_optional_measurement(
+        cls,
+        tags,
+        key,
+        *,
+        element,
+        positive=False,
+        nonnegative=False,
+    ):
+        raw_value = tags.get(key)
+        if raw_value is None or not str(raw_value).strip():
+            return None
+        value = parse_measurement_m(raw_value)
+        if value is None:
+            raise ValueError(
+                f"OSM {element} has invalid {key}={raw_value!r}; expected a complete "
+                "finite number with an optional m/ft unit"
+            )
+        if positive and value <= 0.0:
+            raise ValueError(f"OSM {element} requires {key} > 0, got {raw_value!r}")
+        if nonnegative and value < 0.0:
+            raise ValueError(f"OSM {element} requires {key} >= 0, got {raw_value!r}")
+        return value
+
+    @staticmethod
+    def _osm_optional_positive_integer(tags, key, *, element):
+        raw_value = tags.get(key)
+        if raw_value is None or not str(raw_value).strip():
+            return None
+        value = parse_positive_integer(raw_value)
+        if value is None:
+            raise ValueError(
+                f"OSM {element} requires {key} to be a positive integer, got {raw_value!r}"
+            )
+        return value
+
+    @staticmethod
+    def _osm_optional_float(tags, key, *, element, positive=False):
+        raw_value = tags.get(key)
+        if raw_value is None or not str(raw_value).strip():
+            return None
+        value = parse_finite_float(raw_value)
+        if value is None:
+            raise ValueError(
+                f"OSM {element} has invalid {key}={raw_value!r}; expected a complete finite number"
+            )
+        if positive and value <= 0.0:
+            raise ValueError(f"OSM {element} requires {key} > 0, got {raw_value!r}")
+        return value
+
+    @staticmethod
+    def _osm_optional_bool(tags, key, *, element):
+        raw_value = tags.get(key)
+        if raw_value is None or not str(raw_value).strip():
+            return None
+        value = parse_canonical_bool(raw_value)
+        if value is None:
+            raise ValueError(
+                f"OSM {element} requires {key} to be exactly 'true' or 'false', "
+                f"got {raw_value!r}"
+            )
+        return value
+
+    @classmethod
+    def _osm_corridor_speed(cls, corridor_type, tags=None, *, element="corridor"):
+        tags = tags or {}
+        explicit_speed = cls._osm_optional_measurement(
+            tags,
+            "nominal_speed",
+            element=element,
+            positive=True,
+        )
+        if explicit_speed is not None:
+            return explicit_speed
+
+        normalized = str(corridor_type or "").strip()
+        if normalized == "priority":
+            return settings.active.guidance.priority_corridor_speed_mps
+        if normalized == "arterial_corridor":
+            return settings.active.guidance.arterial_corridor_speed_mps
+        if normalized == "access_corridor":
+            return settings.active.guidance.access_corridor_speed_mps
+        if normalized == "vertiport_interface":
+            return settings.active.guidance.vertiport_interface_override_speed_mps
+        return None
+
+    @staticmethod
+    def _reject_unmaterialized_split(corridor_id, refs, nodes_by_raw_ref, ref_use_counts):
+        """Reject a corridor way whose interior crosses a topology boundary.
+
+        Corridors are pre-split by the editor: every authored way is exactly
+        one independent corridor. A way whose interior node is shared with
+        another corridor way, access-controlled, a diverging point, or a
+        vertiport therefore is not a canonical network representation.
+        """
+        for ref in refs[1:-1]:
+            node = nodes_by_raw_ref.get(ref)
+            reasons = []
+            if ref_use_counts.get(ref, 0) > 1:
+                reasons.append("it is shared with another corridor way")
+            if node is not None:
+                if node.requires_access_control():
+                    reasons.append("it is an access-controlled node")
+                if node.node_type == NodeType.DIVERGING_POINT:
+                    reasons.append("it is a diverging point")
+                if node.node_type == NodeType.VERTIPORT:
+                    reasons.append("it is a vertiport")
+            if reasons:
+                node_label = node.node_id if node is not None else "unknown"
+                raise ValueError(
+                    f"OSM corridor {corridor_id!r} has interior node {node_label!r} "
+                    "that requires a corridor split: "
+                    + "; ".join(reasons)
+                    + ". The Simulation Core does not split ways at load time. "
+                    "Run the editor's Enrich action, or use "
+                    "scripts/migrate_legacy_network.py for a legacy file."
+                )
+
+    @classmethod
+    def _load_osm_context_buildings(cls, context_file, projection):
+        """Load buildings from an explicitly configured OSM base-map file."""
+        if not context_file or not os.path.isfile(context_file):
+            return []
+
+        try:
+            tree = ET.parse(context_file)
+        except ET.ParseError:
+            return []
+
+        root = tree.getroot()
+        node_xy = {}
+        for node_elem in root.findall("node"):
+            node_id = node_elem.get("id")
+            if not node_id:
+                continue
+            node_xy[node_id] = projection.to_xy(node_elem.get("lat", "0.0"), node_elem.get("lon", "0.0"))
+
+        buildings = []
+        for way_elem in root.findall("way"):
+            tags = cls._osm_tags(way_elem)
+            if "building" not in tags and "building:part" not in tags:
+                continue
+            refs = [nd.get("ref") for nd in way_elem.findall("nd") if nd.get("ref") in node_xy]
+            if len(refs) < 4 or refs[0] != refs[-1]:
+                continue
+
+            polygon = [node_xy[ref] for ref in refs]
+            height = cls._osm_building_height(tags)
+            try:
+                buildings.append(Building.from_dict({"polygon": polygon, "height": height}))
+            except Exception:
+                continue
+
+        return buildings
+
+    @classmethod
+    def _osm_building_height(cls, tags):
+        height = cls._measurement_to_m(tags.get("height"), None)
+        if height is not None and height > 0.0:
+            return height
+
+        levels = cls._optional_float(tags.get("building:levels"))
+        roof_levels = cls._optional_float(tags.get("roof:levels")) or 0.0
+        if levels is not None and levels > 0.0:
+            return (levels + roof_levels) * 3.0
+        return settings.active.map_context.default_building_height_m
+
+    @classmethod
+    def _measurement_to_m(cls, value, default=None):
+        if value is None:
+            return default
+        if not str(value).strip():
+            return default
+        parsed = parse_measurement_m(value)
+        return default if parsed is None else parsed
+
+    @staticmethod
+    def _optional_float(value):
+        return parse_finite_float(value)

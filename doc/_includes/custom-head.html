@@ -1,0 +1,36 @@
+<!-- MathJax config: disable auto-typeset so we can convert kramdown tags first -->
+<script>
+  window.MathJax = {
+    startup: { typeset: false },
+    tex: {
+      inlineMath:  [['\\(', '\\)']],
+      displayMath: [['\\[', '\\]']]
+    },
+    options: {
+      skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+    }
+  };
+</script>
+
+<!-- MathJax is downloaded by CI and served from this site (no external CDN) -->
+<script defer src="{{ '/assets/js/tex-chtml.js' | relative_url }}"></script>
+
+<!-- After the page and MathJax are both fully loaded, convert kramdown's
+     <script type="math/tex"> tags to \[...\] / \(...\) and trigger typesetting -->
+<script>
+  window.addEventListener('load', function () {
+    document.querySelectorAll('script[type="math/tex; mode=display"]').forEach(function (el) {
+      var div = document.createElement('div');
+      div.textContent = '\\[' + el.textContent.trim() + '\\]';
+      el.parentNode.replaceChild(div, el);
+    });
+    document.querySelectorAll('script[type="math/tex"]').forEach(function (el) {
+      var span = document.createElement('span');
+      span.textContent = '\\(' + el.textContent.trim() + '\\)';
+      el.parentNode.replaceChild(span, el);
+    });
+    if (window.MathJax && MathJax.typesetPromise) {
+      MathJax.typesetPromise();
+    }
+  });
+</script>

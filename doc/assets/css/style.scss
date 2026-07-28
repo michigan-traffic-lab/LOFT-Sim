@@ -1,0 +1,1136 @@
+---
+---
+
+$brand-color: #2563eb;
+$brand-color-dark: #174078;
+$accent-color: #be6a22;
+$link-base-color: #1d4ed8;
+$code-background-color: #edf4ff;
+$body-font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+$code-font-family: "SFMono-Regular", "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+
+$content-max-width: 920px;
+$shell-max-width: 1440px;
+$toc-width: 250px;
+
+$ink-strong: #132238;
+$ink-body: #2b4058;
+$ink-muted: #64748b;
+$rule-color: #d7e2ee;
+$surface: #ffffff;
+$surface-soft: #f7faff;
+$surface-tint: #eef5ff;
+$code-surface: #f7faff;
+$code-text: #132238;
+$code-border: #b8c7da;
+
+@import "minima";
+
+/* ---------------------------------------------------------
+ * Reset minima wrappers so the docs shell controls width.
+ * Then apply a global max-width and centred layout so the
+ * site does not sprawl across ultra-wide displays.
+ * --------------------------------------------------------- */
+
+.wrapper,
+.site-header .wrapper,
+.page-content .wrapper {
+  max-width: none !important;
+  width: auto;
+}
+
+.site-header .wrapper,
+.page-content .wrapper {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: $shell-max-width !important;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+
+body {
+  font-family: $body-font-family;
+  color: $ink-body;
+  background: $surface-soft;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: $code-font-family;
+}
+
+/* ---------------------------------------------------------
+ * Header: sticky, slim, brand bar.
+ * --------------------------------------------------------- */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-top: 4px solid $brand-color;
+  border-bottom: 1px solid rgba(15, 47, 86, 0.08);
+  background: $surface;
+  box-shadow: 0 1px 0 rgba(15, 47, 86, 0.04);
+  backdrop-filter: saturate(140%) blur(6px);
+}
+
+.site-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 56px;
+}
+
+.site-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.site-title,
+.site-title:visited {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: $ink-strong;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-logo {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(15, 47, 86, 0.16);
+}
+
+.site-nav .page-link {
+  color: $ink-body;
+  font-size: 0.98rem;
+  font-weight: 600;
+  margin-left: 1.4rem;
+  text-decoration: none;
+}
+
+.site-nav .page-link:hover,
+.site-nav .page-link:focus {
+  color: $brand-color;
+  text-decoration: none;
+}
+
+.docs-search-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 2.15rem;
+  padding: 0 0.75rem;
+  border: 1px solid rgba(37, 99, 235, 0.24);
+  border-radius: 8px;
+  color: $brand-color-dark;
+  background: $surface-tint;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.docs-search-toggle:hover,
+.docs-search-toggle:focus {
+  border-color: $brand-color;
+  background: #e3eeff;
+  color: $brand-color-dark;
+}
+
+.docs-search-toggle svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+/* ---------------------------------------------------------
+ * Site search.
+ * --------------------------------------------------------- */
+
+body.docs-search-open {
+  overflow: hidden;
+}
+
+.docs-search-modal[hidden] {
+  display: none;
+}
+
+.docs-search-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: start center;
+  padding: 7vh 24px 24px;
+}
+
+.docs-search-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(19, 34, 56, 0.28);
+  backdrop-filter: blur(3px);
+}
+
+.docs-search-dialog {
+  position: relative;
+  width: min(920px, 100%);
+  max-height: 86vh;
+  overflow: hidden;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  border-radius: 8px;
+  background: $surface;
+  box-shadow: 0 28px 80px rgba(15, 47, 86, 0.22);
+}
+
+.docs-search-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.35rem;
+  background: #e7f1ff;
+  border-bottom: 1px solid rgba(37, 99, 235, 0.16);
+}
+
+.docs-search-header h2 {
+  margin: 0;
+  color: $brand-color-dark;
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+
+.docs-search-close {
+  display: inline-grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border: 0;
+  border-radius: 8px;
+  color: $ink-muted;
+  background: transparent;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.docs-search-close:hover,
+.docs-search-close:focus {
+  color: $ink-strong;
+  background: rgba(19, 34, 56, 0.08);
+}
+
+.docs-search-body {
+  max-height: calc(86vh - 4.25rem);
+  overflow-y: auto;
+  padding: 1.5rem 1.35rem 1.35rem;
+}
+
+.docs-search-body label {
+  display: block;
+  margin-bottom: 0.8rem;
+  color: $ink-body;
+  font-size: 1.08rem;
+  font-weight: 650;
+}
+
+.docs-search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 3.6rem;
+  padding: 0 1rem;
+  border: 1px solid #b9cacc;
+  border-radius: 8px;
+  background: $surface;
+  box-shadow: inset 0 1px 0 rgba(19, 34, 56, 0.04);
+}
+
+.docs-search-input-wrap:focus-within {
+  border-color: $brand-color;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.docs-search-input-wrap svg {
+  flex: 0 0 auto;
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: $ink-muted;
+  stroke-width: 2.35;
+  stroke-linecap: round;
+}
+
+.docs-search-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: $ink-strong;
+  font: inherit;
+  font-size: 1.15rem;
+}
+
+.docs-search-status {
+  margin: 0.85rem 0 0.65rem;
+  color: $ink-muted;
+  font-size: 0.94rem;
+}
+
+.docs-search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.docs-search-results li {
+  padding: 1rem 0;
+  border-top: 1px solid $rule-color;
+}
+
+.docs-search-results a {
+  color: $brand-color-dark;
+  font-size: 1.05rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.docs-search-results a:hover,
+.docs-search-results a:focus {
+  color: $link-base-color;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.docs-search-path {
+  display: block;
+  margin-top: 0.2rem;
+  color: $ink-muted;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.docs-search-results p {
+  margin: 0.45rem 0 0;
+  color: $ink-body;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+/* ---------------------------------------------------------
+ * Docs shell: SUMO-style page layout.
+ * The homepage owns the full documentation map; interior pages
+ * use the left rail only for the current page outline.
+ * --------------------------------------------------------- */
+
+.page-content {
+  padding-top: 1.75rem;
+  padding-bottom: 3rem;
+}
+
+.docs-shell {
+  display: grid;
+  grid-template-columns: $toc-width minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+  width: 100%;
+}
+
+.docs-shell-no-toc {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.docs-main {
+  grid-column: 2;
+  min-width: 0;
+  max-width: $content-max-width;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.docs-shell-no-toc .docs-main {
+  grid-column: 1;
+}
+
+/* ---------------------------------------------------------
+ * On-this-page TOC (left rail).
+ * --------------------------------------------------------- */
+
+.docs-toc {
+  position: sticky;
+  top: 80px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding-right: 0.45rem;
+  border-right: 1px solid $rule-color;
+  scrollbar-width: thin;
+  display: block;
+}
+
+.docs-toc-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: $ink-body;
+  text-transform: uppercase;
+  line-height: 1.35;
+  letter-spacing: 0;
+  padding: 0 0.6rem 0 0;
+  margin-bottom: 0.7rem;
+}
+
+.docs-toc.is-hidden {
+  display: none;
+}
+
+.docs-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.docs-toc li {
+  margin: 0;
+}
+
+.docs-toc a {
+  display: block;
+  padding: 0.32rem 0.65rem 0.32rem 0;
+  color: $ink-body;
+  font-size: 1rem;
+  line-height: 1.45;
+  text-decoration: none;
+  border-right: 2px solid transparent;
+}
+
+.docs-toc a:hover {
+  color: $brand-color-dark;
+  text-decoration: none;
+}
+
+.docs-toc a.is-active {
+  color: $brand-color-dark;
+  border-right-color: $brand-color;
+  font-weight: 700;
+}
+
+.docs-toc .toc-h3 {
+  padding-left: 0.95rem;
+  font-size: 0.94rem;
+}
+
+/* ---------------------------------------------------------
+ * Typography of the main column.
+ * --------------------------------------------------------- */
+
+.docs-main h1,
+.docs-main h2,
+.docs-main h3,
+.docs-main h4 {
+  color: $ink-strong;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.docs-main h1 {
+  font-size: 2.05rem;
+  margin: 0 0 1rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid rgba(19, 34, 56, 0.08);
+}
+
+.docs-main h2 {
+  font-size: 1.45rem;
+  margin: 2.2rem 0 0.85rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgba(15, 47, 86, 0.05);
+}
+
+.docs-main h2:first-of-type {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 1.4rem;
+}
+
+.docs-main h3 {
+  font-size: 1.15rem;
+  margin: 1.7rem 0 0.55rem;
+}
+
+.docs-main p,
+.docs-main ul,
+.docs-main ol {
+  margin: 0 0 1rem;
+}
+
+.docs-main ul,
+.docs-main ol {
+  padding-left: 1.4rem;
+}
+
+.docs-main li + li {
+  margin-top: 0.25rem;
+}
+
+.docs-main strong {
+  color: $ink-strong;
+}
+
+.docs-main hr {
+  border: none;
+  border-top: 1px solid $rule-color;
+  margin: 2.25rem 0;
+}
+
+.docs-main a {
+  color: $link-base-color;
+  text-underline-offset: 2px;
+}
+
+.docs-main a:hover {
+  color: darken($link-base-color, 12%);
+}
+
+/* Anchor-link offset so sticky header does not cover anchors. */
+.docs-main :is(h1, h2, h3, h4)[id] {
+  scroll-margin-top: 84px;
+}
+
+/* ---------------------------------------------------------
+ * Hero, cards, and manual index.
+ * --------------------------------------------------------- */
+
+.docs-hero {
+  padding: 2.1rem 2.25rem;
+  border: 1px solid $rule-color;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f8ff 100%);
+  box-shadow: 0 18px 40px rgba(15, 47, 86, 0.08);
+  margin-bottom: 1.75rem;
+}
+
+.docs-hero-heading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.7rem;
+}
+
+.docs-hero-icon {
+  width: 4.6rem;
+  height: 4.6rem;
+  flex: 0 0 auto;
+  border-radius: 16px;
+  box-shadow: 0 12px 26px rgba(15, 47, 86, 0.12);
+}
+
+.docs-hero h1,
+.docs-hero h2 {
+  margin-top: 0;
+  margin-bottom: 0.65rem;
+  letter-spacing: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.docs-hero p {
+  color: $ink-body;
+  max-width: 60ch;
+}
+
+.docs-kicker {
+  margin: 0 0 0.5rem;
+  color: $accent-color;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.docs-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+.docs-main .docs-button,
+.docs-main .docs-button:visited {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.4rem;
+  padding: 0 1rem;
+  border: 1px solid #afc7e9;
+  border-radius: 8px;
+  color: $brand-color-dark;
+  background: #edf5ff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.docs-main .docs-button:hover,
+.docs-main .docs-button:focus {
+  text-decoration: none;
+  border-color: $brand-color;
+  color: $brand-color-dark;
+  background: #e3eeff;
+}
+
+.docs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.docs-grid-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.docs-card {
+  padding: 1.05rem 1.15rem;
+  border: 1px solid $rule-color;
+  border-radius: 8px;
+  background: $surface;
+  box-shadow: 0 8px 20px rgba(15, 47, 86, 0.055);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.docs-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(15, 47, 86, 0.08);
+}
+
+.docs-card h3 {
+  margin-top: 0;
+  margin-bottom: 0.45rem;
+}
+
+.docs-card h3 a {
+  color: $ink-strong;
+  text-decoration: none;
+}
+
+.docs-card h3 a:hover {
+  color: $brand-color;
+}
+
+.docs-card p {
+  margin: 0;
+  color: $ink-body;
+  font-size: 0.95rem;
+}
+
+.docs-manual-list {
+  margin: 1.25rem 0 1.9rem;
+  border-top: 1px solid $rule-color;
+}
+
+.docs-manual-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.28fr) minmax(0, 1fr);
+  gap: 1.2rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid $rule-color;
+}
+
+.docs-manual-row h3 {
+  margin-top: 0;
+  margin-bottom: 0;
+  color: $ink-strong;
+  font-size: 1.05rem;
+}
+
+.docs-manual-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.docs-manual-links li + li {
+  margin-top: 0.18rem;
+}
+
+.docs-manual-links a {
+  display: inline-block;
+  padding: 0.08rem 0;
+  color: $link-base-color;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.docs-manual-links a:hover,
+.docs-manual-links a:focus {
+  color: $brand-color-dark;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.docs-sequence {
+  padding-left: 1.3rem;
+}
+
+.docs-sequence li {
+  margin-bottom: 0.35rem;
+}
+
+.docs-callout {
+  margin: 1.5rem 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid rgba(37, 99, 235, 0.18);
+  border-left: 4px solid $brand-color;
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.055);
+  color: $ink-body;
+}
+
+.docs-callout strong {
+  color: $brand-color-dark;
+}
+
+/* ---------------------------------------------------------
+ * Tables, code, and inline elements.
+ * --------------------------------------------------------- */
+
+.page-content table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  margin: 1.1rem 0 1.4rem;
+}
+
+.page-content th {
+  background: #e8f1ff;
+  color: $ink-strong;
+  text-align: left;
+  font-weight: 700;
+}
+
+.page-content th,
+.page-content td {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid $rule-color;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+
+.page-content tr:nth-child(even) td {
+  background: rgba(244, 248, 255, 0.65);
+}
+
+.page-content code {
+  border-radius: 4px;
+  padding: 0.08rem 0.32rem;
+  font-size: 0.92em;
+  background: $code-background-color;
+  color: #18365f;
+  overflow-wrap: anywhere;
+}
+
+.page-content td code {
+  white-space: normal;
+}
+
+.page-content pre {
+  border-radius: 8px;
+  padding: 0.95rem 1.05rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  background: $code-surface !important;
+  border: 1px solid $code-border;
+  color: $code-text !important;
+  box-shadow: 0 8px 20px rgba(15, 47, 86, 0.06);
+  overflow-x: auto;
+}
+
+.page-content pre code {
+  background: transparent !important;
+  padding: 0;
+  font-size: inherit;
+  color: $code-text !important;
+}
+
+.page-content .highlighter-rouge,
+.page-content .highlight {
+  margin: 1.1rem 0 1.4rem;
+  border-radius: 8px;
+  background: $code-surface !important;
+  color: $code-text !important;
+}
+
+.page-content pre.highlight,
+.page-content .highlight pre {
+  margin: 0;
+  background: $code-surface !important;
+  color: $code-text !important;
+}
+
+.page-content .highlight code,
+.page-content .highlight span,
+.page-content .highlight table,
+.page-content .highlight tbody,
+.page-content .highlight tr,
+.page-content .highlight td {
+  background: transparent !important;
+  color: $code-text !important;
+}
+
+.page-content .rouge-table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+
+.page-content .rouge-table td {
+  border: 0;
+  padding: 0;
+  vertical-align: top;
+}
+
+.page-content .rouge-gutter {
+  width: 1%;
+  user-select: none;
+}
+
+.page-content .rouge-gutter pre {
+  padding-right: 0.75rem;
+  color: #77879b !important;
+  text-align: right;
+}
+
+.page-content .highlight .gp,
+.page-content .highlight .go {
+  color: #52667e !important;
+}
+
+.page-content .highlight .c,
+.page-content .highlight .c1,
+.page-content .highlight .cm {
+  color: #66788f !important;
+}
+
+.page-content .highlight .k,
+.page-content .highlight .kd,
+.page-content .highlight .kn,
+.page-content .highlight .kp,
+.page-content .highlight .kr,
+.page-content .highlight .kt {
+  color: #7a3e9d !important;
+}
+
+.page-content .highlight .s,
+.page-content .highlight .s1,
+.page-content .highlight .s2,
+.page-content .highlight .se,
+.page-content .highlight .sh,
+.page-content .highlight .sx {
+  color: #0f6f9f !important;
+}
+
+.page-content .highlight .mi,
+.page-content .highlight .mf,
+.page-content .highlight .m {
+  color: #9a5b00 !important;
+}
+
+.page-content .highlight .nf,
+.page-content .highlight .na,
+.page-content .highlight .fm {
+  color: #0b5ea8 !important;
+}
+
+.page-content .highlight .o,
+.page-content .highlight .p,
+.page-content .highlight .n,
+.page-content .highlight .nv,
+.page-content .highlight .nt,
+.page-content .highlight .nb,
+.page-content .highlight .nc,
+.page-content .highlight .no,
+.page-content .highlight .nd,
+.page-content .highlight .nl,
+.page-content .highlight .err {
+  color: $code-text !important;
+  background: transparent !important;
+}
+
+.page-content blockquote {
+  margin: 1.2rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 4px solid #bfd3d8;
+  background: $surface-tint;
+  color: $ink-body;
+}
+
+.page-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid $rule-color;
+  background: $surface;
+}
+
+.page-content p > img:only-child,
+.page-content figure img {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.page-content figure {
+  margin: 1.5rem 0;
+  text-align: center;
+}
+
+.page-content figcaption,
+.page-content em {
+  color: $ink-muted;
+}
+
+.page-content figcaption {
+  max-width: 78ch;
+  margin: 0.55rem auto 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+/* ---------------------------------------------------------
+ * Math (kramdown <script> + MathJax CHTML rendering).
+ * --------------------------------------------------------- */
+
+.equation-block {
+  margin: 1.25rem 0;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid #d9e4f2;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fbfcff 0%, #f4f8ff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  text-align: center;
+  scrollbar-width: thin;
+}
+
+.equation-image {
+  display: block;
+  margin: 0 auto;
+  max-width: none;
+  width: auto;
+  min-width: max-content;
+}
+
+.math-inline {
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif;
+  white-space: nowrap;
+  color: #14335d;
+}
+
+.page-content mjx-container[jax="CHTML"] {
+  color: #14335d;
+}
+
+.page-content mjx-container[jax="CHTML"][display="true"] {
+  margin: 1.25rem 0 !important;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid #d9e4f2;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fbfcff 0%, #f4f8ff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  scrollbar-width: thin;
+}
+
+.page-content mjx-container[jax="CHTML"][display="true"] mjx-math {
+  text-align: center;
+}
+
+.page-content p mjx-container[jax="CHTML"],
+.page-content li mjx-container[jax="CHTML"] {
+  margin: 0 0.08em;
+}
+
+/* ---------------------------------------------------------
+ * Footer.
+ * --------------------------------------------------------- */
+
+.docs-footer {
+  margin: 3rem auto 0;
+  max-width: $shell-max-width;
+  padding: 1.5rem 32px 2rem;
+  color: $ink-muted;
+  font-size: 0.88rem;
+  border-top: 1px solid $rule-color;
+}
+
+.docs-footer a {
+  color: $ink-muted;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.docs-footer a:hover {
+  color: $brand-color;
+}
+
+/* ---------------------------------------------------------
+ * Responsive breakpoints.
+ * --------------------------------------------------------- */
+
+@media screen and (max-width: 1024px) {
+  .docs-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .docs-shell-no-toc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media screen and (max-width: 960px) {
+  .site-header-inner {
+    min-height: 52px;
+  }
+
+  .site-nav {
+    display: none;
+  }
+
+  .docs-shell {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .docs-toc {
+    position: static;
+    max-height: min(36vh, 24rem);
+    overflow-y: auto;
+    order: 1;
+    padding: 0 0 0.8rem;
+    border-right: 0;
+    border-bottom: 1px solid $rule-color;
+  }
+
+  .docs-toc ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.1rem 0.55rem;
+  }
+
+  .docs-main {
+    grid-column: 1;
+    order: 2;
+    max-width: none;
+  }
+
+  .docs-toc a {
+    border-right: 0;
+    border-left: 2px solid transparent;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.96rem;
+  }
+
+  .docs-toc a.is-active {
+    border-left-color: $brand-color;
+  }
+}
+
+@media screen and (max-width: 820px) {
+  .site-header .wrapper,
+  .page-content .wrapper {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .docs-grid,
+  .docs-grid-three {
+    grid-template-columns: 1fr;
+  }
+
+  .docs-manual-row {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+
+  .docs-hero {
+    padding: 1.4rem 1.25rem;
+  }
+
+  .docs-hero h1 {
+    font-size: 1.7rem;
+  }
+
+  .docs-hero-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+
+  .docs-hero-icon {
+    width: 3.8rem;
+    height: 3.8rem;
+    border-radius: 12px;
+  }
+
+  .equation-block,
+  .page-content mjx-container[jax="CHTML"][display="true"] {
+    padding: 0.85rem 1rem;
+  }
+
+  .page-content table {
+    font-size: 0.9rem;
+  }
+
+  .page-content th,
+  .page-content td {
+    min-width: 8rem;
+  }
+
+  .page-content td code {
+    white-space: nowrap;
+  }
+
+  .docs-search-modal {
+    padding: 0;
+    place-items: stretch;
+  }
+
+  .docs-search-dialog {
+    width: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+
+  .docs-search-body {
+    max-height: calc(100vh - 4.25rem);
+    padding: 1.25rem 1rem;
+  }
+
+  .docs-search-input-wrap {
+    min-height: 3.25rem;
+  }
+}

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Operation strategy for the default scenario. Network geometry and demand
+     arrivals are deliberately defined in their own input files. -->
+<operation_strategy>
+  <strategy_id>default_local_operation_v2</strategy_id>
+  <schema_version>2.0</schema_version>
+  <strategic />
+  <tactical>
+    <defaults>
+      <corridor_model>newell</corridor_model>
+      <vertiport_model>newell</vertiport_model>
+      <intersection_model>fcfs</intersection_model>
+    </defaults>
+    <class_defaults>
+      <priority>
+        <control_rule>newell</control_rule>
+        <min_headway_m>50</min_headway_m>
+        <queue_gap_m>50</queue_gap_m>
+        <reservation_buffer_s>45</reservation_buffer_s>
+      </priority>
+      <arterial_corridor>
+        <control_rule>newell</control_rule>
+        <min_headway_m>50</min_headway_m>
+        <queue_gap_m>50</queue_gap_m>
+        <reservation_buffer_s>45</reservation_buffer_s>
+      </arterial_corridor>
+      <access_corridor>
+        <control_rule>newell</control_rule>
+        <min_headway_m>50</min_headway_m>
+        <queue_gap_m>50</queue_gap_m>
+        <reservation_buffer_s>45</reservation_buffer_s>
+      </access_corridor>
+      <intersection>
+        <sequencing_rule>fcfs</sequencing_rule>
+        <node_occupancy_time_s>2</node_occupancy_time_s>
+        <node_window_s>10</node_window_s>
+        <protected_exit_distance_m>25</protected_exit_distance_m>
+        <protected_zone_timeout_s>20</protected_zone_timeout_s>
+        <queue_capture_distance_m>5</queue_capture_distance_m>
+      </intersection>
+    </class_defaults>
+  </tactical>
+  <contingency>
+    <model>threshold_closure</model>
+  </contingency>
+</operation_strategy>

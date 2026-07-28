@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<additional_config>
+  <network_smoothing>
+    <enabled>false</enabled>
+    <method>catmull_rom</method>
+    <samples_per_segment>12</samples_per_segment>
+    <num_points>50</num_points>
+    <chaikin_iterations>2</chaikin_iterations>
+    <tension>0.8</tension>
+    <smooth_z>false</smooth_z>
+    <corridor_types>all</corridor_types>
+  </network_smoothing>
+</additional_config>

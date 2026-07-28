@@ -1,0 +1,175 @@
+"""Dynamic, hierarchical runtime view of the active simulation config.
+
+The loader owns the canonical nested configuration schema.  Runtime code reads
+the same hierarchy through ``settings.active``; no flattened compatibility
+constants are exported.  ``active`` is a stable proxy, so importing the module
+once remains safe when :func:`activate_simulation_config` selects another file
+later in the same process.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from copy import deepcopy
+import os
+from typing import Any
+
+from loft.config.loader import (
+    config_dir_for_path,
+    ensure_default_config_files,
+    load_simulation_config,
+    load_structured_config_file,
+    resolve_path,
+)
+from loft.models import normalize_vehicle_type, register_vehicle_profiles
+
+
+class SettingsNode(Mapping[str, Any]):
+    """Read-only attribute and mapping view over one configuration section."""
+
+    __slots__ = ("_values",)
+
+    def __init__(self, values: Mapping[str, Any]):
+        object.__setattr__(
+            self,
+            "_values",
+            {str(key): _freeze(value) for key, value in values.items()},
+        )
+
+    def __getattr__(self, name: str) -> Any:
+        try:
+            return self._values[name]
+        except KeyError as exc:
+            raise AttributeError(name) from exc
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("runtime settings are read-only; activate a config file instead")
+
+    def __getitem__(self, key: str) -> Any:
+        return self._values[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._values)
+
+    def __len__(self) -> int:
+        return len(self._values)
+
+    def __repr__(self) -> str:
+        return f"SettingsNode({self._values!r})"
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a detached mutable representation for diagnostics/tests."""
+        return {key: _thaw(value) for key, value in self._values.items()}
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return SettingsNode(value)
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, tuple):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+def _thaw(value: Any) -> Any:
+    if isinstance(value, SettingsNode):
+        return value.as_dict()
+    if isinstance(value, tuple):
+        return [_thaw(item) for item in value]
+    return value
+
+
+class RuntimeSettings(Mapping[str, Any]):
+    """Stable proxy whose root is atomically replaced after successful load."""
+
+    __slots__ = ("_root",)
+
+    def __init__(self) -> None:
+        object.__setattr__(self, "_root", SettingsNode({}))
+
+    def _replace(self, root: SettingsNode) -> None:
+        object.__setattr__(self, "_root", root)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._root, name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("runtime settings are read-only; activate a config file instead")
+
+    def __getitem__(self, key: str) -> Any:
+        return self._root[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._root)
+
+    def __len__(self) -> int:
+        return len(self._root)
+
+    def __repr__(self) -> str:
+        return f"RuntimeSettings({self._root!r})"
+
+    def as_dict(self) -> dict[str, Any]:
+        return self._root.as_dict()
+
+
+def _load_runtime_tree(path: str | None = None) -> SettingsNode:
+    simulation = load_simulation_config(path)
+    config_base_dir = config_dir_for_path(path)
+
+    vehicle_profile_file = str(
+        simulation["vehicle"].get("profile_file", "") or ""
+    ).strip()
+    if vehicle_profile_file:
+        vehicle_profile_path = resolve_path(
+            vehicle_profile_file,
+            base_dir=config_base_dir,
+        )
+        register_vehicle_profiles(
+            load_structured_config_file(vehicle_profile_path),
+            source=vehicle_profile_path,
+        )
+
+    # Preserve the loader's canonical hierarchy while applying the few
+    # runtime normalizations previously hidden in flattened constants.
+    runtime = deepcopy(simulation)
+    runtime["vehicle"]["type"] = normalize_vehicle_type(
+        runtime["vehicle"].get("type", "hybrid")
+    )
+    from loft.config.operation_strategy import resolve_operation_strategy_configs
+
+    strategic, tactical, contingency = resolve_operation_strategy_configs(
+        simulation,
+        config_base_dir=config_base_dir,
+    )
+    # These are effective runtime views, not sections accepted in the
+    # simulation-config input.  Their source remains operation_strategy.xml.
+    runtime["strategic_planning"] = strategic
+    runtime["tactical"] = tactical
+    runtime["contingency"] = contingency
+    return SettingsNode(runtime)
+
+
+def activate_simulation_config(path: str | None = None) -> RuntimeSettings:
+    """Atomically activate *path* and return the hierarchical runtime view."""
+    resolved = resolve_path(path) if path else None
+    replacement = _load_runtime_tree(resolved)
+    active._replace(replacement)
+    if resolved:
+        os.environ["LOFT_SIM_CONFIG"] = resolved
+    else:
+        os.environ.pop("LOFT_SIM_CONFIG", None)
+    return active
+
+
+ensure_default_config_files()
+active = RuntimeSettings()
+active._replace(_load_runtime_tree(os.environ.get("LOFT_SIM_CONFIG")))
+
+
+__all__ = [
+    "RuntimeSettings",
+    "SettingsNode",
+    "active",
+    "activate_simulation_config",
+]

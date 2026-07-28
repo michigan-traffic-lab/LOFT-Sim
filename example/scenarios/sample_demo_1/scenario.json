@@ -1,0 +1,20 @@
+{
+  "created_at": "2026-06-25T14:08:19",
+  "files": {
+    "additional_config": "config/additional.xml",
+    "background_osm": "../default/network/ann_arbor_north_campus.osm",
+    "demand": "config/demand_config.xml",
+    "enriched_network": "network/airspace_network_enriched.osm",
+    "export_manifest": "export/package_manifest.json",
+    "simulation_config": "config/simulation_config.xml",
+    "skeleton_network": "network/airspace_network.osm",
+    "vehicle_profile_metadata": "config/vehicle_profiles.json"
+  },
+  "josm": {
+    "preset": "josm\\presets\\loft_airspace_presets.xml",
+    "style": "josm\\styles\\loft_airspace.mapcss",
+    "validator": "josm\\validator\\loft_airspace.validator.mapcss"
+  },
+  "name": "sample_demo_1",
+  "schema": "schema\\airspace_schema.json"
+}

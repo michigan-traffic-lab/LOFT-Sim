@@ -1,0 +1,71 @@
+name: Build and release package
+
+# Builds the sdist and wheel whenever a version tag (v*) is pushed, attaches
+# them to a GitHub Release, and — optionally — publishes to PyPI.
+#
+# PyPI publishing is disabled until the project is registered there. To
+# enable it: create the project on PyPI, configure "Trusted Publishing" for
+# this repository (PyPI -> project -> Settings -> Publishing), then set the
+# repository variable PUBLISH_TO_PYPI to "true"
+# (repo Settings -> Secrets and variables -> Actions -> Variables).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+
+      - name: Smoke-test the wheel
+        run: |
+          python -m pip install dist/*.whl
+          python -c "import loft; import loft.cli"
+          loft-sim --help
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+
+  publish-pypi:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_TO_PYPI == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

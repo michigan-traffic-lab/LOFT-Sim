@@ -1,0 +1,40 @@
+# ---------------------------------------------------------------------------
+# Generated simulation outputs — never commit experiment artifacts.
+# ---------------------------------------------------------------------------
+outputs/
+example/outputs/
+*.log
+
+# Browser UI assets are downloaded at runtime from a pinned LOFT-Sim-UI release
+# (see loft/telemetry/web_ui_pin.py), not committed to this repo.
+/loft/web_ui/
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+pytest-of-*/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---------------------------------------------------------------------------
+# Editors / OS / tooling
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/
+.codex/
+.conda/
+tmp*/
+*.tmp

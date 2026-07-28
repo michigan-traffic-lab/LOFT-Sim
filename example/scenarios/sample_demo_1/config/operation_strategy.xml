@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<operation_strategy>
+  <strategy_id>sample_demo_1_operation_v2</strategy_id>
+  <schema_version>2.0</schema_version>
+  <strategic />
+  <tactical>
+    <defaults>
+      <corridor_model>newell</corridor_model>
+      <vertiport_model>newell</vertiport_model>
+      <intersection_model>fcfs</intersection_model>
+    </defaults>
+    <class_defaults>
+      <priority>
+        <min_headway_m>150</min_headway_m>
+        <queue_gap_m>150</queue_gap_m>
+        <reservation_buffer_s>45</reservation_buffer_s>
+      </priority>
+      <!-- This network authors vertiport_interface corridors, so this class
+           default applies to them. Note: every class listed here must match
+           at least one element in the paired network, or loading fails —
+           class_defaults are network-specific. -->
+      <vertiport_interface>
+        <min_headway_m>90</min_headway_m>
+        <queue_gap_m>90</queue_gap_m>
+        <reservation_buffer_s>45</reservation_buffer_s>
+      </vertiport_interface>
+    </class_defaults>
+  </tactical>
+  <contingency />
+</operation_strategy>

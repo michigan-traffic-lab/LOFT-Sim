@@ -1,0 +1,19 @@
+---
+layout: null
+permalink: /search-index.json
+---
+[
+{%- assign search_pages = site.pages | sort: "url" -%}
+{%- assign search_index_written = false -%}
+{%- for p in search_pages -%}
+  {%- unless p.url == "/search-index.json" or p.search == false or p.title == nil or p.content == nil -%}
+  {%- if search_index_written -%},{%- endif %}
+  {
+    "title": {{ p.title | jsonify }},
+    "url": {{ p.url | relative_url | jsonify }},
+    "content": {{ p.content | markdownify | strip_html | strip_newlines | normalize_whitespace | jsonify }}
+  }
+  {%- assign search_index_written = true -%}
+  {%- endunless -%}
+{%- endfor %}
+]

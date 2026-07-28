@@ -1,0 +1,177 @@
+<?xml version='1.0' encoding='utf-8'?>
+<osm version="0.6" generator="JOSM">
+  <bounds minlat="42.0357983" minlon="-83.9176139" maxlat="42.7118519" maxlon="-83.1986071" origin="LOFT-Sim Airspace Network Editor" />
+  <node id="-25574" action="modify" visible="true" lat="42.28516119062" lon="-83.7272813943">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="0" />
+    <tag k="node_type" v="vertiport" />
+    <tag k="node_id" v="michigan_medicine" />
+    <tag k="object_type" v="node" />
+    <tag k="pad_counts" v="3" />
+  </node>
+  <node id="-25575" action="modify" visible="true" lat="42.285157222" lon="-83.72592956096">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="100" />
+    <tag k="node_type" v="waypoint" />
+    <tag k="node_id" v="node_001" />
+    <tag k="object_type" v="node" />
+  </node>
+  <node id="-25576" action="modify" visible="true" lat="42.28489727649" lon="-83.72598856956">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="200" />
+    <tag k="node_type" v="waypoint" />
+    <tag k="node_id" v="node_002" />
+    <tag k="object_type" v="node" />
+  </node>
+  <node id="-25577" action="modify" visible="true" lat="42.28378607672" lon="-83.70122913837">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="200" />
+    <tag k="node_type" v="waypoint" />
+    <tag k="node_id" v="node_003" />
+    <tag k="object_type" v="node" />
+  </node>
+  <node id="-25578" action="modify" visible="true" lat="42.2881038873" lon="-83.6976671648">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="200" />
+    <tag k="node_type" v="waypoint" />
+    <tag k="node_id" v="node_004" />
+    <tag k="object_type" v="node" />
+  </node>
+  <node id="-25579" action="modify" visible="true" lat="42.30267428929" lon="-83.69558573842">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="200" />
+    <tag k="node_type" v="waypoint" />
+    <tag k="node_id" v="node_005" />
+    <tag k="object_type" v="node" />
+  </node>
+  <node id="-25580" action="modify" visible="true" lat="42.30236482182" lon="-83.69711996198">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="0" />
+    <tag k="node_type" v="vertiport" />
+    <tag k="node_id" v="mair" />
+    <tag k="object_type" v="node" />
+    <tag k="pad_counts" v="3" />
+  </node>
+  <node id="-25581" action="modify" visible="true" lat="42.3020791582" lon="-83.69603634954">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="100" />
+    <tag k="node_type" v="waypoint" />
+    <tag k="node_id" v="node_006" />
+    <tag k="object_type" v="node" />
+  </node>
+  <node id="-25582" action="modify" visible="true" lat="42.28798481018" lon="-83.69828940511">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="100" />
+    <tag k="node_type" v="waypoint" />
+    <tag k="node_id" v="node_007" />
+    <tag k="object_type" v="node" />
+  </node>
+  <node id="-25583" action="modify" visible="true" lat="42.28415911073" lon="-83.70172263265">
+    <tag k="airspace" v="yes" />
+    <tag k="altitude" v="100" />
+    <tag k="node_type" v="waypoint" />
+    <tag k="node_id" v="node_008" />
+    <tag k="object_type" v="node" />
+  </node>
+  <way id="-6001" action="modify" visible="true">
+    <nd ref="-25575" />
+    <nd ref="-25574" />
+    <tag k="airspace" v="yes" />
+    <tag k="corridor_type" v="vertiport_interface" />
+    <tag k="direction" v="forward" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="corridor_id" v="corridor_001" />
+    <tag k="object_type" v="corridor" />
+    <tag k="resource_type" v="corridor" />
+    <tag k="vehicle_access" v="all" />
+  </way>
+  <way id="-6002" action="modify" visible="true">
+    <nd ref="-25576" />
+    <nd ref="-25577" />
+    <nd ref="-25578" />
+    <nd ref="-25579" />
+    <tag k="airspace" v="yes" />
+    <tag k="comm_level" v="required" />
+    <tag k="corridor_type" v="priority" />
+    <tag k="direction" v="forward" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="nav_level" v="required" />
+    <tag k="nominal_speed" v="17" />
+    <tag k="corridor_id" v="corridor_002" />
+    <tag k="object_type" v="corridor" />
+    <tag k="priority_level" v="highest" />
+    <tag k="resource_type" v="corridor" />
+    <tag k="service_class" v="medical" />
+    <tag k="surveillance_level" v="required" />
+    <tag k="vehicle_access" v="hybrid" />
+  </way>
+  <way id="-6003" action="modify" visible="true">
+    <nd ref="-25579" />
+    <nd ref="-25580" />
+    <tag k="airspace" v="yes" />
+    <tag k="corridor_type" v="vertiport_interface" />
+    <tag k="direction" v="forward" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="corridor_id" v="corridor_003" />
+    <tag k="object_type" v="corridor" />
+    <tag k="resource_type" v="corridor" />
+    <tag k="vehicle_access" v="all" />
+  </way>
+  <way id="-6004" action="modify" visible="true">
+    <nd ref="-25581" />
+    <nd ref="-25582" />
+    <nd ref="-25583" />
+    <nd ref="-25575" />
+    <tag k="airspace" v="yes" />
+    <tag k="comm_level" v="required" />
+    <tag k="corridor_type" v="priority" />
+    <tag k="direction" v="forward" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="nav_level" v="required" />
+    <tag k="nominal_speed" v="17" />
+    <tag k="corridor_id" v="corridor_004" />
+    <tag k="object_type" v="corridor" />
+    <tag k="priority_level" v="highest" />
+    <tag k="resource_type" v="corridor" />
+    <tag k="service_class" v="medical" />
+    <tag k="surveillance_level" v="required" />
+    <tag k="vehicle_access" v="hybrid" />
+  </way>
+  <way id="-6005" action="modify" visible="true">
+    <nd ref="-25574" />
+    <nd ref="-25576" />
+    <tag k="airspace" v="yes" />
+    <tag k="corridor_type" v="vertiport_interface" />
+    <tag k="direction" v="forward" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="corridor_id" v="corridor_005" />
+    <tag k="object_type" v="corridor" />
+    <tag k="resource_type" v="corridor" />
+    <tag k="vehicle_access" v="all" />
+  </way>
+  <way id="-6006" action="modify" visible="true">
+    <nd ref="-25580" />
+    <nd ref="-25581" />
+    <tag k="airspace" v="yes" />
+    <tag k="corridor_type" v="vertiport_interface" />
+    <tag k="direction" v="forward" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="corridor_id" v="corridor_006" />
+    <tag k="object_type" v="corridor" />
+    <tag k="resource_type" v="corridor" />
+    <tag k="vehicle_access" v="all" />
+  </way>
+  <relation id="-64" action="modify" visible="true">
+    <member type="way" ref="-6005" role="" />
+    <member type="way" ref="-6002" role="" />
+    <member type="way" ref="-6003" role="" />
+    <tag k="airspace" v="yes" />
+    <tag k="route_id" v="route1" />
+    <tag k="object_type" v="route" />
+    <tag k="type" v="route" />
+  </relation>
+</osm>

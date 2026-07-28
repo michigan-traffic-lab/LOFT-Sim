@@ -1,0 +1,255 @@
+"""Regression tests for the canonical corridor smoothing API."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from loft.core.smoothing import CANONICAL_SMOOTHING_METHODS, smooth_path
+
+
+SOURCE = [
+    (0.0, 0.0, 0.0),
+    (10.0, 10.0, 5.0),
+    (20.0, 0.0, 10.0),
+    (30.0, 10.0, 0.0),
+]
+
+
+def _assert_points(actual, expected) -> None:
+    assert len(actual) == len(expected)
+    for actual_point, expected_point in zip(actual, expected):
+        assert actual_point == pytest.approx(expected_point, abs=1e-12)
+
+
+def test_only_four_canonical_method_names_are_supported() -> None:
+    assert CANONICAL_SMOOTHING_METHODS == (
+        "catmull_rom",
+        "bspline",
+        "nurbs",
+        "chaikin",
+    )
+    for method in CANONICAL_SMOOTHING_METHODS:
+        assert smooth_path(SOURCE, method=method)
+
+
+@pytest.mark.parametrize(
+    "alias",
+    [
+        "hermite",
+        "catmull-rom",
+        "b_spline",
+        "b-spline",
+        "legacy_bspline",
+        "weighted_bspline",
+        "weighted_b_spline",
+        "weighted-b-spline",
+        "corner_cutting",
+        "Catmull_Rom",
+        " catmull_rom ",
+        "unknown",
+    ],
+)
+def test_historical_aliases_and_noncanonical_spellings_are_rejected(alias) -> None:
+    with pytest.raises(ValueError, match="Unsupported smoothing method"):
+        smooth_path(SOURCE, method=alias)
+
+
+def test_catmull_rom_golden_geometry() -> None:
+    actual = smooth_path(
+        SOURCE,
+        method="catmull_rom",
+        smooth_z=True,
+        samples_per_segment=3,
+        tension=0.5,
+    )
+    _assert_points(
+        actual,
+        [
+            (0.0, 0.0, 0.0),
+            (5.0, 5.625, 2.5),
+            (10.0, 10.0, 5.0),
+            (15.0, 5.0, 7.96875),
+            (20.0, 0.0, 10.0),
+            (25.0, 4.375, 5.46875),
+            (30.0, 10.0, 0.0),
+        ],
+    )
+
+
+def test_editor_style_bspline_golden_geometry() -> None:
+    actual = smooth_path(
+        SOURCE,
+        method="bspline",
+        smooth_z=True,
+        num_points=8,
+    )
+    _assert_points(
+        actual,
+        [
+            (0.0, 0.0, 0.0),
+            (0.0, 0.0, 0.0),
+            (1.6666666666666665, 1.6666666666666665, 0.8333333333333333),
+            (10.0, 6.666666666666666, 5.0),
+            (20.0, 3.333333333333333, 7.499999999999999),
+            (28.333333333333332, 8.333333333333332, 1.6666666666666665),
+            (30.0, 9.999999999999998, 0.0),
+            (30.0, 10.0, 0.0),
+        ],
+    )
+
+
+def test_chaikin_golden_geometry() -> None:
+    actual = smooth_path(
+        SOURCE,
+        method="chaikin",
+        smooth_z=True,
+        chaikin_iterations=1,
+    )
+    _assert_points(
+        actual,
+        [
+            (0.0, 0.0, 0.0),
+            (2.5, 2.5, 1.25),
+            (7.5, 7.5, 3.75),
+            (12.5, 7.5, 6.25),
+            (17.5, 2.5, 8.75),
+            (22.5, 2.5, 7.5),
+            (27.5, 7.5, 2.5),
+            (30.0, 10.0, 0.0),
+        ],
+    )
+
+
+def test_nurbs_weight_pulls_curve_toward_authored_waypoint() -> None:
+    points = [
+        (0.0, 0.0, 0.0),
+        (10.0, 20.0, 0.0),
+        (20.0, 0.0, 0.0),
+        (30.0, 0.0, 0.0),
+    ]
+    unweighted = smooth_path(
+        points,
+        method="nurbs",
+        smooth_z=True,
+        num_points=21,
+    )
+    weighted = smooth_path(
+        points,
+        method="nurbs",
+        smooth_z=True,
+        num_points=21,
+        weights=[1.0, 10.0, 1.0, 1.0],
+    )
+
+    assert max(point[1] for point in unweighted) == pytest.approx(15.866666666666667)
+    assert max(point[1] for point in weighted) == pytest.approx(19.34308116126298)
+
+
+def test_nurbs_hard_anchor_is_present_on_output_path() -> None:
+    anchor = SOURCE[1]
+    actual = smooth_path(
+        SOURCE,
+        method="nurbs",
+        smooth_z=True,
+        num_points=20,
+        anchors=[False, True, False, False],
+    )
+    assert any(point == pytest.approx(anchor) for point in actual)
+    assert actual[0] == SOURCE[0]
+    assert actual[-1] == SOURCE[-1]
+
+
+@pytest.mark.parametrize(
+    ("method", "options"),
+    [
+        ("catmull_rom", {"samples_per_segment": 4}),
+        ("bspline", {"num_points": 12}),
+        ("nurbs", {"num_points": 12}),
+        ("chaikin", {"chaikin_iterations": 1}),
+    ],
+)
+def test_smooth_z_false_preserves_local_climb_level_descent_profile(
+    method, options
+) -> None:
+    profile = [
+        (0.0, 0.0, 0.0),
+        (10.0, 0.0, 10.0),
+        (20.0, 0.0, 10.0),
+        (30.0, 0.0, 0.0),
+    ]
+    actual = smooth_path(
+        profile,
+        method=method,
+        smooth_z=False,
+        **options,
+    )
+    altitudes = [point[2] for point in actual]
+
+    assert actual[0] == profile[0]
+    assert actual[-1] == profile[-1]
+    # Sampling density need not land exactly on the start/end of a level
+    # segment (the Editor-style B-spline is the sparsest case here).
+    assert max(altitudes) >= 9.0
+    assert any(0.0 < altitude < 10.0 for altitude in altitudes)
+    assert sum(altitude >= 9.0 for altitude in altitudes) >= 2
+
+
+def test_smooth_z_false_uses_three_dimensional_source_arc_length() -> None:
+    profile = [
+        (0.0, 0.0, 0.0),
+        (1.0, 0.0, 100.0),
+        (101.0, 0.0, 100.0),
+        (102.0, 0.0, 0.0),
+    ]
+    actual = smooth_path(
+        profile,
+        method="chaikin",
+        smooth_z=False,
+        chaikin_iterations=1,
+    )
+
+    # The long vertical source legs account for most source arc length. A
+    # start/end-only altitude ramp would be all zero, while XY-only source
+    # sampling would already be at z=25 for x=0.25. Normalized 3-D arc-length
+    # sampling instead preserves a gradual climb and symmetric descent.
+    assert actual[1][2] == pytest.approx(0.7352818636641392)
+    assert actual[3][2] == pytest.approx(76.46931382107047)
+    assert actual[-2][2] == pytest.approx(0.7352818636641274)
+
+
+@pytest.mark.parametrize(
+    "bad_point",
+    [
+        (0.0, 1.0),
+        (0.0, 1.0, 2.0, 3.0),
+        (0.0, math.nan, 2.0),
+        (0.0, math.inf, 2.0),
+    ],
+)
+def test_input_must_be_finite_three_dimensional_geometry(bad_point) -> None:
+    with pytest.raises(ValueError):
+        smooth_path([(0.0, 0.0, 0.0), bad_point, (1.0, 1.0, 1.0)], method="chaikin")
+
+
+@pytest.mark.parametrize("method", ["B-Spline", "BSPLine", " bspline "])
+def test_network_smoothing_rejects_noncanonical_spellings(method) -> None:
+    from loft.core.network import AirspaceNetwork
+
+    with pytest.raises(ValueError, match="Unsupported network smoothing method"):
+        AirspaceNetwork().apply_network_smoothing({"method": method})
+
+
+def test_additional_config_does_not_accept_historical_smoothing_section(monkeypatch) -> None:
+    from loft.core.network import AirspaceNetwork
+
+    network = AirspaceNetwork()
+    called = []
+    monkeypatch.setattr(network, "apply_network_smoothing", called.append)
+
+    network.apply_additional_config(
+        {"smoothing": {"enabled": True, "method": "catmull_rom"}}
+    )
+
+    assert called == []

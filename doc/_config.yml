@@ -1,0 +1,19 @@
+title: LOFT-Sim
+description: Documentation for LOFT-Sim - the Low-altitude Fast-time Traffic Simulator.
+logo: /assets/img/loft-sim-icon.png
+theme: minima
+markdown: kramdown
+kramdown:
+  input: GFM
+  math_engine: mathjax
+plugins:
+  - jekyll-seo-tag
+header_pages:
+  - getting-started.md
+  - tutorials.md
+  - airspace-network.md
+  - simulation.md
+  - configuration.md
+  - aci.md
+minima:
+  social_links: []

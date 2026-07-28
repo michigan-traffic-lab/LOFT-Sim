@@ -1,0 +1,234 @@
+"""Shared strict-network vocabulary for canonical OSM inputs.
+
+The Simulation Core and the one-time legacy migration tool deliberately import
+this same registry.  A tag rejected by the loader therefore cannot be omitted
+accidentally by a migration pass and survive into a purportedly canonical
+network.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+
+
+_FINITE_NUMBER_PATTERN = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+_MEASUREMENT_RE = re.compile(
+    rf"({_FINITE_NUMBER_PATTERN})\s*(m|meter|meters|ft|feet|foot)?",
+    re.IGNORECASE,
+)
+_FLOAT_RE = re.compile(_FINITE_NUMBER_PATTERN)
+_POSITIVE_INTEGER_RE = re.compile(r"\+?\d+")
+
+
+def parse_finite_float(value: object) -> float | None:
+    """Parse one complete finite numeric token; return ``None`` when invalid."""
+
+    text = "" if value is None else str(value).strip()
+    if not text or _FLOAT_RE.fullmatch(text) is None:
+        return None
+    number = float(text)
+    return number if math.isfinite(number) else None
+
+
+def parse_measurement_m(value: object) -> float | None:
+    """Parse a complete finite metric/feet measurement and return metres."""
+
+    text = "" if value is None else str(value).strip()
+    match = _MEASUREMENT_RE.fullmatch(text)
+    if match is None:
+        return None
+    number = float(match.group(1))
+    if not math.isfinite(number):
+        return None
+    unit = str(match.group(2) or "").lower()
+    return number * 0.3048 if unit in {"ft", "feet", "foot"} else number
+
+
+def parse_positive_integer(value: object) -> int | None:
+    """Parse a canonical positive integer token without fractional coercion."""
+
+    text = "" if value is None else str(value).strip()
+    if not text or _POSITIVE_INTEGER_RE.fullmatch(text) is None:
+        return None
+    number = int(text)
+    return number if number >= 1 else None
+
+
+def parse_canonical_bool(value: object) -> bool | None:
+    """Parse the two canonical XML boolean spellings."""
+
+    text = "" if value is None else str(value).strip()
+    if text == "true":
+        return True
+    if text == "false":
+        return False
+    return None
+
+
+# Historical OSM spellings that the one-time migration tool can represent as
+# node element overrides in operation_strategy.xml. The runtime rejects them.
+NODE_STRATEGY_TAG_MAP = {
+    "priority_rule": "sequencing_rule",
+    "sequencing_rule": "sequencing_rule",
+    "node_occupancy_time": "node_occupancy_time_s",
+    "node_occupancy_time_s": "node_occupancy_time_s",
+    "node_window": "node_window_s",
+    "node_window_s": "node_window_s",
+    "protected_exit_distance": "protected_exit_distance_m",
+    "protected_exit_distance_m": "protected_exit_distance_m",
+    "protected_zone_timeout": "protected_zone_timeout_s",
+    "protected_zone_timeout_s": "protected_zone_timeout_s",
+    "queue_capture_distance": "queue_capture_distance_m",
+    "queue_capture_distance_m": "queue_capture_distance_m",
+}
+
+
+# Historical OSM spellings that can be migrated to Corridor strategy overrides.
+CORRIDOR_STRATEGY_TAG_MAP = {
+    "control_rule": "control_rule",
+    "min_headway": "min_headway_m",
+    "min_headway_m": "min_headway_m",
+    "queue_gap": "queue_gap_m",
+    "queue_gap_m": "queue_gap_m",
+    "reservation_buffer": "reservation_buffer_s",
+    "reservation_buffer_s": "reservation_buffer_s",
+}
+
+
+# These are operational inputs but have no exact element-override field in the
+# current Operation Strategy schema. Migration requires explicit acknowledgement
+# before removing them and records the decision in the migration audit comments.
+UNMAPPED_STRATEGY_TAG_HINTS = {
+    "access_rule": (
+        "Operation Strategy schema 2.0 has no access_rule because the old tag "
+        "had no runtime admission semantics; use corridor vehicle_access for "
+        "vehicle eligibility"
+    ),
+    "contingency_rule": (
+        "no per-corridor contingency_rule exists in Operation Strategy schema 2.0; "
+        "configure the contingency module explicitly"
+    ),
+    "control_radius": (
+        "configure separation.intersection_control_radius_m in the simulation "
+        "configuration"
+    ),
+    "control_radius_m": (
+        "configure separation.intersection_control_radius_m in the simulation "
+        "configuration"
+    ),
+}
+
+
+OPERATION_STRATEGY_TAGS = frozenset(
+    set(NODE_STRATEGY_TAG_MAP)
+    | set(CORRIDOR_STRATEGY_TAG_MAP)
+    | set(UNMAPPED_STRATEGY_TAG_HINTS)
+)
+
+LEGACY_GEOMETRY_TAGS = frozenset(
+    {
+        "follow_path_altitude",
+        "insert_endpoint_vertical_legs",
+        "legacy_endpoint_interface",
+    }
+)
+
+# Altitude belongs only on node waypoints in the canonical network contract.
+WAY_ALTITUDE_TAGS = frozenset({"altitude", "corridor_altitude"})
+
+# Empty means the canonical default; an explicit value must match the authored
+# OSM nd order. Reverse/bidirectional execution is not implemented by the Core.
+CANONICAL_CORRIDOR_DIRECTIONS = frozenset({"", "forward"})
+
+# One-time spelling migrations for static network attributes. Runtime loading
+# accepts only the values on the right-hand side.
+LEGACY_STATIC_TAG_ALIASES = {
+    "pad_count": "pad_counts",
+    "nominal_speed_mps": "nominal_speed",
+    "geofencing_buffer_m": "geofencing_buffer",
+    "vehicle_class": "vehicle_access",
+}
+
+# The retired shared-identity tag. Every element kind now carries exactly one
+# semantic id tag named after the kind; the loader rejects the legacy spelling
+# with the per-kind rename target below.
+LEGACY_OBJECT_ID_TAG = "object_id"
+SEMANTIC_ID_TAG_BY_KIND = {
+    "node": "node_id",
+    "way": "corridor_id",
+    "relation": "route_id",
+}
+SEMANTIC_ID_TAGS = frozenset(SEMANTIC_ID_TAG_BY_KIND.values())
+
+# Historical loaders and Editor enrichment passes derived public-looking IDs
+# from JOSM's structural integer IDs.  Those spellings are not semantic and
+# must never cross the canonical network boundary again.  Bare integers are
+# included because copying ``id=-123`` into ``node_id`` is the same leak with
+# less decoration.
+_LEGACY_RAW_DERIVED_SEMANTIC_ID_RE = re.compile(
+    r"(?:"
+    r"[+-]?\d+"
+    r"|(?:node|way|route):[+-]?\d+(?:[_:].*)?"
+    r"|osm_(?:node|way|relation)_[+-]?\d+(?:_\d+)*"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def is_legacy_raw_derived_semantic_id(value: object) -> bool:
+    """Return whether *value* encodes a raw OSM structural ID.
+
+    Canonical IDs are authored/generated domain identifiers.  Values such as
+    ``node:-12``, ``way:17_s2``, ``osm_way_-9_0``, and bare integers are legacy
+    compatibility artifacts and are rejected by the runtime loader.
+    """
+
+    text = "" if value is None else str(value).strip()
+    return bool(text and _LEGACY_RAW_DERIVED_SEMANTIC_ID_RE.fullmatch(text))
+
+CANONICAL_NODE_TYPES = frozenset(
+    {"waypoint", "vertiport", "intersection", "diverging_point"}
+)
+LEGACY_NODE_TYPE_ALIASES = {
+    "merge": "intersection",
+    "merging_point": "intersection",
+    "diverge": "diverging_point",
+    "diverging": "diverging_point",
+}
+LEGACY_CORRIDOR_TYPE_ALIASES = {
+    "priority_corridor": "priority",
+    "medical_corridor": "priority",
+}
+
+# Older editor exports copied the interface corridor label into resource_type.
+# Corridor resources are now always canonical ``corridor`` resources; terminal
+# and pad resources belong to the vertiport node/resource model.
+LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES = {
+    "vertiport_interface": "corridor",
+}
+
+
+def forbidden_network_tags(
+    tags: dict[str, str],
+    *,
+    element_kind: str,
+) -> tuple[list[str], list[str], list[str], str | None]:
+    """Return strategy, geometry, static-alias, and identity tags rejected by the loader.
+
+    The fourth item is the per-kind rename target for a legacy ``object_id``
+    tag (``node_id`` / ``corridor_id`` / ``route_id``), or ``None`` when the
+    element carries no ``object_id`` tag.
+    """
+
+    strategy_tags = sorted(set(tags) & OPERATION_STRATEGY_TAGS)
+    geometry_tags = set(tags) & LEGACY_GEOMETRY_TAGS
+    if element_kind == "way":
+        geometry_tags |= set(tags) & WAY_ALTITUDE_TAGS
+    static_alias_tags = sorted(set(tags) & set(LEGACY_STATIC_TAG_ALIASES))
+    legacy_id_target = (
+        SEMANTIC_ID_TAG_BY_KIND.get(element_kind, "node_id")
+        if LEGACY_OBJECT_ID_TAG in tags
+        else None
+    )
+    return strategy_tags, sorted(geometry_tags), static_alias_tags, legacy_id_target

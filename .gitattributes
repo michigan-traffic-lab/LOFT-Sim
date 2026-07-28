@@ -1,0 +1,9 @@
+# Normalize line endings: text files stored with LF in the repository.
+* text=auto
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.tar.gz binary

@@ -1,0 +1,89 @@
+sections:
+  - title: Introduction
+    links:
+      - title: Documentation Home
+        url: /
+      - title: Getting Started
+        url: /getting-started/
+  - title: Tutorials
+    links:
+      - title: Tutorials Overview
+        url: /tutorials/
+      - title: Hello World Run
+        url: /tutorials/hello-world/
+      - title: Configuration Files
+        url: /tutorials/configuration-files/
+      - title: Toy Simulation
+        url: /tutorials/toy-simulation/
+      - title: ACI Runtime Control
+        url: /tutorials/aci-runtime-control/
+  - title: Airspace Network
+    links:
+      - title: Airspace Network Overview
+        url: /airspace-network/
+  - title: Configuration
+    links:
+      - title: Configuration Overview
+        url: /configuration/
+      - title: Demand Configuration
+        url: /configuration/demand-config/
+      - title: Simulation Configuration
+        url: /configuration/simulation-config/
+      - title: Operation Strategy Configuration
+        url: /configuration/operation-strategy/
+      - title: Vehicle Profile Configuration
+        url: /configuration/vehicle-profile-config/
+  - title: Simulation
+    links:
+      - title: Simulation Overview
+        url: /simulation/
+      - title: Simulation Architecture
+        url: /simulation/architecture/
+      - title: Default Model Library
+        url: /simulation/model-library/
+      - title: Simulation CLI
+        url: /simulation/cli/
+      - title: Runtime and Viewer
+        url: /simulation/runtime/
+      - title: Example Cases
+        url: /simulation/example-cases/
+      - title: ACI Runtime Control
+        url: /simulation/aci-runtime-control/
+      - title: Batch Replication
+        url: /simulation/batch-replication/
+      - title: Output Files
+        url: /simulation/output-files/
+      - title: Traffic Model
+        url: /simulation/traffic-model/
+  - title: ACI Reference
+    links:
+      - title: ACI Overview
+        url: /aci/
+      - title: Session Lifecycle
+        url: /aci/lifecycle/
+      - title: Simulation Domain
+        url: /aci/simulation-domain/
+      - title: Request Domain
+        url: /aci/request-domain/
+      - title: Request Retrieval
+        url: /aci/request-retrieval/
+      - title: Request State Changes
+        url: /aci/request-state/
+      - title: Vehicle Domain
+        url: /aci/vehicle-domain/
+      - title: Vehicle Retrieval
+        url: /aci/vehicle-retrieval/
+      - title: Vehicle State Changes
+        url: /aci/vehicle-state/
+      - title: Corridor Domain
+        url: /aci/corridor-domain/
+      - title: Corridor Retrieval
+        url: /aci/corridor-retrieval/
+      - title: Corridor State Changes
+        url: /aci/corridor-state/
+      - title: Junction Domain
+        url: /aci/junction-domain/
+      - title: Vertiport Domain
+        url: /aci/vertiport-domain/
+      - title: Environment Domain
+        url: /aci/environment-domain/
