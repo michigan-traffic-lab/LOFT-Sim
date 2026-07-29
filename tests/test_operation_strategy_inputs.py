@@ -429,7 +429,9 @@ def test_operation_sections_are_rejected_in_simulation_config(tmp_path):
         load_simulation_config(path)
 
 
-def test_zero_match_class_key_is_rejected():
+def test_zero_match_class_key_binds_to_zero_elements():
+    # A network without e.g. priority corridors is completely legal: a class
+    # default that matches nothing binds to zero elements, with no error.
     from loft.config.operation_strategy import bind_operation_strategy
     from loft.core.network import AirspaceNetwork
 
@@ -446,8 +448,8 @@ def test_zero_match_class_key_is_rejected():
             },
         },
     }
-    with pytest.raises(ValueError, match="matches no element class"):
-        bind_operation_strategy(network, strategy)
+    summary = bind_operation_strategy(network, strategy)
+    assert summary["class_defaults"] == 0
 
 
 def test_element_override_retired_object_id_key_is_rejected(tmp_path):

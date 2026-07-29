@@ -67,12 +67,17 @@ nor code should reference it.
 
 Editor Enrich automatically **pre-splits corridors** so each resulting OSM way
 is one fully independent corridor with its own `corridor_id`. The simulator
-does not split ways at load time: an unenriched corridor whose interior node is
-shared, access-controlled, diverging, or a vertiport is rejected. During
-Enrich, the first segment retains its ID and every later segment receives a new
-globally unique corridor ID. Split siblings have no parent grouping and no
-shared override semantics. The one-time `scripts/migrate_legacy_network.py`
-tool performs the same canonicalization for legacy networks.
+performs the same canonicalization automatically at load time: an unenriched
+corridor whose interior node is shared, access-controlled, diverging, or a
+vertiport is split there, the first segment keeps the authored `corridor_id`,
+and every later segment receives a derived `{parent}__sN` ID (unique across
+the whole document). Route relations that reference a split way expand in
+place into the ordered segments. The loader reports each auto-split; running
+the editor's Enrich remains the recommended way to get stable **authored** IDs
+that downstream configs can reference reliably. Split siblings have no parent
+grouping and no shared override semantics. The one-time
+`scripts/migrate_legacy_network.py` tool performs the same canonicalization
+for legacy networks.
 
 Vertiport pad capacity is a node resource. At load time the simulator derives
 departure and arrival terminal zones at corridors whose route endpoints are

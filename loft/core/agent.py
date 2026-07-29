@@ -166,6 +166,18 @@ class Drone:
         self.dynamics_update_period = 1.0 / max(
             0.1, settings.active.dynamics.update_rate_hz
         )
+        # Sub-step scheduling state for estimation/control/communication
+        # cadences whose period DIFFERS from the macro time step (faster
+        # cadences fire inside the dynamics sub-step loop; slower ones follow
+        # an explicit due-time schedule immune to float-comparison drift).
+        # With the default configuration (periods equal to the macro step)
+        # the ``*_on_subgrid`` flags stay False and every gating below follows
+        # the legacy macro-clock code path bit-for-bit, including the
+        # np.random draw order inside the estimator.
+        self._next_estimation_due = None
+        self._est_on_subgrid = False
+        self._ctl_on_subgrid = False
+        self._comm_on_subgrid = False
         self._mission_segment_cache_idx = None
         self._mission_segment_cache = None
         self._vicinity_density_cache_key = None
@@ -906,7 +918,19 @@ class Drone:
             self.ops.release_node_access(self.departure_node, self, current_time, force=True)
             self.departure_node_reserved = False
 
-    def _prepare_motion(self, current_corridor, corridor_len, control_dt, current_time):
+    def _prepare_motion(
+        self, current_corridor, corridor_len, control_dt, current_time, t_local=None
+    ):
+        # ``current_time`` is the macro-step clock (frozen across the dynamics
+        # sub-steps of one macro step, exactly as before). ``t_local`` is the
+        # sub-step local clock advanced by the caller's sub-step loop; on the
+        # FIRST sub-step of a macro step it equals ``current_time`` exactly.
+        # Only estimation/control/communication cadences configured faster
+        # than the macro step read ``t_local``; everything else stays on the
+        # macro clock so default-rate runs are bit-identical to the legacy
+        # behavior.
+        if t_local is None:
+            t_local = current_time
         next_requires_access_control = current_corridor.end_node.requires_access_control()
 
         vicinity_density = self._local_vicinity_density(current_corridor, current_time)
@@ -917,15 +941,61 @@ class Drone:
             current_time,
             vicinity_density_vehpkm=vicinity_density,
         )
-        estimated_state = self.estimator.estimate(self.dynamics.true_state, env_sample, current_time)
+        if self._est_on_subgrid:
+            # Estimation period differs from the macro step: the agent owns
+            # the due schedule on the sub-step clock and forces the refresh
+            # (the estimator's internal ``>= period`` gate is float-exact and
+            # would spuriously reject a due refresh by ~1e-16 s accumulation
+            # error). Between due times the last estimate is held, which is
+            # exactly how the rate-limited estimator already behaves between
+            # refreshes.
+            est_due = (
+                self._next_estimation_due is None
+                or t_local >= self._next_estimation_due - 1e-9
+            )
+            if est_due:
+                estimated_state = self.estimator.estimate(
+                    self.dynamics.true_state,
+                    env_sample,
+                    t_local,
+                    force_refresh=True,
+                )
+                est_period = self.estimator.update_period
+                if self._next_estimation_due is None:
+                    self._next_estimation_due = t_local + est_period
+                else:
+                    self._next_estimation_due += est_period
+                    if self._next_estimation_due < t_local + 1e-9:
+                        # Fell behind (e.g. an idle gap before departure):
+                        # re-anchor the schedule at the current sub-step.
+                        self._next_estimation_due = t_local + est_period
+            else:
+                estimated_state = self.estimator.estimated_state
+        else:
+            # Default path (period == macro step): macro-clock gating inside
+            # the estimator, bit-identical to the legacy behavior (RNG draw
+            # order included).
+            estimated_state = self.estimator.estimate(
+                self.dynamics.true_state, env_sample, current_time
+            )
         self.determine_kinematic_state(estimated_state.speed, estimated_state.vz)
         self.true_state_history.append((current_time, self.dynamics.true_state.copy()))
-        if (
-            self.last_comm_update_time is None
-            or current_time - self.last_comm_update_time >= self.comm_update_period
-        ):
-            self.state_history.append((current_time, estimated_state.copy()))
-            self.last_comm_update_time = current_time
+        if self._comm_on_subgrid:
+            comm_time = t_local
+            comm_due = (
+                self.last_comm_update_time is None
+                or t_local - self.last_comm_update_time
+                >= self.comm_update_period - 1e-9
+            )
+        else:
+            comm_time = current_time
+            comm_due = (
+                self.last_comm_update_time is None
+                or current_time - self.last_comm_update_time >= self.comm_update_period
+            )
+        if comm_due:
+            self.state_history.append((comm_time, estimated_state.copy()))
+            self.last_comm_update_time = comm_time
 
         stop_line_dist = self._stop_line_distance(corridor_len, current_corridor)
         closure_constraint = self._closure_entry_constraint(
@@ -937,9 +1007,27 @@ class Drone:
             closure_constraint["signature"] if closure_constraint is not None else None
         )
 
+        if self._ctl_on_subgrid:
+            # Control period differs from the macro step: rate gating on
+            # the sub-step clock, with a small tolerance against float
+            # accumulation drift in the sub-step times.
+            control_time = t_local
+            control_rate_due = (
+                self.last_control_update_time is None
+                or t_local - self.last_control_update_time
+                >= self.control_update_period - 1e-9
+            )
+        else:
+            # Default path (period == macro step): legacy float-exact
+            # macro-clock comparison.
+            control_time = current_time
+            control_rate_due = (
+                self.last_control_update_time is None
+                or current_time - self.last_control_update_time
+                >= self.control_update_period
+            )
         control_due = (
-            self.last_control_update_time is None
-            or current_time - self.last_control_update_time >= self.control_update_period
+            control_rate_due
             or self.last_motion_target is None
             or getattr(self.last_motion_target, "corridor_id", None) != current_corridor.corridor_id
             or closure_signature != self._closure_constraint_signature
@@ -982,12 +1070,12 @@ class Drone:
                 context["active_airspace_unit"],
             )
             primary_decision = primary_tactic.compute_speed_intent(
-                control_dt, self, estimated_state, context, current_time
+                control_dt, self, estimated_state, context, control_time
             )
 
             # 2. Intersection tactic (FCFS access + stop-line decel, always applied).
             intersection_decision = self.intersection_tactic.compute_speed_intent(
-                control_dt, self, estimated_state, context, current_time
+                control_dt, self, estimated_state, context, control_time
             )
 
             # 3. Vertiport pad capacity at the derived arrival terminal zone.
@@ -1027,7 +1115,7 @@ class Drone:
             # bypass controlled-node/vertiport constraints or the downstream
             # contingency and vehicle-performance safety filters.
             requested_speed_ref = self.current_manual_speed_command(
-                current_time,
+                control_time,
                 clear_expired=True,
             )
 
@@ -1067,7 +1155,7 @@ class Drone:
                 combined_decision,
                 estimated_state,
                 context,
-                current_time,
+                control_time,
             )
             motion_target.corridor_id = current_corridor.corridor_id
             self.safety_override_active = self.contingency_layer.override_active
@@ -1077,7 +1165,7 @@ class Drone:
                 float(motion_target.nominal_ground_speed_ref),
             )
             self.last_motion_target = motion_target
-            self.last_control_update_time = current_time
+            self.last_control_update_time = control_time
         else:
             motion_target = self.last_motion_target
 
@@ -1222,6 +1310,19 @@ class Drone:
         # envelope as an implementation guard, not as a separate controller
         # stage.
         # -----------------------------------------------------------------
+        # Estimation/control/communication cadences whose period differs from
+        # this macro step are honored on a local sub-step clock (t_local):
+        # faster cadences fire inside the dynamics sub-step loop; slower ones
+        # get a due-time schedule with a small tolerance, so e.g. a 0.4 s
+        # period reliably fires every other 0.2 s macro step instead of
+        # occasionally slipping a step on float accumulation error. With the
+        # default configuration (periods EQUAL to the macro step) the flags
+        # stay False and _prepare_motion follows the legacy macro-clock
+        # gating bit-for-bit (np.random draw order included).
+        self._est_on_subgrid = abs(self.estimator.update_period - dt) > 1e-9
+        self._ctl_on_subgrid = abs(self.control_update_period - dt) > 1e-9
+        self._comm_on_subgrid = abs(self.comm_update_period - dt) > 1e-9
+        elapsed_dt = 0.0
         remaining_dt = dt
         while remaining_dt > 1e-9 and self.state != DroneState.COMPLETED:
             if self.current_corridor_idx >= len(self.path_corridors):
@@ -1230,11 +1331,17 @@ class Drone:
             current_corridor = self.path_corridors[self.current_corridor_idx]
             corridor_len = current_corridor.length
             sub_dt = min(remaining_dt, self.dynamics_update_period)
+            # Local clock within this macro step. On the first sub-step
+            # elapsed_dt == 0.0, so t_local equals current_time EXACTLY and
+            # boundary-due updates fire before the first dynamics sub-step,
+            # just as they always have.
+            t_local = current_time + elapsed_dt
             motion_target, feasible_motion, env_sample = self._prepare_motion(
                 current_corridor,
                 corridor_len,
                 sub_dt,
                 current_time,
+                t_local,
             )
 
             self.dynamics.step(
@@ -1339,6 +1446,7 @@ class Drone:
                 self.last_motion_target = None
 
             self._release_departure_node_if_clear(current_time)
+            elapsed_dt += sub_dt
             remaining_dt -= sub_dt
 
 

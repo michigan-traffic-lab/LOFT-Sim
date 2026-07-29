@@ -367,7 +367,9 @@ def test_loader_requires_domain_ids_for_used_network_elements(
         AirspaceNetwork.load_osm(path)
 
 
-def test_loader_requires_node_id_on_disconnected_authored_airspace_node(tmp_path):
+def test_loader_ignores_disconnected_airspace_node_without_node_id(tmp_path):
+    # A node no corridor references is inert context: it must not fail
+    # identity validation and never reaches the runtime network.
     path = tmp_path / "disconnected_airspace_node.osm"
     extra = (
         '<node id="99" lat="42.005" lon="-82.995">'
@@ -376,8 +378,9 @@ def test_loader_requires_node_id_on_disconnected_authored_airspace_node(tmp_path
     )
     path.write_text(_osm().replace("</osm>", f"{extra}</osm>"), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="missing required semantic node_id"):
-        AirspaceNetwork.load_osm(path)
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert set(network.nodes) == {"N1", "N2"}
 
 
 @pytest.mark.parametrize(
@@ -467,7 +470,10 @@ def test_loader_rejects_duplicate_raw_osm_ids(tmp_path, duplicate_markup, messag
         AirspaceNetwork.load_osm(path)
 
 
-def test_loader_rejects_unsplit_interior_vertiport_way(tmp_path):
+def test_loader_auto_splits_unsplit_interior_vertiport_way(tmp_path):
+    # A way whose interior node is a vertiport is auto-split at load time:
+    # the vertiport becomes a segment boundary, exactly the canonical form
+    # the editor's Enrich action would have produced.
     path = tmp_path / "interior_vertiport.osm"
     path.write_text(
         """<osm version="0.6">
@@ -484,8 +490,13 @@ def test_loader_rejects_unsplit_interior_vertiport_way(tmp_path):
         encoding="utf-8",
     )
 
-    with pytest.raises(ValueError, match="requires a corridor split.*it is a vertiport"):
-        AirspaceNetwork.load_osm(path)
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert set(network.corridors) == {"C", "C__s2"}
+    assert network.corridors["C"].end_node is network.nodes["VP"]
+    assert network.corridors["C__s2"].start_node is network.nodes["VP"]
+    # The vertiport still cannot act as a transit node between the segments.
+    assert network.find_path(network.nodes["N1"], network.nodes["N3"]) is None
 
 
 def test_presplit_interior_vertiport_cannot_be_used_as_transit(tmp_path):
@@ -600,16 +611,24 @@ def test_loader_rejects_invalid_or_negative_geofencing_buffer(tmp_path, buffer_v
         ('<tag k="smoothing_anchor" v="yes"/>', "smoothing_anchor"),
     ],
 )
-def test_loader_rejects_invalid_node_numeric_and_boolean_values(
-    tmp_path, tag_markup, field
+def test_loader_warns_and_defaults_invalid_node_numeric_and_boolean_values(
+    tmp_path, capsys, tag_markup, field
 ):
+    # Malformed cosmetic/capacity node tags degrade to the built-in default
+    # with a warning instead of failing the load.
     path = tmp_path / "invalid_node_value.osm"
     path.write_text(
         _osm(waypoint_tag='<tag k="altitude" v="100"/>' + tag_markup),
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match=field):
-        AirspaceNetwork.load_osm(path)
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert f"invalid {field}" in capsys.readouterr().out
+    node = network.nodes["N2"]
+    assert node.smoothing_weight == 1.0
+    assert node.smoothing_anchor is False
+    assert node.pad_counts == 0  # non-vertiport nodes normalize to 0 pads
 
 
 @pytest.mark.parametrize(
@@ -630,21 +649,31 @@ def test_loader_rejects_legacy_or_unknown_node_type_values(tmp_path, node_type):
 
 
 @pytest.mark.parametrize("corridor_type", ["priority_corridor", "medical_corridor"])
-def test_loader_rejects_legacy_corridor_type_values(tmp_path, corridor_type):
+def test_loader_normalizes_legacy_corridor_type_values_with_warning(
+    tmp_path, capsys, corridor_type
+):
     path = tmp_path / "legacy_corridor_type.osm"
     path.write_text(_osm(corridor_type=corridor_type), encoding="utf-8")
-    with pytest.raises(ValueError, match="legacy corridor_type"):
-        AirspaceNetwork.load_osm(path)
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert network.corridors["C1"].corridor_type == "priority"
+    assert "legacy corridor_type" in capsys.readouterr().out
 
 
-def test_loader_rejects_terminal_resource_type_on_corridor(tmp_path):
+def test_loader_warns_and_normalizes_terminal_resource_type_on_corridor(
+    tmp_path, capsys
+):
     path = tmp_path / "legacy_resource_type.osm"
     path.write_text(
         _osm(way_extra='<tag k="resource_type" v="vertiport_interface"/>'),
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match="corridor resource_type"):
-        AirspaceNetwork.load_osm(path)
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert network.corridors["C1"].resource_type == "corridor"
+    assert "treated as 'corridor'" in capsys.readouterr().out
 
 
 def test_old_generic_network_loader_is_removed():

@@ -526,13 +526,11 @@ def bind_operation_strategy(network, strategy) -> dict:
                 raise ValueError(
                     f"operation-strategy tactical class '{class_key}' must be an object"
                 )
-            matched = _apply_class_defaults(network, str(class_key), params)
-            if matched == 0:
-                raise ValueError(
-                    f"operation-strategy tactical class '{class_key}' matches no "
-                    "element class in this network"
-                )
-            applied_classes += matched
+            # A class default that matches no element in this network is
+            # fully legal (e.g. a shared strategy naming priority corridors
+            # applied to a network without any): it simply binds to zero
+            # elements, with no error and no warning.
+            applied_classes += _apply_class_defaults(network, str(class_key), params)
 
     applied_overrides = 0
     for override in overrides:

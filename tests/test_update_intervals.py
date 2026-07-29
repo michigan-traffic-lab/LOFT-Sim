@@ -1,0 +1,309 @@
+"""Estimation/control update-interval scheduling in the Drone macro-step loop.
+
+``Drone.update`` propagates dynamics in sub-steps (``dynamics.update_rate_hz``)
+inside each macro time step (``time.step_s``). Historically the estimator and
+controller rate gates only ever saw macro-step boundary times, so cadences
+configured FASTER than the macro rate were silently quantized down to the
+macro rate. The fix introduces a sub-step local clock (``t_local``) that is
+consulted ONLY when a cadence is configured faster than the macro step.
+
+Three properties are pinned:
+
+1. Default-rate invariance: with the default configuration (est/ctl period ==
+   macro step) the estimator and controller fire exactly once per macro step,
+   at macro-boundary times, before the first dynamics sub-step — and a
+   behavioral fingerprint of the default scenario is BIT-IDENTICAL to the
+   value recorded before the sub-step-clock change (RNG draw order included).
+2. Faster-than-macro rates are honored: at 20 Hz estimation/control with a
+   0.2 s macro step, four evaluations occur per macro step, their timestamps
+   advancing by the 0.05 s sub-interval.
+3. Slower-than-macro rates fire on schedule: 2.5 Hz estimation refreshes
+   every other macro step, at macro-boundary times. (The legacy float-exact
+   macro-clock comparison occasionally slipped an extra macro step on float
+   accumulation error — 0.6 s gaps at a 0.4 s period; the due-time schedule
+   removes that while the DEFAULT period-equals-macro-step path stays on the
+   legacy comparison bit-for-bit.)
+"""
+
+import collections
+import math
+import os
+
+import pytest
+
+CONFIG_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "..",
+    "example",
+    "scenarios",
+    "default",
+    "config",
+    "simulation_config.xml",
+)
+
+MACRO_DT = 0.2
+RANDOM_SEED = 4242
+
+# Behavioral fingerprint of the default scenario at t=60 s with seed 4242:
+# (active, completed, sum_x, sum_y, sum_z, sum_speed) over the active fleet.
+# RECORDED WITH THE PRE-CHANGE CODE (before the sub-step local clock was
+# introduced) by running exactly the loop in _run_session below, then
+# hardcoded here. The post-change code must reproduce it bit-for-bit: with
+# default rates every estimator/controller gating decision, call argument,
+# and np.random draw must be unchanged. Exact float equality is intentional.
+DEFAULT_FINGERPRINT = (
+    3,                    # active drones at 60 s
+    0,                    # completed
+    5121.782109979006,    # sum x [m]
+    4940.389165706308,    # sum y [m]
+    82.57432317650145,    # sum z [m]
+    14.40145061659927,    # sum speed [m/s]
+)
+
+
+def _write_config(tmp_path, overrides):
+    """Copy of the default scenario config with section overrides applied.
+
+    Input file paths are resolved to absolute so the config works from a tmp
+    directory.
+    """
+    from loft.config.loader import (
+        config_dir_for_path,
+        load_simulation_config,
+        resolve_path,
+        save_xml,
+    )
+
+    cfg = load_simulation_config(CONFIG_PATH)
+    base_dir = config_dir_for_path(CONFIG_PATH)
+    for key, value in list(cfg.get("input", {}).items()):
+        if value:
+            cfg["input"][key] = resolve_path(value, base_dir=base_dir)
+    for section, values in overrides.items():
+        cfg.setdefault(section, {}).update(values)
+    path = tmp_path / "simulation_config.xml"
+    save_xml(str(path), cfg, root_tag="simulation_config")
+    return str(path)
+
+
+def _spy_estimator(monkeypatch):
+    """Record every VehicleEstimator.estimate call: (id, time, refreshed)."""
+    from loft.estimation.estimator import VehicleEstimator
+
+    records = []
+    original = VehicleEstimator.estimate
+
+    def wrapper(self, true_state, env_sample, current_time, **kwargs):
+        before = self.last_update_time
+        result = original(self, true_state, env_sample, current_time, **kwargs)
+        records.append((id(self), float(current_time), self.last_update_time != before))
+        return result
+
+    monkeypatch.setattr(VehicleEstimator, "estimate", wrapper)
+    return records
+
+
+def _spy_control(monkeypatch):
+    """Record every control update via IntersectionTactic.compute_speed_intent.
+
+    The intersection tactic is invoked exactly once per control update in
+    Drone._prepare_motion (it is 'always applied'), so its call times are the
+    controller's evaluation times.
+    """
+    from loft.tactics import IntersectionTactic
+
+    records = []
+    original = IntersectionTactic.compute_speed_intent
+
+    def wrapper(self, dt, drone, estimated_state, context, current_time):
+        records.append((id(drone), float(current_time)))
+        return original(self, dt, drone, estimated_state, context, current_time)
+
+    monkeypatch.setattr(IntersectionTactic, "compute_speed_intent", wrapper)
+    return records
+
+
+def _run_session(config_path, duration_s):
+    from loft.runtime.runner import start_simulation_session
+
+    session = start_simulation_session(
+        config_file=config_path,
+        gui=False,
+        total_duration=duration_s,
+        random_seed=RANDOM_SEED,
+    )
+    sim = session.sim
+    try:
+        while session.time < session.total_duration:
+            session.step()
+    finally:
+        session.close()
+    return sim
+
+
+def _is_macro_multiple(t, macro_dt=MACRO_DT, tol=1e-6):
+    ratio = t / macro_dt
+    return abs(ratio - round(ratio)) < tol
+
+
+def _times_by_vehicle(records, refreshed_only=False):
+    per_vehicle = collections.defaultdict(list)
+    for record in records:
+        if refreshed_only and not record[2]:
+            continue
+        per_vehicle[record[0]].append(record[1])
+    return per_vehicle
+
+
+def _diffs(times):
+    return [b - a for a, b in zip(times, times[1:])]
+
+
+# ---------------------------------------------------------------------------
+# 1. Default-rate invariance
+# ---------------------------------------------------------------------------
+
+
+def test_default_rates_macro_step_quantization_and_fingerprint(monkeypatch):
+    est_records = _spy_estimator(monkeypatch)
+    ctl_records = _spy_control(monkeypatch)
+
+    sim = _run_session(CONFIG_PATH, 60.0)
+
+    # --- bit-identity fingerprint (recorded pre-change, see header) ---------
+    fleet = list(sim.drones)
+    fingerprint = (
+        len(fleet),
+        sim.completed_count,
+        float(sum(d.x for d in fleet)),
+        float(sum(d.y for d in fleet)),
+        float(sum(d.z for d in fleet)),
+        float(sum(d.speed for d in fleet)),
+    )
+    assert fingerprint == DEFAULT_FINGERPRINT, (
+        "Default-configuration run is no longer bit-identical to the "
+        "pre-change behavior. The sub-step clock must not alter default-rate "
+        f"runs. got={fingerprint!r}"
+    )
+
+    # --- estimator only ever sees macro-boundary times ----------------------
+    assert est_records, "no estimator calls recorded"
+    assert all(_is_macro_multiple(t) for _, t, _ in est_records)
+
+    # --- refreshes: exactly once per macro step, never faster ---------------
+    refresh_times = _times_by_vehicle(est_records, refreshed_only=True)
+    assert refresh_times, "no estimator refreshes recorded"
+    total_refreshes = sum(len(v) for v in refresh_times.values())
+    assert total_refreshes > 100  # enough flight time to be meaningful
+    for times in refresh_times.values():
+        diffs = _diffs(times)
+        # Never faster than the macro rate...
+        assert all(d >= MACRO_DT - 1e-6 for d in diffs)
+        # ...and (aside from rare float-accumulation skips that the legacy
+        # macro-clock comparison already produced) exactly once per step.
+        if len(diffs) >= 10:
+            on_step = sum(1 for d in diffs if abs(d - MACRO_DT) < 1e-6)
+            assert on_step >= 0.9 * len(diffs)
+
+    # --- controller evaluations also stay on macro-boundary times -----------
+    assert ctl_records, "no control updates recorded"
+    assert all(_is_macro_multiple(t) for _, t in ctl_records)
+
+
+# ---------------------------------------------------------------------------
+# 2. Faster-than-macro rates are honored on the sub-step clock
+# ---------------------------------------------------------------------------
+
+
+def test_fast_rates_fire_per_substep(tmp_path, monkeypatch):
+    config_path = _write_config(
+        tmp_path,
+        {
+            "estimation": {"update_rate_hz": 20.0},
+            "guidance": {"control_update_rate_hz": 20.0},
+        },
+    )
+    est_records = _spy_estimator(monkeypatch)
+    ctl_records = _spy_control(monkeypatch)
+
+    _run_session(config_path, 40.0)
+
+    sub_dt = 0.05  # 20 Hz within a 0.2 s macro step -> 4 evaluations per step
+
+    # --- estimator refresh timestamps advance by the sub-interval -----------
+    refresh_times = _times_by_vehicle(est_records, refreshed_only=True)
+    assert refresh_times, "no estimator refreshes recorded"
+    checked = 0
+    for times in refresh_times.values():
+        if len(times) < 40:
+            continue
+        checked += 1
+        diffs = _diffs(times)
+        assert all(abs(d - sub_dt) < 1e-6 for d in diffs), (
+            "20 Hz estimation must refresh every 0.05 s dynamics sub-step; "
+            f"got interval range [{min(diffs)}, {max(diffs)}]"
+        )
+        # Sub-boundary firing times actually occur (not macro-quantized).
+        assert any(not _is_macro_multiple(t) for t in times)
+        # Exactly rate/macro_rate = 4 refreshes in every interior macro step.
+        buckets = collections.Counter(
+            int(math.floor(t / MACRO_DT + 1e-6)) for t in times
+        )
+        interior = sorted(buckets)[1:-1]
+        assert interior and all(buckets[b] == 4 for b in interior)
+    assert checked >= 1, "no vehicle flew long enough to evaluate"
+
+    # --- control updates at 20 Hz: never slower than the sub-interval -------
+    ctl_times = collections.defaultdict(list)
+    for drone_id, t in ctl_records:
+        ctl_times[drone_id].append(t)
+    checked = 0
+    for times in ctl_times.values():
+        if len(times) < 40:
+            continue
+        checked += 1
+        diffs = _diffs(times)
+        # The rate gate guarantees an update at least every sub_dt; event
+        # triggers (corridor advance, closure signature) may add extra ones,
+        # which show up as SHORTER intervals only.
+        assert all(d <= sub_dt + 1e-6 for d in diffs)
+        on_grid = sum(1 for d in diffs if abs(d - sub_dt) < 1e-6)
+        assert on_grid >= 0.5 * len(diffs)
+        assert any(not _is_macro_multiple(t) for t in times)
+    assert checked >= 1, "no vehicle flew long enough to evaluate"
+
+
+# ---------------------------------------------------------------------------
+# 3. Slower-than-macro rates did not regress
+# ---------------------------------------------------------------------------
+
+
+def test_slow_estimation_rate_fires_every_other_macro_step(tmp_path, monkeypatch):
+    config_path = _write_config(
+        tmp_path,
+        {"estimation": {"update_rate_hz": 2.5}},  # period 0.4 s = 2 macro steps
+    )
+    est_records = _spy_estimator(monkeypatch)
+
+    _run_session(config_path, 40.0)
+
+    period = 0.4
+    # Slow cadences stay on the macro clock: only boundary times are seen.
+    assert est_records, "no estimator calls recorded"
+    assert all(_is_macro_multiple(t) for _, t, _ in est_records)
+
+    refresh_times = _times_by_vehicle(est_records, refreshed_only=True)
+    assert refresh_times, "no estimator refreshes recorded"
+    checked = 0
+    for times in refresh_times.values():
+        if len(times) < 20:
+            continue
+        checked += 1
+        diffs = _diffs(times)
+        # Exactly every other macro step: never faster than 2.5 Hz, and no
+        # slipped steps from float accumulation error either.
+        assert all(abs(d - period) < 1e-6 for d in diffs), (
+            "2.5 Hz estimation must refresh every other 0.2 s macro step; "
+            f"got interval range [{min(diffs)}, {max(diffs)}]"
+        )
+    assert checked >= 1, "no vehicle flew long enough to evaluate"

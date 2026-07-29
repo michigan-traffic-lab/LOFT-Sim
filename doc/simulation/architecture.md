@@ -163,12 +163,14 @@ The canonical network is a JOSM-authored OSM file loaded through
 `AirspaceNetwork.load_osm`. The loader reads directed corridor ways, explicit
 altitude-tagged 3-D waypoint paths, airspace nodes, and ordered route relations.
 Each element carries its semantic ID tag (`node_id`, `corridor_id`, `route_id`),
-which is the identity used everywhere downstream. The loader does not split
-ways: Editor Enrich automatically pre-splits corridors so each way is one
-independent corridor with a globally unique `corridor_id`, and an
-operation-strategy `element_id` override targets exactly one element. Networks
-with unsplit interior junctions are rejected with a hint to run Enrich (or the
-one-time `scripts/migrate_legacy_network.py` converter). JSON and custom-XML network load/save
+which is the identity used everywhere downstream. Editor Enrich automatically
+pre-splits corridors so each way is one independent corridor with a globally
+unique `corridor_id`, and an operation-strategy `element_id` override targets
+exactly one element. Networks with unsplit interior junctions are
+auto-split at load time (the first segment keeps the authored ID, later
+segments get derived `__sN` IDs); run Enrich (or the one-time
+`scripts/migrate_legacy_network.py` converter) when downstream configs need
+stable authored IDs for every segment. JSON and custom-XML network load/save
 interfaces are not part of the maintained runtime contract.
 
 Network tags carry stable properties such as `corridor_type`, waypoint altitude,

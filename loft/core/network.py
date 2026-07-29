@@ -8,7 +8,6 @@ from loft.core.infrastructure import AirspaceUnit, Building, Corridor, Node, Nod
 from loft.core.osm_schema import (
     CANONICAL_CORRIDOR_DIRECTIONS,
     CANONICAL_NODE_TYPES,
-    LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES,
     LEGACY_CORRIDOR_TYPE_ALIASES,
     SEMANTIC_ID_TAG_BY_KIND,
     SEMANTIC_ID_TAGS,
@@ -99,7 +98,9 @@ class Route:
 
 class AirspaceNetwork:
     def __init__(self):
-        self.graph = nx.DiGraph()
+        # MultiDiGraph: parallel corridors sharing the same (start, end) node
+        # pair are legal network designs and must stay separate routing edges.
+        self.graph = nx.MultiDiGraph()
         self.nodes = {}
         self.corridors = {}
         self.routes = {}
@@ -269,7 +270,7 @@ class AirspaceNetwork:
         return weights, anchors
 
     def _refresh_graph_weights(self):
-        for start_id, end_id, data in self.graph.edges(data=True):
+        for _start_id, _end_id, data in self.graph.edges(data=True):
             corridor = data.get("object")
             if corridor is not None:
                 data["weight"] = self._corridor_routing_weight(corridor)
@@ -437,8 +438,8 @@ class AirspaceNetwork:
             return graph
         normalized = normalize_vehicle_type(vehicle_type)
 
-        def edge_allowed(u, v):
-            corridor = graph[u][v].get("object")
+        def edge_allowed(u, v, key):
+            corridor = graph[u][v][key].get("object")
             return corridor is None or corridor.allows_vehicle(normalized)
 
         return nx.subgraph_view(graph, filter_edge=edge_allowed)
@@ -446,8 +447,8 @@ class AirspaceNetwork:
     def _open_resource_edge_view(self, graph, current_time=None):
         """Read-only view of *graph* keeping only currently open resources."""
 
-        def edge_open(u, v):
-            corridor = graph[u][v].get("object")
+        def edge_open(u, v, key):
+            corridor = graph[u][v][key].get("object")
             if corridor is not None and corridor.is_temporarily_closed(current_time):
                 return False
             start = self.nodes.get(u)
@@ -478,6 +479,9 @@ class AirspaceNetwork:
             routing_graph = self._vehicle_allowed_edge_view(routing_graph, vehicle_type)
             if avoid_closed:
                 routing_graph = self._open_resource_edge_view(routing_graph, current_time)
+            # On a MultiDiGraph, a string weight makes Dijkstra reduce every
+            # parallel-edge bundle to its minimum-weight member, so the node
+            # path already reflects the cheapest parallel corridor.
             path_ids = nx.shortest_path(
                 routing_graph,
                 source=start_node.node_id,
@@ -491,6 +495,12 @@ class AirspaceNetwork:
     def nodes_to_corridors(self, path_nodes):
         """
         Convert a node path into the corresponding ordered corridor list.
+
+        Parallel corridors between the same node pair are separate edges of
+        the routing MultiDiGraph. This reconstruction picks the CHEAPEST
+        (minimum routing weight) parallel corridor for each hop — the same
+        reduction ``find_path``'s shortest-path weighting applies, so the
+        returned corridor sequence is consistent with the chosen node path.
         """
         if not path_nodes or len(path_nodes) < 2:
             return []
@@ -499,11 +509,18 @@ class AirspaceNetwork:
         for i in range(len(path_nodes) - 1):
             u = path_nodes[i].node_id
             v = path_nodes[i + 1].node_id
-            edge_data = self.graph.get_edge_data(u, v)
-            if edge_data and "object" in edge_data:
-                path_corridors.append(edge_data["object"])
-            else:
+            edge_bundle = self.graph.get_edge_data(u, v)
+            candidates = [
+                data
+                for data in (edge_bundle or {}).values()
+                if data.get("object") is not None
+            ]
+            if not candidates:
                 return []
+            cheapest = min(
+                candidates, key=lambda data: data.get("weight", float("inf"))
+            )
+            path_corridors.append(cheapest["object"])
         return path_corridors
 
     @classmethod
@@ -555,32 +572,6 @@ class AirspaceNetwork:
                     element=label,
                     element_kind=element_kind,
                 )
-                if element_kind == "node" and tags.get("node_type"):
-                    node_type = str(tags["node_type"]).strip()
-                    if node_type not in CANONICAL_NODE_TYPES:
-                        raise ValueError(
-                            f"OSM {label} has unsupported node_type "
-                            f"{node_type!r}; run scripts/migrate_legacy_network.py"
-                        )
-                if element_kind == "way":
-                    corridor_type = str(tags.get("corridor_type") or "").strip()
-                    if corridor_type in LEGACY_CORRIDOR_TYPE_ALIASES:
-                        raise ValueError(
-                            f"OSM {label} uses legacy corridor_type "
-                            f"{corridor_type!r}; run scripts/migrate_legacy_network.py"
-                        )
-                    resource_type = str(tags.get("resource_type") or "").strip()
-                    if corridor_type and resource_type and resource_type != "corridor":
-                        hint = (
-                            "; terminal resources belong to vertiport nodes"
-                            if resource_type in LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES
-                            else ""
-                        )
-                        raise ValueError(
-                            f"OSM {label} has invalid corridor resource_type "
-                            f"{resource_type!r}; expected 'corridor'{hint}. Run "
-                            "scripts/migrate_legacy_network.py"
-                        )
 
         # Authored semantic ids share one uniqueness namespace across kinds.
         semantic_id_owners = {}
@@ -655,22 +646,24 @@ class AirspaceNetwork:
         node_ids_by_raw_ref = {}
         for index, node_elem in enumerate(root.findall("node")):
             raw_node_id = str(node_elem.get("id") or "")
-            tags = cls._osm_tags(node_elem)
-            is_authored_airspace_node = (
-                raw_node_id in used_node_ids
-                or str(tags.get("airspace") or "").strip().lower() == "yes"
-                or bool(str(tags.get("node_type") or "").strip())
-            )
-            if not is_authored_airspace_node:
+            # Nodes no corridor references are inert context (stray imports,
+            # background geometry): they never reach the runtime and must not
+            # fail identity or node_type validation.
+            if raw_node_id not in used_node_ids:
                 continue
+            tags = cls._osm_tags(node_elem)
             label = cls._semantic_element_label("node", tags, index)
+            node_type = str(tags.get("node_type") or "").strip()
+            if node_type and node_type not in CANONICAL_NODE_TYPES:
+                raise ValueError(
+                    f"OSM {label} has unsupported node_type "
+                    f"{node_type!r}; run scripts/migrate_legacy_network.py"
+                )
             node_id = cls._require_semantic_id(
                 tags,
                 element_kind="node",
                 label=label,
             )
-            if raw_node_id not in used_node_ids:
-                continue
             node_ids_by_raw_ref[raw_node_id] = node_id
             label = f"node {node_id!r}"
             for coordinate in ("lat", "lon"):
@@ -726,21 +719,30 @@ class AirspaceNetwork:
                     "explicit 3-D waypoint; run scripts/migrate_legacy_network.py once "
                     "for a 2-D map."
                 )
-            pad_counts = cls._osm_optional_positive_integer(
+            # Cosmetic/capacity node tags degrade gracefully: a malformed
+            # value falls back to the built-in default with a warning instead
+            # of failing the whole network load.
+            pad_counts = cls._osm_lenient_node_tag(
+                cls._osm_optional_positive_integer,
                 tags,
                 "pad_counts",
-                element=node_label,
+                node_label=node_label,
+                default_note="the default pad_counts=3",
             )
-            smoothing_weight = cls._osm_optional_float(
+            smoothing_weight = cls._osm_lenient_node_tag(
+                cls._osm_optional_float,
                 tags,
                 "smoothing_weight",
-                element=node_label,
+                node_label=node_label,
+                default_note="the default smoothing_weight=1.0",
                 positive=True,
             )
-            smoothing_anchor = cls._osm_optional_bool(
+            smoothing_anchor = cls._osm_lenient_node_tag(
+                cls._osm_optional_bool,
                 tags,
                 "smoothing_anchor",
-                element=node_label,
+                node_label=node_label,
+                default_note="the default smoothing_anchor=false",
             )
 
             node = Node(
@@ -767,6 +769,13 @@ class AirspaceNetwork:
             for ref in refs:
                 ref_use_counts[ref] = ref_use_counts.get(ref, 0) + 1
 
+        # Derived split-segment ids must stay unique against every authored
+        # semantic id in the document AND against ids derived earlier.
+        taken_semantic_ids = set(semantic_id_owners)
+
+        # Each raw way id maps to the ORDERED corridor segment list the way
+        # materialized into (usually exactly one corridor; more after an
+        # automatic split). Route relations expand members through this map.
         corridors_by_way = {}
         for index, way_elem in enumerate(root.findall("way")):
             tags = cls._osm_tags(way_elem)
@@ -778,6 +787,20 @@ class AirspaceNetwork:
             raw_way_id = str(way_elem.get("id") or "")
             corridor_id = str(tags["corridor_id"]).strip()
             corridor_label = f"corridor {corridor_id!r}"
+            corridor_type = str(corridor_type).strip()
+            canonical_type = LEGACY_CORRIDOR_TYPE_ALIASES.get(corridor_type)
+            if canonical_type is not None:
+                print(
+                    f"Warning: corridor {corridor_id!r} uses legacy corridor_type "
+                    f"{corridor_type!r}; normalized to {canonical_type!r}"
+                )
+                corridor_type = canonical_type
+            resource_type = str(tags.get("resource_type") or "").strip()
+            if resource_type and resource_type != "corridor":
+                print(
+                    f"Warning: corridor {corridor_id!r} has resource_type "
+                    f"{resource_type!r}; treated as 'corridor'"
+                )
             speed_mps = cls._osm_corridor_speed(
                 corridor_type,
                 tags,
@@ -789,34 +812,47 @@ class AirspaceNetwork:
                 element=corridor_label,
                 nonnegative=True,
             )
-            cls._reject_unmaterialized_split(
-                corridor_id,
+            segments = cls._materialize_required_splits(
                 refs,
                 nodes_by_raw_ref,
                 ref_use_counts,
             )
-            route_points = [
-                {"kind": "node", "node_id": nodes_by_raw_ref[ref].node_id}
-                for ref in refs
-            ]
-
-            corridor = Corridor(
-                corridor_id=corridor_id,
-                start_node=nodes_by_raw_ref[refs[0]],
-                end_node=nodes_by_raw_ref[refs[-1]],
-                route_points=route_points,
-                node_lookup=network.nodes,
-                corridor_type=corridor_type,
-                speed_mps=speed_mps,
-                direction="forward",
-                resource_type=tags.get("resource_type", "corridor"),
-                geofencing_buffer_m=geofencing_buffer_m,
-                vehicle_access=tags.get("vehicle_access"),
-                service_class=tags.get("service_class"),
-                priority_level=tags.get("priority_level"),
+            segment_ids = cls._derive_segment_corridor_ids(
+                corridor_id,
+                len(segments),
+                taken_semantic_ids,
             )
-            network._register_corridor(corridor)
-            corridors_by_way[raw_way_id] = corridor
+            if len(segments) > 1:
+                print(
+                    f"Auto-split corridor {corridor_id!r} at "
+                    f"{len(segments) - 1} interior boundary node(s) -> "
+                    + ", ".join(segment_ids)
+                )
+
+            way_corridors = []
+            for segment_refs, segment_id in zip(segments, segment_ids):
+                route_points = [
+                    {"kind": "node", "node_id": nodes_by_raw_ref[ref].node_id}
+                    for ref in segment_refs
+                ]
+                corridor = Corridor(
+                    corridor_id=segment_id,
+                    start_node=nodes_by_raw_ref[segment_refs[0]],
+                    end_node=nodes_by_raw_ref[segment_refs[-1]],
+                    route_points=route_points,
+                    node_lookup=network.nodes,
+                    corridor_type=corridor_type,
+                    speed_mps=speed_mps,
+                    direction="forward",
+                    resource_type="corridor",
+                    geofencing_buffer_m=geofencing_buffer_m,
+                    vehicle_access=tags.get("vehicle_access"),
+                    service_class=tags.get("service_class"),
+                    priority_level=tags.get("priority_level"),
+                )
+                network._register_corridor(corridor)
+                way_corridors.append(corridor)
+            corridors_by_way[raw_way_id] = way_corridors
 
         cls._load_osm_routes(root, network, corridors_by_way)
         network.recompute_airspace_zones_from_settings()
@@ -830,6 +866,10 @@ class AirspaceNetwork:
         A route relation lists corridor ways as ordered members; each member
         way must continue where the previous one ends (head-to-tail in the
         way's nd direction), so the resolved corridor chain is consecutive.
+
+        A member way that was auto-split at load time expands in place into
+        its ordered corridor segments (authored nd order), so the resolved
+        chain stays consecutive across the split boundaries.
         """
         for index, rel_elem in enumerate(root.findall("relation")):
             tags = cls._osm_tags(rel_elem)
@@ -869,7 +909,7 @@ class AirspaceNetwork:
                     + ", ".join(str(position) for position in missing_positions)
                 )
             for raw_ref in member_way_refs:
-                corridors.append(corridors_by_way[raw_ref])
+                corridors.extend(corridors_by_way[raw_ref])
 
             connected = all(
                 upstream.end_node is downstream.start_node
@@ -1130,36 +1170,85 @@ class AirspaceNetwork:
         return None
 
     @staticmethod
-    def _reject_unmaterialized_split(corridor_id, refs, nodes_by_raw_ref, ref_use_counts):
-        """Reject a corridor way whose interior crosses a topology boundary.
+    def _materialize_required_splits(refs, nodes_by_raw_ref, ref_use_counts):
+        """Split one corridor way's nd-ref list at interior topology boundaries.
 
-        Corridors are pre-split by the editor: every authored way is exactly
-        one independent corridor. A way whose interior node is shared with
-        another corridor way, access-controlled, a diverging point, or a
-        vertiport therefore is not a canonical network representation.
+        Every corridor must be an independent element whose boundary nodes
+        carry the network semantics (access control, terminal zones, route
+        branching). An interior node that is shared with another corridor
+        way, access-controlled, a diverging point, or a vertiport is such a
+        boundary, so the way is split there: the node becomes the end node of
+        one segment and the start node of the next. Returns the ordered list
+        of ref-list segments (a single segment when no split is required) —
+        the same canonicalization the editor's Enrich action and
+        scripts/migrate_legacy_network.py perform ahead of time.
         """
+        segments = []
+        current = [refs[0]]
         for ref in refs[1:-1]:
+            current.append(ref)
             node = nodes_by_raw_ref.get(ref)
-            reasons = []
-            if ref_use_counts.get(ref, 0) > 1:
-                reasons.append("it is shared with another corridor way")
-            if node is not None:
-                if node.requires_access_control():
-                    reasons.append("it is an access-controlled node")
-                if node.node_type == NodeType.DIVERGING_POINT:
-                    reasons.append("it is a diverging point")
-                if node.node_type == NodeType.VERTIPORT:
-                    reasons.append("it is a vertiport")
-            if reasons:
-                node_label = node.node_id if node is not None else "unknown"
-                raise ValueError(
-                    f"OSM corridor {corridor_id!r} has interior node {node_label!r} "
-                    "that requires a corridor split: "
-                    + "; ".join(reasons)
-                    + ". The Simulation Core does not split ways at load time. "
-                    "Run the editor's Enrich action, or use "
-                    "scripts/migrate_legacy_network.py for a legacy file."
+            is_boundary = ref_use_counts.get(ref, 0) > 1 or (
+                node is not None
+                and (
+                    node.requires_access_control()
+                    or node.node_type == NodeType.DIVERGING_POINT
+                    or node.node_type == NodeType.VERTIPORT
                 )
+            )
+            if is_boundary:
+                segments.append(current)
+                current = [ref]
+        current.append(refs[-1])
+        segments.append(current)
+        return segments
+
+    @staticmethod
+    def _derive_segment_corridor_ids(parent_corridor_id, count, taken_semantic_ids):
+        """Assign semantic corridor ids to the ordered segments of one way.
+
+        The first segment keeps the authored corridor_id; every later segment
+        receives a derived ``{parent}__s{n}`` id (n starting at 2). A derived
+        id is checked against every semantic id already claimed in the
+        document (and previously derived ids) and against the legacy
+        raw-derived spelling registry; the suffix counter keeps incrementing
+        until the id is unique and canonical.
+        """
+        segment_ids = [parent_corridor_id]
+        suffix = 2
+        for _ in range(count - 1):
+            while True:
+                candidate = f"{parent_corridor_id}__s{suffix}"
+                suffix += 1
+                if (
+                    candidate not in taken_semantic_ids
+                    and not is_legacy_raw_derived_semantic_id(candidate)
+                ):
+                    break
+            taken_semantic_ids.add(candidate)
+            segment_ids.append(candidate)
+        return segment_ids
+
+    @classmethod
+    def _osm_lenient_node_tag(
+        cls,
+        parse_method,
+        tags,
+        key,
+        *,
+        node_label,
+        default_note,
+        **parse_kwargs,
+    ):
+        """Parse an optional node tag, warning and defaulting when malformed."""
+        try:
+            return parse_method(tags, key, element=node_label, **parse_kwargs)
+        except ValueError:
+            print(
+                f"Warning: OSM {node_label} has invalid {key}={tags.get(key)!r}; "
+                f"ignoring it and using {default_note}"
+            )
+            return None
 
     @classmethod
     def _load_osm_context_buildings(cls, context_file, projection):

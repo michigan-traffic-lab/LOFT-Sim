@@ -43,8 +43,20 @@ class VehicleEstimator:
     def _wrap_angle(self, angle):
         return np.arctan2(np.sin(angle), np.cos(angle))
 
-    def estimate(self, true_state: VehicleState, env_sample: EnvironmentSample, current_time: float) -> VehicleState:
-        should_refresh = (
+    def estimate(
+        self,
+        true_state: VehicleState,
+        env_sample: EnvironmentSample,
+        current_time: float,
+        *,
+        force_refresh: bool = False,
+    ) -> VehicleState:
+        # ``force_refresh`` lets a caller that owns its own due schedule (the
+        # agent's sub-macro-step estimation cadence) bypass the internal
+        # macro-clock rate gate, which is float-exact and would otherwise
+        # spuriously reject a due refresh by ~1e-16 s of accumulation error.
+        # Callers that do not pass it get the legacy gating bit-for-bit.
+        should_refresh = force_refresh or (
             self.last_update_time is None
             or current_time - self.last_update_time >= self.update_period
         )
