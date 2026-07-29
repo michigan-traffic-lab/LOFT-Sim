@@ -97,11 +97,12 @@ only the current page's local outline.
 
 <div class="docs-callout">
   <strong>Visualization modes.</strong>
-  The default simulator viewer is VisPy. The browser viewer is selected with
-  <code>loft-sim run --webui</code> or
-  <code>loft-sim run --visualization web</code> and streams live telemetry
-  into a sidebar with run metrics and selected-vehicle details. Both viewers use
-  the same simulation core and state sequence for a fixed configuration.
+  The default simulator viewer is the browser web viewer: <code>loft-sim
+  run</code> serves it locally and streams live telemetry into a sidebar with
+  run metrics and selected-vehicle details. The legacy VisPy desktop viewer is
+  selected with <code>loft-sim run --visualization vispy</code> (requires
+  <code>pip install loft-sim[viz]</code>). Both viewers use the same
+  simulation core and state sequence for a fixed configuration.
 </div>
 
 <div class="docs-callout">

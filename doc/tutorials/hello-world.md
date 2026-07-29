@@ -31,22 +31,20 @@ By default, `loft-sim run` reads:
 example/scenarios/default/config/simulation_config.xml
 ```
 
-If the configuration enables the viewer, the VisPy interface opens. To run without any visualization:
+If the configuration enables the viewer, the browser web viewer opens. To run
+without any visualization:
 
 ```bash
 loft-sim run --nogui
 ```
 
-## 3. Run The Browser Viewer
+## 3. The Browser Viewer
 
-```bash
-loft-sim run --webui
-```
-
-The browser viewer uses the same simulation core as headless and VisPy runs.
-It exposes playback controls and shows run metrics and selected-vehicle details.
-`--webui` is equivalent to
-`--visualization web`.
+The browser viewer is the default GUI, so `loft-sim run` (or explicitly
+`loft-sim run --visualization web`) serves it locally and opens a browser
+tab. It exposes playback controls and shows run metrics and selected-vehicle
+details. The legacy VisPy desktop viewer remains available with
+`loft-sim run --visualization vispy` after `pip install loft-sim[viz]`.
 
 ## 4. Run The Strategic 4-D Example
 

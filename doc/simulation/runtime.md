@@ -43,15 +43,16 @@ ACI; no special XML mode is required. See [ACI Runtime Control](../aci-runtime-c
 
 | Mode | How to request it | Behavior |
 | --- | --- | --- |
-| VisPy UI mode | `--visualization vispy`, `--gui`, or `runtime.gui=true` | Opens the Qt/VisPy simulation viewer |
-| Web UI mode | `--visualization web` or `--webui` | Opens the browser-based simulation viewer |
+| Web UI mode | `--visualization web`, `--webui`, `--gui`, or `runtime.gui=true` | Opens the browser-based simulation viewer (default GUI) |
+| Legacy VisPy UI mode | `--visualization vispy` (requires `pip install loft-sim[viz]`) | Opens the Qt/VisPy desktop viewer |
 | Headless mode | `--visualization none`, `--nogui`, or `runtime.gui=false` | Runs without a visualization UI |
 | Batch replication | `loft-sim batch --batch-runs N --batch-workers W` | Runs independent random seeds in parallel worker processes |
 
-When a UI is enabled by the config and no backend is specified, `vispy` is the
-default visualization backend. Both UI backends load the same simulation config,
-network, demand file, random seed, and optional `additional_file`, so the route
-geometry and vehicle dynamics are driven by the same simulation core.
+When a UI is enabled by the config and no backend is specified, the browser
+web viewer is the default visualization backend. Both UI backends load the
+same simulation config, network, demand file, random seed, and optional
+`additional_file`, so the route geometry and vehicle dynamics are driven by
+the same simulation core.
 
 The compatibility flag `--webui` is equivalent to `--visualization web`.
 
@@ -72,8 +73,8 @@ or stopped message is still printed.
 
 ## Shared Simulation Behavior
 
-The visualization backend changes only the presentation layer. Standard VisPy,
-web, and headless runs use the neutral runtime session created by
+The visualization backend changes only the presentation layer. Standard web,
+VisPy, and headless runs use the neutral runtime session created by
 `loft.runtime.runner`. ACI owns stepping only when an external Python script
 starts and advances a session through `aci.start(...)` and
 `aci.simulationStep()`. A fixed configuration therefore produces the same
@@ -81,7 +82,7 @@ dynamics, trajectory geometry, departure schedule, and vehicle states at the sam
 simulation clock time across the standard backends. Viewer speed controls
 adjust wall-clock playback pacing; they do not alter the underlying dynamics.
 
-## VisPy Viewer Controls
+## Legacy VisPy Viewer Controls (optional `[viz]` extra)
 
 | Control | Action |
 | --- | --- |
@@ -93,7 +94,7 @@ adjust wall-clock playback pacing; they do not alter the underlying dynamics.
 | Mouse move | Show ground coordinates |
 | Right click near vehicles | Select nearby vehicles |
 
-## VisPy Panel Controls
+## Legacy VisPy Panel Controls
 
 | Control | Action |
 | --- | --- |
@@ -118,7 +119,7 @@ The web speed control updates playback pacing in the Python runtime. For
 example, `100x` targets one hundred simulator seconds per wall
 second, subject to local CPU and rendering limits.
 
-The browser page defaults to `http://127.0.0.1:5173/`. If the port is already
+The browser page defaults to `http://127.0.0.1:8888/`. If the port is already
 occupied, the runtime searches nearby ports and opens the actual local URL.
 The viewer is not a public control interface; ACI is the only supported
 external real-time control surface.

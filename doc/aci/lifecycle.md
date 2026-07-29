@@ -38,7 +38,7 @@ normal studies.
 | `config_file` | path | Simulation-configuration XML |
 | `network_file` | path | Override the Digital Airspace Network file |
 | `demand_file` | path | Override the demand file |
-| `gui` | `bool` | Enable or disable the VisPy viewer for this direct session |
+| `gui` | `bool` or `str` | `True` opens the browser web viewer for this direct session, `False` runs headless; the strings `"web"`, `"vispy"`, and `"none"` select a backend explicitly |
 | `time_step` | `float` | Override the configured step duration |
 | `begin_time` | `float` | Override the simulation start time |
 | `total_duration` | `float` | Override the run duration |
@@ -69,9 +69,11 @@ so the controller can inspect and decide them. Request release is an internal
 transition after an effective decision has been resolved; it is not a public
 ACI command.
 
-Headless and VisPy sessions use the same deterministic step sequence. VisPy
-playback controls wall-clock pacing only. The browser viewer is separate from
-the Python ACI control surface.
+Headless and GUI sessions use the same deterministic step sequence. In an
+ACI-driven session with the web viewer, the Python script owns pacing:
+`aci.simulationStep()` publishes each fresh frame to the browser, and the
+browser-side pause/speed controls are display-only. The legacy VisPy viewer's
+playback controls affect wall-clock pacing only.
 
 Each explicit step must be finite and greater than zero. If the last requested
 step would cross the configured end time, ACI performs one shorter final step

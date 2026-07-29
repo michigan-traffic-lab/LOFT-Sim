@@ -66,6 +66,7 @@ class SimulationSession:
     visualization_backend: str = "none"
     app: Any = None
     visualizer: Any = None
+    web_runtime: Any = None
 
     @property
     def time(self) -> float:
@@ -89,6 +90,11 @@ class SimulationSession:
         dt = min(dt, remaining)
         if self.visualizer is None:
             self.sim.step(dt)
+            if self.web_runtime is not None:
+                # Session-owned web viewer: publish the fresh frame. The
+                # caller (e.g. an ACI script) owns pacing, so browser-side
+                # pause/speed controls are display-only in this mode.
+                self.web_runtime.server.publish(self.sim)
             return
 
         while True:
@@ -114,6 +120,8 @@ class SimulationSession:
         """Flush outputs and close any visualization resources."""
         if self.sim is not None:
             self.sim.close()
+        if self.web_runtime is not None:
+            self.web_runtime.stop()
         if self.visualizer is not None:
             self.visualizer.close()
         if self.app is not None:
@@ -149,9 +157,9 @@ def start_simulation_session(
     if visualization_backend is None:
         if gui is None:
             gui = bool(cfg["runtime"]["gui"])
-        visualization_backend = "vispy" if gui else "none"
+        visualization_backend = "web" if gui else "none"
     visualization_backend = str(visualization_backend).strip().lower()
-    if visualization_backend not in {"none", "vispy"}:
+    if visualization_backend not in {"none", "vispy", "web"}:
         raise ValueError(f"Unsupported session visualization backend: {visualization_backend}")
 
     resolved_network_file = resolve_path(
@@ -214,8 +222,31 @@ def start_simulation_session(
 
     app = None
     visualizer = None
-    if visualization_backend == "vispy":
-        from PyQt5 import QtWidgets
+    web_runtime = None
+    if visualization_backend == "web":
+        from loft.telemetry.fetch import resolve_web_ui_dir
+        from loft.telemetry.webui import WebUIRuntime
+
+        web_runtime = WebUIRuntime(
+            ui_dir=resolve_web_ui_dir(),
+            network_file=resolved_network_file,
+            background_osm_file=resolved_background_file,
+            host="127.0.0.1",
+            port=8888,
+            ws_path="/ws",
+            open_browser=True,
+        )
+        web_runtime.start()
+        web_runtime.server.publish(sim)
+    elif visualization_backend == "vispy":
+        try:
+            from PyQt5 import QtWidgets
+        except ModuleNotFoundError as exc:
+            raise RuntimeError(
+                "The VisPy desktop viewer requires the optional GUI "
+                "dependencies. Install them with: pip install loft-sim[viz] "
+                "(or use the default web viewer / --nogui instead)."
+            ) from exc
         from loft.ui.visualization import SimVisualizer
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -248,6 +279,7 @@ def start_simulation_session(
         visualization_backend=visualization_backend,
         app=app,
         visualizer=visualizer,
+        web_runtime=web_runtime,
     )
 
 

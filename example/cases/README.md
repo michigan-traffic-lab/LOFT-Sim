@@ -28,6 +28,17 @@ loft-sim run -c example/cases/config_capacity_limited_departure.xml --nogui
 
 Uses strategic ground-hold metering instead of immediate stochastic release.
 
+## CNS-degraded environment
+
+```bash
+loft-sim run -c example/cases/config_cns_degraded.xml --nogui
+```
+
+Stochastic demand under degraded communication/navigation/surveillance
+conditions: larger navigation errors, higher communication latency and packet
+loss, and infrastructure surveillance enabled over `corridor_001` and
+`arterial_corridor_001`.
+
 ## ACI-controlled demand and runtime overrides
 
 ```python

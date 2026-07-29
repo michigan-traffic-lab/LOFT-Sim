@@ -17,6 +17,8 @@ First public release candidate.
   flow-spreading heuristic release).
 - Airspace Control Interface (ACI) for runtime observation and control.
 - Batch replication runner, XML output writers, safety metrics.
-- Optional VisPy desktop viewer (`[viz]` extra) and browser telemetry viewer
-  (`[webui]` extra).
+- Browser web viewer as the default GUI (server-side dependencies included
+  in the core install; the viewer bundle is fetched once from the pinned
+  LOFT-Sim-UI release). ACI sessions can open it via `aci.start(gui=True)`.
+- Legacy VisPy desktop viewer available as the `[viz]` extra.
 - Paper case-study experiment pipeline under `experiments/`.

@@ -37,10 +37,10 @@ From the simulation repository root:
 pip install -e .
 ```
 
-This installs the `loft-sim` command and the runtime dependencies, including
-`numpy`, `matplotlib`, `networkx`, `scipy`, `shapely`, `osmnx`, `vispy`,
-`PyQt5`, `fastapi`, and `uvicorn`. The browser-server dependencies support the
-optional browser viewer.
+This installs the `loft-sim` command and the runtime dependencies: `numpy`,
+`networkx`, `shapely`, plus `fastapi`, `uvicorn`, and `websockets` for the
+default browser web viewer. The legacy VisPy desktop viewer needs the
+optional extra `pip install -e .[viz]`.
 
 You can verify the checked-in default scenario before building your own:
 
@@ -422,8 +422,8 @@ Headless runs print progress and then list generated output files.
 
 | Task | Command |
 | --- | --- |
-| Run default scenario with VisPy | `loft-sim run` |
-| Run default scenario with Web UI | `loft-sim run --webui` |
+| Run default scenario with the web viewer | `loft-sim run` |
+| Run default scenario with the legacy VisPy viewer | `loft-sim run --visualization vispy` |
 | Run default scenario headless | `loft-sim run --nogui` |
 | Validate a config | `loft-sim validate -c example/scenarios/default/config/simulation_config.xml` |
 | Print effective config | `loft-sim dump-effective-config -c example/scenarios/default/config/simulation_config.xml` |

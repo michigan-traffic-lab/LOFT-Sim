@@ -134,15 +134,16 @@ def _add_visualization_arguments(parser: argparse.ArgumentParser) -> None:
         choices=("vispy", "web", "none"),
         default=None,
         help=(
-            "Visualization backend to use. 'vispy' opens the Qt/VisPy "
-            "viewer, 'web' serves the browser UI, and 'none' runs headless."
+            "Visualization backend to use. 'web' (default GUI) serves the "
+            "browser UI, 'vispy' opens the legacy Qt/VisPy desktop viewer "
+            "(requires 'pip install loft-sim[viz]'), and 'none' runs headless."
         ),
     )
     ui_group.add_argument(
         "--gui",
         dest="gui",
         action="store_true",
-        help="Open the default GUI backend, currently vispy, regardless of the config file.",
+        help="Open the default GUI backend, the browser web viewer, regardless of the config file.",
     )
     ui_group.add_argument(
         "--nogui",
@@ -227,10 +228,10 @@ def _resolve_visualization_backend(args, cfg: dict) -> str:
     if args.visualization is not None:
         return args.visualization
     if args.gui is True:
-        return "vispy"
+        return "web"
     if args.gui is False:
         return "none"
-    return "vispy" if cfg["runtime"]["gui"] else "none"
+    return "web" if cfg["runtime"]["gui"] else "none"
 
 
 def _run_command(argv: list[str], *, prog: str) -> int:
@@ -268,10 +269,14 @@ def _run_command(argv: list[str], *, prog: str) -> int:
     enabled_outputs = _get_enabled_outputs(cfg, base_dir=config_base_dir)
 
     try:
-        session = start_simulation_session(
-            config_file=args.config,
-            visualization_backend=session_backend,
-        )
+        try:
+            session = start_simulation_session(
+                config_file=args.config,
+                visualization_backend=session_backend,
+            )
+        except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
         final_time = session.time
 
         if visualization_backend == "web":

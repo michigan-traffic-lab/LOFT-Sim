@@ -93,7 +93,8 @@ class TelemetryServer:
         except ModuleNotFoundError as exc:  # pragma: no cover - dependency guard
             raise RuntimeError(
                 "The web UI server requires 'fastapi' and 'uvicorn'. "
-                "Install dependencies with `pip install -r requirements.txt`."
+                "Install the package dependencies with `pip install -e .` "
+                "(or `pip install loft-sim`)."
             ) from exc
 
         last_error: BaseException | None = None

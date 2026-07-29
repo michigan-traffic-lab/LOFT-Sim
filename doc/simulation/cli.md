@@ -15,7 +15,7 @@ compatibility wrapper for `loft-sim run`.
 
 | Command | Purpose |
 | --- | --- |
-| `loft-sim run` | Run one configured scenario with VisPy, Web UI, or headless execution |
+| `loft-sim run` | Run one configured scenario with the web viewer (default GUI), the legacy VisPy viewer, or headless execution |
 | `loft-sim batch` | Run independent random-seed replications in worker processes |
 | `loft-sim validate` | Check config parseability, referenced files, numeric fields, and model selections |
 | `loft-sim dump-effective-config` | Print the canonical config after built-in defaults are applied |
@@ -29,9 +29,9 @@ loft-sim run -c example/scenarios/default/config/simulation_config.xml --nogui
 Visualization choices:
 
 ```bash
-loft-sim run --visualization vispy
-loft-sim run --visualization web
-loft-sim run --visualization none
+loft-sim run --visualization web    # browser viewer (default GUI)
+loft-sim run --visualization none   # headless
+loft-sim run --visualization vispy  # legacy desktop viewer, needs loft-sim[viz]
 ```
 
 `--webui` remains available as a compatibility alias for

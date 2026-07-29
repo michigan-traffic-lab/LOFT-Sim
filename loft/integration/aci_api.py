@@ -889,6 +889,18 @@ class _ACIAPI:
             else:
                 gui = bool(cfg["runtime"]["gui"])
 
+        # ``gui`` accepts a bool (True -> the default web viewer) or an
+        # explicit backend name ("web", "vispy", "none").
+        if isinstance(gui, str):
+            visualization_backend = gui.strip().lower()
+            if visualization_backend not in {"web", "vispy", "none"}:
+                raise ACIException(
+                    f"Unsupported gui backend '{gui}'. Use True/False, "
+                    "'web', 'vispy', or 'none'."
+                )
+        else:
+            visualization_backend = "web" if gui else "none"
+
         network_file = resolve_path(
             network_file or cfg["input"]["network_file"],
             base_dir=config_base_dir,
@@ -897,7 +909,7 @@ class _ACIAPI:
             demand_file or cfg["input"].get("demand_file"),
             base_dir=config_base_dir,
         )
-        self.gui_enabled = bool(gui)
+        self.gui_enabled = visualization_backend != "none"
         seed = None if random_seed is None else int(random_seed)
 
         if not os.path.exists(network_file):
@@ -909,7 +921,7 @@ class _ACIAPI:
             demand_rate_per_hour=demand_rate_per_hour,
             arrival_rate_per_sec=arrival_rate_per_sec,
             demand_file=demand_file,
-            visualization_backend="vispy" if self.gui_enabled else "none",
+            visualization_backend=visualization_backend,
             time_step=time_step,
             total_duration=total_duration,
             begin_time=begin_time,

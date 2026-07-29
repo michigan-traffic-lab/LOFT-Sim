@@ -20,7 +20,7 @@ model selection does not belong in this file; use the optional independent
 | `input.operation_strategy_file` | `""` | Optional V2 operation-strategy XML |
 | `input.background_osm_file` | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
 | `input.additional_file` | `""` | Optional canonical network-smoothing configuration |
-| `runtime.gui` | `true` | Enable a viewer by default |
+| `runtime.gui` | `true` | Enable a viewer by default (the browser web viewer) |
 | `runtime.random_seed` | `2002` | Repeatable stochastic seed |
 | `runtime.randomize_seed` | `false` | Seed from system time unless an explicit seed is supplied |
 | `time.begin_s` | `0` | Absolute simulation start time |

@@ -344,13 +344,6 @@ def load_json(path):
         return json.load(f)
 
 
-def save_json(path, data):
-    """Write a JSON configuration file with stable indentation."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-
-
 def config_dir_for_path(config_path=None):
     """Return the directory used to resolve paths inside a simulation config."""
     if config_path in {None, ""}:
@@ -506,12 +499,6 @@ def _nonblank(entry: dict, *keys):
         if key in entry and entry.get(key) not in {"", None}:
             return entry.get(key)
     return None
-
-
-def _float_or_none(value):
-    if value in {None, ""}:
-        return None
-    return float(value)
 
 
 def _parse_period(value):

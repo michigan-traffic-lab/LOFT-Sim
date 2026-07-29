@@ -145,22 +145,25 @@ methods.
 
 ## Installation and quick start
 
-LOFT-Sim requires Python 3.12 or newer. The core simulator depends only on
-`numpy`, `networkx`, and `shapely`; visualization backends are optional
-extras.
+LOFT-Sim requires Python 3.12 or newer. The core install includes the
+simulation engine and the browser-based web viewer (the default GUI);
+the legacy desktop viewer and experiment plotting are optional extras.
 
 ```bash
 git clone <this-repository>
 cd LOFT-Sim
-pip install -e .                # headless core
-pip install -e .[viz]           # + desktop VisPy/Qt viewer
-pip install -e .[webui]         # + browser telemetry viewer
+pip install -e .                # core + web viewer (default GUI)
+pip install -e .[viz]           # + legacy desktop VisPy/Qt viewer
 pip install -e .[experiments]   # + plotting for experiments/
 pip install -e .[all]           # everything
 
 loft-sim validate -c example/scenarios/default/config/simulation_config.xml
-loft-sim run --nogui
+loft-sim run            # opens the browser web viewer
+loft-sim run --nogui    # headless
 ```
+
+The first GUI run downloads the pinned web-viewer bundle from the
+LOFT-Sim-UI release (one time, cached); headless runs never need it.
 
 Bundled scenarios and example configs are referenced relative to the
 repository root, so run `loft-sim` from the repository checkout (or pass an
@@ -173,9 +176,9 @@ Useful commands:
 loft-sim run --nogui
 
 # Explicit visualization backend
-loft-sim run --visualization vispy
-loft-sim run --visualization web
-loft-sim run --visualization none
+loft-sim run --visualization web    # browser viewer (default GUI)
+loft-sim run --visualization none   # headless
+loft-sim run --visualization vispy  # legacy desktop viewer, needs loft-sim[viz]
 
 # Inspect all effective defaults and resolved inputs
 loft-sim dump-effective-config \
@@ -188,9 +191,10 @@ loft-sim batch \
   --batch-output-dir outputs/examples/batch_smoke
 ```
 
-`python run_sim.py` remains a compatibility wrapper for the CLI. The VisPy and
-browser viewers are visualization alternatives over the same simulation core;
-they are not operation-strategy interfaces.
+`python run_sim.py` remains a compatibility wrapper for the CLI. The browser
+web viewer is the default GUI; the VisPy desktop viewer is a legacy
+alternative over the same simulation core. Neither is an operation-strategy
+interface.
 
 ## Examples
 

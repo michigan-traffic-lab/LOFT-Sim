@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<simulation_config>
+  <input>
+    <network_file>example/scenarios/default/network/airspace_network_enriched.osm</network_file>
+    <demand_file>example/scenarios/default/config/demand_config.xml</demand_file>
+    <background_osm_file>example/scenarios/default/network/ann_arbor_north_campus.osm</background_osm_file>
+    <additional_file></additional_file>
+  </input>
+  <runtime>
+    <gui>false</gui>
+    <random_seed>2002</random_seed>
+    <randomize_seed>false</randomize_seed>
+  </runtime>
+  <time>
+    <begin_s>0</begin_s>
+    <step_s>0.2</step_s>
+    <total_duration_s>120.0</total_duration_s>
+    <end_s></end_s>
+  </time>
+  <!-- CNS-degraded environment: worse navigation and communication than the
+       defaults, partially compensated by infrastructure surveillance over the
+       two main arterial/basic corridors. -->
+  <uncertainty>
+    <enabled>true</enabled>
+    <navigation>
+      <position_error_std_m>6.0</position_error_std_m>
+      <velocity_error_std_mps>1.0</velocity_error_std_mps>
+      <altitude_error_std_m>5.0</altitude_error_std_m>
+    </navigation>
+    <communication>
+      <latency_mean_s>2.5</latency_mean_s>
+      <latency_std_s>0.5</latency_std_s>
+      <packet_loss_prob>0.2</packet_loss_prob>
+      <update_rate_hz>5.0</update_rate_hz>
+    </communication>
+    <surveillance>
+      <enabled>true</enabled>
+      <coverage_corridor_ids>corridor_001,arterial_corridor_001</coverage_corridor_ids>
+      <update_rate_hz>5.0</update_rate_hz>
+      <latency_mean_s>0.5</latency_mean_s>
+      <latency_std_s>0.1</latency_std_s>
+      <detection_probability>0.95</detection_probability>
+      <position_error_std_m>2.0</position_error_std_m>
+      <velocity_error_std_mps>0.5</velocity_error_std_mps>
+      <altitude_error_std_m>3.0</altitude_error_std_m>
+    </surveillance>
+  </uncertainty>
+  <output>
+    <summary>
+      <path>outputs/examples/cns_degraded/summary.xml</path>
+      <interval_s>30.0</interval_s>
+    </summary>
+    <tripinfo>
+      <path>outputs/examples/cns_degraded/tripinfo.xml</path>
+    </tripinfo>
+  </output>
+</simulation_config>

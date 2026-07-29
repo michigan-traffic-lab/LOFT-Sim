@@ -530,11 +530,6 @@ class AirspaceSimulation:
             "index": 0,
         }
 
-    def _route_blocked_by_closure(self, route):
-        if route.start_node.is_temporarily_closed(self.time) or route.end_node.is_temporarily_closed(self.time):
-            return True
-        return any(corridor.is_temporarily_closed(self.time) for corridor in route.corridors)
-
     def pop_due_demand_requests(self, start_s: float, end_s: float, *, include_fallback: bool = True) -> list[dict]:
         """Pop demand requests whose arrival times fall in ``(start_s, end_s]``."""
         requests = []
@@ -2092,72 +2087,6 @@ class AirspaceSimulation:
                 self._refresh_scheduled_flight_progress()
                 continue
             self._release_request_record(record)
-
-    def insert_flight(
-        self,
-        *,
-        origin,
-        destination,
-        route=None,
-        departure_time_s=None,
-        vehicle_type=None,
-        priority_class="external",
-        priority_rank=0,
-        service_class="",
-        speed_profile=None,
-        route_id="",
-    ) -> str:
-        """Insert an accepted flight directly into the simulation."""
-        start_node = self.network.find_node(origin)
-        end_node = self.network.find_node(destination)
-        if start_node is None:
-            raise ValueError(f"Unknown origin node: {origin}")
-        if end_node is None:
-            raise ValueError(f"Unknown destination node: {destination}")
-        selected_vehicle_type = normalize_vehicle_type(vehicle_type) if vehicle_type else self._select_vehicle_type(
-            start_node,
-            end_node,
-            current_time=self.time,
-            avoid_closed=True,
-        )
-        path_corridors = self._path_corridors_from_route(route) if route else None
-        if path_corridors is not None:
-            self._validate_route_path(path_corridors, start_node, end_node)
-        if path_corridors is None:
-            path_nodes = self.network.find_path(
-                start_node,
-                end_node,
-                vehicle_type=selected_vehicle_type,
-                current_time=self.time,
-                avoid_closed=True,
-            )
-            path_corridors = self.network.nodes_to_corridors(path_nodes) if path_nodes else []
-        if not path_corridors:
-            raise ValueError(f"No routable corridor path for {origin}->{destination}.")
-        if speed_profile is None:
-            speed_profile = self.speed_profile_planner.plan(path_corridors, selected_vehicle_type)
-
-        drone = self.spawn_drone(
-            start_vp=start_node,
-            end_vp=end_node,
-            path_corridors=path_corridors,
-            start_time=self.time if departure_time_s in {None, ""} else float(departure_time_s),
-            vehicle_type=selected_vehicle_type,
-            speed_profile=speed_profile,
-            priority_class=priority_class,
-            priority_rank=priority_rank,
-            service_class=service_class,
-            route_id=route_id,
-            return_drone=True,
-        )
-        if drone is None:
-            raise RuntimeError(f"Could not insert flight for {origin}->{destination}.")
-        self.requested_count += 1
-        self.planned_count += 1
-        if int(priority_rank or 0) > 0:
-            self.priority_requested_count += 1
-            self.priority_planned_count += 1
-        return drone.drone_id
 
     def _path_corridors_from_route(self, route):
         if route is None or route == "":

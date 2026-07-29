@@ -465,13 +465,6 @@ class Drone:
             self._vicinity_density_cache = density
         return density
 
-    def _communication_track(self, query_time):
-        return self.awareness.communication_track(query_time)
-
-    def get_perceived_state(self, query_time):
-        track = self.awareness.communication_track(query_time)
-        return track.state if track is not None else None
-
     def get_traffic_awareness_state(self, target_drone, query_time, current_corridor=None):
         """Fused surrounding-traffic estimate; see loft.vehicle.awareness."""
         return self.awareness.traffic_awareness_state(

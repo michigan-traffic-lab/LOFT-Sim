@@ -37,26 +37,25 @@ dependencies = [
     "numpy>=2.0",
     "networkx>=3.0",
     "shapely>=2.0",
-]
-
-[project.optional-dependencies]
-# Desktop VisPy/Qt viewer (loft-sim run --visualization vispy)
-viz = [
-    "pyqt5>=5.15",
-    "vispy>=0.14",
-]
-# Browser-based telemetry viewer (loft-sim run --visualization web)
-webui = [
+    # The browser telemetry viewer is the default GUI, so its server-side
+    # dependencies are part of the core install.
     "fastapi>=0.110",
     "uvicorn>=0.29",
     "websockets>=12.0",
+]
+
+[project.optional-dependencies]
+# Legacy desktop VisPy/Qt viewer (loft-sim run --visualization vispy)
+viz = [
+    "pyqt5>=5.15",
+    "vispy>=0.14",
 ]
 # Plotting for the paper-experiment scripts under experiments/
 experiments = [
     "matplotlib>=3.8",
 ]
 all = [
-    "loft-sim[viz,webui,experiments]",
+    "loft-sim[viz,experiments]",
 ]
 
 [project.urls]

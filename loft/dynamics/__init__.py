@@ -1,5 +1,5 @@
 """Vehicle dynamics models."""
 
-from .point_mass import CorridorSixDofDynamics
+from .corridor_six_dof import CorridorSixDofDynamics
 
 __all__ = ["CorridorSixDofDynamics"]

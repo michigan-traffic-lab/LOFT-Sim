@@ -17,10 +17,6 @@ def layer_color_name(altitude):
     return _palette_entry_for_altitude(altitude)[0]
 
 
-def layer_color_matplotlib(altitude):
-    return _palette_entry_for_altitude(altitude)[1]
-
-
 def layer_color_rgba(altitude, alpha=1.0):
     r, g, b = _palette_entry_for_altitude(altitude)[2]
     return (r, g, b, alpha)

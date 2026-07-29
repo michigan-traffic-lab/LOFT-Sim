@@ -1,5 +1,5 @@
 """Vehicle guidance and intent-to-reference conversion."""
 
-from .controller import CorridorGuidanceModel
+from .corridor_guidance import CorridorGuidanceModel
 
 __all__ = ["CorridorGuidanceModel"]

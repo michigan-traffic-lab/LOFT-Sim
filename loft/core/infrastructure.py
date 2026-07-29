@@ -369,15 +369,6 @@ class Node:
     def vertiport_queue_length(self) -> int:
         return len(self.vertiport_queue)
 
-    def clear_access_state(self):
-        self.queue.clear()
-        self.occupier = None
-        self.reserved_by = None
-        self.occupancy_start = 0.0
-        self.occupancy_until = 0.0
-        self.vertiport_queue.clear()
-        self.vertiport_slots.clear()
-
 
 class Building:
     def __init__(self, polygon, height=0):

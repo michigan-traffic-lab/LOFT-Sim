@@ -179,7 +179,7 @@ class SimVisualizer(QtWidgets.QMainWindow):
         speed_row.addWidget(self.speed_spin)
         panel_layout.addLayout(speed_row)
 
-        self.speed_value_label = QtWidgets.QLabel("1.0x (legacy 5.0x)")
+        self.speed_value_label = QtWidgets.QLabel("1.0x")
         panel_layout.addWidget(self.speed_value_label)
 
         demand_label = QtWidgets.QLabel("Traffic Demand Scaling")
@@ -845,24 +845,6 @@ class SimVisualizer(QtWidgets.QMainWindow):
 
         self.canvas.update()
 
-    def process_external_step(self, requested_dt=None):
-        """
-        Called by ACI when GUI is enabled.
-        This respects the existing GUI controls:
-        - pause / resume
-        - playback speed
-        - demand scaling
-        - right-click tracking / refresh
-        """
-        if requested_dt is None:
-            requested_dt = self.time_step
-
-        if not self.is_paused:
-            # playback_rate influences how much sim-time budget is accumulated
-            self._advance_simulation_budget(self.playback_rate * float(requested_dt))
-
-        self._refresh_frame()
-
     def advance_exact_step(self, requested_dt=None):
         """Advance by one simulation step and redraw.
 
@@ -881,13 +863,6 @@ class SimVisualizer(QtWidgets.QMainWindow):
 
         self._refresh_frame()
         return advanced
-
-    def refresh_once(self):
-        """
-        Pure redraw without advancing the simulator.
-        Useful if you want to force a refresh only.
-        """
-        self._refresh_frame()
 
     def _on_timer(self):
         if not self.is_paused:
@@ -957,9 +932,7 @@ class SimVisualizer(QtWidgets.QMainWindow):
 
         self.playback_speed_factor = value
         self.playback_rate = self.playback_base_rate * self.playback_speed_factor
-        self.speed_value_label.setText(
-            f"{self.playback_speed_factor:.1f}x (legacy {self.playback_rate:.1f}x)"
-        )
+        self.speed_value_label.setText(f"{self.playback_speed_factor:.1f}x")
 
     def _on_speed_slider_changed(self, value):
         self._set_playback_speed_factor(value / 10.0)

@@ -12,7 +12,7 @@ strategy comparison reads on finite-horizon productivity and burden:
     completed / airborne / ground-held / rejected (conserves N_req);
 (d) strategic computation time per request (log scale).
 
-Usage: python scripts/plot_ops_mode_paper.py [--in outputs/ops_mode_comparison_v15.json]
+Usage: python experiments/plot_ops_mode_paper.py [--in outputs/ops_mode_comparison.json]
 """
 
 from __future__ import annotations
@@ -43,7 +43,6 @@ plt.rcParams.update({
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 RATES = [120.0, 160.0, 200.0, 240.0, 280.0]
-SVC_PARAMS = ["svc0.2", "svc0.4", "svc0.6", "svc0.8", "svc1.0"]
 
 STRATEGY_STYLE = {
     "4d": dict(label="4-D FCFS", color="#1f77b4", marker="o", ls="-"),
@@ -51,63 +50,6 @@ STRATEGY_STYLE = {
     "dcb": dict(label="DCB FCFS", color="#d62728", marker="^", ls="-"),
     "dcb_heur": dict(label="DCB Heur.", color="#e8880c", marker="D", ls="-"),
 }
-
-
-def _rows(data, strategy, parameter, rate):
-    for row in data["results"]:
-        if "error" in row:
-            continue
-        if (row["strategy"] == strategy and str(row["parameter"]) == str(parameter)
-                and float(row["rate_per_hour"]) == float(rate)):
-            yield row
-
-
-def _med(data, strategy, parameter, rate, key):
-    values = []
-    for row in _rows(data, strategy, parameter, rate):
-        value = row.get(key)
-        if value in (None, ""):
-            continue
-        values.append(float(value))
-    return statistics.median(values) if values else float("nan")
-
-
-def _total_delay(data, strategy, parameter, rate):
-    values = []
-    for row in _rows(data, strategy, parameter, rate):
-        values.append(float(row.get("mean_ground_delay_s") or 0.0)
-                      + float(row.get("mean_airborne_delay_s") or 0.0))
-    return statistics.median(values) if values else float("nan")
-
-
-def figure_frontier(data, out_dir):
-    fig, ax = plt.subplots(figsize=(3.5, 3.0))
-    rate_colors = plt.cm.viridis([i / (len(RATES) - 1) for i in range(len(RATES))])
-
-    for rate, color in zip(RATES, rate_colors):
-        throughput, separation = [], []
-        for parameter in SVC_PARAMS:
-            throughput.append(_med(data, "dcb", parameter, rate, "completed"))
-            separation.append(_med(data, "dcb", parameter, rate, "min_separation_m"))
-        ax.plot(throughput, separation, marker="o", ms=4.5, lw=1.4, color=color,
-                label=f"{rate:g} req/h demand")
-        # Mark the physical-capacity end point of each frontier.
-        ax.plot(throughput[-1], separation[-1], marker="o", ms=9, mfc="none",
-                mec=color, mew=1.3)
-
-    ax.axhline(10.0, color="#d62728", lw=1.1, ls="--")
-    ax.text(ax.get_xlim()[0], 14, " 10 m breach threshold", color="#d62728",
-            fontsize=8.5, va="bottom")
-    ax.set_ylim(bottom=0)
-    ax.set_xlabel("served operations [ops/h]")
-    ax.set_ylabel("minimum separation [m]")
-    ax.legend(frameon=False, loc="upper right", handlelength=1.6,
-              borderaxespad=0.1)
-    ax.spines[["top", "right"]].set_visible(False)
-    fig.tight_layout()
-    for ext in ("png", "pdf"):
-        fig.savefig(os.path.join(out_dir, f"case_ops_dcb_frontier.{ext}"), dpi=200)
-    plt.close(fig)
 
 
 def _boot_ci(values, n_boot=2000, seed=7):

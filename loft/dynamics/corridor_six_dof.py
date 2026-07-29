@@ -20,10 +20,16 @@ class CorridorSixDofDynamics:
     recorded motion. This projection is an implementation guard inside the
     dynamics model, not a separate controller stage.
 
-    Wind enters through the relative airflow used in the surrogate drag model.
-    Vehicle-specific aerodynamic, inertia, and control parameters are exposed
-    through configuration so they can be calibrated when flight data is
-    available.
+    Wind enters through the air-to-ground velocity mapping: the tracked
+    command is an airspeed target, so the realized ground velocity shifts
+    with the local wind sample. The autopilot response is modeled as a
+    closed-loop *net* acceleration toward that target (a first-order speed
+    response), which subsumes the thrust-drag balance; the surrogate drag
+    term is therefore computed for diagnostics but deliberately does not
+    enter the force balance (see the comment in ``step``). Vehicle-specific
+    aerodynamic, inertia, and control parameters are exposed through
+    configuration so higher-fidelity models can be calibrated in when
+    flight data is available.
     """
 
     def __init__(self, vehicle_type="quadrotor"):
@@ -62,13 +68,6 @@ class CorridorSixDofDynamics:
 
     def _wrap_angle(self, angle):
         return math.atan2(math.sin(angle), math.cos(angle))
-
-    @staticmethod
-    def _norm3(vector):
-        x = float(vector[0])
-        y = float(vector[1])
-        z = float(vector[2])
-        return math.sqrt(x * x + y * y + z * z)
 
     # The per-sub-step numeric path below works on scalar float triples
     # instead of numpy arrays: at 3 elements, array allocation and ufunc
@@ -276,11 +275,14 @@ class CorridorSixDofDynamics:
             cax, cay, caz = cax * scale, cay * scale, caz * scale
 
         drag_x, drag_y, drag_z = self._drag_force(gvx - wx, gvy - wy, gvz - wz, env_sample.density)
-        # The autopilot command is modeled as a closed-loop net acceleration
-        # target. Compensate the surrogate drag term so profile speed limits
-        # remain attainable instead of being double-limited by placeholder drag.
-        # (Kept in force form so the drag term cancels with the same rounding
-        # as the previous vector formulation.)
+        # DELIBERATE NO-OP, not a bug: the autopilot command above is already
+        # a closed-loop *net* acceleration (the first-order speed response
+        # subsumes the thrust-drag balance), so subtracting surrogate drag
+        # here would double-count it and make profile speed limits
+        # unattainable. The "- drag + drag" force form is kept so the term
+        # cancels with the exact floating-point rounding of the earlier
+        # formulation, preserving bit-identical regression baselines. A
+        # future explicit thrust-drag model should replace this whole block.
         tax = (self.mass_kg * (cax - 0.0) - drag_x + drag_x) / self.mass_kg + 0.0
         tay = (self.mass_kg * (cay - 0.0) - drag_y + drag_y) / self.mass_kg + 0.0
         taz = (self.mass_kg * (caz - self.gravity_z) - drag_z + drag_z) / self.mass_kg + self.gravity_z
