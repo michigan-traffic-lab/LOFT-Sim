@@ -150,7 +150,7 @@ simulation engine and the browser-based web viewer (the default GUI);
 the legacy desktop viewer and experiment plotting are optional extras.
 
 ```bash
-git clone <this-repository>
+git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
 cd LOFT-Sim
 pip install -e .                # core + web viewer (default GUI)
 pip install -e .[viz]           # + legacy desktop VisPy/Qt viewer

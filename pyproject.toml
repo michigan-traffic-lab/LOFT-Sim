@@ -59,9 +59,9 @@ all = [
 ]
 
 [project.urls]
-# TODO: update the organization/repository slug after the lab repo is created.
 Homepage = "https://github.com/michigan-traffic-lab/LOFT-Sim"
-Documentation = "https://github.com/michigan-traffic-lab/LOFT-Sim"
+Documentation = "https://michigan-traffic-lab.github.io/LOFT-Sim/"
+Repository = "https://github.com/michigan-traffic-lab/LOFT-Sim"
 
 [project.scripts]
 loft-sim = "loft.cli:main"
