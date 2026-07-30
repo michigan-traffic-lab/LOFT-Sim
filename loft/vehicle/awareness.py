@@ -84,12 +84,16 @@ class TrafficAwareness:
         vehicle = self.vehicle
         current_corridor = vehicle._current_corridor()
         vicinity_density = vehicle._local_vicinity_density(current_corridor, query_time)
+        # ``corridor`` routes the corridor-resolved infrastructure support
+        # (comm base quality) into the broadcast conditions; a corridor
+        # without an attachment behaves exactly as before.
         env_sample = vehicle.environment_model.sample(
             vehicle.dynamics.true_state.x,
             vehicle.dynamics.true_state.y,
             vehicle.dynamics.true_state.z,
             query_time,
             vicinity_density_vehpkm=vicinity_density,
+            corridor=current_corridor,
         )
         comm_quality = max(0.2, env_sample.comm_quality)
         packet_loss_prob = min(0.95, max(0.0, 0.5 * (1.0 - comm_quality)))

@@ -30,10 +30,22 @@ def apply_infrastructure_support(cfg, network, *, config_file=None, config_base_
     written back into ``cfg`` and installed into the active runtime settings,
     so it must run BEFORE the simulation is constructed.
 
+    Additionally (Stage 2), the corridor-resolved comm/nav QUALITY records are
+    attached to the loaded network's Corridor objects as
+    ``corridor.infrastructure_support`` — the environment model uses them as
+    per-corridor base qualities, so a corridor outside a device's coverage is
+    not boosted by sites elsewhere. Uncovered corridors are pinned to the
+    no-coverage baseline computed from the USER's uncertainty config (before
+    the network-wide derived aggregate is merged), mirroring
+    ``CorridorEnvironmentModel``'s base-quality initialization. Measured
+    ``corridor_overrides`` in the sites document take highest precedence.
+
     Shared by every session constructor (runner/ACI and batch) so the
     derivation and precedence rules cannot drift between entry points.
     Returns the effective uncertainty section, or ``None`` when no file is
-    configured, the file is missing, or the sites derive no support.
+    configured, the file is missing, or the sites derive no network-wide
+    support (corridor attachments may still be applied in that case, e.g. a
+    pure ``corridor_overrides`` document).
     """
     input_cfg = cfg.get("input", {}) if isinstance(cfg, dict) else {}
     support_file = str(input_cfg.get("infrastructure_support_file", "") or "").strip()
@@ -48,17 +60,50 @@ def apply_infrastructure_support(cfg, network, *, config_file=None, config_base_
         return None
 
     from loft.environment.infrastructure import (
+        corridor_support_map,
+        derive_infrastructure_support,
         derive_support_settings,
         load_infrastructure_sites,
         merge_derived_uncertainty,
     )
 
     sites_document = load_infrastructure_sites(resolved_support_file)
-    derived = derive_support_settings(sites_document, network)
+    support = derive_infrastructure_support(sites_document, network)
+
+    # No-coverage baseline for the corridor-resolved quality channel: the
+    # environment model's base qualities as the USER configured them (the
+    # derived network-wide aggregate must not leak into corridors the devices
+    # do not reach). base_comm_quality mirrors CorridorEnvironmentModel's
+    # initialization from the configured packet loss; base_nav_quality is the
+    # model's constant baseline.
+    uncertainty_cfg = cfg.get("uncertainty", {}) if isinstance(cfg, dict) else {}
+    uncertainty_cfg = uncertainty_cfg if isinstance(uncertainty_cfg, dict) else {}
+    comm_cfg = uncertainty_cfg.get("communication", {})
+    comm_cfg = comm_cfg if isinstance(comm_cfg, dict) else {}
+    try:
+        configured_packet_loss = float(comm_cfg.get("packet_loss_prob", 0.05))
+    except (TypeError, ValueError):
+        configured_packet_loss = 0.05
+    no_coverage_comm_quality = max(0.2, 1.0 - 2.0 * configured_packet_loss)
+    no_coverage_nav_quality = 1.0
+
+    corridor_support = corridor_support_map(
+        support,
+        sites_document,
+        network,
+        no_coverage_comm_quality=no_coverage_comm_quality,
+        no_coverage_nav_quality=no_coverage_nav_quality,
+    )
+    for corridor_id, entry in corridor_support.items():
+        corridor = network.corridors.get(corridor_id)
+        if corridor is not None:
+            corridor.infrastructure_support = entry
+
+    derived = derive_support_settings(sites_document, network, support=support)
     if not derived:
         return None
     effective = merge_derived_uncertainty(
-        cfg.get("uncertainty", {}),
+        uncertainty_cfg,
         derived,
         explicit_uncertainty_paths(config_file, base_dir=config_base_dir),
     )

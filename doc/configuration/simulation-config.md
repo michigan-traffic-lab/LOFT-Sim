@@ -115,10 +115,69 @@ derives the resulting support conditions: navigation error stds, communication
 latency/loss/update rate, and surveillance parameters including
 `coverage_corridor_ids`.
 
-Precedence: any `uncertainty` key explicitly written in `simulation_config.xml`
-always keeps its authored value; derived values only fill keys left unset.
-With no file configured, behavior is unchanged. Only the site-only document
-format above is accepted; legacy point-sample exports are rejected.
+### Corridor-resolved quality vs. network-aggregate error parameters
+
+Support resolution is split into two channels:
+
+- **Quality channel — corridor-resolved.** Each runtime corridor gets its own
+  comm/nav support record, attached to the corridor at session start
+  (`corridor.infrastructure_support` with `comm_quality`, `nav_quality`, and
+  the per-corridor comm latency/loss/update-rate and nav error-std metrics).
+  The environment model uses the corridor's `comm_quality` / `nav_quality` as
+  the base quality for vehicles flying that corridor, so a corridor outside a
+  device's coverage is NOT boosted by sites elsewhere — it keeps the
+  no-coverage baseline (the environment model's base qualities as configured,
+  i.e. `base_nav_quality = 1.0` and `base_comm_quality` from the configured
+  `uncertainty.communication.packet_loss_prob`, before any derived aggregate).
+  Environment modifiers (altitude, traffic density, wind) still degrade the
+  corridor baseline at runtime: infrastructure sets the baseline, the
+  environment degrades it.
+- **Error-std / latency parameter block — network aggregate.** The
+  `uncertainty.navigation.*` error stds and the `uncertainty.communication.*`
+  latency/loss/update-rate settings consumed inside the estimator and the
+  communication laws remain ONE network-wide aggregate (averaged across
+  covered corridors, exactly as the editor's export used to write them).
+  Making these per-corridor is deferred to a later stage.
+
+### Measured corridor overrides
+
+A sites document may carry an optional top-level `corridor_overrides` mapping
+of authored per-corridor measurements alongside (or instead of) `sites`:
+
+```json
+{"sites": [...],
+ "corridor_overrides": {
+   "c3": {"comm_quality": 0.9, "comm_latency_mean_s": 0.08,
+          "comm_packet_loss_prob": 0.02,
+          "nav_quality": 0.85, "nav_position_error_std_m": 1.2}
+}}
+```
+
+All keys are optional per corridor (recognized keys: `comm_quality`,
+`comm_latency_mean_s`, `comm_latency_std_s`, `comm_packet_loss_prob`,
+`comm_update_rate_hz`, `nav_quality`, `nav_position_error_std_m`,
+`nav_velocity_error_std_mps`, `nav_altitude_error_std_m`). Values are authored
+measurements: they take highest precedence for that corridor and are never
+degraded by other sites' derivation (environment modifiers still apply at
+runtime — measurements are a baseline). A document with only
+`corridor_overrides` and no `sites` is valid (pure measured mode). Unknown
+corridor ids produce one warning and are skipped; unknown metric keys produce
+one warning and are ignored.
+
+Overrides key on **runtime** corridor ids. If the loader auto-split a way at
+interior boundary nodes, the authored id names segment 1 only; the simulator
+prints an informative note listing the `__sN` sibling segment ids so you can
+add entries for them if the whole way was measured.
+
+### Precedence
+
+Per corridor and key (quality channel): measured `corridor_overrides` value >
+derived-from-sites value > global/base config (no-coverage fallback). For the
+network-aggregate `uncertainty` section: any key explicitly written in
+`simulation_config.xml` always keeps its authored value; derived values only
+fill keys left unset. With no file configured, behavior is unchanged. Only
+the site-only document format above is accepted; legacy point-sample exports
+are rejected.
 
 ## Optional Smoothing
 

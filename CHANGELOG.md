@@ -39,6 +39,26 @@
   the effective `uncertainty` support conditions itself. Uncertainty keys
   explicitly set in `simulation_config.xml` always win over derived values.
   Without the input, behavior is unchanged.
+- Infrastructure support Stage 2: the comm/nav QUALITY channel is now
+  corridor-resolved. Each runtime corridor gets its own support record
+  (`corridor.infrastructure_support`, derived from the sites along that
+  corridor) that the environment model uses as the base `comm_quality` /
+  `nav_quality` for vehicles flying it — a corridor outside a device's
+  coverage keeps the no-coverage baseline instead of being diluted into a
+  network-wide average. Environment modifiers (altitude, traffic density,
+  wind) still degrade the corridor baseline at runtime. The
+  `uncertainty.navigation.*` error stds and `uncertainty.communication.*`
+  latency/loss/update-rate parameter blocks remain ONE network-wide aggregate
+  (per-corridor error parameters are deferred to Stage 3).
+- Sites documents accept an optional top-level `corridor_overrides` mapping of
+  authored per-corridor measurements
+  (`{"corridor_overrides": {"c3": {"comm_quality": 0.9, ...}}}`). Overrides
+  take highest precedence for their corridor and are never degraded by other
+  sites' derivation; a document with only `corridor_overrides` and no `sites`
+  is valid (pure measured mode). Unknown corridor ids or metric keys warn and
+  are ignored. Overrides key on runtime corridor ids: an override naming an
+  auto-split way applies to segment 1 only and prints a note listing the
+  `__sN` sibling ids.
 
 ## 1.0.0rc1 (2026-07-28)
 

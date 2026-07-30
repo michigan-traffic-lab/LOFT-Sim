@@ -934,12 +934,16 @@ class Drone:
         next_requires_access_control = current_corridor.end_node.requires_access_control()
 
         vicinity_density = self._local_vicinity_density(current_corridor, current_time)
+        # ``corridor`` routes the corridor-resolved infrastructure support
+        # (nav/comm base quality) into the sample the estimator consumes; a
+        # corridor without an attachment behaves exactly as before.
         env_sample = self.environment_model.sample(
             self.dynamics.true_state.x,
             self.dynamics.true_state.y,
             self.dynamics.true_state.z,
             current_time,
             vicinity_density_vehpkm=vicinity_density,
+            corridor=current_corridor,
         )
         if self._est_on_subgrid:
             # Estimation period differs from the macro step: the agent owns

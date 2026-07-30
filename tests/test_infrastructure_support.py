@@ -9,7 +9,9 @@ precedence rule (explicit config keys always win over derived values).
 """
 
 import json
+import math
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -497,6 +499,283 @@ def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
         assert service.enabled
         assert service.coverage_corridor_ids
         assert service.coverage_corridor_ids <= set(network.corridors)
+    finally:
+        session.close()
+        settings.activate_simulation_config(previous_config)
+
+
+# ---------------------------------------------------------------------------
+# Stage 2: corridor-resolved support attachment + measured corridor overrides
+# ---------------------------------------------------------------------------
+
+def _corridor_samples_by_id(network):
+    samples = {}
+    for corridor_id, corridor in network.corridors.items():
+        points = infra._corridor_sample_points(corridor, network.nodes)
+        if points:
+            samples[str(corridor_id)] = points
+    return samples
+
+
+def _two_separated_corridors(network):
+    """Return (near_id, far_id, samples) maximizing the gap between the two
+    corridors so a small-radius site can cover one but not the other."""
+    samples = _corridor_samples_by_id(network)
+    ids = sorted(samples)
+    best = None
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            gap = min(
+                math.hypot(pa[0] - pb[0], pa[1] - pb[1])
+                for pa in samples[a]
+                for pb in samples[b]
+            )
+            if best is None or gap > best[0]:
+                best = (gap, a, b)
+    assert best is not None
+    return best[1], best[2], samples
+
+
+def _single_corridor_sites_document(network, near_id, far_id, samples):
+    """Comm + nav sites whose coverage fully contains *near_id* (all points in
+    the core radius) and reaches no sample point of *far_id*."""
+    near_points = samples[near_id]
+    cx = sum(p[0] for p in near_points) / len(near_points)
+    cy = sum(p[1] for p in near_points) / len(near_points)
+    cover_r = max(math.hypot(p[0] - cx, p[1] - cy) for p in near_points) * 1.05 + 1.0
+    far_min = min(math.hypot(p[0] - cx, p[1] - cy) for p in samples[far_id])
+    # Precondition of the scenario: the site can cover the near corridor
+    # without touching the far one.
+    assert cover_r < far_min
+    lat, lon = _latlon_for_network_xy(network, cx, cy)
+    radius = str(cover_r)
+    return {
+        "sites": [
+            {
+                "coordinates": {"lat": lat, "lon": lon},
+                "tags": {
+                    "object_type": "infrastructure",
+                    "infrastructure_type": "communication_site",
+                    "support_dimension": "comm",
+                    "comm_model": "radius_decay",
+                    "coverage_radius_m": radius,
+                    "core_radius_m": radius,
+                    "max_quality": "0.98",
+                    "min_quality": "0.90",
+                },
+            },
+            {
+                "coordinates": {"lat": lat, "lon": lon},
+                "tags": {
+                    "object_type": "infrastructure",
+                    "infrastructure_type": "navigation_site",
+                    "support_dimension": "nav",
+                    "nav_model": "radius_decay",
+                    "coverage_radius_m": radius,
+                    "core_radius_m": radius,
+                    "max_quality": "0.85",
+                    "min_quality": "0.80",
+                },
+            },
+        ]
+    }
+
+
+def test_corridor_support_is_corridor_resolved_not_averaged():
+    network = _load_example_network()
+    near_id, far_id, samples = _two_separated_corridors(network)
+    doc = _single_corridor_sites_document(network, near_id, far_id, samples)
+
+    support = infra.derive_infrastructure_support(doc, network)
+    mapping = infra.corridor_support_map(
+        support,
+        doc,
+        network,
+        no_coverage_comm_quality=0.6,
+        no_coverage_nav_quality=0.5,
+    )
+
+    # Near corridor: boosted to the site-derived quality (all points inside
+    # the core radius -> max_quality).
+    assert mapping[near_id]["comm_quality"] == pytest.approx(0.98)
+    assert mapping[near_id]["nav_quality"] == pytest.approx(0.85)
+    assert mapping[near_id]["comm_packet_loss_prob"] < 0.02
+    assert mapping[near_id]["nav_position_error_std_m"] > 0.0
+
+    # Far corridor: effective quality is exactly the no-coverage baseline —
+    # neither boosted nor averaged up by the distant site.
+    assert mapping[far_id]["comm_quality"] == pytest.approx(0.6)
+    assert mapping[far_id]["nav_quality"] == pytest.approx(0.5)
+    assert "comm_packet_loss_prob" not in mapping[far_id]
+    assert "nav_position_error_std_m" not in mapping[far_id]
+
+
+def test_environment_sample_uses_corridor_support_baseline():
+    from loft.environment.model import CorridorEnvironmentModel
+
+    model = CorridorEnvironmentModel()
+    supported = SimpleNamespace(
+        infrastructure_support={"nav_quality": 0.5, "comm_quality": 0.45}
+    )
+    unsupported = SimpleNamespace()
+
+    base = model.sample(0.0, 0.0, 0.0, 0.0)
+    boosted = model.sample(0.0, 0.0, 0.0, 0.0, corridor=supported)
+    plain = model.sample(0.0, 0.0, 0.0, 0.0, corridor=unsupported)
+
+    # No attachment -> bit-identical to no corridor argument at all.
+    assert plain.nav_quality == base.nav_quality
+    assert plain.comm_quality == base.comm_quality
+    # Attachment replaces the base quality (no environment penalties active at
+    # the origin at t=0, so the sample equals the corridor baseline).
+    assert boosted.nav_quality == pytest.approx(0.5)
+    assert boosted.comm_quality == pytest.approx(0.45)
+    # Environment modifiers still degrade the corridor baseline (altitude
+    # penalty applies on top of the infrastructure-set nav baseline).
+    high = model.sample(0.0, 0.0, 100.0, 0.0, corridor=supported)
+    assert high.nav_quality < boosted.nav_quality
+
+
+def test_corridor_overrides_win_over_site_derivation():
+    network = _load_example_network()
+    near_id, far_id, samples = _two_separated_corridors(network)
+    doc = _single_corridor_sites_document(network, near_id, far_id, samples)
+    doc["corridor_overrides"] = {
+        near_id: {"comm_quality": 0.33, "nav_position_error_std_m": 1.2},
+    }
+
+    support = infra.derive_infrastructure_support(doc, network)
+    mapping = infra.corridor_support_map(
+        support,
+        doc,
+        network,
+        no_coverage_comm_quality=0.6,
+        no_coverage_nav_quality=0.5,
+    )
+
+    # Measured override wins over site derivation for the keys it authors...
+    assert mapping[near_id]["comm_quality"] == pytest.approx(0.33)
+    assert mapping[near_id]["nav_position_error_std_m"] == pytest.approx(1.2)
+    # ...while unauthored keys keep the derived values.
+    assert mapping[near_id]["nav_quality"] == pytest.approx(0.85)
+    # Other corridors are unaffected by the override.
+    assert mapping[far_id]["comm_quality"] == pytest.approx(0.6)
+    assert mapping[far_id]["nav_quality"] == pytest.approx(0.5)
+
+
+def test_overrides_only_document_works(tmp_path):
+    network = _load_example_network()
+    corridor_id = sorted(network.corridors)[0]
+    doc = {"corridor_overrides": {corridor_id: {"comm_quality": 0.42, "nav_quality": 0.77}}}
+
+    # Pure measured mode: the loader accepts a document with no sites.
+    path = tmp_path / "overrides_only.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    loaded = infra.load_infrastructure_sites(str(path))
+
+    support = infra.derive_infrastructure_support(loaded, network)
+    assert support == {}
+    mapping = infra.corridor_support_map(
+        support,
+        loaded,
+        network,
+        no_coverage_comm_quality=0.9,
+        no_coverage_nav_quality=1.0,
+    )
+    # Only the measured corridor is attached; no site derivation happened, so
+    # every other corridor keeps the fully global baseline (no entry).
+    assert set(mapping) == {corridor_id}
+    assert mapping[corridor_id] == {"comm_quality": 0.42, "nav_quality": 0.77}
+
+
+def test_unknown_override_corridor_and_metric_keys_warn(capsys):
+    network = _load_example_network()
+    corridor_id = sorted(network.corridors)[0]
+    doc = {
+        "corridor_overrides": {
+            "no_such_corridor": {"comm_quality": 0.9},
+            corridor_id: {"comm_quality": 0.8, "bogus_metric": 3.0},
+        }
+    }
+    mapping = infra.corridor_support_map({}, doc, network)
+    out = capsys.readouterr().out
+    assert mapping[corridor_id] == {"comm_quality": 0.8}
+    assert "no_such_corridor" not in mapping
+    assert out.count("Warning: corridor_overrides names corridor id(s)") == 1
+    assert "no_such_corridor" in out
+    assert out.count("Warning: corridor_overrides contains unknown metric key(s)") == 1
+    assert "bogus_metric" in out
+
+
+def test_override_on_auto_split_parent_prints_segment_note(capsys):
+    fake_network = SimpleNamespace(
+        corridors={"w1": object(), "w1__s2": object(), "w1__s3": object()}
+    )
+    doc = {"corridor_overrides": {"w1": {"comm_quality": 0.7}}}
+    mapping = infra.corridor_support_map({}, doc, fake_network)
+    out = capsys.readouterr().out
+    assert mapping == {"w1": {"comm_quality": 0.7}}
+    assert "applies to segment 1 only" in out
+    assert "w1__s2" in out and "w1__s3" in out
+
+
+def test_session_attaches_corridor_resolved_support(tmp_path):
+    from loft.config import settings
+    from loft.runtime.runner import start_simulation_session
+
+    network = _load_example_network()
+    near_id, far_id, samples = _two_separated_corridors(network)
+    doc = _single_corridor_sites_document(network, near_id, far_id, samples)
+    doc["corridor_overrides"] = {far_id: {"comm_quality": 0.5, "nav_quality": 0.6}}
+
+    sites_path = tmp_path / "infrastructure_support_points.json"
+    sites_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    config_path = tmp_path / "simulation_config.xml"
+    config_path.write_text(
+        "<simulation_config>"
+        "<input>"
+        f"<network_file>{EXAMPLE_NETWORK}</network_file>"
+        f"<demand_file>{EXAMPLE_DEMAND}</demand_file>"
+        "<infrastructure_support_file>infrastructure_support_points.json"
+        "</infrastructure_support_file>"
+        "</input>"
+        "<runtime><gui>false</gui></runtime>"
+        "</simulation_config>",
+        encoding="utf-8",
+    )
+
+    previous_config = os.environ.get("LOFT_SIM_CONFIG")
+    session = start_simulation_session(
+        config_file=str(config_path),
+        gui=False,
+        total_duration=5.0,
+    )
+    try:
+        sim = session.sim
+        near = sim.network.corridors[near_id]
+        far = sim.network.corridors[far_id]
+
+        # Site-covered corridor carries its derived baseline; the measured
+        # override pins the far corridor.
+        assert near.infrastructure_support["comm_quality"] == pytest.approx(0.98)
+        assert near.infrastructure_support["nav_quality"] == pytest.approx(0.85)
+        assert far.infrastructure_support["comm_quality"] == pytest.approx(0.5)
+        assert far.infrastructure_support["nav_quality"] == pytest.approx(0.6)
+
+        # Vehicles flying different corridors see different comm/nav
+        # qualities through the environment model's corridor baseline.
+        env = sim.environment_model
+        sample_near = env.sample(0.0, 0.0, 0.0, 0.0, corridor=near)
+        sample_far = env.sample(0.0, 0.0, 0.0, 0.0, corridor=far)
+        assert sample_near.comm_quality == pytest.approx(0.98)
+        assert sample_far.comm_quality == pytest.approx(0.5)
+        assert sample_near.nav_quality == pytest.approx(0.85)
+        assert sample_far.nav_quality == pytest.approx(0.6)
+
+        # A short headless stretch exercises the runtime consumption path
+        # (agent estimation + broadcast conditions) with attachments present.
+        for _ in range(25):
+            sim.step(0.2)
     finally:
         session.close()
         settings.activate_simulation_config(previous_config)

@@ -25,6 +25,11 @@ class CorridorEnvironmentModel:
         self.gust_amplitude_x = settings.active.environment.gust_amplitude_ratio * self.mean_wind_x
         self.gust_amplitude_y = settings.active.environment.gust_amplitude_ratio * self.mean_wind_y
         self.gust_frequency_hz = settings.active.environment.gust_frequency_hz
+        # Network-wide base qualities. When an infrastructure-support file is
+        # active, corridors carry corridor-resolved baselines
+        # (``corridor.infrastructure_support``) that replace these in
+        # ``sample()``; the values here remain the no-coverage fallback (and
+        # the only baseline when no support file is configured).
         self.base_nav_quality = 1.0
         self.base_comm_quality = max(
             0.2,
@@ -39,7 +44,25 @@ class CorridorEnvironmentModel:
         # (+ surveillance if present). base_comm_quality only matters when this is True.
         self.comm_available = True
 
-    def sample(self, x: float, y: float, z: float, t: float, vicinity_density_vehpkm: float = 0.0) -> EnvironmentSample:
+    def sample(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        t: float,
+        vicinity_density_vehpkm: float = 0.0,
+        corridor=None,
+    ) -> EnvironmentSample:
+        """Sample the environment at a position/time.
+
+        When *corridor* is given and carries a corridor-resolved
+        infrastructure-support record (``corridor.infrastructure_support``,
+        attached at session start from ``input.infrastructure_support_file``),
+        its ``nav_quality`` / ``comm_quality`` replace the model's base
+        qualities for this sample: infrastructure sets the baseline, the
+        environment modifiers below still degrade it. Without an attachment
+        (or with ``corridor=None``) behavior is unchanged.
+        """
         gust_phase = 2.0 * math.pi * self.gust_frequency_hz * t
         wind_x = self.mean_wind_x + self.gust_amplitude_x * math.sin(
             gust_phase + settings.active.environment.gust_spatial_frequency_xy * y
@@ -55,17 +78,32 @@ class CorridorEnvironmentModel:
         density = self.base_density * math.exp(-max(0.0, z) / self.density_scale_height_m)
         temperature_c = self.base_temperature_c - self.temperature_lapse_c_per_m * max(0.0, z)
 
+        base_nav_quality = self.base_nav_quality
+        base_comm_quality = self.base_comm_quality
+        support = (
+            getattr(corridor, "infrastructure_support", None)
+            if corridor is not None
+            else None
+        )
+        if support:
+            corridor_nav_quality = support.get("nav_quality")
+            if corridor_nav_quality is not None:
+                base_nav_quality = float(corridor_nav_quality)
+            corridor_comm_quality = support.get("comm_quality")
+            if corridor_comm_quality is not None:
+                base_comm_quality = float(corridor_comm_quality)
+
         local_density = max(0.0, vicinity_density_vehpkm)
         nav_quality = max(
             settings.active.environment.min_nav_quality,
-            self.base_nav_quality
+            base_nav_quality
             - settings.active.environment.nav_quality_altitude_slope * max(0.0, z)
             - settings.active.environment.nav_quality_density_penalty_per_vehpkm
             * local_density,
         )
         comm_quality = max(
             settings.active.environment.min_comm_quality,
-            self.base_comm_quality
+            base_comm_quality
             - settings.active.environment.comm_quality_wind_penalty * abs(wind_z)
             - settings.active.environment.comm_quality_density_penalty_per_vehpkm
             * local_density,

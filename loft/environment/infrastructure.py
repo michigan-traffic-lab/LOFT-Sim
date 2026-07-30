@@ -19,11 +19,46 @@ ppp_2d_sinr with the finite_blocklength_direct and cellular_c2_simplified
 protocols (communication), and radius_decay and remote_id_network_receiver
 (surveillance).
 
-Today the simulator reproduces the editor's export-time aggregation at load
-time (corridor sampling at authored waypoints plus segment midpoints,
-averaged network-wide). The :class:`InfrastructureSupportField` API exposes
-the underlying per-position site models so a future step can move from a
-single network-wide aggregate to per-position runtime queries.
+Support resolution is split into two channels (Stage 2):
+
+- **Quality channel — corridor-resolved.** Every corridor gets its own
+  comm/nav support record (``derive_infrastructure_support`` returns it under
+  ``corridor_support``; :func:`corridor_support_map` turns it into the
+  ``{corridor_id: {...}}`` mapping the runtime attaches to Corridor objects as
+  ``corridor.infrastructure_support``). The environment model uses a
+  corridor's ``comm_quality`` / ``nav_quality`` as the base quality for
+  vehicles flying that corridor, so a corridor outside a device's coverage is
+  NOT boosted by sites elsewhere. Environment modifiers (altitude, traffic
+  density, wind) still degrade the base at runtime: infrastructure sets the
+  baseline, the environment degrades it.
+- **Error-std / latency parameter block — network aggregate.** The
+  ``uncertainty.navigation.*`` error stds and ``uncertainty.communication.*``
+  latency/loss/update-rate settings consumed deep in the estimator and
+  communication laws remain ONE network-wide aggregate (the editor's
+  export-time averaging, reproduced by :func:`derive_support_settings`).
+  Making those per-corridor is deferred to Stage 3.
+
+Precedence within a corridor (quality channel): measured
+``corridor_overrides`` value > derived-from-sites value > global/base config.
+Explicit ``uncertainty`` keys in ``simulation_config.xml`` keep winning over
+anything derived (``explicit_uncertainty_paths``). The environment model's
+base qualities (``base_nav_quality`` = 1.0; ``base_comm_quality`` derived from
+the user's configured packet-loss) remain the no-coverage fallback: corridor
+support replaces the base only where sites actually provide coverage (or a
+measured override exists).
+
+A sites document may also carry authored per-corridor measurements::
+
+    {"sites": [...],
+     "corridor_overrides": {"c3": {"comm_quality": 0.9, "nav_quality": 0.85}}}
+
+Overrides take highest precedence for their corridor and are never degraded
+by other sites' derivation; a document with only ``corridor_overrides`` and
+no ``sites`` is valid (pure measured mode).
+
+The :class:`InfrastructureSupportField` API exposes the underlying
+per-position site models so a future step can move from per-corridor
+averages to per-position runtime queries.
 """
 
 from __future__ import annotations
@@ -516,25 +551,39 @@ def load_infrastructure_sites(path: str) -> dict:
     """Load and validate an infrastructure-sites document (the editor's
     ``infrastructure_support_points.json`` sidecar).
 
-    Only the site-only format ``{"sites": [...]}`` is supported. The retired
-    point-sample export (per-corridor ``points`` records) is rejected with an
-    explicit error.
+    The site-only format ``{"sites": [...]}`` is supported, optionally with a
+    top-level ``corridor_overrides`` mapping of authored per-corridor
+    measurements. A document with ONLY ``corridor_overrides`` (pure measured
+    mode) is also valid. The retired point-sample export (per-corridor
+    ``points`` records) is rejected with an explicit error.
     """
     with open(path, "r", encoding="utf-8") as f:
         document = json.load(f)
-    if not isinstance(document, dict) or "sites" not in document:
+    if not isinstance(document, dict) or (
+        "sites" not in document and "corridor_overrides" not in document
+    ):
         raise ValueError(
             f"Infrastructure support file {path} is not a site-only document: "
             "expected a top-level 'sites' list "
-            '({"sites": [{"coordinates": {...}, "tags": {...}}]}). '
+            '({"sites": [{"coordinates": {...}, "tags": {...}}]}) and/or a '
+            "'corridor_overrides' mapping. "
             "Legacy point-sample exports are not supported; re-export the "
             "scenario with a current Airspace Network Editor."
         )
-    sites = document.get("sites")
+    sites = document.get("sites", [])
     if not isinstance(sites, list):
         raise ValueError(
             f"Infrastructure support file {path} has an invalid 'sites' entry; "
             "expected a list of site records."
+        )
+    overrides = document.get("corridor_overrides", {})
+    if not isinstance(overrides, dict) or any(
+        not isinstance(metrics, dict) for metrics in overrides.values()
+    ):
+        raise ValueError(
+            f"Infrastructure support file {path} has an invalid "
+            "'corridor_overrides' entry; expected a mapping of corridor id -> "
+            "metric mapping."
         )
     return document
 
@@ -691,7 +740,10 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
     per-point site-model metrics are averaged per corridor and then across
     corridors. Returns the editor's aggregate structure (``base_comm_quality``,
     ``base_nav_quality``, ``navigation``/``surveillance`` metric blocks,
-    per-corridor records, surveillance coverage ids).
+    per-corridor records, surveillance coverage ids) plus ``corridor_support``:
+    the corridor-resolved comm/nav quality records keyed by runtime
+    corridor_id, containing only corridors the sites actually cover
+    (see :func:`corridor_support_map`).
 
     Corridors are the simulator's runtime corridors, so a way the loader
     auto-split contributes one record per segment and coverage ids name the
@@ -703,6 +755,7 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
         return {}
 
     corridor_records: list[dict] = []
+    corridor_support: dict[str, dict] = {}
     quality_values = {"comm": [], "nav": [], "surveillance": []}
     nav_position_errors: list[float] = []
     nav_velocity_errors: list[float] = []
@@ -792,9 +845,42 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
                 covered_surveillance_corridors.append(str(record["corridor_id"]))
         corridor_records.append(record)
 
+        # Corridor-resolved comm/nav support (quality channel): a corridor is
+        # covered when its sampled quality is above zero (or a PPP comm link
+        # reaches it at all); uncovered corridors get NO entry so their
+        # effective quality stays the no-coverage baseline.
+        support_entry: dict = {}
+        if facilities["comm"] and (
+            record.get("comm_quality_avg", 0.0) > 0.0 or "comm_sinr_db_avg" in record
+        ):
+            comm_quality = float(record.get("comm_quality_avg", 0.0))
+            if "comm_sinr_db_avg" in record:
+                corridor_comm_metrics = comm_metrics_from_sinr_db(
+                    float(record["comm_sinr_db_avg"]), comm_sinr_tags or {}
+                )
+            else:
+                corridor_comm_metrics = comm_metrics_from_quality(comm_quality)
+            support_entry.update({
+                "comm_quality": comm_quality,
+                "comm_latency_mean_s": float(corridor_comm_metrics["latency_mean_s"]),
+                "comm_latency_std_s": float(corridor_comm_metrics["latency_std_s"]),
+                "comm_packet_loss_prob": float(corridor_comm_metrics["packet_loss_prob"]),
+                "comm_update_rate_hz": float(corridor_comm_metrics["update_rate_hz"]),
+            })
+        if facilities["nav"] and record.get("nav_quality_avg", 0.0) > 0.0:
+            support_entry.update({
+                "nav_quality": float(record["nav_quality_avg"]),
+                "nav_position_error_std_m": float(record["nav_position_error_std_m"]),
+                "nav_velocity_error_std_mps": float(record["nav_velocity_error_std_mps"]),
+                "nav_altitude_error_std_m": float(record["nav_altitude_error_std_m"]),
+            })
+        if support_entry and record["corridor_id"]:
+            corridor_support[str(record["corridor_id"])] = support_entry
+
     result: dict = {
         "facilities": {dimension: len(items) for dimension, items in facilities.items()},
         "corridors": corridor_records,
+        "corridor_support": corridor_support,
     }
     if quality_values["comm"]:
         result["base_comm_quality"] = min(0.99, max(0.2, sum(quality_values["comm"]) / len(quality_values["comm"])))
@@ -855,9 +941,13 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
     return result
 
 
-def derive_support_settings(sites_document: dict, network) -> dict:
+def derive_support_settings(sites_document: dict, network, *, support: dict | None = None) -> dict:
     """Derive simulator support conditions from an infrastructure-sites
     document against the loaded network.
+
+    ``support`` may carry a precomputed :func:`derive_infrastructure_support`
+    result so callers that also need the corridor-resolved map do not sample
+    the network twice.
 
     Returns a dict mirroring the ``uncertainty`` configuration structure with
     only the keys the sites determine (the same keys the editor's export used
@@ -873,7 +963,8 @@ def derive_support_settings(sites_document: dict, network) -> dict:
 
     Returns ``{}`` when the document contributes no support (no usable sites).
     """
-    support = derive_infrastructure_support(sites_document, network)
+    if support is None:
+        support = derive_infrastructure_support(sites_document, network)
     if not support:
         return {}
 
@@ -946,3 +1037,133 @@ def merge_derived_uncertainty(uncertainty_cfg: dict, derived: dict, explicit_pat
         elif key not in explicit_paths:
             effective[key] = value
     return effective
+
+
+# ---------------------------------------------------------------------------
+# Corridor-resolved support attachment (Stage 2)
+# ---------------------------------------------------------------------------
+
+# Metric keys a corridor_overrides record may author. Quality keys are the
+# runtime-consumed channel; the remaining keys are carried on the attachment
+# for instrumentation and Stage-3 consumers.
+CORRIDOR_OVERRIDE_KEYS = frozenset({
+    "comm_quality",
+    "comm_latency_mean_s",
+    "comm_latency_std_s",
+    "comm_packet_loss_prob",
+    "comm_update_rate_hz",
+    "nav_quality",
+    "nav_position_error_std_m",
+    "nav_velocity_error_std_mps",
+    "nav_altitude_error_std_m",
+})
+
+_QUALITY_OVERRIDE_KEYS = frozenset({"comm_quality", "nav_quality"})
+
+
+def corridor_support_map(
+    support: dict,
+    sites_document: dict,
+    network,
+    *,
+    no_coverage_comm_quality: float | None = None,
+    no_coverage_nav_quality: float | None = None,
+) -> dict[str, dict]:
+    """Build the per-corridor support mapping the runtime attaches to
+    ``Corridor.infrastructure_support``.
+
+    ``support`` is a :func:`derive_infrastructure_support` result (``{}`` when
+    the document has no usable sites). Precedence per corridor and key:
+    measured ``corridor_overrides`` value > derived-from-sites value >
+    no-coverage fallback. The fallbacks (the environment model's base
+    qualities as configured, BEFORE any network-wide derived aggregate) are
+    only pinned onto uncovered corridors for a dimension in which sites cover
+    at least one corridor — that is exactly when the network-wide aggregate
+    would otherwise leak coverage onto corridors the devices do not reach. A
+    dimension with no coverage anywhere stays fully global.
+
+    Unknown override corridor ids produce one warning (not an error); unknown
+    metric keys produce one warning and are ignored. An override naming a
+    corridor that the loader auto-split (``<id>__sN`` siblings exist) prints
+    an informative note, because the authored id names segment 1 only.
+    """
+    support = support if isinstance(support, dict) else {}
+    derived_map = support.get("corridor_support")
+    derived_map = derived_map if isinstance(derived_map, dict) else {}
+    corridor_ids = [str(cid) for cid in (getattr(network, "corridors", {}) or {})]
+    corridor_id_set = set(corridor_ids)
+
+    result: dict[str, dict] = {
+        corridor_id: dict(entry)
+        for corridor_id, entry in derived_map.items()
+        if corridor_id in corridor_id_set
+    }
+
+    # No-coverage fallbacks: only for dimensions where sites cover at least
+    # one corridor (otherwise the quality channel stays global for that
+    # dimension and the base config applies uniformly).
+    comm_covered_somewhere = any("comm_quality" in entry for entry in result.values())
+    nav_covered_somewhere = any("nav_quality" in entry for entry in result.values())
+    for corridor_id in corridor_ids:
+        entry = result.get(corridor_id)
+        if comm_covered_somewhere and no_coverage_comm_quality is not None:
+            if entry is None:
+                entry = result[corridor_id] = {}
+            entry.setdefault("comm_quality", float(no_coverage_comm_quality))
+        if nav_covered_somewhere and no_coverage_nav_quality is not None:
+            if entry is None:
+                entry = result[corridor_id] = {}
+            entry.setdefault("nav_quality", float(no_coverage_nav_quality))
+
+    # Measured corridor overrides: highest precedence, never degraded by the
+    # site derivation. Environment modifiers still apply at runtime —
+    # measurements are a baseline, not a hard pin.
+    overrides = sites_document.get("corridor_overrides", {}) if isinstance(sites_document, dict) else {}
+    unknown_ids: list[str] = []
+    unknown_keys: set[str] = set()
+    if isinstance(overrides, dict):
+        for raw_id, metrics in overrides.items():
+            corridor_id = str(raw_id)
+            if not isinstance(metrics, dict):
+                continue
+            if corridor_id not in corridor_id_set:
+                unknown_ids.append(corridor_id)
+                continue
+            split_siblings = sorted(
+                other
+                for other in corridor_ids
+                if other.startswith(f"{corridor_id}__s")
+            )
+            if split_siblings:
+                print(
+                    f"Note: corridor_overrides entry {corridor_id!r} matches an "
+                    "auto-split corridor; it applies to segment 1 only. Add "
+                    "entries for the sibling segment id(s) "
+                    f"{', '.join(split_siblings)} if the whole way was measured."
+                )
+            entry = result.setdefault(corridor_id, {})
+            for key, value in metrics.items():
+                key = str(key)
+                if key not in CORRIDOR_OVERRIDE_KEYS:
+                    unknown_keys.add(key)
+                    continue
+                try:
+                    numeric = float(value)
+                except (TypeError, ValueError):
+                    unknown_keys.add(key)
+                    continue
+                if key in _QUALITY_OVERRIDE_KEYS:
+                    numeric = min(1.0, max(0.0, numeric))
+                entry[key] = numeric
+    if unknown_ids:
+        print(
+            "Warning: corridor_overrides names corridor id(s) not present in "
+            f"the loaded network (ignored): {', '.join(sorted(unknown_ids))}"
+        )
+    if unknown_keys:
+        print(
+            "Warning: corridor_overrides contains unknown metric key(s) "
+            f"(ignored): {', '.join(sorted(unknown_keys))}"
+        )
+
+    return {corridor_id: entry for corridor_id, entry in result.items() if entry}
