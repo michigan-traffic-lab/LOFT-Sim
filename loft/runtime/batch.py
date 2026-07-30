@@ -70,6 +70,7 @@ def _resolve_input_paths(cfg: dict, *, base_dir: str) -> None:
             "background_osm_file",
             "additional_file",
             "operation_strategy_file",
+            "infrastructure_support_file",
         ):
             raw_path = str(input_cfg.get(key, "") or "").strip()
             if raw_path:
@@ -316,6 +317,17 @@ def _run_single_replication(args: tuple) -> dict:
         network.apply_additional_config(
             load_additional_config(additional_file, base_dir=config_base_dir)
         )
+    # Derived support must respect what the USER wrote, and the rewritten
+    # per-run config contains every merged default, so explicit-key tracking
+    # reads the original base config instead.
+    from loft.runtime.runner import apply_infrastructure_support
+
+    apply_infrastructure_support(
+        cfg,
+        network,
+        config_file=base_config_path,
+        config_base_dir=config_base_dir,
+    )
     strategic_cfg, tactical_cfg, contingency_cfg = apply_operation_strategy(
         cfg,
         network,

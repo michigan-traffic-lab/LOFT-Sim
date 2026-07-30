@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 import random
 import time
 from dataclasses import dataclass
@@ -11,11 +12,59 @@ import numpy as np
 from loft.config import settings
 from loft.config.loader import (
     config_dir_for_path,
+    explicit_uncertainty_paths,
     load_additional_config,
     load_simulation_config,
     resolve_output_cfg,
     resolve_path,
 )
+
+
+def apply_infrastructure_support(cfg, network, *, config_file=None, config_base_dir=None):
+    """Derive support conditions from ``input.infrastructure_support_file``.
+
+    When the config names an infrastructure-sites file and it exists, the
+    sites are evaluated against the loaded *network* and the derived values
+    fill every ``uncertainty`` key the user did not explicitly set in their
+    simulation config (explicit keys always win). The effective section is
+    written back into ``cfg`` and installed into the active runtime settings,
+    so it must run BEFORE the simulation is constructed.
+
+    Shared by every session constructor (runner/ACI and batch) so the
+    derivation and precedence rules cannot drift between entry points.
+    Returns the effective uncertainty section, or ``None`` when no file is
+    configured, the file is missing, or the sites derive no support.
+    """
+    input_cfg = cfg.get("input", {}) if isinstance(cfg, dict) else {}
+    support_file = str(input_cfg.get("infrastructure_support_file", "") or "").strip()
+    if not support_file:
+        return None
+    resolved_support_file = resolve_path(support_file, base_dir=config_base_dir)
+    if not os.path.exists(resolved_support_file):
+        print(
+            "Warning: input.infrastructure_support_file does not exist: "
+            f"{resolved_support_file}; running without derived infrastructure support."
+        )
+        return None
+
+    from loft.environment.infrastructure import (
+        derive_support_settings,
+        load_infrastructure_sites,
+        merge_derived_uncertainty,
+    )
+
+    sites_document = load_infrastructure_sites(resolved_support_file)
+    derived = derive_support_settings(sites_document, network)
+    if not derived:
+        return None
+    effective = merge_derived_uncertainty(
+        cfg.get("uncertainty", {}),
+        derived,
+        explicit_uncertainty_paths(config_file, base_dir=config_base_dir),
+    )
+    cfg["uncertainty"] = effective
+    settings.apply_derived_uncertainty(effective)
+    return effective
 
 
 class SimulationClosed(RuntimeError):
@@ -199,6 +248,13 @@ def start_simulation_session(
         network.apply_additional_config(
             load_additional_config(additional_file, base_dir=config_base_dir)
         )
+
+    apply_infrastructure_support(
+        cfg,
+        network,
+        config_file=config_file,
+        config_base_dir=config_base_dir,
+    )
 
     strategic_cfg, tactical_cfg, contingency_cfg = apply_operation_strategy(
         cfg,

@@ -20,6 +20,7 @@ model selection does not belong in this file; use the optional independent
 | `input.operation_strategy_file` | `""` | Optional V2 operation-strategy XML |
 | `input.background_osm_file` | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
 | `input.additional_file` | `""` | Optional canonical network-smoothing configuration |
+| `input.infrastructure_support_file` | `""` | Optional CNS infrastructure-sites JSON (Editor sidecar); derives uncertainty support conditions at load time |
 | `runtime.gui` | `true` | Enable a viewer by default (the browser web viewer) |
 | `runtime.random_seed` | `2002` | Repeatable stochastic seed |
 | `runtime.randomize_seed` | `false` | Seed from system time unless an explicit seed is supplied |
@@ -92,6 +93,32 @@ The current simulation schema is strict: unknown sections and keys are errors.
 Legacy flat aliases and old `strategic_planning`, `tactical`, or `contingency`
 sections in `simulation_config.xml` must be migrated to the appropriate demand
 or operation-strategy file.
+
+## Optional Infrastructure Support
+
+`input.infrastructure_support_file` names a standalone CNS infrastructure-sites
+document (the `infrastructure_support_points.json` sidecar the Airspace Network
+Editor writes next to exported configs):
+
+```json
+{"sites": [{"coordinates": {"lat": 42.28, "lon": -83.73},
+            "tags": {"object_type": "infrastructure",
+                     "infrastructure_type": "communication_site",
+                     "support_dimension": "comm", "coverage_radius_m": "500"}}]}
+```
+
+At session start the simulator evaluates every site's device model
+(`radius_decay`, `rtk_single_base`, `ppp_2d_sinr` with
+`finite_blocklength_direct`/`cellular_c2_simplified`, and
+`remote_id_network_receiver`) along each corridor of the loaded network and
+derives the resulting support conditions: navigation error stds, communication
+latency/loss/update rate, and surveillance parameters including
+`coverage_corridor_ids`.
+
+Precedence: any `uncertainty` key explicitly written in `simulation_config.xml`
+always keeps its authored value; derived values only fill keys left unset.
+With no file configured, behavior is unchanged. Only the site-only document
+format above is accepted; legacy point-sample exports are rejected.
 
 ## Optional Smoothing
 

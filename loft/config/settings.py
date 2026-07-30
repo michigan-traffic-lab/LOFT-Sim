@@ -162,6 +162,21 @@ def activate_simulation_config(path: str | None = None) -> RuntimeSettings:
     return active
 
 
+def apply_derived_uncertainty(uncertainty_cfg: Mapping[str, Any]) -> RuntimeSettings:
+    """Install an effective uncertainty section into the active settings.
+
+    Used by session bootstrap after deriving support conditions from an
+    ``input.infrastructure_support_file``: derivation needs the loaded
+    network, so it happens after :func:`activate_simulation_config`. The
+    caller is responsible for precedence (user-explicit config keys win over
+    derived values); this function only replaces the section atomically.
+    """
+    tree = active.as_dict()
+    tree["uncertainty"] = deepcopy(dict(uncertainty_cfg))
+    active._replace(SettingsNode(tree))
+    return active
+
+
 ensure_default_config_files()
 active = RuntimeSettings()
 active._replace(_load_runtime_tree(os.environ.get("LOFT_SIM_CONFIG")))
@@ -172,4 +187,5 @@ __all__ = [
     "SettingsNode",
     "active",
     "activate_simulation_config",
+    "apply_derived_uncertainty",
 ]

@@ -104,6 +104,10 @@ class AirspaceNetwork:
         self.nodes = {}
         self.corridors = {}
         self.routes = {}
+        # Lat/lon -> local-xy projection of the source OSM document. Set by
+        # load_osm; used to place externally referenced positions (e.g. CNS
+        # infrastructure sites) in the same frame as node coordinates.
+        self.projection = None
         # Semantic ids (node_id / corridor_id / route_id) share ONE uniqueness
         # namespace: a value may identify at most one element of any kind.
         self._element_id_kinds = {}
@@ -687,6 +691,7 @@ class AirspaceNetwork:
         projection = cls._projection_from_osm_root(root)
         map_bounds = projection.map_bounds()
         network = cls()
+        network.projection = projection
         # Register nodes in OSM document order, NOT set-iteration order:
         # element registration order propagates into node/vertiport listings
         # and OD-pair ordering, and set iteration over string ids varies with

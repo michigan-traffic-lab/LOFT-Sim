@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- The CNS infrastructure "device parameters -> service quality" mapping moved
+  from the Airspace Network Editor's export step into the simulator
+  (`loft/environment/infrastructure.py`). A new optional
+  `input.infrastructure_support_file` names the editor's site-only
+  `infrastructure_support_points.json` sidecar; at session start the simulator
+  evaluates the site models (radius_decay, rtk_single_base, ppp_2d_sinr with
+  finite_blocklength_direct/cellular_c2_simplified protocols,
+  remote_id_network_receiver) along the loaded network's corridors and derives
+  the effective `uncertainty` support conditions itself. Uncertainty keys
+  explicitly set in `simulation_config.xml` always win over derived values.
+  Without the input, behavior is unchanged.
+
 ## 1.0.0rc1 (2026-07-28)
 
 First public release candidate.

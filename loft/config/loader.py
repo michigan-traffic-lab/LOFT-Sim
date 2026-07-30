@@ -31,6 +31,10 @@ DEFAULT_SIMULATION_CONFIG = {
         "background_osm_file": "",
         "additional_file": "",
         "operation_strategy_file": "",
+        # Optional infrastructure-sites JSON (editor sidecar). When set, the
+        # simulator derives uncertainty support conditions from the sites at
+        # load time; explicit <uncertainty> keys in this config always win.
+        "infrastructure_support_file": "",
     },
     "runtime": {
         "gui": True,
@@ -886,6 +890,41 @@ def load_simulation_config(path=None):
     )
 
 
+def explicit_uncertainty_paths(path=None, *, base_dir=None):
+    """Return the dotted uncertainty keys explicitly present in a config file.
+
+    The loader merges user files over ``DEFAULT_SIMULATION_CONFIG``, so the
+    merged tree cannot distinguish "user set this" from "default filled this
+    in". Infrastructure-derived support conditions must only fill keys the
+    user left unset, so this helper re-reads the raw file and reports which
+    ``uncertainty`` leaves the user actually wrote (empty-string values count
+    as unset). Example result: ``{"enabled", "navigation.position_error_std_m"}``.
+    """
+    resolved = resolve_path(
+        path or os.path.join(CONFIG_DIR, "simulation_config.xml"),
+        base_dir=base_dir,
+    )
+    if not resolved or not os.path.exists(resolved):
+        return set()
+    data = _load_structured_file(resolved)
+    if not isinstance(data, dict):
+        return set()
+    uncertainty = data.get("uncertainty")
+    paths: set[str] = set()
+
+    def _walk(node, prefix):
+        for key, value in node.items():
+            dotted = f"{prefix}.{key}" if prefix else str(key)
+            if isinstance(value, dict):
+                _walk(value, dotted)
+            elif value != "":
+                paths.add(dotted)
+
+    if isinstance(uncertainty, dict):
+        _walk(uncertainty, "")
+    return paths
+
+
 def validate_simulation_config(path=None) -> dict:
     """Validate a simulation config enough for CLI and CI smoke checks.
 
@@ -912,6 +951,7 @@ def validate_simulation_config(path=None) -> dict:
     _validate_referenced_file(cfg, "input.background_osm_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.additional_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.operation_strategy_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
+    _validate_referenced_file(cfg, "input.infrastructure_support_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "vehicle.profile_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
 
     for dotted, minimum in {
