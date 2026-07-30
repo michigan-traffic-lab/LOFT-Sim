@@ -32,8 +32,10 @@ class MissionPlanner:
         if interior_vertiports:
             ids = ", ".join(_public_node_id(node) for node in interior_vertiports)
             raise ValueError(
-                f"A mission path cannot contain interior vertiport(s) {ids}; "
-                "split a multi-stop itinerary into separate route legs."
+                f"A mission path cannot contain interior vertiport stop(s) {ids}; "
+                "multi-stop itineraries are not supported yet: split the "
+                "itinerary into separate route legs (landing at intermediate "
+                "vertiports is a planned feature)."
             )
         speed_profile_by_corridor = {
             row.get("corridor_id"): row

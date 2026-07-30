@@ -1,9 +1,9 @@
 """Shared strict-network vocabulary for canonical OSM inputs.
 
 The Simulation Core and the one-time legacy migration tool deliberately import
-this same registry.  A tag rejected by the loader therefore cannot be omitted
-accidentally by a migration pass and survive into a purportedly canonical
-network.
+this same registry.  A tag the loader warns about and ignores therefore cannot
+be omitted accidentally by a migration pass and survive into a purportedly
+canonical network.
 """
 
 from __future__ import annotations
@@ -67,7 +67,8 @@ def parse_canonical_bool(value: object) -> bool | None:
 
 
 # Historical OSM spellings that the one-time migration tool can represent as
-# node element overrides in operation_strategy.xml. The runtime rejects them.
+# node element overrides in operation_strategy.xml. The runtime warns and
+# ignores them on ingested elements (their values are never honored).
 NODE_STRATEGY_TAG_MAP = {
     "priority_rule": "sequencing_rule",
     "sequencing_rule": "sequencing_rule",
@@ -140,6 +141,25 @@ WAY_ALTITUDE_TAGS = frozenset({"altitude", "corridor_altitude"})
 # Empty means the canonical default; an explicit value must match the authored
 # OSM nd order. Reverse/bidirectional execution is not implemented by the Core.
 CANONICAL_CORRIDOR_DIRECTIONS = frozenset({"", "forward"})
+
+# ``way_type`` is the canonical STRUCTURAL classification of an airspace way.
+# It replaces the double duty ``corridor_type`` used to perform (structural
+# marker + semantic label): ``corridor_type`` remains supported as an optional
+# semantic label only. Exported for the Airspace Network Editor.
+#
+# - absent way_type  -> "corridor" (silent default)
+# - unknown way_type -> one warning, treated as "corridor"
+# - legacy derivation: way_type absent + corridor_type present derives the
+#   way_type silently (corridor_type=vertiport_interface -> vertiport_terminal,
+#   anything else -> corridor), so existing networks load unchanged.
+CANONICAL_WAY_TYPES = ("corridor", "vertiport_terminal")
+
+# Ingestion gate: a way belongs to the airspace network iff it carries ANY of
+# these tags. Ways with none of them are silently ignored context (background
+# geometry, editor infrastructure), exactly like unused nodes. Keying the gate
+# on corridor_id as well fixes the historical hazard where a way that forgot
+# its corridor_type silently vanished from the network.
+AIRSPACE_WAY_GATE_TAGS = ("way_type", "corridor_id", "corridor_type")
 
 # One-time spelling migrations for static network attributes. Runtime loading
 # accepts only the values on the right-hand side.
@@ -214,11 +234,14 @@ def forbidden_network_tags(
     *,
     element_kind: str,
 ) -> tuple[list[str], list[str], list[str], str | None]:
-    """Return strategy, geometry, static-alias, and identity tags rejected by the loader.
+    """Return strategy, geometry, static-alias, and identity tags known to be non-network input.
 
-    The fourth item is the per-kind rename target for a legacy ``object_id``
-    tag (``node_id`` / ``corridor_id`` / ``route_id``), or ``None`` when the
-    element carries no ``object_id`` tag.
+    The runtime loader IGNORES these tags with one warning per ingested
+    element (their values are never honored); the one-time migration tool
+    uses the same registry to rename/relocate them so a migrated network is
+    warning-free. The fourth item is the per-kind rename target for a legacy
+    ``object_id`` tag (``node_id`` / ``corridor_id`` / ``route_id``), or
+    ``None`` when the element carries no ``object_id`` tag.
     """
 
     strategy_tags = sorted(set(tags) & OPERATION_STRATEGY_TAGS)

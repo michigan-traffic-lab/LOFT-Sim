@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- Network schema minimization. `way_type` (`corridor` /
+  `vertiport_terminal`) is the canonical structural classification of an
+  airspace way; `corridor_type` remains supported as an optional semantic
+  label and derives the way_type silently for legacy files
+  (`vertiport_interface` -> `vertiport_terminal`). A way is ingested iff it
+  carries any of `way_type`, `corridor_id`, or `corridor_type`, so a way
+  with only a `corridor_id` no longer vanishes silently. The per-label
+  nominal-speed defaults are retained as a deprecated compatibility layer.
+- Loader validation is scoped to ingested elements only (nodes referenced by
+  an airspace way, airspace ways, route relations). Editor infrastructure
+  sites and other inert elements may carry arbitrary ids and tags. Node and
+  way structural-id duplicates stay document-wide hard errors because
+  `<nd ref>`/`<member ref>` resolution is document-wide.
+- Registered non-network tags (operation-strategy rules, way-level altitude,
+  retired geometry flags, legacy static aliases, `object_id`) now produce
+  one warning per ingested element and are ignored instead of failing the
+  load. Genuinely unknown tags stay silently ignored.
+- Malformed `nominal_speed` / `geofencing_buffer` values warn and fall back
+  to the same default as an absent tag instead of failing the load.
+- Vertiport `pad_counts` default (absent tag) changed from 3 to 1. All
+  shipped example networks author `pad_counts` explicitly and are
+  unaffected.
+- Multi-stop route rejection message reworded: interior vertiport stops are
+  not supported yet; split the itinerary into route legs (landing at
+  intermediate vertiports is a planned feature). Loop routes (same start and
+  end vertiport) remain supported.
 - The CNS infrastructure "device parameters -> service quality" mapping moved
   from the Airspace Network Editor's export step into the simulator
   (`loft/environment/infrastructure.py`). A new optional

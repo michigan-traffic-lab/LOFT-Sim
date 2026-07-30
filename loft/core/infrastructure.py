@@ -175,11 +175,11 @@ class Node:
         if self.node_type != NodeType.VERTIPORT:
             return 0
         if pad_counts in {None, ""}:
-            return 3
+            return 1
         try:
             return max(1, int(float(pad_counts)))
         except (TypeError, ValueError):
-            return 3
+            return 1
 
     def _default_resource_type(self):
         if self.node_type == NodeType.VERTIPORT:
@@ -401,7 +401,8 @@ class Corridor:
         waypoints=None,
         route_points=None,
         node_lookup=None,
-        corridor_type="corridor",
+        way_type="corridor",
+        corridor_type="",
         speed_mps=None,
         direction="forward",
         resource_type="corridor",
@@ -420,7 +421,13 @@ class Corridor:
         self.corridor_id = str(corridor_id)
         self.start_node = start_node
         self.end_node = end_node
-        self.corridor_type = corridor_type
+        # ``way_type`` is the canonical structural classification (see
+        # osm_schema.CANONICAL_WAY_TYPES); ``corridor_type`` is an OPTIONAL
+        # semantic label ("" when unset) still honored by class-defaults
+        # matching, is_priority_corridor, smoothing filters, and the
+        # deprecated per-label speed defaults.
+        self.way_type = str(way_type or "corridor")
+        self.corridor_type = str(corridor_type or "")
         self.speed_mps = speed_mps
         self.direction = direction or "forward"
         self.resource_type = resource_type or "corridor"

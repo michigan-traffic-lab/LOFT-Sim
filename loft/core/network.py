@@ -6,11 +6,15 @@ import networkx as nx
 from loft.config import settings
 from loft.core.infrastructure import AirspaceUnit, Building, Corridor, Node, NodeType, TerminalZone
 from loft.core.osm_schema import (
+    AIRSPACE_WAY_GATE_TAGS,
     CANONICAL_CORRIDOR_DIRECTIONS,
     CANONICAL_NODE_TYPES,
+    CANONICAL_WAY_TYPES,
     LEGACY_CORRIDOR_TYPE_ALIASES,
+    LEGACY_STATIC_TAG_ALIASES,
     SEMANTIC_ID_TAG_BY_KIND,
     SEMANTIC_ID_TAGS,
+    WAY_ALTITUDE_TAGS,
     forbidden_network_tags,
     is_legacy_raw_derived_semantic_id,
     parse_canonical_bool,
@@ -67,9 +71,10 @@ class Route:
         if interior_vertiports:
             ids = ", ".join(str(node.node_id) for node in interior_vertiports)
             raise ValueError(
-                f"Route {route_id} contains interior vertiport(s) {ids}. "
-                "Terminal resources are defined only at route endpoints; "
-                "split a multi-stop itinerary into separate route legs."
+                f"Route {route_id} contains interior vertiport stop(s) {ids}. "
+                "Multi-stop itineraries are not supported yet: split the "
+                "itinerary into separate route legs (landing at intermediate "
+                "vertiports is a planned feature)."
             )
         self.route_id = route_id
         self.name = str(name or "")
@@ -369,7 +374,10 @@ class AirspaceNetwork:
             speed * max(0.0, float(terminal_time_s)),
         )
         clearance = max(0.0, float(clearance_altitude_m))
-        explicit_override = str(corridor.corridor_type or "").strip() == "vertiport_interface"
+        explicit_override = (
+            str(getattr(corridor, "way_type", "") or "").strip()
+            == "vertiport_terminal"
+        )
         source = "derived+explicit-corridor-override" if explicit_override else "derived"
         zones = []
 
@@ -549,12 +557,22 @@ class AirspaceNetwork:
                 f"Network file root must be <osm>, found <{root.tag}> in {filepath}"
             )
 
-        # Validate the entire document before selecting corridor elements. An
-        # unused node, non-corridor way, or non-route relation must not become
-        # a hiding place for policy or retired geometry semantics.
+        # Structural-id uniqueness. <nd ref> and route <member ref> resolve
+        # against DOCUMENT-WIDE maps of node and way structural ids, so a
+        # duplicate node or way id anywhere in the file — even on an element
+        # the simulator never ingests, such as an editor infrastructure site
+        # — makes reference resolution ambiguous. That is broken structure
+        # and stays a hard error document-wide. Relation structural ids are
+        # never a resolution target (relations cannot be members of anything
+        # the loader reads), so duplicates among relations only matter for
+        # ingested route relations.
         for element_kind in ("node", "way", "relation"):
             raw_id_ordinals = {}
             for index, element in enumerate(root.findall(element_kind)):
+                if element_kind == "relation" and not cls._is_route_relation(
+                    cls._osm_tags(element)
+                ):
+                    continue
                 raw_id = str(element.get("id") or "").strip()
                 previous_ordinal = raw_id_ordinals.get(raw_id) if raw_id else None
                 if previous_ordinal is not None:
@@ -564,49 +582,22 @@ class AirspaceNetwork:
                     )
                 if raw_id:
                     raw_id_ordinals[raw_id] = index + 1
-                tags = cls._osm_tags(element)
-                label = cls._semantic_element_label(element_kind, tags, index)
-                cls._validate_identity_tag_shape(
-                    element,
-                    element_kind=element_kind,
-                    label=label,
-                )
-                cls._validate_osm_network_tags(
-                    tags,
-                    element=label,
-                    element_kind=element_kind,
-                )
-
-        # Authored semantic ids share one uniqueness namespace across kinds.
-        semantic_id_owners = {}
-        for element_kind, id_tag in SEMANTIC_ID_TAG_BY_KIND.items():
-            for index, element in enumerate(root.findall(element_kind)):
-                semantic_id = str(cls._osm_tags(element).get(id_tag) or "").strip()
-                if not semantic_id:
-                    continue
-                public_kind = {
-                    "node": "node",
-                    "way": "corridor",
-                    "relation": "route",
-                }[element_kind]
-                previous_kind = semantic_id_owners.get(semantic_id)
-                if previous_kind is not None:
-                    raise ValueError(
-                        f"Duplicate OSM semantic id {semantic_id!r}: used more than "
-                        f"once across network elements ({previous_kind}, {public_kind})"
-                    )
-                semantic_id_owners[semantic_id] = public_kind
 
         node_elements_by_id = {
             str(node.get("id")): node
             for node in root.findall("node")
             if node.get("id") not in {None, ""}
         }
+
+        # Ingestion gate: a way is an airspace way iff it carries ANY of the
+        # gate tags (way_type / corridor_id / corridor_type); everything else
+        # is silently ignored context. See osm_schema.AIRSPACE_WAY_GATE_TAGS.
         corridor_way_refs = {}
+        way_types_by_elem = {}
         used_node_ids = set()
         for index, way_elem in enumerate(root.findall("way")):
             tags = cls._osm_tags(way_elem)
-            if not tags.get("corridor_type"):
+            if not any(gate_tag in tags for gate_tag in AIRSPACE_WAY_GATE_TAGS):
                 continue
             label = cls._semantic_element_label("way", tags, index)
             corridor_id = cls._require_semantic_id(
@@ -615,6 +606,7 @@ class AirspaceNetwork:
                 label=label,
             )
             label = f"corridor {corridor_id!r}"
+            way_types_by_elem[way_elem] = cls._resolve_way_type(tags, element=label)
             nd_elements = list(way_elem.findall("nd"))
             if len(nd_elements) < 2:
                 raise ValueError(
@@ -646,6 +638,64 @@ class AirspaceNetwork:
                 )
             corridor_way_refs[way_elem] = refs
             used_node_ids.update(refs)
+
+        # Validate ONLY the elements the simulator actually ingests: nodes
+        # referenced by an airspace way, airspace ways, and route relations.
+        # Non-ingested elements (editor infrastructure sites, background
+        # geometry, foreign relations) are inert context: whatever ids or
+        # tags they carry never reach the runtime and must not fail the load.
+        def _ingested_elements(element_kind):
+            for index, element in enumerate(root.findall(element_kind)):
+                tags = cls._osm_tags(element)
+                if element_kind == "node":
+                    if str(element.get("id") or "") not in used_node_ids:
+                        continue
+                elif element_kind == "way":
+                    if element not in corridor_way_refs:
+                        continue
+                else:
+                    if not cls._is_route_relation(tags):
+                        continue
+                yield index, element, tags
+
+        # Identity-tag shape and known-but-ignored tag warnings, over
+        # ingested elements only. Genuinely unknown tags stay silent.
+        for element_kind in ("node", "way", "relation"):
+            for index, element, tags in _ingested_elements(element_kind):
+                label = cls._semantic_element_label(element_kind, tags, index)
+                cls._validate_identity_tag_shape(
+                    element,
+                    element_kind=element_kind,
+                    label=label,
+                )
+                cls._warn_ignored_network_tags(
+                    tags,
+                    element=label,
+                    element_kind=element_kind,
+                )
+
+        # Authored semantic ids of INGESTED elements share one uniqueness
+        # namespace across kinds. A non-ingested element (for example an
+        # editor infrastructure site) may reuse a value freely: it never
+        # becomes a runtime identity.
+        semantic_id_owners = {}
+        for element_kind, id_tag in SEMANTIC_ID_TAG_BY_KIND.items():
+            for _index, _element, tags in _ingested_elements(element_kind):
+                semantic_id = str(tags.get(id_tag) or "").strip()
+                if not semantic_id:
+                    continue
+                public_kind = {
+                    "node": "node",
+                    "way": "corridor",
+                    "relation": "route",
+                }[element_kind]
+                previous_kind = semantic_id_owners.get(semantic_id)
+                if previous_kind is not None:
+                    raise ValueError(
+                        f"Duplicate OSM semantic id {semantic_id!r}: used more than "
+                        f"once across network elements ({previous_kind}, {public_kind})"
+                    )
+                semantic_id_owners[semantic_id] = public_kind
 
         node_ids_by_raw_ref = {}
         for index, node_elem in enumerate(root.findall("node")):
@@ -727,26 +777,26 @@ class AirspaceNetwork:
             # Cosmetic/capacity node tags degrade gracefully: a malformed
             # value falls back to the built-in default with a warning instead
             # of failing the whole network load.
-            pad_counts = cls._osm_lenient_node_tag(
+            pad_counts = cls._osm_lenient_element_tag(
                 cls._osm_optional_positive_integer,
                 tags,
                 "pad_counts",
-                node_label=node_label,
-                default_note="the default pad_counts=3",
+                element_label=node_label,
+                default_note="the default pad_counts=1",
             )
-            smoothing_weight = cls._osm_lenient_node_tag(
+            smoothing_weight = cls._osm_lenient_element_tag(
                 cls._osm_optional_float,
                 tags,
                 "smoothing_weight",
-                node_label=node_label,
+                element_label=node_label,
                 default_note="the default smoothing_weight=1.0",
                 positive=True,
             )
-            smoothing_anchor = cls._osm_lenient_node_tag(
+            smoothing_anchor = cls._osm_lenient_element_tag(
                 cls._osm_optional_bool,
                 tags,
                 "smoothing_anchor",
-                node_label=node_label,
+                element_label=node_label,
                 default_note="the default smoothing_anchor=false",
             )
 
@@ -783,16 +833,16 @@ class AirspaceNetwork:
         # automatic split). Route relations expand members through this map.
         corridors_by_way = {}
         for index, way_elem in enumerate(root.findall("way")):
-            tags = cls._osm_tags(way_elem)
-            corridor_type = tags.get("corridor_type")
-            if not corridor_type:
+            refs = corridor_way_refs.get(way_elem)
+            if refs is None:
                 continue
-            refs = corridor_way_refs[way_elem]
+            tags = cls._osm_tags(way_elem)
 
             raw_way_id = str(way_elem.get("id") or "")
             corridor_id = str(tags["corridor_id"]).strip()
             corridor_label = f"corridor {corridor_id!r}"
-            corridor_type = str(corridor_type).strip()
+            way_type = way_types_by_elem[way_elem]
+            corridor_type = str(tags.get("corridor_type") or "").strip()
             canonical_type = LEGACY_CORRIDOR_TYPE_ALIASES.get(corridor_type)
             if canonical_type is not None:
                 print(
@@ -806,15 +856,25 @@ class AirspaceNetwork:
                     f"Warning: corridor {corridor_id!r} has resource_type "
                     f"{resource_type!r}; treated as 'corridor'"
                 )
-            speed_mps = cls._osm_corridor_speed(
-                corridor_type,
+            explicit_speed = cls._osm_lenient_element_tag(
+                cls._osm_optional_measurement,
                 tags,
-                element=corridor_label,
+                "nominal_speed",
+                element_label=corridor_label,
+                default_note="the corridor-class/vehicle default speed",
+                positive=True,
             )
-            geofencing_buffer_m = cls._osm_optional_measurement(
+            speed_mps = (
+                explicit_speed
+                if explicit_speed is not None
+                else cls._deprecated_corridor_type_speed_default(corridor_type)
+            )
+            geofencing_buffer_m = cls._osm_lenient_element_tag(
+                cls._osm_optional_measurement,
                 tags,
                 "geofencing_buffer",
-                element=corridor_label,
+                element_label=corridor_label,
+                default_note="the configured separation.geofencing_buffer_m",
                 nonnegative=True,
             )
             segments = cls._materialize_required_splits(
@@ -846,6 +906,7 @@ class AirspaceNetwork:
                     end_node=nodes_by_raw_ref[segment_refs[-1]],
                     route_points=route_points,
                     node_lookup=network.nodes,
+                    way_type=way_type,
                     corridor_type=corridor_type,
                     speed_mps=speed_mps,
                     direction="forward",
@@ -878,7 +939,7 @@ class AirspaceNetwork:
         """
         for index, rel_elem in enumerate(root.findall("relation")):
             tags = cls._osm_tags(rel_elem)
-            if tags.get("type") != "route" and tags.get("object_type") != "route":
+            if not cls._is_route_relation(tags):
                 continue
             generic_label = cls._semantic_element_label("relation", tags, index)
             route_id = cls._require_semantic_id(
@@ -943,8 +1004,11 @@ class AirspaceNetwork:
             ]
             if interior_vertiports:
                 raise ValueError(
-                    f"OSM {label} contains interior vertiport(s) "
-                    f"{interior_vertiports}; split a multi-stop itinerary into route legs"
+                    f"OSM {label} contains interior vertiport stop(s) "
+                    f"{interior_vertiports}; multi-stop itineraries are not "
+                    "supported yet: split the itinerary into separate route "
+                    "legs (landing at intermediate vertiports is a planned "
+                    "feature)"
                 )
 
             route = Route(
@@ -1037,7 +1101,44 @@ class AirspaceNetwork:
             )
 
     @staticmethod
-    def _validate_osm_network_tags(tags, *, element, element_kind):
+    def _is_route_relation(tags):
+        return tags.get("type") == "route" or tags.get("object_type") == "route"
+
+    @staticmethod
+    def _resolve_way_type(tags, *, element):
+        """Resolve the canonical way_type of an ingested airspace way.
+
+        - explicit canonical ``way_type``: taken as authored
+        - unknown ``way_type`` value: one warning, treated as ``corridor``
+        - absent ``way_type``: derived SILENTLY (legacy files must not warn)
+          from a present ``corridor_type`` label — ``vertiport_interface``
+          maps to ``vertiport_terminal``, anything else to ``corridor`` —
+          and defaults to ``corridor`` when neither tag is present.
+        """
+        raw_way_type = str(tags.get("way_type") or "").strip()
+        if raw_way_type:
+            if raw_way_type in CANONICAL_WAY_TYPES:
+                return raw_way_type
+            print(
+                f"Warning: OSM {element} has unknown way_type {raw_way_type!r}; "
+                "treated as 'corridor'"
+            )
+            return "corridor"
+        corridor_type = str(tags.get("corridor_type") or "").strip()
+        if corridor_type == "vertiport_interface":
+            return "vertiport_terminal"
+        return "corridor"
+
+    @staticmethod
+    def _warn_ignored_network_tags(tags, *, element, element_kind):
+        """Warn once per element about known-but-ignored tags.
+
+        These tag spellings are registered non-network input (strategy rules,
+        retired geometry flags, legacy static aliases, the retired shared-ID
+        tag). Their values are IGNORED — never honored — and loading
+        continues; scripts/migrate_legacy_network.py renames/relocates them.
+        Genuinely unknown tags are silently ignored without any warning.
+        """
         strategy_tags, geometry_tags, static_alias_tags, legacy_id_target = (
             forbidden_network_tags(
                 tags,
@@ -1051,27 +1152,42 @@ class AirspaceNetwork:
             and legacy_id_target is None
         ):
             return
+        altitude_tags = sorted(set(geometry_tags) & WAY_ALTITUDE_TAGS)
+        legacy_geometry_tags = sorted(set(geometry_tags) - WAY_ALTITUDE_TAGS)
         details = []
         if strategy_tags:
             details.append(
-                f"operation-strategy tags {strategy_tags} belong in operation_strategy.xml"
+                f"operation-strategy tag(s) {strategy_tags} are ignored; "
+                "they belong in operation_strategy.xml"
             )
-        if geometry_tags:
+        if altitude_tags:
             details.append(
-                f"legacy geometry flags {geometry_tags} must be materialized as 3-D waypoints"
+                f"way-level altitude tag(s) {altitude_tags} are ignored; "
+                "altitude lives on the way's nodes"
+            )
+        if legacy_geometry_tags:
+            details.append(
+                f"legacy geometry flag(s) {legacy_geometry_tags} are ignored; "
+                "the authored 3-D node waypoints define the geometry"
             )
         if static_alias_tags:
+            renames = ", ".join(
+                f"{tag} -> {LEGACY_STATIC_TAG_ALIASES[tag]}"
+                for tag in static_alias_tags
+            )
             details.append(
-                f"legacy static tag aliases {static_alias_tags} must be renamed by the migration tool"
+                f"legacy static tag alias(es) are ignored; the canonical "
+                f"spelling is {renames}"
             )
         if legacy_id_target is not None:
             details.append(
-                f"legacy shared-ID tag must be renamed to '{legacy_id_target}'"
+                f"legacy object_id tag is ignored; the semantic "
+                f"{legacy_id_target} is authoritative"
             )
-        raise ValueError(
-            f"OSM {element} is not a canonical network representation: "
+        print(
+            f"Warning: OSM {element}: "
             + "; ".join(details)
-            + ". Run scripts/migrate_legacy_network.py once."
+            + ". Run scripts/migrate_legacy_network.py to rename/relocate them."
         )
 
     @staticmethod
@@ -1151,18 +1267,16 @@ class AirspaceNetwork:
             )
         return value
 
-    @classmethod
-    def _osm_corridor_speed(cls, corridor_type, tags=None, *, element="corridor"):
-        tags = tags or {}
-        explicit_speed = cls._osm_optional_measurement(
-            tags,
-            "nominal_speed",
-            element=element,
-            positive=True,
-        )
-        if explicit_speed is not None:
-            return explicit_speed
+    @staticmethod
+    def _deprecated_corridor_type_speed_default(corridor_type):
+        """DEPRECATED per-label speed compatibility layer.
 
+        Applied only when ``nominal_speed`` is absent (or malformed, after a
+        warning) and the optional ``corridor_type`` label matches one of the
+        historical classes. New networks should author ``nominal_speed`` on
+        every corridor or rely on the way_type default
+        (``vehicle.cruise_speed_mps``, applied where speed stays ``None``).
+        """
         normalized = str(corridor_type or "").strip()
         if normalized == "priority":
             return settings.active.guidance.priority_corridor_speed_mps
@@ -1235,22 +1349,26 @@ class AirspaceNetwork:
         return segment_ids
 
     @classmethod
-    def _osm_lenient_node_tag(
+    def _osm_lenient_element_tag(
         cls,
         parse_method,
         tags,
         key,
         *,
-        node_label,
+        element_label,
         default_note,
         **parse_kwargs,
     ):
-        """Parse an optional node tag, warning and defaulting when malformed."""
+        """Parse an optional element tag, warning and defaulting when malformed.
+
+        Absent (or empty) tags return ``None`` SILENTLY; only a present but
+        malformed value produces one warning before falling back.
+        """
         try:
-            return parse_method(tags, key, element=node_label, **parse_kwargs)
+            return parse_method(tags, key, element=element_label, **parse_kwargs)
         except ValueError:
             print(
-                f"Warning: OSM {node_label} has invalid {key}={tags.get(key)!r}; "
+                f"Warning: OSM {element_label} has invalid {key}={tags.get(key)!r}; "
                 f"ignoring it and using {default_note}"
             )
             return None

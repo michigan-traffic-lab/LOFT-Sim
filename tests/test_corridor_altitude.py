@@ -175,14 +175,35 @@ def test_explicit_interface_type_is_only_an_accepted_override_label():
     )
 
 
-def test_loader_rejects_legacy_geometry_flag(tmp_path):
+def test_loader_warns_and_ignores_legacy_geometry_flag(tmp_path, capsys):
     path = tmp_path / "legacy.osm"
     path.write_text(
         _osm(way_extra='<tag k="follow_path_altitude" v="true"/>'),
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match="legacy geometry flags"):
-        AirspaceNetwork.load_osm(path)
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    out = capsys.readouterr().out
+    assert "legacy geometry flag(s) ['follow_path_altitude'] are ignored" in out
+    # The flag's value is never honored: the authored node waypoints already
+    # define the geometry.
+    assert [point[2] for point in network.corridors["C1"].path_points] == [0.0, 100.0]
+
+
+def test_loader_warns_and_ignores_way_level_altitude_tag(tmp_path, capsys):
+    path = tmp_path / "way_altitude.osm"
+    path.write_text(
+        _osm(way_extra='<tag k="altitude" v="80"/>'),
+        encoding="utf-8",
+    )
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    out = capsys.readouterr().out
+    assert "way-level altitude tag(s) ['altitude'] are ignored" in out
+    assert "altitude lives on the way's nodes" in out
+    assert [point[2] for point in network.corridors["C1"].path_points] == [0.0, 100.0]
 
 
 def test_loader_rejects_missing_non_vertiport_altitude(tmp_path):
@@ -259,20 +280,32 @@ def test_loader_rejects_non_forward_direction(tmp_path, direction):
 
 
 @pytest.mark.parametrize(
-    "legacy_tag",
+    ("legacy_tag", "alias", "canonical"),
     [
-        '<tag k="pad_count" v="3"/>',
-        '<tag k="nominal_speed_mps" v="9"/>',
-        '<tag k="geofencing_buffer_m" v="40"/>',
-        '<tag k="vehicle_class" v="all"/>',
+        ('<tag k="pad_count" v="3"/>', "pad_count", "pad_counts"),
+        ('<tag k="nominal_speed_mps" v="99"/>', "nominal_speed_mps", "nominal_speed"),
+        ('<tag k="geofencing_buffer_m" v="40"/>', "geofencing_buffer_m", "geofencing_buffer"),
+        ('<tag k="vehicle_class" v="all"/>', "vehicle_class", "vehicle_access"),
     ],
 )
-def test_loader_rejects_legacy_static_tag_aliases(tmp_path, legacy_tag):
+def test_loader_warns_and_ignores_legacy_static_tag_aliases(
+    tmp_path, capsys, legacy_tag, alias, canonical
+):
     path = tmp_path / "legacy_static_alias.osm"
     path.write_text(_osm(way_extra=legacy_tag), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="legacy static tag aliases"):
-        AirspaceNetwork.load_osm(path)
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    out = capsys.readouterr().out
+    assert "legacy static tag alias(es) are ignored" in out
+    assert f"{alias} -> {canonical}" in out
+    # The alias value is never honored: nominal_speed_mps=99 must not become
+    # the corridor speed (the access_corridor class default applies instead).
+    from loft.config import settings
+
+    assert network.corridors["C1"].speed_mps == pytest.approx(
+        settings.active.guidance.access_corridor_speed_mps
+    )
 
 
 @pytest.mark.parametrize(
@@ -284,12 +317,45 @@ def test_loader_rejects_legacy_static_tag_aliases(tmp_path, legacy_tag):
         '<relation id="99"><tag k="legacy_endpoint_interface" v="true"/></relation>',
     ],
 )
-def test_loader_scans_operation_rule_and_legacy_tags_on_all_osm_elements(tmp_path, hidden_element):
+def test_loader_silently_ignores_legacy_tags_on_non_ingested_elements(
+    tmp_path, capsys, hidden_element
+):
+    # The unused node, gate-tag-less way, and non-route relations are never
+    # ingested, so whatever tags they carry produce NO output at all.
     path = tmp_path / "hidden_legacy_tag.osm"
     path.write_text(_osm().replace("</osm>", f"{hidden_element}</osm>"), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="operation-strategy tags|legacy geometry flags"):
-        AirspaceNetwork.load_osm(path)
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert set(network.corridors) == {"C1"}
+    assert "Warning" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("ingested_extra", "tag_list"),
+    [
+        ('<tag k="min_headway_m" v="90"/>', "['min_headway_m']"),
+        (
+            '<tag k="min_headway_m" v="90"/><tag k="queue_gap_m" v="5"/>',
+            "['min_headway_m', 'queue_gap_m']",
+        ),
+    ],
+)
+def test_loader_warns_and_ignores_strategy_tags_on_ingested_corridor(
+    tmp_path, capsys, ingested_extra, tag_list
+):
+    path = tmp_path / "strategy_tag_on_corridor.osm"
+    path.write_text(_osm(way_extra=ingested_extra), encoding="utf-8")
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    out = capsys.readouterr().out
+    assert f"operation-strategy tag(s) {tag_list} are ignored" in out
+    assert "operation_strategy.xml" in out
+    # The values are ignored, never honored as element overrides.
+    corridor = network.corridors["C1"]
+    assert corridor.min_headway_m is None
+    assert corridor.queue_gap_m is None
 
 
 @pytest.mark.parametrize(
@@ -447,6 +513,9 @@ def test_loaded_route_exposes_only_semantic_route_and_corridor_ids(tmp_path):
 @pytest.mark.parametrize(
     ("duplicate_markup", "message"),
     [
+        # Node and way structural ids form the document-wide <nd ref> /
+        # <member ref> resolution namespace: duplicates are broken structure
+        # even when one of the colliding elements is never ingested.
         (
             '<node id="1" lat="42" lon="-83"><tag k="altitude" v="0"/></node>',
             "Duplicate OSM node structural id",
@@ -455,8 +524,13 @@ def test_loaded_route_exposes_only_semantic_route_and_corridor_ids(tmp_path):
             '<way id="10"><nd ref="1"/><nd ref="2"/></way>',
             "Duplicate OSM way structural id",
         ),
+        # Relation structural ids are never a resolution target, so only
+        # ingested route relations participate in the uniqueness check.
         (
-            '<relation id="20"/>',
+            '<relation id="30"><tag k="type" v="route"/><tag k="route_id" v="RA"/>'
+            '<member type="way" ref="10"/></relation>'
+            '<relation id="30"><tag k="type" v="route"/><tag k="route_id" v="RB"/>'
+            '<member type="way" ref="11"/></relation>',
             "Duplicate OSM relation structural id",
         ),
     ],
@@ -468,6 +542,19 @@ def test_loader_rejects_duplicate_raw_osm_ids(tmp_path, duplicate_markup, messag
 
     with pytest.raises(ValueError, match=message):
         AirspaceNetwork.load_osm(path)
+
+
+def test_loader_tolerates_duplicate_structural_ids_on_non_route_relations(tmp_path):
+    # Two non-route relations (editor infrastructure groupings, for example)
+    # sharing one structural id never reach the runtime and never fail the
+    # load: relation ids resolve nothing.
+    path = tmp_path / "duplicate_inert_relation_id.osm"
+    base = _route_osm(relation_markup='<relation id="20"/>')
+    path.write_text(base.replace("</osm>", '<relation id="20"/></osm>'), encoding="utf-8")
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert set(network.corridors) == {"C1", "C2"}
 
 
 def test_loader_auto_splits_unsplit_interior_vertiport_way(tmp_path):
@@ -532,33 +619,55 @@ def test_presplit_interior_vertiport_cannot_be_used_as_transit(tmp_path):
     ("markup", "rename_target"),
     [
         (
-            '<node id="99" lat="42.005" lon="-82.995">'
-            '<tag k="altitude" v="10"/><tag k="object_id" v="legacy"/></node>',
+            # object_id on an INGESTED node (referenced by the corridor).
+            "node",
             "node_id",
         ),
         (None, "corridor_id"),  # way markup handled via way_extra below
         (
             '<relation id="99"><member type="way" ref="10"/>'
-            '<tag k="type" v="route"/><tag k="object_id" v="legacy"/></relation>',
+            '<tag k="type" v="route"/><tag k="route_id" v="R9"/>'
+            '<tag k="object_id" v="legacy"/></relation>',
             "route_id",
         ),
     ],
 )
-def test_loader_rejects_legacy_object_id_tag_with_rename_hint(
-    tmp_path, markup, rename_target
+def test_loader_warns_and_ignores_legacy_object_id_on_ingested_elements(
+    tmp_path, capsys, markup, rename_target
 ):
     path = tmp_path / "legacy_object_id.osm"
     if markup is None:
         text = _osm(way_extra='<tag k="object_id" v="legacy"/>')
+    elif markup == "node":
+        text = _osm(
+            waypoint_tag='<tag k="altitude" v="100"/><tag k="object_id" v="legacy"/>'
+        )
     else:
         text = _osm().replace("</osm>", f"{markup}</osm>")
     path.write_text(text, encoding="utf-8")
 
-    with pytest.raises(
-        ValueError,
-        match=f"legacy shared-ID tag must be renamed to '{rename_target}'",
-    ):
-        AirspaceNetwork.load_osm(path)
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    out = capsys.readouterr().out
+    assert "legacy object_id tag is ignored" in out
+    assert f"the semantic {rename_target} is authoritative" in out
+    # The semantic ids stay the authored ones; 'legacy' never becomes one.
+    assert set(network.nodes) == {"N1", "N2"}
+    assert set(network.corridors) == {"C1"}
+
+
+def test_loader_silently_ignores_object_id_on_non_ingested_node(tmp_path, capsys):
+    path = tmp_path / "inert_object_id.osm"
+    extra = (
+        '<node id="99" lat="42.005" lon="-82.995">'
+        '<tag k="altitude" v="10"/><tag k="object_id" v="legacy"/></node>'
+    )
+    path.write_text(_osm().replace("</osm>", f"{extra}</osm>"), encoding="utf-8")
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert set(network.nodes) == {"N1", "N2"}
+    assert "Warning" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("altitude", ["100garbage", "NaN"])
@@ -580,25 +689,45 @@ def test_loader_accepts_complete_altitude_unit(tmp_path):
 
 
 @pytest.mark.parametrize("speed", ["9mph", "-1", "NaN"])
-def test_loader_rejects_invalid_or_nonpositive_nominal_speed(tmp_path, speed):
+def test_loader_warns_and_defaults_invalid_or_nonpositive_nominal_speed(
+    tmp_path, capsys, speed
+):
+    from loft.config import settings
+
     path = tmp_path / "invalid_speed.osm"
     path.write_text(
         _osm(way_extra=f'<tag k="nominal_speed" v="{speed}"/>'),
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match="nominal_speed"):
-        AirspaceNetwork.load_osm(path)
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert f"invalid nominal_speed='{speed}'" in capsys.readouterr().out
+    # The malformed value degrades to the same default as an absent tag:
+    # here the deprecated access_corridor per-label speed.
+    assert network.corridors["C1"].speed_mps == pytest.approx(
+        settings.active.guidance.access_corridor_speed_mps
+    )
 
 
 @pytest.mark.parametrize("buffer_value", ["-1", "NaN", "40garbage"])
-def test_loader_rejects_invalid_or_negative_geofencing_buffer(tmp_path, buffer_value):
+def test_loader_warns_and_defaults_invalid_or_negative_geofencing_buffer(
+    tmp_path, capsys, buffer_value
+):
+    from loft.config import settings
+
     path = tmp_path / "invalid_geofence.osm"
     path.write_text(
         _osm(way_extra=f'<tag k="geofencing_buffer" v="{buffer_value}"/>'),
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match="geofencing_buffer"):
-        AirspaceNetwork.load_osm(path)
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert f"invalid geofencing_buffer='{buffer_value}'" in capsys.readouterr().out
+    assert network.corridors["C1"].geofencing_buffer_m == pytest.approx(
+        settings.active.separation.geofencing_buffer_m
+    )
 
 
 @pytest.mark.parametrize(

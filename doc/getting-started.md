@@ -169,7 +169,9 @@ JOSM editing tools:
    waypoints.
 2. Drag between nodes to form directed corridor ways.
 3. Tag each airspace node with at least `node_type` and `altitude`.
-4. Tag each corridor way with at least `corridor_type`.
+4. Tag each corridor way so the simulator ingests it: any of `way_type`,
+   `corridor_id`, or the optional `corridor_type` label marks the way as an
+   airspace corridor (`way_type` defaults to `corridor`).
 5. Save the layer before running backend actions.
 
 Use the `Presets -> LOFT Airspace` forms or the right-side
@@ -224,7 +226,7 @@ topology.
 | Object | Important fields to review |
 | --- | --- |
 | Nodes | `node_id`, `name`, `node_type`, `altitude`, `pad_counts` |
-| Corridors | `corridor_id`, `corridor_type`, `nominal_speed`, `geofencing_buffer`, `vehicle_access` |
+| Corridors | `corridor_id`, `way_type`, `corridor_type` (optional label), `nominal_speed`, `geofencing_buffer`, `vehicle_access` |
 
 Use readable `node_id` / `route_id` values for vertiports and routes because demand files
 and simulation outputs refer to these semantic IDs. Review the completed

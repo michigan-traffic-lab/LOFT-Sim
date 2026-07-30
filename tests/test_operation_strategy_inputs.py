@@ -650,7 +650,12 @@ def test_demand_service_class_accepted_and_threaded(tmp_path):
     assert streams[0]["service_class"] == "medical"
 
 
-def test_osm_loader_rejects_embedded_operation_strategy_tags(tmp_path):
+def test_osm_loader_warns_and_ignores_embedded_operation_strategy_tags(
+    tmp_path, capsys
+):
+    # Operation-strategy rules embedded in the network are ignored with a
+    # warning: they belong in operation_strategy.xml, and the network value
+    # must never become an element override behind the strategy's back.
     from loft.core.network import AirspaceNetwork
 
     path = _write(
@@ -662,16 +667,24 @@ def test_osm_loader_rejects_embedded_operation_strategy_tags(tmp_path):
           <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
           <node id="1" lat="42" lon="-83">
             <tag k="node_type" v="vertiport"/><tag k="altitude" v="0"/>
+            <tag k="node_id" v="VP"/>
           </node>
           <node id="2" lat="42.001" lon="-82.999">
             <tag k="node_type" v="waypoint"/><tag k="altitude" v="100"/>
+            <tag k="node_id" v="B"/>
           </node>
           <way id="10"><nd ref="1"/><nd ref="2"/>
             <tag k="corridor_type" v="access_corridor"/>
+            <tag k="corridor_id" v="C1"/>
             <tag k="min_headway_m" v="90"/>
           </way>
         </osm>
         """,
     )
-    with pytest.raises(ValueError, match="operation-strategy tags"):
-        AirspaceNetwork.load_osm(path)
+
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    out = capsys.readouterr().out
+    assert "operation-strategy tag(s) ['min_headway_m'] are ignored" in out
+    assert "operation_strategy.xml" in out
+    assert network.corridors["C1"].min_headway_m is None

@@ -79,11 +79,64 @@ grouping and no shared override semantics. The one-time
 `scripts/migrate_legacy_network.py` tool performs the same canonicalization
 for legacy networks.
 
-Vertiport pad capacity is a node resource. At load time the simulator derives
-departure and arrival terminal zones at corridors whose route endpoints are
-Vertiport nodes, using configured distance, travel-time, and clearance-altitude
-conditions. This shared resource model does not require a separately drawn
-`vertiport_interface` corridor class.
+Vertiport pad capacity is a node resource (`pad_counts`, default `1` when the
+tag is absent). At load time the simulator derives departure and arrival
+terminal zones at corridors whose route endpoints are Vertiport nodes, using
+configured distance, travel-time, and clearance-altitude conditions. This
+shared resource model does not require a separately drawn `vertiport_interface`
+corridor class.
+
+## Way Classification: `way_type` and the Optional `corridor_type` Label
+
+A way belongs to the airspace network iff it carries **any** of `way_type`,
+`corridor_id`, or (legacy) `corridor_type`. Ways with none of these tags are
+silently ignored context (background geometry, editor infrastructure sites),
+exactly like nodes no corridor references. A way that carries only a
+`corridor_id` is therefore a full airspace corridor — forgetting the type tag
+no longer makes a corridor silently vanish.
+
+`way_type` is the canonical **structural** classification of an airspace way:
+
+| `way_type` | Meaning |
+| --- | --- |
+| `corridor` (default) | An ordinary corridor resource |
+| `vertiport_terminal` | A corridor drawn as an explicit vertiport interface leg |
+
+An absent `way_type` defaults to `corridor` silently. An unknown value
+produces one warning and is treated as `corridor`. When `way_type` is absent
+and a legacy `corridor_type` is present, the way_type is derived silently
+(`vertiport_interface` → `vertiport_terminal`, anything else → `corridor`),
+so existing networks load unchanged and without warnings.
+
+`corridor_type` itself remains supported as an **optional semantic label**
+(empty when unset). It is still honored by operation-strategy
+`class_defaults` matching, priority-corridor semantics (`priority`), the
+network-smoothing `corridor_types` filter, and a **deprecated** per-label
+nominal-speed compatibility layer (`priority`, `arterial_corridor`,
+`access_corridor`, `vertiport_interface`) applied only when `nominal_speed`
+is absent. New networks should author `nominal_speed` on every corridor (or
+accept the vehicle cruise-speed default) instead of relying on the label.
+
+### Tag Policy
+
+- **Absent optional tags** take their documented defaults silently — the
+  loader never warns about something you did not write.
+- **Present but malformed optional values** (for example an unparseable
+  `nominal_speed`, `geofencing_buffer`, or `pad_counts`) produce one warning
+  and fall back to the same default as an absent tag. Structure and geometry
+  stay strict: identity collisions among ingested elements, broken
+  references, and missing/invalid node coordinates or altitudes are errors.
+- **Registered non-network tags** — operation-strategy rules
+  (`min_headway_m`, `sequencing_rule`, …), way-level `altitude` (altitude
+  lives on nodes), retired geometry flags, legacy static spellings
+  (`pad_count`, `nominal_speed_mps`, …), and the retired `object_id` tag —
+  produce one warning per element and are **ignored**; their values are
+  never honored. `scripts/migrate_legacy_network.py` renames/relocates them.
+- **Genuinely unknown tags** are silently ignored.
+- Validation applies to **ingested elements only** (nodes referenced by an
+  airspace way, airspace ways, and route relations). Editor infrastructure
+  sites and other non-ingested elements may carry any ids or tags — they
+  never reach the runtime.
 
 ![Airspace Network Editor workflow from base map to separate strategy and simulation-ready package]({{ '/figures/airspace-ide/network-editor-workflow.svg' | relative_url }})
 

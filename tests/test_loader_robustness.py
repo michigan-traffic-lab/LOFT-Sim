@@ -173,7 +173,7 @@ def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
 
     out = capsys.readouterr().out
     assert "invalid pad_counts='lots'" in out
-    assert network.nodes["VP"].pad_counts == 3  # built-in default
+    assert network.nodes["VP"].pad_counts == 1  # built-in default
 
     assert "legacy corridor_type 'medical_corridor'" in out
     assert network.corridors["C1"].corridor_type == "priority"
@@ -202,6 +202,176 @@ def test_stray_unused_nodes_do_not_fail_the_load(tmp_path):
     # never reach the runtime network and never fail the load.
     assert set(network.nodes) == {"A", "B"}
     assert set(network.corridors) == {"C1"}
+
+
+_WAY_TYPE_OSM_TEMPLATE = """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
+  <node id="1" lat="42" lon="-83">
+    <tag k="altitude" v="0"/><tag k="node_type" v="vertiport"/><tag k="node_id" v="VP"/>
+  </node>
+  <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/>
+    {way_tags}
+  </way>
+</osm>"""
+
+
+def test_way_with_corridor_id_but_no_type_is_ingested_as_corridor(tmp_path, capsys):
+    # The historical hazard: forgetting corridor_type made the way silently
+    # vanish. corridor_id alone now opens the ingestion gate; the way_type
+    # defaults to 'corridor' SILENTLY and no semantic label is invented.
+    network, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(way_tags='<tag k="corridor_id" v="C1"/>'),
+    )
+
+    assert set(network.corridors) == {"C1"}
+    corridor = network.corridors["C1"]
+    assert corridor.way_type == "corridor"
+    assert corridor.corridor_type == ""
+    assert "Warning" not in capsys.readouterr().out
+
+
+def test_way_type_vertiport_terminal_gets_terminal_zone_relabel(tmp_path):
+    network, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(
+            way_tags='<tag k="corridor_id" v="C1"/>'
+            '<tag k="way_type" v="vertiport_terminal"/>'
+        ),
+    )
+
+    corridor = network.corridors["C1"]
+    assert corridor.way_type == "vertiport_terminal"
+    zone = corridor.departure_terminal_zone
+    assert zone is not None
+    assert zone.source == "derived+explicit-corridor-override"
+
+
+def test_unknown_way_type_warns_and_is_treated_as_corridor(tmp_path, capsys):
+    network, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(
+            way_tags='<tag k="corridor_id" v="C1"/><tag k="way_type" v="skyway"/>'
+        ),
+    )
+
+    assert "unknown way_type 'skyway'; treated as 'corridor'" in capsys.readouterr().out
+    assert network.corridors["C1"].way_type == "corridor"
+
+
+def test_legacy_corridor_type_network_loads_silently_with_derived_way_type(
+    tmp_path, capsys
+):
+    # Every shipped network still uses corridor_type without way_type: it must
+    # load without ANY warning and behave identically. vertiport_interface
+    # derives way_type=vertiport_terminal (keeping the terminal-zone relabel);
+    # every other label derives way_type=corridor and stays available as the
+    # semantic corridor_type label.
+    network, _, _ = _load(
+        tmp_path,
+        """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
+  <node id="1" lat="42" lon="-83">
+    <tag k="altitude" v="0"/><tag k="node_type" v="vertiport"/><tag k="node_id" v="VP"/>
+  </node>
+  <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <node id="3" lat="42.008" lon="-82.992"><tag k="altitude" v="50"/><tag k="node_id" v="C"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/>
+    <tag k="corridor_type" v="vertiport_interface"/><tag k="corridor_id" v="iface"/>
+  </way>
+  <way id="11"><nd ref="2"/><nd ref="3"/>
+    <tag k="corridor_type" v="arterial_corridor"/><tag k="corridor_id" v="main"/>
+  </way>
+</osm>""",
+    )
+
+    assert "Warning" not in capsys.readouterr().out
+    iface = network.corridors["iface"]
+    assert iface.way_type == "vertiport_terminal"
+    assert iface.corridor_type == "vertiport_interface"
+    assert iface.departure_terminal_zone.source == "derived+explicit-corridor-override"
+    main = network.corridors["main"]
+    assert main.way_type == "corridor"
+    assert main.corridor_type == "arterial_corridor"
+    # The deprecated per-label speed default still applies to legacy labels.
+    from loft.config import settings
+
+    assert main.speed_mps == pytest.approx(
+        settings.active.guidance.arterial_corridor_speed_mps
+    )
+
+
+def test_way_without_any_gate_tag_is_silently_ignored(tmp_path, capsys):
+    # A way with none of way_type / corridor_id / corridor_type is inert
+    # context (background geometry, editor infrastructure), like unused nodes.
+    network, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(
+            way_tags='<tag k="corridor_id" v="C1"/>'
+        ).replace(
+            "</osm>",
+            '<node id="90" lat="42.006" lon="-82.994"/>'
+            '<node id="91" lat="42.007" lon="-82.993"/>'
+            '<way id="20"><nd ref="90"/><nd ref="91"/>'
+            '<tag k="highway" v="footway"/><tag k="name" v="context"/></way></osm>',
+        ),
+    )
+
+    assert set(network.corridors) == {"C1"}
+    assert set(network.nodes) == {"VP", "B"}
+    assert "Warning" not in capsys.readouterr().out
+
+
+def test_infrastructure_node_may_reuse_an_ingested_semantic_id(tmp_path, capsys):
+    # An editor infrastructure site (never referenced by an airspace way)
+    # whose node_id collides with a vertiport's node_id is tolerated: only
+    # ingested elements share the runtime identity namespace.
+    network, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(
+            way_tags='<tag k="corridor_id" v="C1"/>'
+        ).replace(
+            "</osm>",
+            '<node id="80" lat="42.009" lon="-82.991">'
+            '<tag k="object_type" v="infrastructure"/><tag k="node_id" v="VP"/>'
+            '<tag k="site_model" v="radius_decay"/></node></osm>',
+        ),
+    )
+
+    assert set(network.nodes) == {"VP", "B"}
+    # The runtime vertiport is the airspace node, not the infrastructure site.
+    assert network.nodes["VP"].pad_counts >= 1
+    assert "Warning" not in capsys.readouterr().out
+
+
+def test_loop_route_relation_with_same_start_and_end_vertiport_loads(tmp_path):
+    # A loop itinerary (depart and land at the SAME vertiport) is not a
+    # multi-stop route: only interior stops are unsupported.
+    network, _, _ = _load(
+        tmp_path,
+        """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
+  <node id="1" lat="42" lon="-83">
+    <tag k="altitude" v="0"/><tag k="node_type" v="vertiport"/><tag k="node_id" v="VP"/>
+  </node>
+  <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="X"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/>
+    <tag k="corridor_id" v="out"/>
+  </way>
+  <way id="11"><nd ref="2"/><nd ref="1"/>
+    <tag k="corridor_id" v="back"/>
+  </way>
+  <relation id="20"><member type="way" ref="10"/><member type="way" ref="11"/>
+    <tag k="type" v="route"/><tag k="route_id" v="loop"/>
+  </relation>
+</osm>""",
+    )
+
+    route = network.routes["loop"]
+    assert route.start_node is network.nodes["VP"]
+    assert route.end_node is network.nodes["VP"]
+    assert [corridor.corridor_id for corridor in route.corridors] == ["out", "back"]
 
 
 def test_parallel_corridors_are_independent_edges_and_route_by_weight(tmp_path):
