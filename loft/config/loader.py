@@ -31,10 +31,6 @@ DEFAULT_SIMULATION_CONFIG = {
         "background_osm_file": "",
         "additional_file": "",
         "operation_strategy_file": "",
-        # Optional infrastructure-sites JSON (editor sidecar). When set, the
-        # simulator derives uncertainty support conditions from the sites at
-        # load time; explicit <uncertainty> keys in this config always win.
-        "infrastructure_support_file": "",
     },
     "runtime": {
         "gui": True,
@@ -449,15 +445,70 @@ def load_structured_config_file(path, *, base_dir=None):
     return _load_structured_file(resolved)
 
 
+# CNS infrastructure-site sections of an additional configuration file.
+# Canonical shape: one child element per site whose XML ATTRIBUTES carry the
+# parameters, joined to a network node by ``node_id`` (or standalone with
+# explicit ``lat``/``lon`` attributes):
+#
+#     <communication_sites>
+#       <communication_site node_id="s1" comm_model="ppp_2d_sinr"
+#                           coverage_radius="500" transmit_power_dbm="30"/>
+#     </communication_sites>
+_INFRASTRUCTURE_SITE_SECTIONS = {
+    "communication_sites": "communication_site",
+    "navigation_sites": "navigation_site",
+    "surveillance_sites": "surveillance_site",
+}
+
+
+def _element_attributes(elem):
+    return {str(key): _coerce_scalar(str(value)) for key, value in elem.attrib.items()}
+
+
+def _parse_infrastructure_sections(root):
+    """Parse the CNS site sections and corridor overrides of an additional
+    configuration document (canonical attribute-style elements)."""
+    sections = {}
+    for section_tag, site_tag in _INFRASTRUCTURE_SITE_SECTIONS.items():
+        section_elem = root.find(section_tag)
+        if section_elem is None:
+            continue
+        sections[section_tag] = [
+            _element_attributes(site_elem)
+            for site_elem in section_elem.findall(site_tag)
+        ]
+    overrides_elem = root.find("corridor_overrides")
+    if overrides_elem is not None:
+        overrides = {}
+        for corridor_elem in overrides_elem.findall("corridor"):
+            attributes = _element_attributes(corridor_elem)
+            corridor_id = str(attributes.pop("corridor_id", "") or "").strip()
+            if corridor_id:
+                overrides[corridor_id] = attributes
+        sections["corridor_overrides"] = overrides
+    return sections
+
+
 def load_additional_config(path=None, *, base_dir=None):
-    """Load an optional post-processing configuration file."""
+    """Load an optional post-processing configuration file.
+
+    Besides the generic nested-dict view, the CNS infrastructure sections
+    (``communication_sites`` / ``navigation_sites`` / ``surveillance_sites``
+    and ``corridor_overrides``) are parsed from their canonical
+    attribute-style elements: each returned site entry is the plain attribute
+    mapping of one site element, and ``corridor_overrides`` maps corridor ids
+    to their metric attributes.
+    """
     if path in {None, ""}:
         return {}
     resolved = resolve_path(path, base_dir=base_dir)
     if not os.path.exists(resolved):
         raise FileNotFoundError(f"Missing additional config file: {resolved}")
     data = _load_structured_file(resolved)
-    return data if isinstance(data, dict) else {}
+    data = data if isinstance(data, dict) else {}
+    if os.path.splitext(resolved)[1].lower() == ".xml":
+        data.update(_parse_infrastructure_sections(ET.parse(resolved).getroot()))
+    return data
 
 
 def _as_list(value):
@@ -951,7 +1002,6 @@ def validate_simulation_config(path=None) -> dict:
     _validate_referenced_file(cfg, "input.background_osm_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.additional_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.operation_strategy_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
-    _validate_referenced_file(cfg, "input.infrastructure_support_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "vehicle.profile_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
 
     for dotted, minimum in {

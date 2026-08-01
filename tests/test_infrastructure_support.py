@@ -3,12 +3,14 @@
 Model unit tests are ported from the Airspace Network Editor
 (``tests/test_semantic_id_interfaces.py``) so the simulator-side port of the
 site models stays behaviorally identical to the editor's export-time math.
-Integration tests cover the sites-document contract, the derived
-``uncertainty.*`` mapping against the default example network, and the
-precedence rule (explicit config keys always win over derived values).
+Integration tests cover the canonical input contract — minimal
+``node_type``-classified site nodes in the network ``.osm`` joined by
+``node_id`` with attribute-style site elements in the ``additional.xml``
+sections — the derived ``uncertainty.*`` mapping, and the precedence rules
+(explicit config keys always win over derived values; measured
+``corridor_overrides`` win over site derivation).
 """
 
-import json
 import math
 import os
 from types import SimpleNamespace
@@ -16,6 +18,10 @@ from types import SimpleNamespace
 import pytest
 
 from loft.environment import infrastructure as infra
+
+DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "data", "cns_sites"))
+FIXTURE_NETWORK = os.path.join(DATA_DIR, "airspace_network.osm")
+FIXTURE_ADDITIONAL = os.path.join(DATA_DIR, "additional.xml")
 
 EXAMPLE_NETWORK = os.path.abspath(
     os.path.join(
@@ -42,7 +48,7 @@ EXAMPLE_DEMAND = os.path.abspath(
 
 
 # ---------------------------------------------------------------------------
-# Site-model unit tests (ported from the editor)
+# Site-model unit tests (ported from the editor; canonical parameter names)
 # ---------------------------------------------------------------------------
 
 def test_ppp_2d_sinr_comm_model_treats_same_channel_sites_as_interference():
@@ -80,19 +86,17 @@ def test_ppp_2d_sinr_comm_model_treats_same_channel_sites_as_interference():
 def test_rtk_single_base_nav_model_uses_best_site_and_link_quality():
     strong = {
         "nav_model": "rtk_single_base",
-        "coverage_radius_m": "50000",
+        "coverage_radius": "50000",
         "max_quality": "0.95",
         "min_quality": "0.20",
-        "rtk_baseline_midpoint_m": "16000",
-        "rtk_baseline_transition_m": "4000",
+        "rtk_baseline_midpoint": "16000",
+        "rtk_baseline_transition": "4000",
         "rtk_correction_quality": "1.0",
         "rtk_correction_link_quality": "1.0",
-        "rtk_fixed_horizontal_error_m": "0.05",
-        "standalone_horizontal_error_m": "2.0",
-        "rtk_fixed_vertical_error_m": "0.10",
-        "standalone_vertical_error_m": "3.0",
-        "rtk_fixed_velocity_error_mps": "0.05",
-        "standalone_velocity_error_mps": "0.50",
+        "rtk_fixed_horizontal_error": "0.05",
+        "standalone_horizontal_error": "2.0",
+        "rtk_fixed_vertical_error": "0.10",
+        "standalone_vertical_error": "3.0",
     }
     weak_link = {**strong, "rtk_correction_link_quality": "0.25"}
 
@@ -107,6 +111,8 @@ def test_rtk_single_base_nav_model_uses_best_site_and_link_quality():
     assert best["quality"] > degraded["quality"]
     assert best["position_error_std_m"] < degraded["position_error_std_m"]
     assert best["altitude_error_std_m"] < degraded["altitude_error_std_m"]
+    # Velocity errors are not authorable; the built-in defaults still
+    # interpolate with link quality.
     assert best["velocity_error_std_mps"] < degraded["velocity_error_std_mps"]
     assert best["position_error_std_m"] < 0.20
 
@@ -114,19 +120,18 @@ def test_rtk_single_base_nav_model_uses_best_site_and_link_quality():
 def test_remote_id_surveillance_uses_distance_sigmoid_for_point_metrics():
     tags = {
         "surveillance_model": "remote_id_network_receiver",
-        "coverage_radius_m": "5000",
-        "remote_id_d50_m": "1000",
-        "remote_id_transition_m": "250",
+        "coverage_radius": "5000",
+        "remote_id_d50": "1000",
+        "remote_id_transition": "250",
         "receiver_availability": "0.99",
         "backend_success_rate": "0.94",
-        "remote_id_nominal_rate_hz": "2.36",
-        "remote_id_min_update_rate_hz": "0.2",
+        "remote_id_nominal_rate": "2.36",
+        "remote_id_min_update_rate": "0.2",
         "remote_id_base_latency_s": "1.2",
         "remote_id_extra_gap_latency_s": "1.5",
         "remote_id_latency_std_s": "0.8",
-        "source_position_error_std_m": "5.0",
-        "source_velocity_error_std_mps": "1.0",
-        "source_altitude_error_std_m": "10.0",
+        "source_position_error_std": "5.0",
+        "source_altitude_error_std": "10.0",
     }
     near = infra.surveillance_point_metrics((100.0, 0.0), [((0.0, 0.0), tags)])
     far = infra.surveillance_point_metrics((2500.0, 0.0), [((0.0, 0.0), tags)])
@@ -136,6 +141,8 @@ def test_remote_id_surveillance_uses_distance_sigmoid_for_point_metrics():
     assert near["update_rate_hz"] > far["update_rate_hz"]
     assert near["latency_mean_s"] < far["latency_mean_s"]
     assert near["position_error_std_m"] == far["position_error_std_m"] == 5.0
+    # Source velocity error uses the built-in default.
+    assert near["velocity_error_std_mps"] == infra.SOURCE_VELOCITY_ERROR_STD
 
 
 def test_comm_quality_maps_to_distinct_latency_loss_and_update_functions():
@@ -162,12 +169,12 @@ def test_finite_blocklength_sinr_metrics_drive_comm_outputs():
     tags = {
         "packet_size_bits": "512",
         "blocklength_symbols": "300",
-        "status_link_bandwidth_hz": "20000",
+        "status_link_bandwidth": "20000",
         "target_packet_error_rate": "0.001",
         "base_latency_s": "0.08",
         "retransmission_delay_s": "0.05",
-        "min_update_rate_hz": "1",
-        "max_update_rate_hz": "20",
+        "min_update_rate": "1",
+        "max_update_rate": "20",
     }
     weak = infra.comm_metrics_from_sinr_db(-2.0, tags)
     strong = infra.comm_metrics_from_sinr_db(18.0, tags)
@@ -185,14 +192,14 @@ def test_cellular_c2_protocol_adds_scheduler_retransmission_and_load_effects():
         "comm_protocol": "cellular_c2_simplified",
         "packet_size_bits": "512",
         "blocklength_symbols": "300",
-        "status_link_bandwidth_hz": "20000",
+        "status_link_bandwidth": "20000",
         "target_packet_error_rate": "0.001",
         "base_latency_s": "0.08",
         "scheduler_interval_s": "0.02",
         "channel_load": "0.30",
-        "desired_update_rate_hz": "10",
-        "min_update_rate_hz": "1",
-        "max_update_rate_hz": "20",
+        "desired_update_rate": "10",
+        "min_update_rate": "1",
+        "max_update_rate": "20",
     }
     no_retry = infra.comm_metrics_from_sinr_db(4.0, {**base_tags, "max_retransmissions": "0"})
     one_retry = infra.comm_metrics_from_sinr_db(4.0, {**base_tags, "max_retransmissions": "1"})
@@ -211,44 +218,155 @@ def test_cellular_c2_protocol_adds_scheduler_retransmission_and_load_effects():
 
 
 # ---------------------------------------------------------------------------
-# Sites-document contract
+# Canonical input contract: network site nodes + additional.xml site sections
 # ---------------------------------------------------------------------------
 
-def test_legacy_point_sample_document_is_rejected(tmp_path):
-    legacy = tmp_path / "infrastructure_support_points.json"
-    legacy.write_text(
-        json.dumps({"corridors": [{"corridor_id": "C1", "points": []}]}),
+def _load_fixture_network():
+    from loft.core.network import AirspaceNetwork
+
+    network, _, _ = AirspaceNetwork.load_osm(FIXTURE_NETWORK)
+    return network
+
+
+def test_site_nodes_are_collected_and_stay_non_ingested():
+    network = _load_fixture_network()
+
+    # The three *_site nodes never become runtime nodes...
+    assert set(network.nodes) == {f"n{i}" for i in range(11)}
+    assert set(network.corridors) == {"c0", "c1"}
+    # ...but their identity + position are recorded for the additional-config
+    # join, classified by node_type.
+    sites = network.infrastructure_site_nodes
+    assert set(sites) == {"site_26271", "site_26272", "site_26273"}
+    assert sites["site_26271"]["node_type"] == "communication_site"
+    assert sites["site_26272"]["node_type"] == "navigation_site"
+    assert sites["site_26273"]["node_type"] == "surveillance_site"
+    expected_xy = network.projection.to_xy(42.36060207742, -71.09550953816)
+    assert sites["site_26271"]["x"] == pytest.approx(expected_xy[0])
+    assert sites["site_26271"]["y"] == pytest.approx(expected_xy[1])
+
+
+def test_additional_config_parses_attribute_style_site_sections():
+    from loft.config.loader import load_additional_config
+
+    cfg = load_additional_config(FIXTURE_ADDITIONAL)
+
+    comm = cfg["communication_sites"]
+    nav = cfg["navigation_sites"]
+    surv = cfg["surveillance_sites"]
+    assert [entry["node_id"] for entry in comm] == ["site_26271"]
+    assert [entry["node_id"] for entry in nav] == ["site_26272"]
+    assert [entry["node_id"] for entry in surv] == ["site_26273"]
+    # Attribute values are scalar-coerced.
+    assert comm[0]["coverage_radius"] == 500
+    assert comm[0]["comm_model"] == "ppp_2d_sinr"
+    assert nav[0]["rtk_fixed_horizontal_error"] == 0.05
+    assert surv[0]["remote_id_nominal_rate"] == 2.36
+    # The generic sections of the same file stay available.
+    assert cfg["network_smoothing"]["method"] == "catmull_rom"
+
+
+def test_corridor_overrides_parse_from_additional_xml(tmp_path):
+    from loft.config.loader import load_additional_config
+
+    path = tmp_path / "additional.xml"
+    path.write_text(
+        "<additional_config><corridor_overrides>"
+        '<corridor corridor_id="c3" comm_quality="0.9" nav_quality="0.85"/>'
+        '<corridor comm_quality="0.1"/>'  # no corridor_id: dropped
+        "</corridor_overrides></additional_config>",
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match="sites"):
-        infra.load_infrastructure_sites(str(legacy))
+    cfg = load_additional_config(str(path))
+    assert cfg["corridor_overrides"] == {"c3": {"comm_quality": 0.9, "nav_quality": 0.85}}
 
 
-def test_site_only_document_loads_and_builds_field(tmp_path):
-    doc = {
-        "sites": [
+def test_assemble_joins_additional_sections_with_network_site_nodes():
+    from loft.config.loader import load_additional_config
+
+    network = _load_fixture_network()
+    additional_cfg = load_additional_config(FIXTURE_ADDITIONAL)
+    document = infra.assemble_infrastructure_sites(additional_cfg, network)
+
+    sites = {site["node_id"]: site for site in document["sites"]}
+    assert set(sites) == {"site_26271", "site_26272", "site_26273"}
+    assert sites["site_26271"]["dimension"] == "comm"
+    assert sites["site_26272"]["dimension"] == "nav"
+    assert sites["site_26273"]["dimension"] == "surveillance"
+    # Position comes from the network node; parameters from additional.xml.
+    node = network.infrastructure_site_nodes["site_26272"]
+    assert sites["site_26272"]["xy"] == (node["x"], node["y"])
+    assert sites["site_26272"]["tags"]["rtk_baseline_midpoint"] == "16000"
+    assert sites["site_26271"]["tags"]["status_link_bandwidth"] == "20000"
+    assert document["corridor_overrides"] == {}
+
+    # The joined document derives support against the fixture network.
+    derived = infra.derive_support_settings(document, network)
+    assert derived["enabled"] is True
+    assert derived["navigation"]["position_error_std_m"] > 0.0
+    assert 0.0 < derived["communication"]["packet_loss_prob"] < 1.0
+    assert "surveillance" in derived
+
+    support = infra.derive_infrastructure_support(document, network)
+    assert support["facilities"] == {"comm": 1, "nav": 1, "surveillance": 1}
+
+
+def test_standalone_site_entry_with_latlon_needs_no_network_node():
+    network = _load_fixture_network()
+    additional_cfg = {
+        "navigation_sites": [
             {
-                "coordinates": {"lat": 42.285, "lon": -83.730, "x_m": 10.0, "y_m": 20.0},
-                "tags": {
-                    "object_type": "infrastructure",
-                    "infrastructure_type": "communication_site",
-                    "support_dimension": "comm",
-                    "coverage_radius_m": "500",
-                },
+                "node_id": "extra_nav",
+                "lat": 42.3600,
+                "lon": -71.0940,
+                "nav_model": "radius_decay",
+                "coverage_radius": 800,
+                "max_quality": 0.9,
             }
         ]
     }
-    path = tmp_path / "sites.json"
-    path.write_text(json.dumps(doc), encoding="utf-8")
-    loaded = infra.load_infrastructure_sites(str(path))
-    # Without a network projection the editor-frame x_m/y_m are used directly.
-    field = infra.InfrastructureSupportField.from_document(loaded, network=None)
-    assert bool(field)
-    assert field.facilities["comm"][0][0] == (10.0, 20.0)
-    assert field.facilities["nav"] == []
+    document = infra.assemble_infrastructure_sites(additional_cfg, network)
+    assert len(document["sites"]) == 1
+    site = document["sites"][0]
+    assert site["dimension"] == "nav"
+    assert site["xy"] == pytest.approx(network.projection.to_xy(42.3600, -71.0940))
 
 
-def test_config_with_infrastructure_support_file_key_is_accepted(tmp_path):
+def test_site_entry_without_position_is_skipped_with_warning(capsys):
+    network = _load_fixture_network()
+    additional_cfg = {
+        "communication_sites": [
+            {"node_id": "no_such_node", "coverage_radius": 100},
+        ]
+    }
+    document = infra.assemble_infrastructure_sites(additional_cfg, network)
+    out = capsys.readouterr().out
+    assert document["sites"] == []
+    assert "no_such_node" in out
+    assert "skipped" in out
+
+
+def test_unknown_site_attribute_is_ignored():
+    network = _load_fixture_network()
+    additional_cfg = {
+        "navigation_sites": [
+            {
+                "node_id": "site_26272",
+                "nav_model": "radius_decay",
+                "coverage_radius": 100000,
+                "max_quality": 0.9,
+                "bogus_parameter": 123,
+                "support_level": "high",  # retired key: plain unknown now
+            }
+        ]
+    }
+    document = infra.assemble_infrastructure_sites(additional_cfg, network)
+    derived = infra.derive_support_settings(document, network)
+    assert derived["enabled"] is True
+    assert derived["navigation"]["position_error_std_m"] > 0.0
+
+
+def test_retired_infrastructure_support_file_key_is_rejected(tmp_path):
     from loft.config.loader import load_simulation_config
 
     config_path = tmp_path / "simulation_config.xml"
@@ -258,8 +376,8 @@ def test_config_with_infrastructure_support_file_key_is_accepted(tmp_path):
         "</input></simulation_config>",
         encoding="utf-8",
     )
-    cfg = load_simulation_config(str(config_path))
-    assert cfg["input"]["infrastructure_support_file"] == "sites.json"
+    with pytest.raises(ValueError, match="infrastructure_support_file"):
+        load_simulation_config(str(config_path))
 
 
 # ---------------------------------------------------------------------------
@@ -280,60 +398,45 @@ def _latlon_for_network_xy(network, x_m, y_m):
     return lat, lon
 
 
+def _site(xy, dimension, tags):
+    return {"node_id": "", "dimension": dimension, "xy": xy, "tags": dict(tags)}
+
+
 def _example_sites_document(network):
     """Three sites (comm/nav/surveillance) at the network centroid with a
     coverage radius large enough to reach every corridor."""
     xs = [node.x for node in network.nodes.values()]
     ys = [node.y for node in network.nodes.values()]
-    cx = sum(xs) / len(xs)
-    cy = sum(ys) / len(ys)
-    lat, lon = _latlon_for_network_xy(network, cx, cy)
+    centroid = (sum(xs) / len(xs), sum(ys) / len(ys))
     radius = "100000"
     return {
         "sites": [
-            {
-                "coordinates": {"lat": lat, "lon": lon},
-                "tags": {
-                    "object_type": "infrastructure",
-                    "infrastructure_type": "communication_site",
-                    "support_dimension": "comm",
-                    "comm_model": "ppp_2d_sinr",
-                    "comm_protocol": "finite_blocklength_direct",
-                    "coverage_radius_m": radius,
-                    "transmit_power_dbm": "30",
-                    "path_loss_exponent": "3.0",
-                    "path_loss_constant_db": "30",
-                    "noise_power_dbm": "-100",
-                    "channel_group": "A",
-                },
-            },
-            {
-                "coordinates": {"lat": lat, "lon": lon},
-                "tags": {
-                    "object_type": "infrastructure",
-                    "infrastructure_type": "navigation_site",
-                    "support_dimension": "nav",
-                    "nav_model": "radius_decay",
-                    "coverage_radius_m": radius,
-                    "core_radius_m": "150",
-                    "max_quality": "0.85",
-                    "min_quality": "0.25",
-                },
-            },
-            {
-                "coordinates": {"lat": lat, "lon": lon},
-                "tags": {
-                    "object_type": "infrastructure",
-                    "infrastructure_type": "surveillance_site",
-                    "support_dimension": "surveillance",
-                    "surveillance_model": "radius_decay",
-                    "coverage_radius_m": radius,
-                    "core_radius_m": "150",
-                    "max_quality": "0.85",
-                    "min_quality": "0.25",
-                },
-            },
-        ]
+            _site(centroid, "comm", {
+                "comm_model": "ppp_2d_sinr",
+                "comm_protocol": "finite_blocklength_direct",
+                "coverage_radius": radius,
+                "transmit_power_dbm": "30",
+                "path_loss_exponent": "3.0",
+                "path_loss_constant_db": "30",
+                "noise_power_dbm": "-100",
+                "channel_group": "A",
+            }),
+            _site(centroid, "nav", {
+                "nav_model": "radius_decay",
+                "coverage_radius": radius,
+                "core_radius": "150",
+                "max_quality": "0.85",
+                "min_quality": "0.25",
+            }),
+            _site(centroid, "surveillance", {
+                "surveillance_model": "radius_decay",
+                "coverage_radius": radius,
+                "core_radius": "150",
+                "max_quality": "0.85",
+                "min_quality": "0.25",
+            }),
+        ],
+        "corridor_overrides": {},
     }
 
 
@@ -377,19 +480,14 @@ def test_derive_support_settings_on_example_network():
 
 def test_sites_without_reachable_corridors_derive_nothing():
     network = _load_example_network()
-    lat, lon = _latlon_for_network_xy(network, -500_000.0, -500_000.0)
     sites_doc = {
         "sites": [
-            {
-                "coordinates": {"lat": lat, "lon": lon},
-                "tags": {
-                    "object_type": "infrastructure",
-                    "infrastructure_type": "navigation_site",
-                    "support_dimension": "nav",
-                    "coverage_radius_m": "10",
-                },
-            }
-        ]
+            _site((-500_000.0, -500_000.0), "nav", {
+                "nav_model": "radius_decay",
+                "coverage_radius": "10",
+            })
+        ],
+        "corridor_overrides": {},
     }
     assert infra.derive_support_settings(sites_doc, network) == {}
 
@@ -447,14 +545,62 @@ def test_explicit_uncertainty_paths_reads_only_user_keys(tmp_path):
     assert paths == {"enabled", "communication.latency_mean_s"}
 
 
+def _write_example_additional_xml(path, site_elements, overrides=None):
+    override_elements = "".join(
+        f"<corridor corridor_id=\"{corridor_id}\" "
+        + " ".join(f"{key}=\"{value}\"" for key, value in metrics.items())
+        + "/>"
+        for corridor_id, metrics in (overrides or {}).items()
+    )
+    overrides_xml = (
+        f"<corridor_overrides>{override_elements}</corridor_overrides>"
+        if override_elements
+        else ""
+    )
+    path.write_text(
+        f"<additional_config>{site_elements}{overrides_xml}</additional_config>",
+        encoding="utf-8",
+    )
+
+
+def _site_element(tag, attributes):
+    rendered = " ".join(f"{key}=\"{value}\"" for key, value in attributes.items())
+    return f"<{tag} {rendered}/>"
+
+
 def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
     from loft.config import settings
     from loft.runtime.runner import start_simulation_session
 
     network = _load_example_network()
     sites_doc = _example_sites_document(network)
-    sites_path = tmp_path / "infrastructure_support_points.json"
-    sites_path.write_text(json.dumps(sites_doc, indent=2), encoding="utf-8")
+
+    # The same three centroid sites authored the canonical way: standalone
+    # attribute-style entries with explicit lat/lon in additional.xml.
+    centroid_xy = sites_doc["sites"][0]["xy"]
+    lat, lon = _latlon_for_network_xy(network, *centroid_xy)
+    sections = (
+        "<communication_sites>"
+        + _site_element(
+            "communication_site",
+            {"node_id": "comm1", "lat": lat, "lon": lon, **sites_doc["sites"][0]["tags"]},
+        )
+        + "</communication_sites>"
+        "<navigation_sites>"
+        + _site_element(
+            "navigation_site",
+            {"node_id": "nav1", "lat": lat, "lon": lon, **sites_doc["sites"][1]["tags"]},
+        )
+        + "</navigation_sites>"
+        "<surveillance_sites>"
+        + _site_element(
+            "surveillance_site",
+            {"node_id": "surv1", "lat": lat, "lon": lon, **sites_doc["sites"][2]["tags"]},
+        )
+        + "</surveillance_sites>"
+    )
+    additional_path = tmp_path / "additional.xml"
+    _write_example_additional_xml(additional_path, sections)
 
     config_path = tmp_path / "simulation_config.xml"
     config_path.write_text(
@@ -462,8 +608,7 @@ def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
         "<input>"
         f"<network_file>{EXAMPLE_NETWORK}</network_file>"
         f"<demand_file>{EXAMPLE_DEMAND}</demand_file>"
-        "<infrastructure_support_file>infrastructure_support_points.json"
-        "</infrastructure_support_file>"
+        "<additional_file>additional.xml</additional_file>"
         "</input>"
         "<runtime><gui>false</gui></runtime>"
         "<uncertainty><communication>"
@@ -536,6 +681,27 @@ def _two_separated_corridors(network):
     return best[1], best[2], samples
 
 
+def _single_corridor_site_specs(near_points, cover_r):
+    """Comm + nav radius-decay site parameters that fully cover a corridor
+    whose sample points all lie within *cover_r* of their centroid."""
+    radius = str(cover_r)
+    comm_tags = {
+        "comm_model": "radius_decay",
+        "coverage_radius": radius,
+        "core_radius": radius,
+        "max_quality": "0.98",
+        "min_quality": "0.90",
+    }
+    nav_tags = {
+        "nav_model": "radius_decay",
+        "coverage_radius": radius,
+        "core_radius": radius,
+        "max_quality": "0.85",
+        "min_quality": "0.80",
+    }
+    return comm_tags, nav_tags
+
+
 def _single_corridor_sites_document(network, near_id, far_id, samples):
     """Comm + nav sites whose coverage fully contains *near_id* (all points in
     the core radius) and reaches no sample point of *far_id*."""
@@ -547,37 +713,13 @@ def _single_corridor_sites_document(network, near_id, far_id, samples):
     # Precondition of the scenario: the site can cover the near corridor
     # without touching the far one.
     assert cover_r < far_min
-    lat, lon = _latlon_for_network_xy(network, cx, cy)
-    radius = str(cover_r)
+    comm_tags, nav_tags = _single_corridor_site_specs(near_points, cover_r)
     return {
         "sites": [
-            {
-                "coordinates": {"lat": lat, "lon": lon},
-                "tags": {
-                    "object_type": "infrastructure",
-                    "infrastructure_type": "communication_site",
-                    "support_dimension": "comm",
-                    "comm_model": "radius_decay",
-                    "coverage_radius_m": radius,
-                    "core_radius_m": radius,
-                    "max_quality": "0.98",
-                    "min_quality": "0.90",
-                },
-            },
-            {
-                "coordinates": {"lat": lat, "lon": lon},
-                "tags": {
-                    "object_type": "infrastructure",
-                    "infrastructure_type": "navigation_site",
-                    "support_dimension": "nav",
-                    "nav_model": "radius_decay",
-                    "coverage_radius_m": radius,
-                    "core_radius_m": radius,
-                    "max_quality": "0.85",
-                    "min_quality": "0.80",
-                },
-            },
-        ]
+            _site((cx, cy), "comm", comm_tags),
+            _site((cx, cy), "nav", nav_tags),
+        ],
+        "corridor_overrides": {},
     }
 
 
@@ -663,21 +805,26 @@ def test_corridor_overrides_win_over_site_derivation():
     assert mapping[far_id]["nav_quality"] == pytest.approx(0.5)
 
 
-def test_overrides_only_document_works(tmp_path):
+def test_overrides_only_additional_config_works(tmp_path):
+    from loft.config.loader import load_additional_config
+
     network = _load_example_network()
     corridor_id = sorted(network.corridors)[0]
-    doc = {"corridor_overrides": {corridor_id: {"comm_quality": 0.42, "nav_quality": 0.77}}}
 
-    # Pure measured mode: the loader accepts a document with no sites.
-    path = tmp_path / "overrides_only.json"
-    path.write_text(json.dumps(doc), encoding="utf-8")
-    loaded = infra.load_infrastructure_sites(str(path))
+    # Pure measured mode: an additional config with only corridor_overrides.
+    path = tmp_path / "additional.xml"
+    _write_example_additional_xml(
+        path, "", overrides={corridor_id: {"comm_quality": 0.42, "nav_quality": 0.77}}
+    )
+    additional_cfg = load_additional_config(str(path))
+    document = infra.assemble_infrastructure_sites(additional_cfg, network)
+    assert document["sites"] == []
 
-    support = infra.derive_infrastructure_support(loaded, network)
+    support = infra.derive_infrastructure_support(document, network)
     assert support == {}
     mapping = infra.corridor_support_map(
         support,
-        loaded,
+        document,
         network,
         no_coverage_comm_quality=0.9,
         no_coverage_nav_quality=1.0,
@@ -726,18 +873,39 @@ def test_session_attaches_corridor_resolved_support(tmp_path):
     network = _load_example_network()
     near_id, far_id, samples = _two_separated_corridors(network)
     doc = _single_corridor_sites_document(network, near_id, far_id, samples)
-    doc["corridor_overrides"] = {far_id: {"comm_quality": 0.5, "nav_quality": 0.6}}
 
-    sites_path = tmp_path / "infrastructure_support_points.json"
-    sites_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    # Author the same scenario the canonical way: standalone lat/lon site
+    # entries in additional.xml plus a measured override for the far corridor.
+    site_xy = doc["sites"][0]["xy"]
+    lat, lon = _latlon_for_network_xy(network, *site_xy)
+    sections = (
+        "<communication_sites>"
+        + _site_element(
+            "communication_site",
+            {"node_id": "comm1", "lat": lat, "lon": lon, **doc["sites"][0]["tags"]},
+        )
+        + "</communication_sites>"
+        "<navigation_sites>"
+        + _site_element(
+            "navigation_site",
+            {"node_id": "nav1", "lat": lat, "lon": lon, **doc["sites"][1]["tags"]},
+        )
+        + "</navigation_sites>"
+    )
+    additional_path = tmp_path / "additional.xml"
+    _write_example_additional_xml(
+        additional_path,
+        sections,
+        overrides={far_id: {"comm_quality": 0.5, "nav_quality": 0.6}},
+    )
+
     config_path = tmp_path / "simulation_config.xml"
     config_path.write_text(
         "<simulation_config>"
         "<input>"
         f"<network_file>{EXAMPLE_NETWORK}</network_file>"
         f"<demand_file>{EXAMPLE_DEMAND}</demand_file>"
-        "<infrastructure_support_file>infrastructure_support_points.json"
-        "</infrastructure_support_file>"
+        "<additional_file>additional.xml</additional_file>"
         "</input>"
         "<runtime><gui>false</gui></runtime>"
         "</simulation_config>",
@@ -775,6 +943,68 @@ def test_session_attaches_corridor_resolved_support(tmp_path):
         # A short headless stretch exercises the runtime consumption path
         # (agent estimation + broadcast conditions) with attachments present.
         for _ in range(25):
+            sim.step(0.2)
+    finally:
+        session.close()
+        settings.activate_simulation_config(previous_config)
+
+
+def test_session_with_owner_fixture_files_end_to_end(tmp_path):
+    """The reference scenario: minimal *_site nodes in the network .osm,
+    attribute-style parameters in additional.xml, joined by node_id."""
+    from loft.config import settings
+    from loft.runtime.runner import start_simulation_session
+
+    demand_path = tmp_path / "demand_config.xml"
+    demand_path.write_text(
+        "<demand_config><od_demand><od_pair>"
+        "<origin>n0</origin><destination>n1</destination>"
+        "<arrival_rate_per_hour>60</arrival_rate_per_hour>"
+        "</od_pair></od_demand></demand_config>",
+        encoding="utf-8",
+    )
+    config_path = tmp_path / "simulation_config.xml"
+    config_path.write_text(
+        "<simulation_config>"
+        "<input>"
+        f"<network_file>{FIXTURE_NETWORK}</network_file>"
+        f"<demand_file>{demand_path}</demand_file>"
+        f"<additional_file>{FIXTURE_ADDITIONAL}</additional_file>"
+        "</input>"
+        "<runtime><gui>false</gui></runtime>"
+        "</simulation_config>",
+        encoding="utf-8",
+    )
+
+    previous_config = os.environ.get("LOFT_SIM_CONFIG")
+    session = start_simulation_session(
+        config_file=str(config_path),
+        gui=False,
+        total_duration=5.0,
+    )
+    try:
+        sim = session.sim
+        network = sim.network
+        assert set(network.infrastructure_site_nodes) == {
+            "site_26271",
+            "site_26272",
+            "site_26273",
+        }
+        # Derived support reached the runtime settings...
+        assert settings.active.uncertainty.enabled is True
+        # ...and the corridor-resolved quality channel is attached (site
+        # coverage plus no-coverage pinning yields an entry per corridor).
+        attached = {
+            corridor_id: getattr(corridor, "infrastructure_support", None)
+            for corridor_id, corridor in network.corridors.items()
+        }
+        assert any(entry for entry in attached.values())
+        covered = [
+            entry for entry in attached.values()
+            if entry and "comm_quality" in entry
+        ]
+        assert covered
+        for _ in range(10):
             sim.step(0.2)
     finally:
         session.close()

@@ -19,8 +19,7 @@ model selection does not belong in this file; use the optional independent
 | `input.demand_file` | maintained scenario demand | Demand-arrival and request configuration |
 | `input.operation_strategy_file` | `""` | Optional V2 operation-strategy XML |
 | `input.background_osm_file` | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
-| `input.additional_file` | `""` | Optional canonical network-smoothing configuration |
-| `input.infrastructure_support_file` | `""` | Optional CNS infrastructure-sites JSON (Editor sidecar); derives uncertainty support conditions at load time |
+| `input.additional_file` | `""` | Optional additional configuration: network smoothing and CNS infrastructure-site sections |
 | `runtime.gui` | `true` | Enable a viewer by default (the browser web viewer) |
 | `runtime.random_seed` | `2002` | Repeatable stochastic seed |
 | `runtime.randomize_seed` | `false` | Seed from system time unless an explicit seed is supplied |
@@ -96,16 +95,48 @@ or operation-strategy file.
 
 ## Optional Infrastructure Support
 
-`input.infrastructure_support_file` names a standalone CNS infrastructure-sites
-document (the `infrastructure_support_points.json` sidecar the Airspace Network
-Editor writes next to exported configs):
+CNS infrastructure is authored in two coordinated places:
 
-```json
-{"sites": [{"coordinates": {"lat": 42.28, "lon": -83.73},
-            "tags": {"object_type": "infrastructure",
-                     "infrastructure_type": "communication_site",
-                     "support_dimension": "comm", "coverage_radius_m": "500"}}]}
+- **Network `.osm`**: one minimal node per site — lat/lon + `node_id` +
+  `node_type` in `communication_site` / `navigation_site` /
+  `surveillance_site`. Site nodes carry no parameters and are never referenced
+  by an airspace way; the `node_type` value classifies the support dimension.
+- **`input.additional_file`**: the site parameters, in the
+  `<communication_sites>` / `<navigation_sites>` / `<surveillance_sites>`
+  sections. Each site is ONE attribute-style element joined to its network
+  node by `node_id` (the node contributes the position):
+
+```xml
+<additional_config>
+  <communication_sites>
+    <communication_site node_id="site_26271" comm_model="ppp_2d_sinr"
+                        comm_protocol="cellular_c2_simplified"
+                        coverage_radius="500" transmit_power_dbm="30"
+                        status_link_bandwidth="20000" max_update_rate="20"/>
+  </communication_sites>
+  <navigation_sites>
+    <navigation_site node_id="site_26272" nav_model="rtk_single_base"
+                     coverage_radius="500" rtk_baseline_midpoint="16000"
+                     rtk_fixed_horizontal_error="0.05"
+                     standalone_horizontal_error="2.0"/>
+  </navigation_sites>
+  <surveillance_sites>
+    <surveillance_site node_id="site_26273"
+                       surveillance_model="remote_id_network_receiver"
+                       coverage_radius="500" remote_id_d50="1000"
+                       remote_id_nominal_rate="2.36"
+                       source_position_error_std="5.0"/>
+  </surveillance_sites>
+</additional_config>
 ```
+
+A site element with explicit `lat`/`lon` attributes needs no matching network
+node (standalone site). Parameter names are the canonical suffix-stripped
+spellings shown above (`coverage_radius`, `core_radius`, `max_update_rate`,
+`rtk_baseline_midpoint`, `remote_id_d50`, `source_position_error_std`, ...);
+time-valued keys keep their `_s` suffix (`base_latency_s`,
+`remote_id_base_latency_s`). Unknown attributes are ignored. Vehicle-velocity
+error stds are not authorable; the models use built-in defaults.
 
 At session start the simulator evaluates every site's device model
 (`radius_decay`, `rtk_single_base`, `ppp_2d_sinr` with
@@ -114,6 +145,10 @@ At session start the simulator evaluates every site's device model
 derives the resulting support conditions: navigation error stds, communication
 latency/loss/update rate, and surveillance parameters including
 `coverage_corridor_ids`.
+
+The former `input.infrastructure_support_file` JSON sidecar input was removed;
+configurations that still name it fail strict validation. Author the sites in
+the network + additional configuration instead.
 
 ### Corridor-resolved quality vs. network-aggregate error parameters
 
@@ -141,16 +176,16 @@ Support resolution is split into two channels:
 
 ### Measured corridor overrides
 
-A sites document may carry an optional top-level `corridor_overrides` mapping
-of authored per-corridor measurements alongside (or instead of) `sites`:
+The additional configuration may carry an optional `<corridor_overrides>`
+section of authored per-corridor measurements alongside (or instead of) the
+site sections:
 
-```json
-{"sites": [...],
- "corridor_overrides": {
-   "c3": {"comm_quality": 0.9, "comm_latency_mean_s": 0.08,
-          "comm_packet_loss_prob": 0.02,
-          "nav_quality": 0.85, "nav_position_error_std_m": 1.2}
-}}
+```xml
+<corridor_overrides>
+  <corridor corridor_id="c3" comm_quality="0.9" comm_latency_mean_s="0.08"
+            comm_packet_loss_prob="0.02"
+            nav_quality="0.85" nav_position_error_std_m="1.2"/>
+</corridor_overrides>
 ```
 
 All keys are optional per corridor (recognized keys: `comm_quality`,
@@ -159,10 +194,10 @@ All keys are optional per corridor (recognized keys: `comm_quality`,
 `nav_velocity_error_std_mps`, `nav_altitude_error_std_m`). Values are authored
 measurements: they take highest precedence for that corridor and are never
 degraded by other sites' derivation (environment modifiers still apply at
-runtime — measurements are a baseline). A document with only
-`corridor_overrides` and no `sites` is valid (pure measured mode). Unknown
-corridor ids produce one warning and are skipped; unknown metric keys produce
-one warning and are ignored.
+runtime — measurements are a baseline). An additional configuration with only
+`corridor_overrides` and no site sections is valid (pure measured mode).
+Unknown corridor ids produce one warning and are skipped; unknown metric keys
+produce one warning and are ignored.
 
 Overrides key on **runtime** corridor ids. If the loader auto-split a way at
 interior boundary nodes, the authored id names segment 1 only; the simulator
@@ -175,9 +210,8 @@ Per corridor and key (quality channel): measured `corridor_overrides` value >
 derived-from-sites value > global/base config (no-coverage fallback). For the
 network-aggregate `uncertainty` section: any key explicitly written in
 `simulation_config.xml` always keeps its authored value; derived values only
-fill keys left unset. With no file configured, behavior is unchanged. Only
-the site-only document format above is accepted; legacy point-sample exports
-are rejected.
+fill keys left unset. With no site sections and no `corridor_overrides`
+configured, behavior is unchanged.
 
 ## Optional Smoothing
 

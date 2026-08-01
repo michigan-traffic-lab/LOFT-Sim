@@ -57,7 +57,8 @@ class CorridorEnvironmentModel:
 
         When *corridor* is given and carries a corridor-resolved
         infrastructure-support record (``corridor.infrastructure_support``,
-        attached at session start from ``input.infrastructure_support_file``),
+        attached at session start from the additional-config CNS site
+        sections),
         its ``nav_quality`` / ``comm_quality`` replace the model's base
         qualities for this sample: infrastructure sets the baseline, the
         environment modifiers below still degrade it. Without an attachment

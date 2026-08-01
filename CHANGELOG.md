@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- CNS infrastructure input moved into the canonical scenario files. Sites are
+  authored as minimal network nodes (lat/lon + `node_id` + `node_type` in
+  `communication_site` / `navigation_site` / `surveillance_site`) with their
+  parameters in the additional configuration's `<communication_sites>` /
+  `<navigation_sites>` / `<surveillance_sites>` sections — one attribute-style
+  element per site, joined to the network node by `node_id` (a site element
+  with explicit `lat`/`lon` attributes needs no network node). The support
+  dimension derives from `node_type`; `object_type` / `infrastructure_type` /
+  `support_dimension` / `support_level` are no longer part of the contract.
+  Parameter spellings are the suffix-stripped canonical names
+  (`coverage_radius`, `core_radius`, `status_link_bandwidth`,
+  `max_update_rate`, `rtk_baseline_midpoint`, `remote_id_d50`,
+  `source_position_error_std`, ...); vehicle-velocity error stds are retired
+  as inputs (models use built-in defaults). `corridor_overrides` moved into
+  the additional configuration as a `<corridor_overrides>` section of
+  `<corridor corridor_id="..." .../>` elements. The
+  `input.infrastructure_support_file` JSON sidecar input was REMOVED: the key
+  is no longer part of the simulation-config schema (strict validation rejects
+  it) and the sidecar document format is no longer read. Without site sections
+  and overrides, behavior is unchanged.
 - Network schema minimization. `way_type` (`corridor` /
   `vertiport_terminal`) is the canonical structural classification of an
   airspace way; `corridor_type` remains supported as an optional semantic
@@ -30,15 +50,14 @@
   end vertiport) remain supported.
 - The CNS infrastructure "device parameters -> service quality" mapping moved
   from the Airspace Network Editor's export step into the simulator
-  (`loft/environment/infrastructure.py`). A new optional
-  `input.infrastructure_support_file` names the editor's site-only
-  `infrastructure_support_points.json` sidecar; at session start the simulator
+  (`loft/environment/infrastructure.py`): at session start the simulator
   evaluates the site models (radius_decay, rtk_single_base, ppp_2d_sinr with
   finite_blocklength_direct/cellular_c2_simplified protocols,
   remote_id_network_receiver) along the loaded network's corridors and derives
-  the effective `uncertainty` support conditions itself. Uncertainty keys
-  explicitly set in `simulation_config.xml` always win over derived values.
-  Without the input, behavior is unchanged.
+  the effective `uncertainty` support conditions itself (sites are authored in
+  the network + additional configuration; see the entry above). Uncertainty
+  keys explicitly set in `simulation_config.xml` always win over derived
+  values. Without the input, behavior is unchanged.
 - Infrastructure support Stage 2: the comm/nav QUALITY channel is now
   corridor-resolved. Each runtime corridor gets its own support record
   (`corridor.infrastructure_support`, derived from the sites along that
@@ -50,15 +69,15 @@
   `uncertainty.navigation.*` error stds and `uncertainty.communication.*`
   latency/loss/update-rate parameter blocks remain ONE network-wide aggregate
   (per-corridor error parameters are deferred to Stage 3).
-- Sites documents accept an optional top-level `corridor_overrides` mapping of
-  authored per-corridor measurements
-  (`{"corridor_overrides": {"c3": {"comm_quality": 0.9, ...}}}`). Overrides
-  take highest precedence for their corridor and are never degraded by other
-  sites' derivation; a document with only `corridor_overrides` and no `sites`
-  is valid (pure measured mode). Unknown corridor ids or metric keys warn and
-  are ignored. Overrides key on runtime corridor ids: an override naming an
-  auto-split way applies to segment 1 only and prints a note listing the
-  `__sN` sibling ids.
+- The additional configuration accepts an optional `<corridor_overrides>`
+  section of authored per-corridor measurements
+  (`<corridor corridor_id="c3" comm_quality="0.9" .../>`). Overrides take
+  highest precedence for their corridor and are never degraded by other
+  sites' derivation; an additional configuration with only
+  `corridor_overrides` and no site sections is valid (pure measured mode).
+  Unknown corridor ids or metric keys warn and are ignored. Overrides key on
+  runtime corridor ids: an override naming an auto-split way applies to
+  segment 1 only and prints a note listing the `__sN` sibling ids.
 
 ## 1.0.0rc1 (2026-07-28)
 
