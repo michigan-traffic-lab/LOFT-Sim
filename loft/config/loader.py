@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import warnings
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 
@@ -50,7 +51,7 @@ DEFAULT_SIMULATION_CONFIG = {
         "total_duration": 3600,
     },
     "vehicle": {
-        "type": "hybrid",
+        "vehicle_type": "hybrid",
         "cruise_speed": 17.0,
         "climb_rate_threshold": 0.5,
         "flight_mode_hysteresis": 0.1,
@@ -236,6 +237,10 @@ _RETIRED_SIMULATION_KEYS = {
 _RETIRED_SIMULATION_NESTED_KEYS = {
     ("input", "operating_policy_file"),
     ("vehicle", "waiting_speed_threshold_mps"),
+    # Renamed to vehicle.vehicle_type: a bare ``type`` is the identity-naming
+    # drift the schema decision removed everywhere else (node_type, way_type,
+    # and additional.xml's own <vehicle vehicle_type="...">).
+    ("vehicle", "type"),
     ("separation", "vertiport_control_radius_m"),
     ("guidance", "takeoff_landing_speed_factor"),
     ("guidance", "vertiport_interface_speed_mps"),
@@ -1048,7 +1053,71 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
                     + ". Use the canonical nested configuration schema."
                 )
         _deep_update(cfg, updates)
+        if kind == "simulation":
+            _warn_unreferenced_optional_inputs(path)
     return cfg
+
+
+# Canonical filenames for each OPTIONAL input, as produced by the Airspace
+# Network Editor and used throughout the docs and the shipped scenarios.
+#
+# A file with one of these names sitting in a scenario's config directory
+# while the simulation config declares no matching ``input`` attribute has
+# almost certainly been authored and then silently forgotten. That is exactly
+# how ``example/scenarios/paper_case_study/config/additional.xml`` -- a fully
+# populated file including ``network_smoothing enabled="true"`` -- went unread
+# by that scenario for its entire published life: no error, no warning, and a
+# simulation that behaved as if the file did not exist.
+#
+# Writing the key explicitly as an empty string (``additional_file=""``) is an
+# explicit "present but deliberately not loaded" and silences the warning.
+# Omitting the key entirely does not.
+_OPTIONAL_INPUT_CONVENTIONS = {
+    "additional.xml": "additional_file",
+    "operation_strategy.xml": "operation_strategy_file",
+    "infrastructure.osm": "infrastructure_file",
+}
+
+
+def unreferenced_optional_config_files(config_path, *, base_dir=None):
+    """Optional config files next to *config_path* that it never references.
+
+    Returns a list of ``(config_path, input_key, unreferenced_file_path)``
+    triples, one per recognised optional input file that exists in the
+    scenario's config directory but is not named by the simulation config.
+    """
+    resolved = resolve_path(config_path, base_dir=base_dir)
+    if not resolved or not os.path.exists(resolved):
+        return []
+    try:
+        raw = _load_structured_file(resolved)
+    except Exception:
+        # Malformed files are reported by the real loader/validator; this
+        # advisory check must never be the thing that raises.
+        return []
+    declared = raw.get("input") if isinstance(raw, dict) else None
+    declared = declared if isinstance(declared, dict) else {}
+    directory = os.path.dirname(os.path.abspath(str(resolved)))
+    findings = []
+    for filename, key in sorted(_OPTIONAL_INPUT_CONVENTIONS.items()):
+        candidate = os.path.join(directory, filename)
+        if not os.path.exists(candidate) or key in declared:
+            continue
+        findings.append((os.path.abspath(str(resolved)), key, candidate))
+    return findings
+
+
+def _warn_unreferenced_optional_inputs(config_path) -> None:
+    for config, key, unreferenced in unreferenced_optional_config_files(config_path):
+        warnings.warn(
+            f"{unreferenced} exists but is NOT loaded: {config} declares no "
+            f"input.{key} attribute, so the simulation runs as if that file "
+            f"were absent. Add {key}=\"{os.path.basename(unreferenced)}\" to "
+            f"<input> to load it, or set {key}=\"\" to record that it is "
+            "deliberately unused.",
+            UserWarning,
+            stacklevel=3,
+        )
 
 
 # Retired demand sections. Demand is authored as ONE <flows> list; a flow is
@@ -1191,6 +1260,14 @@ def validate_simulation_config(path=None) -> dict:
     _validate_referenced_file(cfg, "input.additional_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.infrastructure_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.operation_strategy_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
+
+    # Recognised optional inputs sitting unreferenced next to the config: a
+    # file that exists, looks authored, and is never read.
+    for config, key, unreferenced in unreferenced_optional_config_files(resolved_path):
+        warnings.append(
+            f"{unreferenced} exists but is NOT loaded: {config} declares no "
+            f"input.{key} attribute."
+        )
 
     for dotted, minimum in {
         "time.begin": -1.0,

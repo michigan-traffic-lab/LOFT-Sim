@@ -786,8 +786,8 @@ def test_loader_normalizes_legacy_corridor_type_values_with_warning(
 
 
 def test_loader_ignores_retired_resource_type_on_corridor(tmp_path, capsys):
-    # resource_type is a retired network tag: nothing is read from the file
-    # and a corridor resource is always the canonical 'corridor'.
+    # resource_type is a retired network tag: it is silently ignored on load
+    # and the attribute it used to populate no longer exists on Corridor.
     path = tmp_path / "retired_resource_type.osm"
     path.write_text(
         _osm(way_extra='<tag k="resource_type" v="vertiport_interface"/>'),
@@ -796,7 +796,7 @@ def test_loader_ignores_retired_resource_type_on_corridor(tmp_path, capsys):
 
     network, _, _ = AirspaceNetwork.load_osm(path)
 
-    assert network.corridors["C1"].resource_type == "corridor"
+    assert not hasattr(network.corridors["C1"], "resource_type")
     assert "Warning" not in capsys.readouterr().out
 
 

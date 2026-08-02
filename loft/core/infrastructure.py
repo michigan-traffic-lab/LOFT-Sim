@@ -114,7 +114,6 @@ class Node:
         z=0.0,
         access_controlled=False,
         access_control_exempt=False,
-        resource_type=None,
         priority_rule=None,
         control_radius_m=None,
         queue_capture_distance=None,
@@ -135,7 +134,6 @@ class Node:
         self.node_type = node_type
         self.access_controlled = access_controlled
         self.access_control_exempt = access_control_exempt
-        self.resource_type = resource_type or self._default_resource_type()
         # Keep the authored/local sequencing rule separate from the effective
         # tactical model.  A missing rule must remain empty so the operation
         # strategy's module default (for example ``uncontrolled``) can reach
@@ -180,13 +178,6 @@ class Node:
             return max(1, int(float(pad_count)))
         except (TypeError, ValueError):
             return 1
-
-    def _default_resource_type(self):
-        if self.node_type == NodeType.VERTIPORT:
-            return "vertiport"
-        if self.node_type == NodeType.INTERSECTION:
-            return "controlled_node"
-        return "waypoint"
 
     def requires_access_control(self):
         if self.access_control_exempt:
@@ -406,7 +397,6 @@ class Corridor:
         priority_corridor=False,
         speed_mps=None,
         direction="forward",
-        resource_type="corridor",
         control_rule=None,
         min_headway=None,
         queue_gap=None,
@@ -431,7 +421,6 @@ class Corridor:
         self.priority_corridor = bool(priority_corridor)
         self.speed_mps = speed_mps
         self.direction = direction or "forward"
-        self.resource_type = resource_type or "corridor"
         # This attribute is the element-level override, not the resolved
         # model.  Leaving it unset allows tactical.defaults.corridor_model to
         # select IDM/constant-speed instead of being masked by a fake Newell

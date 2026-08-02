@@ -27,7 +27,7 @@
   <!-- type: fallback profile for explicitly requested single-profile runs.
        Planned phase follows local 3-D path slope; actual phase follows the
        estimated vertical speed with hysteresis. -->
-  <vehicle type="hybrid"
+  <vehicle vehicle_type="hybrid"
            climb_rate_threshold="0.5"
            flight_mode_hysteresis="0.1"
            planned_vertical_slope_threshold="0.01" />

@@ -131,8 +131,8 @@ def _load_runtime_tree(path: str | None = None) -> SettingsNode:
     # Preserve the loader's canonical hierarchy while applying the few
     # runtime normalizations previously hidden in flattened constants.
     runtime = deepcopy(simulation)
-    runtime["vehicle"]["type"] = normalize_vehicle_type(
-        runtime["vehicle"].get("type", "hybrid")
+    runtime["vehicle"]["vehicle_type"] = normalize_vehicle_type(
+        runtime["vehicle"].get("vehicle_type", "hybrid")
     )
     from loft.config.operation_strategy import resolve_operation_strategy_configs
 

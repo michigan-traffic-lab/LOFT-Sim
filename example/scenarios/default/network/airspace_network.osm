@@ -533,8 +533,6 @@
     <tag k="corridor_id" v="priority_corridor_001" />
     <tag k="airspace" v="yes" />
     <tag k="direction" v="forward" />
-    <tag k="comm_level" v="required" />
-    <tag k="nav_level" v="required" />
     <tag k="surv_level" v="required" />
     <tag k="vehicle_access" v="hybrid" />
     <tag k="nominal_speed" v="17" />
@@ -578,8 +576,6 @@
     <tag k="corridor_id" v="priority_corridor_002" />
     <tag k="airspace" v="yes" />
     <tag k="direction" v="forward" />
-    <tag k="comm_level" v="required" />
-    <tag k="nav_level" v="required" />
     <tag k="surv_level" v="required" />
     <tag k="vehicle_access" v="hybrid" />
     <tag k="nominal_speed" v="17" />

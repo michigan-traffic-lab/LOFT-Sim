@@ -1,5 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <additional>
+  <!-- ====================================================================
+       THIS FILE IS NOT LOADED BY THIS SCENARIO'S MAIN CONFIG.
+       ====================================================================
+
+       config/simulation_config.xml -- the golden-run entry point and the
+       config used by experiments/run_ops_mode_comparison.py -- carries NO
+       additional_file attribute, so nothing in this file has ever taken
+       effect for the published runs. Neither config/sim_config_default.xml
+       nor config/sim_config_baseline.xml references it either. The only
+       config in this directory that does load it is
+       config/sim_config_preflight.xml.
+
+       In particular the network_smoothing enabled="true" block below has
+       never been applied to the published results: those runs flew the
+       corridors exactly as authored, unsmoothed. This file is retained
+       UNCHANGED as a faithful copy of what shipped with the paper, not as an
+       active input.
+
+       Do NOT "fix" this by adding additional_file="additional.xml" to
+       simulation_config.xml. Loading it would enable smoothing and change
+       both the published numbers and the frozen golden fingerprint.
+       Improvements belong in example/scenarios/default/, whose
+       simulation_config.xml does reference its own additional.xml.
+
+       The loader now emits a UserWarning naming both paths whenever a
+       recognised optional config file sits next to a simulation config that
+       never references it, so this class of silent non-loading cannot recur
+       undetected.
+       ==================================================================== -->
+
   <!-- Optional scenario additions. This file has no effect unless a simulation
        config points input@additional_file to it. Without it, corridors are
        drawn and flown as point-to-point linear segments and only the built-in

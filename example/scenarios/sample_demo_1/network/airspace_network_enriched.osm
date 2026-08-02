@@ -83,11 +83,9 @@
     <tag k="way_type" v="corridor" />
     <tag k="priority_corridor" v="true" />
     <tag k="airspace" v="yes" />
-    <tag k="comm_level" v="required" />
     <tag k="corridor_type" v="priority" />
     <tag k="direction" v="forward" />
     <tag k="geofencing_buffer" v="40" />
-    <tag k="nav_level" v="required" />
     <tag k="nominal_speed" v="17" />
     <tag k="corridor_id" v="corridor_002" />
     <tag k="surv_level" v="required" />
@@ -113,11 +111,9 @@
     <tag k="way_type" v="corridor" />
     <tag k="priority_corridor" v="true" />
     <tag k="airspace" v="yes" />
-    <tag k="comm_level" v="required" />
     <tag k="corridor_type" v="priority" />
     <tag k="direction" v="forward" />
     <tag k="geofencing_buffer" v="40" />
-    <tag k="nav_level" v="required" />
     <tag k="nominal_speed" v="17" />
     <tag k="corridor_id" v="corridor_004" />
     <tag k="surv_level" v="required" />

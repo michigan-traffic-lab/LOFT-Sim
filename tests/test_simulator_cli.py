@@ -198,7 +198,7 @@ def test_dump_effective_config_uses_canonical_nested_schema():
     cfg = json.loads(result.stdout)
     assert cfg["input"]["network_file"].endswith("airspace_network_enriched.osm")
     assert cfg["input"]["background_osm_file"].endswith("ann_arbor_north_campus.osm")
-    assert cfg["vehicle"]["type"] == "hybrid"
+    assert cfg["vehicle"]["vehicle_type"] == "hybrid"
     assert not LEGACY_SIMULATION_ALIAS_KEYS.intersection(cfg)
 
 
