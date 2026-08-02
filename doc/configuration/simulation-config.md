@@ -19,8 +19,8 @@ model selection does not belong in this file; use the optional independent
 | `input.demand_file` | maintained scenario demand | Demand-arrival and request configuration |
 | `input.operation_strategy_file` | `""` | Optional V2 operation-strategy XML |
 | `input.background_osm_file` | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
-| `input.additional_file` | `""` | Optional canonical network-smoothing configuration |
-| `input.infrastructure_support_file` | `""` | Optional CNS infrastructure-sites JSON (Editor sidecar); derives uncertainty support conditions at load time |
+| `input.additional_file` | `""` | Optional additional configuration: network smoothing and the measured `corridor_overrides` table |
+| `input.infrastructure_file` | `""` | Optional CNS infrastructure `.osm` layer: one node per site, position and device parameters together |
 | `runtime.gui` | `true` | Enable a viewer by default (the browser web viewer) |
 | `runtime.random_seed` | `2002` | Repeatable stochastic seed |
 | `runtime.randomize_seed` | `false` | Seed from system time unless an explicit seed is supplied |
@@ -96,16 +96,66 @@ or operation-strategy file.
 
 ## Optional Infrastructure Support
 
-`input.infrastructure_support_file` names a standalone CNS infrastructure-sites
-document (the `infrastructure_support_points.json` sidecar the Airspace Network
-Editor writes next to exported configs):
+A scenario has up to three coordinated input files:
 
-```json
-{"sites": [{"coordinates": {"lat": 42.28, "lon": -83.73},
-            "tags": {"object_type": "infrastructure",
-                     "infrastructure_type": "communication_site",
-                     "support_dimension": "comm", "coverage_radius_m": "500"}}]}
+| File | Input key | Carries |
+| --- | --- | --- |
+| `network/airspace_network.osm` | `input.network_file` | The airspace network. ZERO infrastructure content |
+| `network/infrastructure.osm` | `input.infrastructure_file` | The CNS sites: position AND device parameters, together on one node per site |
+| `config/additional.xml` | `input.additional_file` | Network smoothing and the non-geographic `corridor_overrides` measurement table |
+
+A CNS site is a geographic object, so its position and its parameters live on
+the same element of the same file. `infrastructure.osm` is a normal OSM
+document — JOSM opens it as another layer next to the airspace network — with
+one `<node>` per site carrying `lat`/`lon`, a `node_id` tag, a `node_type` tag
+in `communication_site` / `navigation_site` / `surveillance_site` (which
+selects the support dimension), and every device parameter as an ordinary node
+tag:
+
+```xml
+<osm version='0.6'>
+  <bounds minlat='42.357' minlon='-71.1005' maxlat='42.3645' maxlon='-71.087'/>
+  <node id='-26271' lat='42.36060207742' lon='-71.09550953816'>
+    <tag k='node_id' v='site_26271'/>
+    <tag k='node_type' v='communication_site'/>
+    <tag k='comm_model' v='ppp_2d_sinr'/>
+    <tag k='comm_protocol' v='cellular_c2_simplified'/>
+    <tag k='coverage_radius' v='500'/>
+    <tag k='transmit_power_dbm' v='30'/>
+    <tag k='status_link_bandwidth' v='20000'/>
+    <tag k='max_update_rate' v='20'/>
+  </node>
+  <node id='-26272' lat='42.36037336968' lon='-71.09132001578'>
+    <tag k='node_id' v='site_26272'/>
+    <tag k='node_type' v='navigation_site'/>
+    <tag k='nav_model' v='rtk_single_base'/>
+    <tag k='coverage_radius' v='500'/>
+    <tag k='rtk_baseline_midpoint' v='16000'/>
+    <tag k='rtk_fixed_horizontal_error' v='0.05'/>
+    <tag k='standalone_horizontal_error' v='2.0'/>
+  </node>
+  <node id='-26273' lat='42.35867437184' lon='-71.09447044818'>
+    <tag k='node_id' v='site_26273'/>
+    <tag k='node_type' v='surveillance_site'/>
+    <tag k='surveillance_model' v='remote_id_network_receiver'/>
+    <tag k='coverage_radius' v='500'/>
+    <tag k='remote_id_d50' v='1000'/>
+    <tag k='remote_id_nominal_rate' v='2.36'/>
+    <tag k='source_position_error_std' v='5.0'/>
+  </node>
+</osm>
 ```
+
+There is no join with any other file. Site positions are projected into the
+loaded network's frame, so the two layers share one coordinate system. Ways and
+relations in the infrastructure file are ignored (one warning), as are nodes
+whose `node_type` is not a CNS site type. Parameter names are the canonical
+suffix-stripped spellings shown above (`coverage_radius`, `core_radius`,
+`max_update_rate`, `rtk_baseline_midpoint`, `remote_id_d50`,
+`source_position_error_std`, ...); time-valued keys keep their `_s` suffix
+(`base_latency_s`, `remote_id_base_latency_s`). Unknown tags are ignored.
+Vehicle-velocity error stds are not authorable; the models use built-in
+defaults.
 
 At session start the simulator evaluates every site's device model
 (`radius_decay`, `rtk_single_base`, `ppp_2d_sinr` with
@@ -114,6 +164,12 @@ At session start the simulator evaluates every site's device model
 derives the resulting support conditions: navigation error stds, communication
 latency/loss/update rate, and surveillance parameters including
 `coverage_corridor_ids`.
+
+The airspace network file carries no infrastructure content. A stray CNS node
+left in an old network file is harmless: no airspace way references it, so it
+stays inert context like any other unused node. The former
+`input.infrastructure_support_file` JSON sidecar input was removed;
+configurations that still name it fail strict validation.
 
 ### Corridor-resolved quality vs. network-aggregate error parameters
 
@@ -141,16 +197,17 @@ Support resolution is split into two channels:
 
 ### Measured corridor overrides
 
-A sites document may carry an optional top-level `corridor_overrides` mapping
-of authored per-corridor measurements alongside (or instead of) `sites`:
+Measured per-corridor support is a table keyed by `corridor_id`, not a
+geographic object, so it stays in the additional configuration rather than
+moving to the infrastructure layer. It may be authored alongside (or instead
+of) an infrastructure file:
 
-```json
-{"sites": [...],
- "corridor_overrides": {
-   "c3": {"comm_quality": 0.9, "comm_latency_mean_s": 0.08,
-          "comm_packet_loss_prob": 0.02,
-          "nav_quality": 0.85, "nav_position_error_std_m": 1.2}
-}}
+```xml
+<corridor_overrides>
+  <corridor corridor_id="c3" comm_quality="0.9" comm_latency_mean_s="0.08"
+            comm_packet_loss_prob="0.02"
+            nav_quality="0.85" nav_position_error_std_m="1.2"/>
+</corridor_overrides>
 ```
 
 All keys are optional per corridor (recognized keys: `comm_quality`,
@@ -159,10 +216,10 @@ All keys are optional per corridor (recognized keys: `comm_quality`,
 `nav_velocity_error_std_mps`, `nav_altitude_error_std_m`). Values are authored
 measurements: they take highest precedence for that corridor and are never
 degraded by other sites' derivation (environment modifiers still apply at
-runtime — measurements are a baseline). A document with only
-`corridor_overrides` and no `sites` is valid (pure measured mode). Unknown
-corridor ids produce one warning and are skipped; unknown metric keys produce
-one warning and are ignored.
+runtime — measurements are a baseline). A scenario with only
+`corridor_overrides` and no infrastructure file is valid (pure measured mode).
+Unknown corridor ids produce one warning and are skipped; unknown metric keys
+produce one warning and are ignored.
 
 Overrides key on **runtime** corridor ids. If the loader auto-split a way at
 interior boundary nodes, the authored id names segment 1 only; the simulator
@@ -175,9 +232,9 @@ Per corridor and key (quality channel): measured `corridor_overrides` value >
 derived-from-sites value > global/base config (no-coverage fallback). For the
 network-aggregate `uncertainty` section: any key explicitly written in
 `simulation_config.xml` always keeps its authored value; derived values only
-fill keys left unset. With no file configured, behavior is unchanged. Only
-the site-only document format above is accepted; legacy point-sample exports
-are rejected.
+fill keys left unset. With no infrastructure file and no `corridor_overrides`
+configured, nothing is derived and behavior is bit-identical to a run without
+infrastructure support.
 
 ## Optional Smoothing
 

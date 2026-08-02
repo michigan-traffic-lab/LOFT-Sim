@@ -210,6 +210,16 @@ def is_legacy_raw_derived_semantic_id(value: object) -> bool:
 CANONICAL_NODE_TYPES = frozenset(
     {"waypoint", "vertiport", "intersection", "diverging_point"}
 )
+
+# CNS infrastructure-site node types. Site nodes live in their OWN .osm layer
+# (``input.infrastructure_file``), one node per site carrying its position and
+# every device parameter as node tags; the node_type value classifies the
+# support dimension (communication/navigation/surveillance). The airspace
+# network file contains no infrastructure content — a stray site node left in
+# an old network file is simply a node no way references, and is ignored.
+INFRASTRUCTURE_SITE_NODE_TYPES = frozenset(
+    {"communication_site", "navigation_site", "surveillance_site"}
+)
 LEGACY_NODE_TYPE_ALIASES = {
     "merge": "intersection",
     "merging_point": "intersection",

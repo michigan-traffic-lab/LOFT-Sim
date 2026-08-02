@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<additional_config>
+  <network_smoothing>
+    <enabled>true</enabled>
+    <method>catmull_rom</method>
+    <samples_per_segment>12</samples_per_segment>
+    <num_points>50</num_points>
+    <chaikin_iterations>2</chaikin_iterations>
+    <tension>0.8</tension>
+    <smooth_z>false</smooth_z>
+    <preserve_vertiport_interfaces>true</preserve_vertiport_interfaces>
+    <blend_endpoint_tangents>false</blend_endpoint_tangents>
+    <corridor_types>all</corridor_types>
+  </network_smoothing>
+  <!-- CNS sites are geographic objects and live in the infrastructure .osm
+       layer. What stays here is the non-geographic measured support table,
+       keyed by corridor_id:
+       <corridor_overrides>
+         <corridor corridor_id="c0" comm_quality="0.9" nav_quality="0.85"/>
+       </corridor_overrides> -->
+</additional_config>

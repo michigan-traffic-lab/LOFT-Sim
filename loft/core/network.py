@@ -110,8 +110,9 @@ class AirspaceNetwork:
         self.corridors = {}
         self.routes = {}
         # Lat/lon -> local-xy projection of the source OSM document. Set by
-        # load_osm; used to place externally referenced positions (e.g. CNS
-        # infrastructure sites) in the same frame as node coordinates.
+        # load_osm; used to place externally authored positions (e.g. the CNS
+        # sites of the infrastructure .osm layer) in the same frame as node
+        # coordinates.
         self.projection = None
         # Path of the source OSM document. Set by load_osm; lets consumers
         # (e.g. the web UI telemetry server) recover the authored text.

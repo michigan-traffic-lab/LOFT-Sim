@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-import os
 import random
 import time
 from dataclasses import dataclass
@@ -20,11 +19,18 @@ from loft.config.loader import (
 )
 
 
-def apply_infrastructure_support(cfg, network, *, config_file=None, config_base_dir=None):
-    """Derive support conditions from ``input.infrastructure_support_file``.
+def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=None, config_base_dir=None):
+    """Derive support conditions from the scenario's CNS infrastructure layer.
 
-    When the config names an infrastructure-sites file and it exists, the
-    sites are evaluated against the loaded *network* and the derived values
+    The CNS sites come from ``input.infrastructure_file`` — a normal ``.osm``
+    document with one node per site carrying its position and every device
+    parameter as node tags — resolved here from *cfg* so every entry point
+    reads the same input. ``additional_cfg`` is the loaded
+    ``input.additional_file`` document (an empty mapping when the input is not
+    configured); the only infrastructure content it still carries is the
+    non-geographic ``corridor_overrides`` measurement table.
+
+    The sites are evaluated against the loaded *network* and the derived values
     fill every ``uncertainty`` key the user did not explicitly set in their
     simulation config (explicit keys always win). The effective section is
     written back into ``cfg`` and installed into the active runtime settings,
@@ -42,23 +48,11 @@ def apply_infrastructure_support(cfg, network, *, config_file=None, config_base_
 
     Shared by every session constructor (runner/ACI and batch) so the
     derivation and precedence rules cannot drift between entry points.
-    Returns the effective uncertainty section, or ``None`` when no file is
-    configured, the file is missing, or the sites derive no network-wide
+    Returns the effective uncertainty section, or ``None`` when the scenario
+    configures no infrastructure layer or the sites derive no network-wide
     support (corridor attachments may still be applied in that case, e.g. a
     pure ``corridor_overrides`` document).
     """
-    input_cfg = cfg.get("input", {}) if isinstance(cfg, dict) else {}
-    support_file = str(input_cfg.get("infrastructure_support_file", "") or "").strip()
-    if not support_file:
-        return None
-    resolved_support_file = resolve_path(support_file, base_dir=config_base_dir)
-    if not os.path.exists(resolved_support_file):
-        print(
-            "Warning: input.infrastructure_support_file does not exist: "
-            f"{resolved_support_file}; running without derived infrastructure support."
-        )
-        return None
-
     from loft.environment.infrastructure import (
         corridor_support_map,
         derive_infrastructure_support,
@@ -67,7 +61,21 @@ def apply_infrastructure_support(cfg, network, *, config_file=None, config_base_
         merge_derived_uncertainty,
     )
 
-    sites_document = load_infrastructure_sites(resolved_support_file)
+    input_cfg = cfg.get("input", {}) if isinstance(cfg, dict) else {}
+    input_cfg = input_cfg if isinstance(input_cfg, dict) else {}
+    infrastructure_file = str(input_cfg.get("infrastructure_file", "") or "").strip()
+    if infrastructure_file:
+        infrastructure_file = resolve_path(infrastructure_file, base_dir=config_base_dir)
+    additional_cfg = additional_cfg if isinstance(additional_cfg, dict) else {}
+    sites_document = load_infrastructure_sites(
+        infrastructure_file,
+        network,
+        corridor_overrides=additional_cfg.get("corridor_overrides", {}),
+    )
+    if not sites_document["sites"] and not sites_document["corridor_overrides"]:
+        # No CNS infrastructure input: behavior stays bit-identical to a run
+        # without any infrastructure support derivation.
+        return None
     support = derive_infrastructure_support(sites_document, network)
 
     # No-coverage baseline for the corridor-resolved quality channel: the
@@ -289,14 +297,18 @@ def start_simulation_session(
         context_osm_file=resolved_background_file,
     )
     additional_file = cfg["input"].get("additional_file", "")
+    additional_cfg = (
+        load_additional_config(additional_file, base_dir=config_base_dir)
+        if additional_file
+        else {}
+    )
     if additional_file:
-        network.apply_additional_config(
-            load_additional_config(additional_file, base_dir=config_base_dir)
-        )
+        network.apply_additional_config(additional_cfg)
 
     apply_infrastructure_support(
         cfg,
         network,
+        additional_cfg,
         config_file=config_file,
         config_base_dir=config_base_dir,
     )

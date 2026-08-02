@@ -69,8 +69,8 @@ def _resolve_input_paths(cfg: dict, *, base_dir: str) -> None:
             "demand_file",
             "background_osm_file",
             "additional_file",
+            "infrastructure_file",
             "operation_strategy_file",
-            "infrastructure_support_file",
         ):
             raw_path = str(input_cfg.get(key, "") or "").strip()
             if raw_path:
@@ -313,10 +313,13 @@ def _run_single_replication(args: tuple) -> dict:
         resolve_path(cfg["input"]["network_file"], base_dir=config_base_dir)
     )
     additional_file = cfg["input"].get("additional_file", "")
+    additional_cfg = (
+        load_additional_config(additional_file, base_dir=config_base_dir)
+        if additional_file
+        else {}
+    )
     if additional_file:
-        network.apply_additional_config(
-            load_additional_config(additional_file, base_dir=config_base_dir)
-        )
+        network.apply_additional_config(additional_cfg)
     # Derived support must respect what the USER wrote, and the rewritten
     # per-run config contains every merged default, so explicit-key tracking
     # reads the original base config instead.
@@ -325,6 +328,7 @@ def _run_single_replication(args: tuple) -> dict:
     apply_infrastructure_support(
         cfg,
         network,
+        additional_cfg,
         config_file=base_config_path,
         config_base_dir=config_base_dir,
     )

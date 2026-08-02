@@ -549,11 +549,9 @@ def test_demand_loader_rejects_retired_object_id_keys(tmp_path):
         """\
         <?xml version="1.0" encoding="utf-8"?>
         <demand_config>
-          <od_demand><od_pair>
-            <origin_object_id>A</origin_object_id>
-            <destination>B</destination>
-            <arrival_rate_per_hour>10</arrival_rate_per_hour>
-          </od_pair></od_demand>
+          <flows>
+            <flow origin_object_id="A" destination="B" arrival_rate_per_hour="10"/>
+          </flows>
         </demand_config>
         """,
     )
@@ -566,12 +564,9 @@ def test_demand_loader_rejects_retired_object_id_keys(tmp_path):
         """\
         <?xml version="1.0" encoding="utf-8"?>
         <demand_config>
-          <route_demand><route>
-            <route_object_id>mair_to_mm_express</route_object_id>
-            <origin>A</origin>
-            <destination>B</destination>
-            <arrival_rate_per_hour>10</arrival_rate_per_hour>
-          </route></route_demand>
+          <flows>
+            <flow route_object_id="mair_to_mm_express" arrival_rate_per_hour="10"/>
+          </flows>
         </demand_config>
         """,
     )
@@ -589,11 +584,10 @@ def test_demand_loader_rejects_raw_derived_ids_without_echoing_them(tmp_path):
         f"""\
         <?xml version="1.0" encoding="utf-8"?>
         <demand_config>
-          <od_demand><od_pair>
-            <origin>{raw_node_reference}</origin>
-            <destination>destination_node</destination>
-            <arrival_rate_per_hour>10</arrival_rate_per_hour>
-          </od_pair></od_demand>
+          <flows>
+            <flow origin="{raw_node_reference}" destination="destination_node"
+                  arrival_rate_per_hour="10"/>
+          </flows>
         </demand_config>
         """,
     )
@@ -608,12 +602,9 @@ def test_demand_loader_rejects_raw_derived_ids_without_echoing_them(tmp_path):
         f"""\
         <?xml version="1.0" encoding="utf-8"?>
         <demand_config>
-          <route_demand><route>
-            <route_id>{raw_route_reference}</route_id>
-            <origin>origin_node</origin>
-            <destination>destination_node</destination>
-            <arrival_rate_per_hour>10</arrival_rate_per_hour>
-          </route></route_demand>
+          <flows>
+            <flow route_id="{raw_route_reference}" arrival_rate_per_hour="10"/>
+          </flows>
         </demand_config>
         """,
     )
@@ -631,15 +622,10 @@ def test_demand_service_class_accepted_and_threaded(tmp_path):
         """\
         <?xml version="1.0" encoding="utf-8"?>
         <demand_config>
-          <od_demand>
-            <od_pair>
-              <origin>A</origin>
-              <destination>B</destination>
-              <arrival_rate_per_hour>10</arrival_rate_per_hour>
-              <service_class>medical</service_class>
-              <priority_class>medical</priority_class>
-            </od_pair>
-          </od_demand>
+          <flows>
+            <flow origin="A" destination="B" arrival_rate_per_hour="10"
+                  service_class="medical" priority_class="medical"/>
+          </flows>
         </demand_config>
         """,
     )

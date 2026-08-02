@@ -165,8 +165,8 @@ def activate_simulation_config(path: str | None = None) -> RuntimeSettings:
 def apply_derived_uncertainty(uncertainty_cfg: Mapping[str, Any]) -> RuntimeSettings:
     """Install an effective uncertainty section into the active settings.
 
-    Used by session bootstrap after deriving support conditions from an
-    ``input.infrastructure_support_file``: derivation needs the loaded
+    Used by session bootstrap after deriving support conditions from the
+    additional-config CNS site sections: derivation needs the loaded
     network, so it happens after :func:`activate_simulation_config`. The
     caller is responsible for precedence (user-explicit config keys win over
     derived values); this function only replaces the section atomically.

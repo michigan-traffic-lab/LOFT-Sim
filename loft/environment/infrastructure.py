@@ -1,23 +1,39 @@
 """CNS infrastructure-site models and support-condition derivation.
 
-This module moves the Airspace Network Editor's export-time
-"device parameters -> service quality" mapping into the simulator. It loads
-the standalone infrastructure-sites document the editor writes next to an
-exported simulation config (``infrastructure_support_points.json``)::
+This module owns the "device parameters -> service quality" mapping the
+Airspace Network Editor used to run at export time. A CNS site is a
+GEOGRAPHIC OBJECT, so its position and its parameters live together on one
+element of one file: the ``input.infrastructure_file`` OSM document
+(``network/infrastructure.osm``). It is a normal ``.osm`` layer — JOSM opens
+it next to the airspace network — carrying one ``<node>`` per site with
 
-    {"sites": [{"coordinates": {"lat": ..., "lon": ..., "x_m": ..., "y_m": ...},
-                "tags": {"object_type": "infrastructure", ...}}, ...]}
+- ``lat``/``lon`` attributes for the position,
+- a ``node_id`` tag naming the site,
+- a ``node_type`` tag in ``communication_site`` / ``navigation_site`` /
+  ``surveillance_site`` selecting the support dimension, and
+- every canonical device parameter as an ordinary node tag
+  (``coverage_radius``, ``comm_model``, ``rtk_baseline_midpoint``, ...).
 
-and derives the same aggregate support conditions the editor previously baked
-into the exported ``<uncertainty>`` section: navigation error stds,
-communication latency/loss/update-rate, and surveillance parameters with
-per-corridor coverage ids.
+There is no join with any other file. The airspace network ``.osm`` contains
+zero infrastructure content, and ways/relations in the infrastructure document
+are ignored.
+
+:func:`load_infrastructure_sites` reads that document into the sites document
+the derivation functions consume, projecting each site into the simulator's
+network frame with the loaded network's projection. The derived support
+conditions are the ones the editor previously baked into the exported
+``<uncertainty>`` section: navigation error stds, communication
+latency/loss/update-rate, and surveillance parameters with per-corridor
+coverage ids. The support dimension of every site derives from its section /
+``node_type`` (``communication_site`` -> comm, ``navigation_site`` -> nav,
+``surveillance_site`` -> surveillance).
 
 The site models are faithful ports of the editor implementations
 (``tools/airspace_ide.py``): radius_decay and rtk_single_base (navigation),
 ppp_2d_sinr with the finite_blocklength_direct and cellular_c2_simplified
 protocols (communication), and radius_decay and remote_id_network_receiver
-(surveillance).
+(surveillance). Vehicle-velocity error stds are not authorable site
+parameters; the models use their built-in defaults.
 
 Support resolution is split into two channels (Stage 2):
 
@@ -47,14 +63,14 @@ the user's configured packet-loss) remain the no-coverage fallback: corridor
 support replaces the base only where sites actually provide coverage (or a
 measured override exists).
 
-A sites document may also carry authored per-corridor measurements::
-
-    {"sites": [...],
-     "corridor_overrides": {"c3": {"comm_quality": 0.9, "nav_quality": 0.85}}}
-
-Overrides take highest precedence for their corridor and are never degraded
-by other sites' derivation; a document with only ``corridor_overrides`` and
-no ``sites`` is valid (pure measured mode).
+The additional configuration carries authored per-corridor measurements in its
+``<corridor_overrides>`` section
+(``<corridor corridor_id="c3" comm_quality="0.9" nav_quality="0.85"/>``). That
+table is not geographic — it is keyed by corridor_id — so it stays in
+``additional.xml`` rather than moving to the infrastructure layer. Overrides
+take highest precedence for their corridor and are never degraded by other
+sites' derivation; a scenario with only ``corridor_overrides`` and no
+infrastructure file is valid (pure measured mode).
 
 The :class:`InfrastructureSupportField` API exposes the underlying
 per-position site models so a future step can move from per-corridor
@@ -63,8 +79,8 @@ averages to per-position runtime queries.
 
 from __future__ import annotations
 
-import json
 import math
+import xml.etree.ElementTree as ET
 from copy import deepcopy
 
 
@@ -72,14 +88,20 @@ from copy import deepcopy
 # Tag parsing helpers (ported from the editor)
 # ---------------------------------------------------------------------------
 
-CNS_LEVEL_QUALITY = {
-    "basic": 0.55,
-    "medium": 0.70,
-    "high": 0.85,
-    "required": 0.95,
+_SUPPORT_DIMENSIONS = ("comm", "nav", "surveillance")
+
+# Support dimension by infrastructure-site node_type.
+SITE_NODE_TYPE_DIMENSIONS = {
+    "communication_site": "comm",
+    "navigation_site": "nav",
+    "surveillance_site": "surveillance",
 }
 
-_SUPPORT_DIMENSIONS = ("comm", "nav", "surveillance")
+# Vehicle-velocity error stds are not authorable site parameters; the models
+# use these built-in defaults (the editor's historical default values).
+RTK_FIXED_VELOCITY_ERROR = 0.05
+STANDALONE_VELOCITY_ERROR = 0.50
+SOURCE_VELOCITY_ERROR_STD = 1.0
 
 
 def _float_tag(tags: dict, key: str, default: float) -> float:
@@ -93,10 +115,6 @@ def _float_tag(tags: dict, key: str, default: float) -> float:
     return value if math.isfinite(value) else float(default)
 
 
-def _quality_from_level(level: str, default: float = 0.85) -> float:
-    return CNS_LEVEL_QUALITY.get(str(level or "").strip().lower(), default)
-
-
 def _normalized_tag(tags: dict, key: str, default: str = "") -> str:
     return str(tags.get(key, default) or default).strip().lower()
 
@@ -108,11 +126,11 @@ def _normalized_tag(tags: dict, key: str, default: str = "") -> str:
 def facility_quality_at_distance(tags: dict, distance_m: float) -> float:
     """Piecewise-linear radius-decay quality: max inside the core radius,
     linear falloff to min at the coverage edge, zero outside."""
-    radius = max(0.0, _float_tag(tags, "coverage_radius_m", 0.0))
+    radius = max(0.0, _float_tag(tags, "coverage_radius", 0.0))
     if radius <= 0.0 or distance_m > radius:
         return 0.0
-    core = min(radius, max(0.0, _float_tag(tags, "core_radius_m", 0.0)))
-    max_quality = min(1.0, max(0.0, _float_tag(tags, "max_quality", _quality_from_level(tags.get("support_level", "")))))
+    core = min(radius, max(0.0, _float_tag(tags, "core_radius", 0.0)))
+    max_quality = min(1.0, max(0.0, _float_tag(tags, "max_quality", 0.85)))
     min_quality = min(max_quality, max(0.0, _float_tag(tags, "min_quality", 0.25)))
     if distance_m <= core or radius <= core:
         return max_quality
@@ -149,11 +167,11 @@ def nav_rtk_single_base_metrics(
     best: dict | None = None
     for facility_xy, tags in facilities:
         distance = math.hypot(point[0] - facility_xy[0], point[1] - facility_xy[1])
-        radius = max(0.0, _float_tag(tags, "coverage_radius_m", 0.0))
+        radius = max(0.0, _float_tag(tags, "coverage_radius", 0.0))
         if radius > 0.0 and distance > radius:
             continue
-        midpoint = _float_tag(tags, "rtk_baseline_midpoint_m", 16_000.0)
-        transition = _float_tag(tags, "rtk_baseline_transition_m", 4_000.0)
+        midpoint = _float_tag(tags, "rtk_baseline_midpoint", 16_000.0)
+        transition = _float_tag(tags, "rtk_baseline_transition", 4_000.0)
         distance_quality = sigmoid_decay(distance, midpoint, transition)
         correction_quality = min(1.0, max(0.0, _float_tag(tags, "rtk_correction_quality", _float_tag(tags, "max_quality", 0.95))))
         link_quality = min(1.0, max(0.0, _float_tag(tags, "rtk_correction_link_quality", 1.0)))
@@ -162,12 +180,12 @@ def nav_rtk_single_base_metrics(
         raw_quality = distance_quality * correction_quality * link_quality
         nav_quality = min_quality + (max_quality - min_quality) * raw_quality
 
-        fixed_h = max(0.0, _float_tag(tags, "rtk_fixed_horizontal_error_m", 0.05))
-        standalone_h = max(fixed_h, _float_tag(tags, "standalone_horizontal_error_m", 2.0))
-        fixed_v = max(0.0, _float_tag(tags, "rtk_fixed_vertical_error_m", 0.10))
-        standalone_v = max(fixed_v, _float_tag(tags, "standalone_vertical_error_m", 3.0))
-        fixed_vel = max(0.0, _float_tag(tags, "rtk_fixed_velocity_error_mps", 0.05))
-        standalone_vel = max(fixed_vel, _float_tag(tags, "standalone_velocity_error_mps", 0.50))
+        fixed_h = max(0.0, _float_tag(tags, "rtk_fixed_horizontal_error", 0.05))
+        standalone_h = max(fixed_h, _float_tag(tags, "standalone_horizontal_error", 2.0))
+        fixed_v = max(0.0, _float_tag(tags, "rtk_fixed_vertical_error", 0.10))
+        standalone_v = max(fixed_v, _float_tag(tags, "standalone_vertical_error", 3.0))
+        fixed_vel = RTK_FIXED_VELOCITY_ERROR
+        standalone_vel = max(fixed_vel, STANDALONE_VELOCITY_ERROR)
         metrics = {
             "quality": nav_quality,
             "distance_quality": distance_quality,
@@ -223,7 +241,7 @@ def comm_ppp_2d_sinr_db(point: tuple[float, float], facilities: list[tuple[tuple
     links: list[dict] = []
     for facility_xy, tags in facilities:
         distance = max(_float_tag(tags, "min_link_distance_m", 10.0), math.hypot(point[0] - facility_xy[0], point[1] - facility_xy[1]))
-        max_range = _float_tag(tags, "max_interference_range_m", _float_tag(tags, "coverage_radius_m", 0.0))
+        max_range = _float_tag(tags, "max_interference_range_m", _float_tag(tags, "coverage_radius", 0.0))
         if max_range > 0.0 and distance > max_range:
             continue
         tx_power_dbm = _float_tag(tags, "transmit_power_dbm", 30.0)
@@ -379,12 +397,12 @@ def comm_metrics_from_sinr_db(sinr_db: float, tags: dict | None = None) -> dict:
 
     packet_size_bits = max(1.0, _float_tag(tags, "packet_size_bits", 512.0))
     blocklength_symbols = max(1.0, _float_tag(tags, "blocklength_symbols", 300.0))
-    bandwidth_hz = max(1.0, _float_tag(tags, "status_link_bandwidth_hz", 20_000.0))
+    bandwidth_hz = max(1.0, _float_tag(tags, "status_link_bandwidth", 20_000.0))
     target_error = min(0.49, max(1e-6, _float_tag(tags, "target_packet_error_rate", 1e-3)))
     base_latency_s = max(0.0, _float_tag(tags, "base_latency_s", 0.08))
     retransmission_delay_s = max(0.0, _float_tag(tags, "retransmission_delay_s", 0.05))
-    max_update_rate_hz = max(0.1, _float_tag(tags, "max_update_rate_hz", 20.0))
-    min_update_rate_hz = max(0.0, _float_tag(tags, "min_update_rate_hz", 1.0))
+    max_update_rate_hz = max(0.1, _float_tag(tags, "max_update_rate", 20.0))
+    min_update_rate_hz = max(0.0, _float_tag(tags, "min_update_rate", 1.0))
 
     packet_loss = finite_blocklength_packet_error(sinr_db, packet_size_bits, blocklength_symbols)
     rate_bpcu = finite_blocklength_rate_bpcu(sinr_db, target_error, blocklength_symbols)
@@ -410,16 +428,16 @@ def comm_metrics_from_cellular_c2_simplified(sinr_db: float, tags: dict | None =
     tags = tags or {}
     packet_size_bits = max(1.0, _float_tag(tags, "packet_size_bits", 512.0))
     blocklength_symbols = max(1.0, _float_tag(tags, "blocklength_symbols", 300.0))
-    bandwidth_hz = max(1.0, _float_tag(tags, "status_link_bandwidth_hz", 20_000.0))
+    bandwidth_hz = max(1.0, _float_tag(tags, "status_link_bandwidth", 20_000.0))
     target_error = min(0.49, max(1e-6, _float_tag(tags, "target_packet_error_rate", 1e-3)))
     base_latency_s = max(0.0, _float_tag(tags, "base_latency_s", 0.08))
     retransmission_delay_s = max(0.0, _float_tag(tags, "retransmission_delay_s", 0.05))
     scheduler_interval_s = max(0.001, _float_tag(tags, "scheduler_interval_s", 0.02))
     max_retransmissions = max(0, int(round(_float_tag(tags, "max_retransmissions", 1.0))))
     channel_load = min(0.95, max(0.0, _float_tag(tags, "channel_load", 0.30)))
-    desired_update_rate_hz = max(0.1, _float_tag(tags, "desired_update_rate_hz", 10.0))
-    max_update_rate_hz = max(0.1, _float_tag(tags, "max_update_rate_hz", 20.0))
-    min_update_rate_hz = max(0.0, _float_tag(tags, "min_update_rate_hz", 1.0))
+    desired_update_rate_hz = max(0.1, _float_tag(tags, "desired_update_rate", 10.0))
+    max_update_rate_hz = max(0.1, _float_tag(tags, "max_update_rate", 20.0))
+    min_update_rate_hz = max(0.0, _float_tag(tags, "min_update_rate", 1.0))
 
     phy_packet_error = finite_blocklength_packet_error(sinr_db, packet_size_bits, blocklength_symbols)
     final_packet_loss = min(0.95, max(0.001, phy_packet_error ** (max_retransmissions + 1)))
@@ -468,30 +486,30 @@ def surveillance_remote_id_metrics(
     best: dict | None = None
     for facility_xy, tags in facilities:
         distance = math.hypot(point[0] - facility_xy[0], point[1] - facility_xy[1])
-        radius = max(0.0, _float_tag(tags, "coverage_radius_m", 0.0))
+        radius = max(0.0, _float_tag(tags, "coverage_radius", 0.0))
         if radius > 0.0 and distance > radius:
             continue
-        d50 = _float_tag(tags, "remote_id_d50_m", max(1.0, radius * 0.5) if radius > 0.0 else 1000.0)
-        transition = _float_tag(tags, "remote_id_transition_m", max(1.0, d50 * 0.25))
+        d50 = _float_tag(tags, "remote_id_d50", max(1.0, radius * 0.5) if radius > 0.0 else 1000.0)
+        transition = _float_tag(tags, "remote_id_transition", max(1.0, d50 * 0.25))
         q_rx = sigmoid_decay(distance, d50, transition)
 
         receiver_availability = min(1.0, max(0.0, _float_tag(tags, "receiver_availability", 0.99)))
         backend_success_rate = min(1.0, max(0.0, _float_tag(tags, "backend_success_rate", 0.94)))
         detection_probability = receiver_availability * backend_success_rate * q_rx
 
-        nominal_rate = max(0.01, _float_tag(tags, "remote_id_nominal_rate_hz", _float_tag(tags, "nominal_remote_id_rate_hz", 2.36)))
-        min_rate = min(nominal_rate, max(0.0, _float_tag(tags, "remote_id_min_update_rate_hz", 0.2)))
+        nominal_rate = max(0.01, _float_tag(tags, "remote_id_nominal_rate", 2.36))
+        min_rate = min(nominal_rate, max(0.0, _float_tag(tags, "remote_id_min_update_rate", 0.2)))
         update_rate_hz = min_rate + q_rx * (nominal_rate - min_rate)
 
-        base_latency = max(0.0, _float_tag(tags, "remote_id_base_latency_s", _float_tag(tags, "surveillance_base_latency_s", 1.2)))
-        extra_gap_latency = max(0.0, _float_tag(tags, "remote_id_extra_gap_latency_s", _float_tag(tags, "extra_gap_latency_s", 1.5)))
+        base_latency = max(0.0, _float_tag(tags, "remote_id_base_latency_s", 1.2))
+        extra_gap_latency = max(0.0, _float_tag(tags, "remote_id_extra_gap_latency_s", 1.5))
         latency_mean_s = base_latency + (1.0 - q_rx) * extra_gap_latency
-        base_latency_std = max(0.0, _float_tag(tags, "remote_id_latency_std_s", _float_tag(tags, "latency_std_s", 0.8)))
+        base_latency_std = max(0.0, _float_tag(tags, "remote_id_latency_std_s", 0.8))
         latency_std_s = base_latency_std + (1.0 - q_rx) * 0.5 * extra_gap_latency
 
-        source_position_error = max(0.0, _float_tag(tags, "source_position_error_std_m", 5.0))
-        source_velocity_error = max(0.0, _float_tag(tags, "source_velocity_error_std_mps", 1.0))
-        source_altitude_error = max(0.0, _float_tag(tags, "source_altitude_error_std_m", 10.0))
+        source_position_error = max(0.0, _float_tag(tags, "source_position_error_std", 5.0))
+        source_velocity_error = SOURCE_VELOCITY_ERROR_STD
+        source_altitude_error = max(0.0, _float_tag(tags, "source_altitude_error_std", 10.0))
         metrics = {
             "quality": q_rx,
             "reception_quality": q_rx,
@@ -544,92 +562,118 @@ def surveillance_point_metrics(point: tuple[float, float], facilities: list[tupl
 
 
 # ---------------------------------------------------------------------------
-# Sites document loading
+# The infrastructure OSM layer: one node per CNS site, parameters as node tags
 # ---------------------------------------------------------------------------
 
-def load_infrastructure_sites(path: str) -> dict:
-    """Load and validate an infrastructure-sites document (the editor's
-    ``infrastructure_support_points.json`` sidecar).
+def parse_infrastructure_osm(path: str, network) -> list[dict]:
+    """Read a CNS infrastructure ``.osm`` document into site records.
 
-    The site-only format ``{"sites": [...]}`` is supported, optionally with a
-    top-level ``corridor_overrides`` mapping of authored per-corridor
-    measurements. A document with ONLY ``corridor_overrides`` (pure measured
-    mode) is also valid. The retired point-sample export (per-corridor
-    ``points`` records) is rejected with an explicit error.
+    Every ``<node>`` whose ``node_type`` tag names a support dimension
+    (``communication_site`` / ``navigation_site`` / ``surveillance_site``) is
+    one CNS site: the element's ``lat``/``lon`` give the position and every
+    other tag is a device parameter. Positions are projected into the
+    simulator's network frame with the LOADED NETWORK's projection, so the two
+    layers share one coordinate system.
+
+    Returns ``[{"node_id": ..., "dimension": ..., "xy": (x, y),
+    "tags": {...}}]``. Ways and relations are ignored (one warning). Nodes that
+    are not CNS sites, and sites without a usable position, are skipped with
+    one warning each.
     """
-    with open(path, "r", encoding="utf-8") as f:
-        document = json.load(f)
-    if not isinstance(document, dict) or (
-        "sites" not in document and "corridor_overrides" not in document
-    ):
+    root = ET.parse(path).getroot()
+    if root.tag != "osm":
         raise ValueError(
-            f"Infrastructure support file {path} is not a site-only document: "
-            "expected a top-level 'sites' list "
-            '({"sites": [{"coordinates": {...}, "tags": {...}}]}) and/or a '
-            "'corridor_overrides' mapping. "
-            "Legacy point-sample exports are not supported; re-export the "
-            "scenario with a current Airspace Network Editor."
+            f"Infrastructure file root must be <osm>, found <{root.tag}> in {path}"
         )
-    sites = document.get("sites", [])
-    if not isinstance(sites, list):
-        raise ValueError(
-            f"Infrastructure support file {path} has an invalid 'sites' entry; "
-            "expected a list of site records."
+    projection = getattr(network, "projection", None)
+    if projection is None:
+        print(
+            "Warning: the loaded network has no projection; the infrastructure "
+            f"sites in {path} cannot be placed and were ignored."
         )
-    overrides = document.get("corridor_overrides", {})
-    if not isinstance(overrides, dict) or any(
-        not isinstance(metrics, dict) for metrics in overrides.values()
-    ):
-        raise ValueError(
-            f"Infrastructure support file {path} has an invalid "
-            "'corridor_overrides' entry; expected a mapping of corridor id -> "
-            "metric mapping."
-        )
-    return document
-
-
-def _site_xy(site: dict, projection) -> tuple[float, float] | None:
-    """Resolve a site's position in the simulator's network frame.
-
-    Prefers reprojecting the authored lat/lon through the network's own
-    projection so site and corridor coordinates share one frame. The sidecar's
-    ``x_m``/``y_m`` (editor-frame) values are only used when the network has no
-    projection (e.g. programmatically built networks).
-    """
-    coordinates = site.get("coordinates")
-    if not isinstance(coordinates, dict):
-        return None
-    lat = coordinates.get("lat")
-    lon = coordinates.get("lon")
-    if projection is not None and lat not in {None, ""} and lon not in {None, ""}:
-        try:
-            return projection.to_xy(float(lat), float(lon))
-        except (TypeError, ValueError):
-            return None
-    x_m = coordinates.get("x_m")
-    y_m = coordinates.get("y_m")
-    if x_m not in {None, ""} and y_m not in {None, ""}:
-        try:
-            return float(x_m), float(y_m)
-        except (TypeError, ValueError):
-            return None
-    return None
-
-
-def _site_dimensions(tags: dict) -> list[str]:
-    infra_type = str(tags.get("infrastructure_type", "")).strip().lower()
-    object_type = str(tags.get("object_type", "")).strip().lower()
-    if object_type != "infrastructure" and not infra_type:
         return []
-    dimensions = [item.strip().lower() for item in str(tags.get("support_dimension", "")).replace(";", ",").split(",") if item.strip()]
-    if not dimensions:
-        if "communication" in infra_type or infra_type.startswith("comm"):
-            dimensions = ["comm"]
-        elif "navigation" in infra_type or infra_type.startswith("nav"):
-            dimensions = ["nav"]
-        elif "surveillance" in infra_type or infra_type.startswith("surv"):
-            dimensions = ["surveillance"]
-    return [dimension for dimension in dimensions if dimension in _SUPPORT_DIMENSIONS]
+
+    sites: list[dict] = []
+    unresolved: list[str] = []
+    non_sites: list[str] = []
+    unnamed = 0
+    for index, node_elem in enumerate(root.findall("node")):
+        tags = {
+            str(tag.get("k")): str(tag.get("v") or "")
+            for tag in node_elem.findall("tag")
+            if tag.get("k")
+        }
+        node_type = str(tags.get("node_type") or "").strip()
+        dimension = SITE_NODE_TYPE_DIMENSIONS.get(node_type)
+        node_id = str(tags.get("node_id") or "").strip()
+        label = node_id or f"node #{index + 1}"
+        if dimension is None:
+            non_sites.append(label)
+            continue
+        if not node_id:
+            unnamed += 1
+        try:
+            xy = projection.to_xy(node_elem.get("lat"), node_elem.get("lon"))
+        except (TypeError, ValueError):
+            unresolved.append(label)
+            continue
+        parameters = {
+            key: value
+            for key, value in tags.items()
+            if key not in {"node_id", "node_type"}
+        }
+        sites.append({
+            "node_id": node_id,
+            "dimension": dimension,
+            "xy": (float(xy[0]), float(xy[1])),
+            "tags": parameters,
+        })
+
+    if root.find("way") is not None or root.find("relation") is not None:
+        print(
+            f"Warning: the infrastructure file {path} contains way/relation "
+            "elements; only nodes describe CNS sites and the rest was ignored."
+        )
+    if non_sites:
+        print(
+            "Warning: infrastructure node(s) without a CNS node_type "
+            "(communication_site / navigation_site / surveillance_site) were "
+            f"ignored: {', '.join(non_sites)}"
+        )
+    if unresolved:
+        print(
+            "Warning: infrastructure site(s) without a usable lat/lon were "
+            f"skipped: {', '.join(unresolved)}"
+        )
+    if unnamed:
+        print(
+            f"Warning: {unnamed} infrastructure site(s) carry no node_id tag; "
+            "they are still used but cannot be named in diagnostics."
+        )
+    return sites
+
+
+def load_infrastructure_sites(
+    infrastructure_file: str | None,
+    network,
+    *,
+    corridor_overrides: dict | None = None,
+) -> dict:
+    """Build the CNS sites document consumed by the derivation functions.
+
+    ``infrastructure_file`` is the resolved ``input.infrastructure_file`` path
+    (empty/``None`` when the scenario configures no infrastructure layer).
+    ``corridor_overrides`` is the measured per-corridor table from the
+    additional configuration — a non-geographic table that stays there.
+
+    Returns ``{"sites": [...], "corridor_overrides": {...}}``. With no
+    infrastructure file and no overrides the document is empty and the runtime
+    derives nothing at all.
+    """
+    path = str(infrastructure_file or "").strip()
+    sites = parse_infrastructure_osm(path, network) if path else []
+    overrides = corridor_overrides if isinstance(corridor_overrides, dict) else {}
+    return {"sites": sites, "corridor_overrides": dict(overrides)}
 
 
 class InfrastructureSupportField:
@@ -649,28 +693,23 @@ class InfrastructureSupportField:
         }
 
     @classmethod
-    def from_document(cls, sites_document: dict, network=None) -> "InfrastructureSupportField":
-        """Build the field from a sites document, positioning every site in the
-        frame of *network* (its OSM projection) when one is provided."""
-        projection = getattr(network, "projection", None) if network is not None else None
+    def from_document(cls, sites_document: dict) -> "InfrastructureSupportField":
+        """Build the field from a loaded sites document
+        (:func:`load_infrastructure_sites`): every site record carries its
+        network-frame ``xy``, its ``dimension``, and its parameter ``tags``."""
         facilities: dict[str, list[tuple[tuple[float, float], dict]]] = {
             dimension: [] for dimension in _SUPPORT_DIMENSIONS
         }
         for site in sites_document.get("sites", []):
             if not isinstance(site, dict):
                 continue
+            dimension = str(site.get("dimension", "") or "")
             tags = site.get("tags")
-            if not isinstance(tags, dict):
+            xy = site.get("xy")
+            if dimension not in _SUPPORT_DIMENSIONS or not isinstance(tags, dict) or xy is None:
                 continue
             tags = {str(key): str(value) for key, value in tags.items()}
-            dimensions = _site_dimensions(tags)
-            if not dimensions:
-                continue
-            xy = _site_xy(site, projection)
-            if xy is None:
-                continue
-            for dimension in dimensions:
-                facilities[dimension].append((xy, tags))
+            facilities[dimension].append(((float(xy[0]), float(xy[1])), tags))
         return cls(facilities)
 
     def __bool__(self) -> bool:
@@ -749,7 +788,7 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
     auto-split contributes one record per segment and coverage ids name the
     runtime segment ids consumed by the surveillance service.
     """
-    field = InfrastructureSupportField.from_document(sites_document, network)
+    field = InfrastructureSupportField.from_document(sites_document)
     facilities = field.facilities
     if not any(facilities.values()):
         return {}

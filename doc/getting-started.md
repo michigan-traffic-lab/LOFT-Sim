@@ -312,7 +312,9 @@ There are two common demand modes:
 For OD demand, fill one row per demand stream. Choose an origin vertiport, a
 destination vertiport, an arrival model/source/value, optional time window,
 vehicle type, priority class, rank, routing behavior, and optional route
-distribution.
+distribution. Each row is written as one `<flow>` record in the demand file's
+single `<flows>` list; see
+[Demand Configuration]({{ '/configuration/demand-config/' | relative_url }}).
 
 <figure>
   <img src="{{ '/figures/getting-started/08-route-demand-dialog.png' | relative_url }}" alt="OD demand matrix dialog">
@@ -453,10 +455,11 @@ values, and effective aggregate fast-time throughput.
 | `network/airspace_network.osm` | JOSM-authored airspace skeleton |
 | `network/airspace_network_enriched.osm` | Simulation-ready static network after schema-based attribute completion and baseline-attribute editing |
 | `network/*.osm` background file | Optional OSM context for buildings, roads, trees, and viewer map extent |
-| `config/demand_config.xml` | OD or route demand streams |
+| `network/infrastructure.osm` | Optional CNS infrastructure layer: one node per site, position and device parameters together |
+| `config/demand_config.xml` | Demand flows (OD flows and route flows) |
 | `config/operation_strategy.xml` | Strategic, tactical, and contingency modules plus class/element rule overrides |
 | `config/simulation_config.xml` | Main runtime, model, input, visualization, and output settings |
-| `config/additional.xml` | Optional post-load network processing, such as smoothing |
+| `config/additional.xml` | Optional post-load network processing (smoothing) and the measured `corridor_overrides` table |
 | `config/vehicle_profiles.json` or profile XML/JSON | Optional vehicle profile metadata or overrides |
 | `export/` or configured output directory | Generated simulation outputs |
 
@@ -470,10 +473,10 @@ values, and effective aggregate fast-time throughput.
   not during the lightweight config-only validation command.
 - If the Web UI does not open on the first run, run `loft-sim ui fetch` and try
   again.
-- If no flights appear, check that `demand_config.xml` contains OD or route
-  demand streams with positive arrival rates, valid time windows, and reachable
+- If no flights appear, check that `demand_config.xml` contains `<flow>` records
+  with positive arrival rates, valid time windows, and reachable
   origins/destinations.
-- If route demand fails, confirm the route relation contains consecutive
+- If a route flow fails, confirm the route relation contains consecutive
   directed corridor ways and starts/ends at vertiports.
 - If smoothing should appear in the viewer, confirm
   `<input><additional_file>config/additional.xml</additional_file>` points to

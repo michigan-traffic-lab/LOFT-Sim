@@ -44,6 +44,9 @@ class ScheduledFlight:
     priority_rank: int = 0
     service_class: str = ""
     route_id: str = ""
+    # Identity of the demand flow that generated this flight, so schedule
+    # output can be grouped by flow even when several flows share one route.
+    demand_id: str = ""
     request_index: int = -1
     request_id: str = ""
 
@@ -369,6 +372,7 @@ class Preflight4DScheduler:
                     priority_rank=request["priority_rank"],
                     service_class=request.get("service_class", ""),
                     route_id=request.get("route_id", ""),
+                    demand_id=str(request.get("demand_id", "") or ""),
                     request_index=int(request.get("index", -1)),
                     request_id=str(request.get("request_id", "") or ""),
                 )
@@ -483,6 +487,7 @@ class Preflight4DScheduler:
             vehicle_type = normalize_vehicle_type(raw_vehicle_type) if raw_vehicle_type else None
             priority_class = str(stream.get("priority_class", "") or "").strip() or None
             service_class = str(stream.get("service_class", "") or "").strip()
+            demand_id = str(stream.get("id", "") or "").strip()
             for departure_time in generate_arrival_times(stream, planning_horizon_s, simulation_begin_s=simulation_begin_s):
                 request = self._request(
                     request_index,
@@ -493,6 +498,7 @@ class Preflight4DScheduler:
                     priority_rank=priority_rank,
                     priority_class=priority_class,
                     service_class=service_class,
+                    demand_id=demand_id,
                 )
                 route = self._choose_stream_route(stream)
                 if route is not None:
@@ -533,6 +539,7 @@ class Preflight4DScheduler:
             vehicle_type = normalize_vehicle_type(raw_vehicle_type) if raw_vehicle_type else None
             priority_class = str(stream.get("priority_class", "") or "").strip() or None
             service_class = str(stream.get("service_class", "") or "").strip()
+            demand_id = str(stream.get("id", "") or "").strip()
 
             for departure_time in generate_arrival_times(stream, planning_horizon_s, simulation_begin_s=simulation_begin_s):
                 request = self._request(
@@ -544,6 +551,7 @@ class Preflight4DScheduler:
                     priority_rank=priority_rank,
                     priority_class=priority_class,
                     service_class=service_class,
+                    demand_id=demand_id,
                 )
                 request["path_corridors"] = list(route.corridors)
                 request["route_id"] = str(getattr(route, "route_id", "") or "")
@@ -573,6 +581,7 @@ class Preflight4DScheduler:
         priority_rank: int | None = None,
         priority_class: str | None = None,
         service_class: str = "",
+        demand_id: str = "",
     ) -> dict:
         if priority_rank is None:
             priority_rank = self._request_priority_rank(start_node, end_node)
@@ -586,6 +595,8 @@ class Preflight4DScheduler:
             "priority_rank": priority_rank,
             "priority_class": priority_class or ("medical" if priority_rank > 0 else "regular"),
             "service_class": str(service_class or ""),
+            # Originating demand flow (blank for the aggregate fallback demand).
+            "demand_id": str(demand_id or ""),
         }
 
     def _stream_priority_rank(self, stream: dict, start_node, end_node) -> int:
@@ -1373,6 +1384,7 @@ class PreflightDCBScheduler(Preflight4DScheduler):
                     priority_rank=request["priority_rank"],
                     service_class=request.get("service_class", ""),
                     route_id=request.get("route_id", ""),
+                    demand_id=str(request.get("demand_id", "") or ""),
                     request_index=request_index,
                     request_id=str(request.get("request_id", "") or ""),
                 )

@@ -17,14 +17,10 @@ NETWORK_PATH = os.path.join(
 
 DEMAND_XML = """<?xml version="1.0" encoding="utf-8"?>
 <demand_config>
-  <od_demand>
-    <od_pair>
-      <origin>M-Air</origin>
-      <destination>Michigan Medicine</destination>
-      <arrival_rate_per_hour>120.0</arrival_rate_per_hour>
-      <service_class>medical</service_class>
-    </od_pair>
-  </od_demand>
+  <flows>
+    <flow origin="M-Air" destination="Michigan Medicine"
+          arrival_rate_per_hour="120.0" service_class="medical"/>
+  </flows>
 </demand_config>
 """
 

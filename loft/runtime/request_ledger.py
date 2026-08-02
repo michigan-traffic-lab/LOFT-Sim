@@ -35,6 +35,10 @@ class RequestRecord:
     max_delay_s: float = 0.0
     route: list[str] = field(default_factory=list)
     route_id: str = ""
+    # Demand flow that generated this request (blank for ACI-submitted and
+    # fallback-aggregate requests). Several flows may share one route, so this
+    # is the identity that groups requests by demand stream.
+    demand_id: str = ""
     status: str = "PENDING"
     default_decision: dict[str, Any] | None = None
     decision_override: dict[str, Any] | None = None
@@ -76,6 +80,7 @@ class RequestRecord:
             "max_delay_s": float(self.max_delay_s),
             "route": list(self.route),
             "route_id": self.route_id,
+            "demand_id": self.demand_id,
             "default_decision": deepcopy(self.default_decision),
             "decision_override": deepcopy(self.decision_override),
             "effective_decision": self.effective_decision,
@@ -190,6 +195,7 @@ class RequestLedger:
         max_delay_s: float = 0.0,
         path_corridors=None,
         route_id: str = "",
+        demand_id: str = "",
         speed_profile=None,
         default_action: str | None = "confirm",
         default_source: str = "internal:none",
@@ -227,6 +233,7 @@ class RequestLedger:
             max_delay_s=max(0.0, float(max_delay_s or 0.0)),
             route=route,
             route_id=str(route_id or ""),
+            demand_id=str(demand_id or ""),
             updated_time_s=float(current_time_s),
             origin_node=origin_node,
             destination_node=destination_node,

@@ -1,0 +1,340 @@
+"""Demand flows: one ``<flows>`` list of attribute-style ``<flow>`` records.
+
+A flow is one demand stream with its own arrival process and its own identity.
+It declares its path in exactly ONE of two ways: an OD pair (origin +
+destination, the system derives the path) or a route (route_id, the flow
+follows that authored route). A route is a standalone path concept and carries
+no flow information, so SEVERAL flows may share one route — which is why the
+flow id, not the route id, is the demand identity in diagnostics and outputs.
+"""
+
+import os
+import xml.etree.ElementTree as ET
+
+import pytest
+
+from loft.config.loader import (
+    get_od_demand_streams,
+    get_route_demand_streams,
+    load_demand_config,
+)
+
+FIXTURE_NETWORK = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "data", "cns_sites", "airspace_network.osm")
+)
+
+
+def _demand_file(tmp_path, body, name="demand_config.xml"):
+    path = tmp_path / name
+    path.write_text(
+        f'<?xml version="1.0" encoding="utf-8"?><demand_config>{body}</demand_config>',
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+def _load_fixture_network():
+    from loft.core.network import AirspaceNetwork
+
+    network, _, _ = AirspaceNetwork.load_osm(FIXTURE_NETWORK)
+    return network
+
+
+# ---------------------------------------------------------------------------
+# Document shape
+# ---------------------------------------------------------------------------
+
+def test_flow_records_are_attribute_style(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow id="morning" origin="n0" destination="n1" arrival_model="poisson"'
+        ' arrival_rate_per_hour="24" begin_s="0" vehicle_type="hybrid"'
+        ' priority_class="medical" priority_rank="10" service_class="medical_delivery"/>'
+        "</flows>",
+    )
+    streams = get_od_demand_streams(path)
+
+    assert len(streams) == 1
+    stream = streams[0]
+    assert stream["id"] == "morning"
+    assert stream["origin"] == "n0"
+    assert stream["destination"] == "n1"
+    assert stream["routing_mode"] == "shortest_path"
+    assert stream["arrival_model"] == "poisson"
+    assert stream["arrival_rate_per_hour"] == pytest.approx(24.0)
+    assert stream["priority_class"] == "medical"
+    assert stream["priority_rank"] == 10
+    assert stream["service_class"] == "medical_delivery"
+
+
+def test_child_element_flow_record_is_rejected(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        "<flows><flow><origin>n0</origin><destination>n1</destination>"
+        "<arrival_rate_per_hour>10</arrival_rate_per_hour></flow></flows>",
+    )
+    with pytest.raises(ValueError, match="attribute-style row"):
+        load_demand_config(path)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '<od_demand><od_pair origin="n0" destination="n1"'
+        ' arrival_rate_per_hour="10"/></od_demand>',
+        '<route_demand><route route_id="r0" arrival_rate_per_hour="10"/></route_demand>',
+    ],
+)
+def test_retired_demand_sections_are_rejected(tmp_path, body):
+    path = _demand_file(tmp_path, body)
+    with pytest.raises(ValueError, match="Retired demand section"):
+        load_demand_config(path)
+
+
+def test_singleton_blocks_keep_child_elements(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        "<traffic><arrival_rate_per_sec>0.25</arrival_rate_per_sec></traffic>"
+        "<demand_defaults><vehicle_type>quadrotor</vehicle_type>"
+        "<priority_rank>2</priority_rank></demand_defaults>"
+        '<flows><flow origin="n0" destination="n1" arrival_rate_per_hour="10"/></flows>',
+    )
+    cfg = load_demand_config(path)
+    assert cfg["traffic"]["arrival_rate_per_sec"] == pytest.approx(0.25)
+    assert cfg["demand_defaults"]["vehicle_type"] == "quadrotor"
+    # Defaults still fill the flow rows.
+    assert get_od_demand_streams(path)[0]["priority_rank"] == 2
+
+
+def test_unknown_flow_attribute_is_rejected(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        '<flows><flow origin="n0" destination="n1" arrival_rate_per_hour="10"'
+        ' cargo_mass_kg="25"/></flows>',
+    )
+    with pytest.raises(ValueError, match="unsupported demand parameter"):
+        load_demand_config(path)
+
+
+# ---------------------------------------------------------------------------
+# Path definition: exactly one of OD pair / route
+# ---------------------------------------------------------------------------
+
+def test_od_flow_and_route_flow_both_compile(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow id="od" origin="n0" destination="n1" arrival_rate_per_hour="10"/>'
+        '<flow id="via_route" route_id="r0" arrival_rate_per_hour="12"/>'
+        "</flows>",
+    )
+    od_streams = get_od_demand_streams(path)
+    route_streams = get_route_demand_streams(path)
+
+    assert [stream["id"] for stream in od_streams] == ["od"]
+    assert [stream["id"] for stream in route_streams] == ["via_route"]
+    assert route_streams[0]["route_id"] == "r0"
+    # A route flow carries no endpoints: the route defines them.
+    assert "origin" not in route_streams[0]
+    assert "destination" not in route_streams[0]
+
+
+def test_flow_without_a_path_definition_is_rejected(tmp_path):
+    path = _demand_file(
+        tmp_path, '<flows><flow id="nowhere" arrival_rate_per_hour="10"/></flows>'
+    )
+    with pytest.raises(ValueError, match="'nowhere' declares no path"):
+        load_demand_config(path)
+
+
+def test_flow_with_both_path_definitions_is_rejected(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        '<flows><flow id="ambiguous" origin="n0" destination="n1" route_id="r0"'
+        ' arrival_rate_per_hour="10"/></flows>',
+    )
+    with pytest.raises(ValueError, match="'ambiguous' defines both"):
+        load_demand_config(path)
+
+
+def test_half_specified_od_flow_is_rejected(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        '<flows><flow id="half" origin="n0" arrival_rate_per_hour="10"/></flows>',
+    )
+    with pytest.raises(ValueError, match="'half' is missing destination"):
+        load_demand_config(path)
+
+
+def test_routing_mode_on_a_route_flow_warns_and_is_ignored(tmp_path, capsys):
+    path = _demand_file(
+        tmp_path,
+        '<flows><flow id="fixed" route_id="r0" routing_mode="shortest_path"'
+        ' arrival_rate_per_hour="10"/></flows>',
+    )
+    streams = get_route_demand_streams(path)
+    out = capsys.readouterr().out
+
+    assert [stream["id"] for stream in streams] == ["fixed"]
+    assert "routing_mode" not in streams[0]
+    assert "routing_mode is meaningless on a route flow" in out
+    assert "'fixed'" in out
+
+
+# ---------------------------------------------------------------------------
+# Flow identity
+# ---------------------------------------------------------------------------
+
+def test_flow_ids_auto_generate_in_document_order(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow origin="n0" destination="n1" arrival_rate_per_hour="10"/>'
+        '<flow route_id="r0" arrival_rate_per_hour="11"/>'
+        '<flow origin="n1" destination="n0" arrival_rate_per_hour="12"/>'
+        "</flows>",
+    )
+    # One numbering space over the single <flows> list, in document order.
+    assert [stream["id"] for stream in get_od_demand_streams(path)] == ["f0", "f2"]
+    assert [stream["id"] for stream in get_route_demand_streams(path)] == ["f1"]
+
+
+def test_authored_and_auto_flow_ids_mix(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow id="peak" origin="n0" destination="n1" arrival_rate_per_hour="10"/>'
+        '<flow origin="n1" destination="n0" arrival_rate_per_hour="12"/>'
+        "</flows>",
+    )
+    assert [stream["id"] for stream in get_od_demand_streams(path)] == ["peak", "f1"]
+
+
+def test_duplicate_authored_flow_ids_are_rejected(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow id="same" origin="n0" destination="n1" arrival_rate_per_hour="10"/>'
+        '<flow id="same" route_id="r0" arrival_rate_per_hour="12"/>'
+        "</flows>",
+    )
+    with pytest.raises(ValueError, match="Duplicate demand flow id 'same'"):
+        load_demand_config(path)
+
+
+def test_authored_id_colliding_with_an_auto_id_is_rejected(tmp_path):
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow id="f1" origin="n0" destination="n1" arrival_rate_per_hour="10"/>'
+        '<flow origin="n1" destination="n0" arrival_rate_per_hour="12"/>'
+        "</flows>",
+    )
+    with pytest.raises(ValueError, match="Duplicate demand flow id 'f1'"):
+        load_demand_config(path)
+
+
+# ---------------------------------------------------------------------------
+# Several flows over one route
+# ---------------------------------------------------------------------------
+
+def test_several_flows_share_one_route_and_stay_distinguishable(tmp_path):
+    from loft.runtime.simulation import AirspaceSimulation
+
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow id="scheduled_cargo" route_id="r0" arrival_model="number" number="3"'
+        ' begin_s="0" end_s="200" vehicle_type="hybrid"/>'
+        '<flow id="on_demand_medical" route_id="r0" arrival_model="number" number="2"'
+        ' begin_s="0" end_s="200" vehicle_type="hybrid" priority_class="medical"'
+        ' priority_rank="10"/>'
+        "</flows>",
+    )
+    sim = AirspaceSimulation(
+        _load_fixture_network(),
+        demand_file=path,
+        total_duration_s=600.0,
+    )
+    try:
+        # Both flows survive validation as separate arrival streams over the
+        # same route: nothing dedupes them by route_id.
+        assert [stream["id"] for stream in sim.route_arrival_streams] == [
+            "scheduled_cargo",
+            "on_demand_medical",
+        ]
+        assert {stream["route_id"] for stream in sim.route_arrival_streams} == {"r0"}
+
+        requests = sim.pop_due_demand_requests(0.0, 600.0)
+        by_flow: dict[str, int] = {}
+        for request in requests:
+            by_flow[request["demand_id"]] = by_flow.get(request["demand_id"], 0) + 1
+        assert by_flow == {"scheduled_cargo": 3, "on_demand_medical": 2}
+        # Attribution is per flow, not per route.
+        assert {request["route_id"] for request in requests} == {"r0"}
+
+        # The flow identity reaches the request ledger, so runtime records
+        # stay groupable by demand stream.
+        for request in requests:
+            record = sim._register_demand_request(request)
+            assert record.demand_id == request["demand_id"]
+            assert record.snapshot()["demand_id"] == request["demand_id"]
+    finally:
+        sim.close()
+
+
+def test_route_flow_diagnostics_name_the_flow(tmp_path, capsys):
+    from loft.runtime.simulation import AirspaceSimulation
+
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow id="ghost_a" route_id="no_such_route" arrival_rate_per_hour="10"/>'
+        '<flow id="ghost_b" route_id="no_such_route" arrival_rate_per_hour="12"/>'
+        "</flows>",
+    )
+    sim = AirspaceSimulation(
+        _load_fixture_network(),
+        demand_file=path,
+        total_duration_s=60.0,
+    )
+    try:
+        out = capsys.readouterr().out
+        # Two flows over the same (missing) route are separately identifiable.
+        assert "flow 'ghost_a' (route 'no_such_route')" in out
+        assert "flow 'ghost_b' (route 'no_such_route')" in out
+        assert sim.route_arrival_streams == []
+    finally:
+        sim.close()
+
+
+def test_preflight_schedule_rows_carry_the_originating_flow(tmp_path):
+    from loft.runtime.simulation import AirspaceSimulation
+
+    path = _demand_file(
+        tmp_path,
+        "<flows>"
+        '<flow id="outbound" origin="n0" destination="n1" arrival_model="number"'
+        ' number="3" begin_s="0" end_s="200"/>'
+        '<flow id="inbound" origin="n1" destination="n0" arrival_model="number"'
+        ' number="3" begin_s="0" end_s="200"/>'
+        "</flows>",
+    )
+    schedule_path = tmp_path / "preflight_schedule.xml"
+    sim = AirspaceSimulation(
+        _load_fixture_network(),
+        demand_file=path,
+        strategic_planning_cfg={"model": "4d_volume", "planning_horizon_s": 300.0},
+        output_cfg={"preflight_schedule": {"path": str(schedule_path)}},
+        total_duration_s=300.0,
+    )
+    try:
+        rows = ET.parse(schedule_path).getroot().findall("flight")
+        assert rows
+        # The positional id stays positional; the flow identity is its own
+        # attribute, so the schedule can be grouped by flow.
+        assert [row.get("id") for row in rows] == [f"D{i}" for i in range(len(rows))]
+        assert {row.get("demand_id") for row in rows} == {"outbound", "inbound"}
+    finally:
+        sim.close()

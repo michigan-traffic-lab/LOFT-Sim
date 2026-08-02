@@ -698,17 +698,13 @@ def _write_od_demand(
     for origin, destination in pairs:
         for begin_s, end_s, multiplier in _profile_windows(profile, DEMAND_HORIZON_S):
             rows.append(
-                f"    <od_pair>\n"
-                f"      <origin>{origin}</origin>\n"
-                f"      <destination>{destination}</destination>\n"
-                f"      <arrival_rate_per_hour>{per_pair * multiplier:.6f}</arrival_rate_per_hour>\n"
-                f"      <begin_s>{begin_s:.0f}</begin_s>\n"
-                f"      <end_s>{end_s:.0f}</end_s>\n"
-                f"    </od_pair>"
+                f'    <flow origin="{origin}" destination="{destination}"'
+                f' arrival_rate_per_hour="{per_pair * multiplier:.6f}"'
+                f' begin_s="{begin_s:.0f}" end_s="{end_s:.0f}"/>'
             )
     text = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        "<demand_config>\n  <od_demand>\n" + "\n".join(rows) + "\n  </od_demand>\n</demand_config>\n"
+        "<demand_config>\n  <flows>\n" + "\n".join(rows) + "\n  </flows>\n</demand_config>\n"
     )
     path = os.path.join(tmp_dir, "demand_config.xml")
     with open(path, "w", encoding="utf-8") as f:
