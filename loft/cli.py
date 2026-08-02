@@ -303,6 +303,9 @@ def _run_command(argv: list[str], *, prog: str) -> int:
                 ui_dir=ui_dir,
                 network_file=network_file,
                 background_osm_file=background_osm_file,
+                # The session's own network: its (possibly smoothed) corridor
+                # geometry is what the drones fly, so it is what /configs serves.
+                network=session.sim.network,
             )
             webui_runtime.start()
 

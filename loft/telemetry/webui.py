@@ -5,6 +5,7 @@ import webbrowser
 from pathlib import Path
 from typing import Callable
 
+from .network_export import smoothed_network_osm
 from .protocol import TelemetryCodec, projection_from_network_file
 from .server import TelemetryServer
 
@@ -47,19 +48,29 @@ class WebUIRuntime:
         ui_dir: Path,
         network_file: str | None,
         background_osm_file: str | None = None,
+        network=None,
         host: str,
         port: int,
         ws_path: str,
         open_browser: bool,
     ):
         projection = projection_from_network_file(network_file)
+        raw_corridor_osm = _read_text(network_file)
+        smoothed_corridor_osm = _smoothed_corridor_osm(network, raw_corridor_osm)
+        if smoothed_corridor_osm is not None:
+            # The UI is variant-blind, so this log line is the only place an
+            # operator can see which geometry variant is being served.
+            print("Web UI: serving smoothed network geometry")
         self.server = TelemetryServer(
             host=host,
             port=port,
             ui_dir=ui_dir,
             ws_path=ws_path,
             codec=TelemetryCodec(projection=projection),
-            corridor_osm=_read_text(network_file),
+            # corridorOsm is simply what the drones fly: the smoothed variant
+            # when network smoothing changed any corridor, the authored file
+            # otherwise. The UI renders whichever arrives.
+            corridor_osm=smoothed_corridor_osm or raw_corridor_osm,
             building_osm=_read_text(background_osm_file),
         )
         self.open_browser = bool(open_browser)
@@ -72,11 +83,13 @@ class WebUIRuntime:
         ui_dir: Path,
         network_file: str | None,
         background_osm_file: str | None = None,
+        network=None,
     ) -> "WebUIRuntime":
         return cls(
             ui_dir=ui_dir,
             network_file=network_file,
             background_osm_file=background_osm_file,
+            network=network,
             host=args.webui_host,
             port=args.webui_port,
             ws_path=args.ws_path,
@@ -119,6 +132,17 @@ def _sleep_realtime(delay_s: float, server: TelemetryServer) -> None:
     deadline = time.monotonic() + max(0.0, delay_s)
     while time.monotonic() < deadline and not server.paused:
         time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
+
+
+def _smoothed_corridor_osm(network, corridor_osm: str | None) -> str | None:
+    """Serialize the live network's smoothed geometry; never fail the run over it."""
+    if network is None or not corridor_osm:
+        return None
+    try:
+        return smoothed_network_osm(network, corridor_osm)
+    except ValueError as exc:
+        print(f"Warning: could not serialize smoothed network geometry: {exc}")
+        return None
 
 
 def _read_text(path: str | None) -> str | None:

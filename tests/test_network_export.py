@@ -1,0 +1,137 @@
+"""Round-trip parity for the smoothed-network OSM serializer.
+
+The whole /configs smoothed-geometry feature rests on one guarantee: the
+document produced by ``smoothed_network_osm`` reloads into corridors whose
+``path_points`` equal the geometry the original (smoothed) network flies.
+These tests assert exactly that, across auto-split ways, route relations,
+unsmoothed ways, and documents with and without an authored ``<bounds>``.
+"""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+
+import pytest
+
+from loft.core.network import AirspaceNetwork
+from loft.telemetry.network_export import smoothed_network_osm
+
+
+# Two-way route with a bend in every segment. Way "beta" carries an interior
+# node (b_mid) shared with way "spur", so the loader auto-splits it into
+# beta + beta__s2 and the serializer must tile the way across both segments.
+# Way "gamma" has only two nodes: smoothing leaves it unchanged, so its
+# authored nd refs must survive the transform verbatim.
+_NETWORK_OSM = """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.02" maxlon="-82.97"/>
+  <node id="1" lat="42.000" lon="-83.000"><tag k="altitude" v="50"/><tag k="node_type" v="vertiport"/><tag k="node_id" v="W"/></node>
+  <node id="2" lat="42.002" lon="-82.997"><tag k="altitude" v="60"/><tag k="node_id" v="A1"/></node>
+  <node id="3" lat="42.001" lon="-82.994"><tag k="altitude" v="70"/><tag k="node_id" v="A2"/></node>
+  <node id="4" lat="42.003" lon="-82.991"><tag k="altitude" v="60"/><tag k="node_id" v="X"/></node>
+  <node id="5" lat="42.005" lon="-82.989"><tag k="altitude" v="65"/><tag k="node_id" v="B1"/></node>
+  <node id="6" lat="42.004" lon="-82.986"><tag k="altitude" v="60"/><tag k="node_id" v="B_MID"/></node>
+  <node id="7" lat="42.006" lon="-82.983"><tag k="altitude" v="55"/><tag k="node_id" v="B2"/></node>
+  <node id="8" lat="42.005" lon="-82.980"><tag k="altitude" v="50"/><tag k="node_type" v="vertiport"/><tag k="node_id" v="E"/></node>
+  <node id="9" lat="42.008" lon="-82.985"><tag k="altitude" v="60"/><tag k="node_id" v="SPUR_END"/></node>
+  <node id="10" lat="42.007" lon="-82.979"><tag k="altitude" v="55"/><tag k="node_id" v="G_END"/></node>
+  <way id="20"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/>
+    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="alpha"/>
+    <tag k="nominal_speed" v="9"/>
+  </way>
+  <way id="21"><nd ref="4"/><nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/>
+    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="beta"/>
+    <tag k="nominal_speed" v="9"/>
+  </way>
+  <way id="22"><nd ref="6"/><nd ref="9"/>
+    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="spur"/>
+    <tag k="nominal_speed" v="9"/>
+  </way>
+  <way id="23"><nd ref="8"/><nd ref="10"/>
+    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="gamma"/>
+    <tag k="nominal_speed" v="9"/>
+  </way>
+  <relation id="30"><member type="way" ref="20"/><member type="way" ref="21"/>
+    <tag k="type" v="route"/><tag k="route_id" v="R1"/>
+  </relation>
+</osm>"""
+
+_NETWORK_OSM_NO_BOUNDS = "\n".join(
+    line for line in _NETWORK_OSM.splitlines() if "<bounds" not in line
+)
+
+
+def _load(tmp_path, text, name="network.osm"):
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    network, _, _ = AirspaceNetwork.load_osm(path)
+    return network
+
+
+def _smoothed_network(tmp_path, text):
+    network = _load(tmp_path, text)
+    network.apply_network_smoothing({"method": "catmull_rom"})
+    return network
+
+
+@pytest.mark.parametrize("source_text", [_NETWORK_OSM, _NETWORK_OSM_NO_BOUNDS])
+def test_smoothed_document_reloads_with_identical_geometry(tmp_path, source_text):
+    network = _smoothed_network(tmp_path, source_text)
+
+    smoothed_text = smoothed_network_osm(network, source_text)
+    assert smoothed_text is not None
+    reloaded = _load(tmp_path, smoothed_text, name="smoothed.osm")
+
+    # Same corridors (auto-split ids included) and the same route chain.
+    assert set(reloaded.corridors) == set(network.corridors)
+    assert set(reloaded.routes) == set(network.routes)
+    assert [c.corridor_id for c in reloaded.routes["R1"].corridors] == [
+        c.corridor_id for c in network.routes["R1"].corridors
+    ]
+
+    # The reloaded polylines ARE the smoothed flight paths.
+    for corridor_id, corridor in network.corridors.items():
+        got = reloaded.corridors[corridor_id].path_points
+        assert len(got) == len(corridor.path_points)
+        for got_point, want_point in zip(got, corridor.path_points, strict=True):
+            assert got_point == pytest.approx(want_point, abs=1e-6)
+
+
+def test_unsmoothed_network_serializes_to_none(tmp_path):
+    network = _load(tmp_path, _NETWORK_OSM)
+    assert smoothed_network_osm(network, _NETWORK_OSM) is None
+
+
+def test_two_point_way_keeps_authored_refs(tmp_path):
+    network = _smoothed_network(tmp_path, _NETWORK_OSM)
+
+    smoothed_text = smoothed_network_osm(network, _NETWORK_OSM)
+    root = ET.fromstring(smoothed_text)
+    refs_by_corridor = {}
+    for way in root.findall("way"):
+        tags = {t.get("k"): t.get("v") for t in way.findall("tag")}
+        refs_by_corridor[tags["corridor_id"]] = [nd.get("ref") for nd in way.findall("nd")]
+
+    # gamma is a straight two-point way: smoothing cannot change it, so the
+    # serializer must leave its authored refs alone.
+    assert refs_by_corridor["gamma"] == ["8", "10"]
+    # alpha was smoothed: original endpoints survive, interiors are synthetic.
+    alpha_refs = refs_by_corridor["alpha"]
+    assert alpha_refs[0] == "1"
+    assert alpha_refs[-1] == "4"
+    assert len(alpha_refs) > 4
+    assert all(ref.startswith("alpha_sm") for ref in alpha_refs[1:-1])
+
+
+def test_missing_bounds_are_pinned_to_the_authored_extent(tmp_path):
+    network = _smoothed_network(tmp_path, _NETWORK_OSM_NO_BOUNDS)
+
+    smoothed_text = smoothed_network_osm(network, _NETWORK_OSM_NO_BOUNDS)
+    bounds = ET.fromstring(smoothed_text).find("bounds")
+    assert bounds is not None
+    # The written extent reproduces the original document's node extent, so a
+    # reload derives the same projection origin even though synthetic nodes
+    # may overshoot the authored bounding box.
+    assert float(bounds.get("minlat")) == pytest.approx(42.000)
+    assert float(bounds.get("minlon")) == pytest.approx(-83.000)
+    assert float(bounds.get("maxlat")) == pytest.approx(42.008)
+    assert float(bounds.get("maxlon")) == pytest.approx(-82.979)
