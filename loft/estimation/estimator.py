@@ -4,6 +4,7 @@ import numpy as np
 
 from loft.config import settings
 from loft.models import EnvironmentSample, VehicleState
+from loft.safety.saturation import KIND_FLOOR, report_saturation
 
 
 class VehicleEstimator:
@@ -104,6 +105,23 @@ class VehicleEstimator:
             predicted_state.dist_on_path = measurement_state.dist_on_path
 
         if settings.active.uncertainty.enabled:
+            # Hidden 0.2 floor beneath the configured ``min_nav_quality``
+            # (default 0.4) and beneath any corridor-level ``nav_quality``,
+            # which the environment model applies unfloored.  A GNSS-denial
+            # study at 0.05 expects a 20x noise multiplier and silently gets
+            # 5x.  Reported, not changed.
+            if env_sample.nav_quality < 0.2:
+                report_saturation(
+                    "estimator.nav_quality",
+                    kind=KIND_FLOOR,
+                    requested=env_sample.nav_quality,
+                    effective=0.2,
+                    limit=0.2,
+                    detail=(
+                        "hidden code floor below environment.min_nav_quality; "
+                        "the navigation noise multiplier saturates at 5x"
+                    ),
+                )
             nav_scale = 1.0 / max(0.2, env_sample.nav_quality)
 
             measurement_state.x += self.bias_x + np.random.normal(

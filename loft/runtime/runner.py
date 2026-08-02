@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from loft.config import settings
+from loft.safety.saturation import reset_saturation, saturation_registry
 from loft.config.loader import (
     config_dir_for_path,
     explicit_uncertainty_paths,
@@ -218,10 +219,28 @@ class SimulationSession:
 
             time.sleep(0.005)
 
+    def saturation_report(self) -> list[dict]:
+        """Every silently clamped quantity observed so far, by channel.
+
+        The clamp/saturation channel (:mod:`loft.safety.saturation`) is owned
+        by the contingency layer and is purely observational: it records that
+        a floor, ceiling, fallback, overflow bin or integer quantization
+        altered a configured value, and never alters one itself.
+        """
+        return saturation_registry().records()
+
     def close(self) -> None:
         """Flush outputs and close any visualization resources."""
         if self.sim is not None:
             self.sim.close()
+        lines = saturation_registry().summary_lines()
+        if lines:
+            print(
+                f"Saturation report: {len(lines)} clamped quantity/quantities "
+                "silently altered a configured value in this run."
+            )
+            for line in lines:
+                print(f"  {line}")
         if self.web_runtime is not None:
             self.web_runtime.stop()
         if self.visualizer is not None:
@@ -255,6 +274,10 @@ def start_simulation_session(
     from loft.config.operation_strategy import apply_operation_strategy
     from loft.core.network import AirspaceNetwork
     from loft.runtime.simulation import AirspaceSimulation
+
+    # The clamp/saturation channel is process-wide, so a new session starts
+    # from a clean slate rather than inheriting the previous run's records.
+    reset_saturation()
 
     if visualization_backend is None:
         if gui is None:

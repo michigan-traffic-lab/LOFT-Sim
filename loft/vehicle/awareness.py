@@ -25,6 +25,7 @@ import numpy as np
 
 from loft.config import settings
 from loft.runtime.surv import TrafficTrack
+from loft.safety.saturation import KIND_FLOOR, report_saturation
 
 
 def _fusion_constants():
@@ -95,6 +96,23 @@ class TrafficAwareness:
             vicinity_density_vehpkm=vicinity_density,
             corridor=current_corridor,
         )
+        # Hidden 0.2 floor beneath the configured ``min_comm_quality`` (whose
+        # default is 0.3): lowering the config below 0.2 has no effect, and a
+        # comm-denial study above 35 % configured packet loss is silently
+        # simulated as a 35 % link.  Reported, not changed.
+        if env_sample.comm_quality < 0.2:
+            report_saturation(
+                "awareness.comm_quality",
+                kind=KIND_FLOOR,
+                requested=env_sample.comm_quality,
+                effective=0.2,
+                limit=0.2,
+                detail=(
+                    "hidden code floor below environment.min_comm_quality; "
+                    "packet loss and latency scale saturate here"
+                ),
+                time_s=query_time,
+            )
         comm_quality = max(0.2, env_sample.comm_quality)
         packet_loss_prob = min(0.95, max(0.0, 0.5 * (1.0 - comm_quality)))
         latency_scale = 1.0 / comm_quality

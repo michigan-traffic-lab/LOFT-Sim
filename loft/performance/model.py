@@ -5,6 +5,11 @@ import math
 import numpy as np
 
 from loft.config import settings
+from loft.safety.saturation import (
+    KIND_CEILING,
+    KIND_FLOOR,
+    report_saturation,
+)
 from loft.models import (
     EnvironmentSample,
     FeasibleMotion,
@@ -182,6 +187,30 @@ class VehiclePerformanceModel:
         using estimated wind, then this filter clips the air-relative command.
         """
         commanded_airspeed = min(self.max_airspeed, max(self.min_airspeed, target.target_airspeed))
+        # The most consequential silent vehicle-command clamp in the stack.
+        # ``min_airspeed`` overrides every zero-speed hold: a fixed-wing
+        # profile (12 m/s) turns every FCFS stop-line, hard-separation and
+        # queue hold into a 12 m/s command while the tactic layer, the waiting
+        # accumulator and the FCFS invariant all still assume the hold took
+        # effect.  ``max_airspeed`` is derived as a ratio of the scenario
+        # cruise speed, so a slow-survey scenario can invert the envelope
+        # (max < min) and the vehicle then cruises below its own stall speed.
+        # Reported, not changed.
+        if commanded_airspeed != target.target_airspeed:
+            floored = target.target_airspeed < self.min_airspeed
+            report_saturation(
+                "performance.commanded_airspeed",
+                kind=KIND_FLOOR if floored else KIND_CEILING,
+                requested=target.target_airspeed,
+                effective=commanded_airspeed,
+                limit=self.min_airspeed if floored else self.max_airspeed,
+                detail=(
+                    "airspeed command raised to the profile's min_airspeed "
+                    "(a commanded hold is not flown as a hold)"
+                    if floored
+                    else "airspeed command capped at the profile's max_airspeed"
+                ),
+            )
         commanded_vertical_speed = min(self.max_climb_rate, max(-self.max_descent_rate, target.target_vertical_speed))
         commanded_heading_rate = min(self.max_turn_rate, max(-self.max_turn_rate, target.target_heading_rate))
 

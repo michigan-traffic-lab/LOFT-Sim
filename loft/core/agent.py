@@ -63,7 +63,7 @@ class Drone:
         ops=None,
     ):
         self.drone_id = drone_id
-        self.vehicle_type = normalize_vehicle_type(vehicle_type or settings.active.vehicle.type)
+        self.vehicle_type = normalize_vehicle_type(vehicle_type or settings.active.vehicle.vehicle_type)
         self.start_node = start_node
         self.end_node = end_node
         self.path_corridors = path_corridors
@@ -1148,6 +1148,12 @@ class Drone:
                 along_speed_ref = 0.0
                 hold_reason = self.aci_hold_reason or "ACI hold"
             combined_decision = TacticDecision(along_speed_ref=along_speed_ref, hold_reason=hold_reason)
+            # Observation only, for the contingency layer's clamp channel: the
+            # raw ACI/manual request before the safety envelope capped it, and
+            # the envelope itself.  Neither key is read by any tactic or by
+            # guidance, and neither changes a command.
+            context["requested_ground_speed_mps"] = requested_speed_ref
+            context["allowed_ground_speed_mps"] = allowed_speed_ref
 
             # 6. Intent/guidance model: geometric conversion from local
             # ground-track intent to a raw air-relative MotionTarget.

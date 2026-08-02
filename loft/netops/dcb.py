@@ -66,6 +66,11 @@ from bisect import bisect_left, insort
 from loft.mission.speed_profile import RouteSpeedProfilePlanner
 from loft.models import normalize_vehicle_type
 from loft.netops.policies import PolicyDecision
+from loft.safety.saturation import (
+    KIND_FLOOR,
+    KIND_QUANTIZATION,
+    report_saturation,
+)
 from loft.netops.travel_time import (
     ElementEta,
     estimate_element_etas,
@@ -449,10 +454,31 @@ class DemandCapacityBalancingPolicy:
             window_s = 0.0
         if not math.isfinite(window_s) or window_s <= 0.0:
             return observed_flow > capacity_per_hour + 1e-9
-        allowed_count = max(
-            1,
-            int(math.floor(capacity_per_hour * window_s / 3600.0 + 0.5)),
-        )
+        exact_count = capacity_per_hour * window_s / 3600.0
+        allowed_count = max(1, int(math.floor(exact_count + 0.5)))
+        # Uncompensated integer rounding on the backpressure comparison (the
+        # sibling rounding at ``_rolling_quota`` IS compensated by adjusting
+        # the window, this one is not).  The enforced capacity is quantized to
+        # multiples of 3600/window_s and the max(1, ...) floor means nothing
+        # below one entry per window can be enforced at all: a 2/h element is
+        # admitted at 12/h.  Reported, not changed.
+        if abs(allowed_count - exact_count) > 1e-9:
+            effective_capacity = allowed_count * 3600.0 / window_s
+            report_saturation(
+                "dcb.monitored_capacity",
+                kind=(
+                    KIND_FLOOR
+                    if exact_count < 1.0
+                    else KIND_QUANTIZATION
+                ),
+                requested=capacity_per_hour,
+                effective=effective_capacity,
+                limit=3600.0 / window_s,
+                detail=(
+                    "backpressure capacity rounded to a whole entry count in "
+                    f"the {window_s:g} s flow window"
+                ),
+            )
         observed_count = observed_flow * window_s / 3600.0
         return observed_count > allowed_count + 1e-9
 
