@@ -72,14 +72,27 @@ def _runs(data, strategy, parameter, rate):
 
 
 def _metric_pairs(rows):
-    """(accrued delay burden, margin) per run; margin = all-pair P05 gap."""
+    """(accrued delay burden, margin, censored) per run; margin = all-pair P05 gap.
+
+    ``censored`` is True when the run's P05 gap fell above the safety
+    accumulator's 1 km recording cap, so only a lower bound exists.  Those
+    runs are plotted at the cap and flagged, never dropped: at wide beta the
+    whole 4-D family sits there, and silently discarding them would delete a
+    sweep point from the frontier.  Artifacts written before the saturation
+    fix stored the overflow bin's edge (exactly 1001.0 m) as if it were a
+    measurement; they are read here unchanged and simply appear uncensored.
+    """
     pairs = []
     for row in rows:
         delay = row.get("fh_total_accrued_delay_per_request_s")
         margin = row.get("all_pair_gap_p05_m")
+        censored = False
+        if margin in (None, ""):
+            margin = row.get("all_pair_gap_p05_m_censored_above")
+            censored = True
         if delay in (None, "") or margin in (None, ""):
             continue
-        pairs.append((float(delay), float(margin)))
+        pairs.append((float(delay), float(margin), censored))
     return pairs
 
 
@@ -105,7 +118,7 @@ def main():
 
     fig, ax = plt.subplots(figsize=(3.5, 3.2))
     for strategy, parameters, style in FAMILIES:
-        xs, ys, ylos, yhis = [], [], [], []
+        xs, ys, ylos, yhis, censored = [], [], [], [], []
         for parameter in parameters:
             rows = _runs(data, strategy, parameter, args.rate)
             pairs = _metric_pairs(rows)
@@ -118,11 +131,22 @@ def main():
             lo, hi = _boot_ci(margins)
             ylos.append(lo)
             yhis.append(hi)
+            point_censored = any(p[2] for p in pairs)
+            censored.append(point_censored)
+            if point_censored:
+                n_censored = sum(1 for p in pairs if p[2])
+                print(
+                    f"  NOTE {style['label']} beta={parameter}: "
+                    f"{n_censored}/{len(pairs)} runs have a P05 gap above the "
+                    f"recording cap; the marker is a LOWER BOUND, not a "
+                    f"measurement."
+                )
         order = sorted(range(len(xs)), key=lambda i: float(parameters[i]))
         xs = [xs[i] for i in order]
         ys = [ys[i] for i in order]
         ylos = [ylos[i] for i in order]
         yhis = [yhis[i] for i in order]
+        censored = [censored[i] for i in order]
         # Uncertainty as thin vertical whiskers (margin CI only); the delay
         # CI is omitted to keep the sweep structure readable.
         ax.errorbar(xs, ys, yerr=[[y - lo for y, lo in zip(ys, ylos)],
@@ -132,6 +156,14 @@ def main():
         ax.plot(xs, ys, color=style["color"], lw=1.6, alpha=0.85, zorder=2,
                 label=style["label"], marker=style["marker"], ms=4.8,
                 markeredgecolor="white", markeredgewidth=0.4)
+        # Right-censored margins (P05 gap above the recording cap) carry an
+        # upward caret: the true value is at or above the plotted marker.
+        cx = [x for x, flag in zip(xs, censored) if flag]
+        cy = [y for y, flag in zip(ys, censored) if flag]
+        if cx:
+            ax.plot(cx, cy, linestyle="none", marker="^", ms=7.5,
+                    markerfacecolor="none", markeredgecolor=style["color"],
+                    markeredgewidth=1.0, zorder=3)
         # No point labels: the caption states that beta increases from
         # 10 s at the low-delay end of each curve to 60 s.
 

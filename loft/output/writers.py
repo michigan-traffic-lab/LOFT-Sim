@@ -32,6 +32,7 @@ from xml.sax.saxutils import quoteattr
 
 from loft.config import settings
 from loft.core.infrastructure import NodeType
+from loft.safety.saturation import KIND_OVERFLOW, report_saturation
 
 
 def _ensure_dir(path: str) -> None:
@@ -419,14 +420,36 @@ class ElementOutputWriter:
 class _BinnedSamples:
     """Bounded-memory sample accumulator with percentile readout.
 
-    Fixed-width bins plus an overflow bin; exact min/max are tracked
-    separately so tail extremes are never lost to binning.
+    Fixed-width bins covering ``[0, ceiling)`` plus an underflow bin (values
+    below 0) and an overflow bin (values at or above ``ceiling``); exact
+    min/max are tracked separately so tail extremes are never lost to binning.
+
+    **Saturation is reported, never fabricated.** A percentile that resolves
+    inside the binned range is returned as that bin's upper edge, as before.
+    A percentile that resolves in the overflow bin is known only to be
+    ``>= ceiling`` -- the exact value was discarded when the sample was
+    binned. Returning the overflow bin's nominal upper edge (the historical
+    behaviour: ``(bins + 1) * width``, e.g. exactly ``1001.0`` m for gaps,
+    ``120.25`` s for TTC, ``20.05`` for DRR) produced a constant that is
+    indistinguishable from a real measurement. Such a percentile now returns
+    ``math.inf`` (underflow returns ``-math.inf``): a value that is not a
+    plausible measurement in any of these units, that orders correctly
+    against real samples, and that propagates visibly through arithmetic
+    instead of masquerading as a plausible number. Use :attr:`ceiling` and
+    the exact :attr:`min` / :attr:`max` to describe the bound. Writers turn
+    it into an explicit ``saturated_above_<ceiling>`` token; see
+    :func:`_percentile_attribute`.
     """
 
     def __init__(self, bin_width: float, max_value: float) -> None:
         self._width = float(bin_width)
         self._bins = int(max_value / bin_width)
-        self._counts = [0] * (self._bins + 1)
+        self._counts = [0] * self._bins
+        self._underflow = 0
+        self._overflow = 0
+        # Top of the binned range: samples at or above it land in the
+        # overflow bin and keep only their contribution to ``max``.
+        self.ceiling = self._bins * self._width
         self.total = 0
         self.min = math.inf
         self.max = -math.inf
@@ -438,24 +461,55 @@ class _BinnedSamples:
         if value > self.max:
             self.max = value
         index = int(value / self._width)
-        self._counts[index if 0 <= index < self._bins else self._bins] += 1
+        if index < 0:
+            self._underflow += 1
+        elif index >= self._bins:
+            self._overflow += 1
+        else:
+            self._counts[index] += 1
 
     def count_below(self, value: float) -> int:
-        """Number of samples strictly below *value* (bin-resolution exact)."""
-        limit = min(self._bins, max(0, int(value / self._width)))
-        return sum(self._counts[:limit])
+        """Number of samples strictly below *value* (bin-resolution exact).
+
+        A threshold at or above :attr:`ceiling` includes the overflow bin --
+        every overflow sample is genuinely below such a threshold only when
+        the threshold exceeds :attr:`max`, so the honest answer for a
+        threshold inside the overflow range is unavailable and the caller is
+        told so rather than silently handed an undercount.
+        """
+        index = int(value / self._width)
+        if index >= self._bins:
+            if value > self.max:
+                # Every sample, overflow included, is strictly below *value*.
+                return self.total
+            # The threshold lands inside the overflow bin, whose members were
+            # not resolved.  The historical answer silently dropped the whole
+            # overflow bin (returning 0 where the truth was ``total``).
+            raise ValueError(
+                f"count_below({value!r}) falls inside the overflow bin "
+                f"[{self.ceiling}, {self.max}]: those samples were not "
+                "resolved, so no exact count exists. Widen the accumulator."
+            )
+        return self._underflow + sum(self._counts[: max(0, index)])
 
     def percentile(self, fraction: float):
-        """Value below which *fraction* of samples fall (bin upper edge)."""
+        """Value below which *fraction* of samples fall (bin upper edge).
+
+        Returns ``None`` when there are no samples, ``-math.inf`` when the
+        percentile resolves in the underflow bin and ``math.inf`` when it
+        resolves in the overflow bin (see the class docstring).
+        """
         if self.total == 0:
             return None
         target = fraction * self.total
-        running = 0
+        running = self._underflow
+        if running >= target:
+            return -math.inf
         for index, count in enumerate(self._counts):
             running += count
             if running >= target:
                 return (index + 1) * self._width
-        return self.max
+        return math.inf
 
 
 # Risk-precursor constants: soft reference separation and comfortable
@@ -917,7 +971,7 @@ class SafetyMetricsWriter:
             "risk_d_ref": RISK_D_REF_M,
             "risk_a_comfort": RISK_A_COMFORT_MPS2,
             "gap_sample_count": self._gap_samples.total,
-            "gap_p05": _round_or_blank(self._gap_samples.percentile(0.05), 2),
+            "gap_p05": _percentile_attribute(self._gap_samples, 0.05, 2),
             "gap_min": _round_or_blank(
                 self._gap_samples.min if self._gap_samples.total else None, 2
             ),
@@ -931,16 +985,16 @@ class SafetyMetricsWriter:
             "drr_peak": _round_or_blank(
                 self._drr_samples.max if self._drr_samples.total else None, 3
             ),
-            "drr_p95": _round_or_blank(self._drr_samples.percentile(0.95), 3),
+            "drr_p95": _percentile_attribute(self._drr_samples, 0.95, 3),
             "ttc_min": _round_or_blank(
                 self._ttc_samples.min if self._ttc_samples.total else None, 3
             ),
-            "ttc_p05": _round_or_blank(self._ttc_samples.percentile(0.05), 3),
+            "ttc_p05": _percentile_attribute(self._ttc_samples, 0.05, 3),
             # Sensitivity view of the same all-corridor consecutive-pair risk
             # precursors, including pairs excluded as slow queues above.
             "all_pair_gap_sample_count": self._all_pair_gap_samples.total,
-            "all_pair_gap_p05": _round_or_blank(
-                self._all_pair_gap_samples.percentile(0.05), 2
+            "all_pair_gap_p05": _percentile_attribute(
+                self._all_pair_gap_samples, 0.05, 2
             ),
             "all_pair_gap_min": _round_or_blank(
                 self._all_pair_gap_samples.min
@@ -957,16 +1011,16 @@ class SafetyMetricsWriter:
                 if self._all_pair_drr_samples.total else None,
                 3,
             ),
-            "all_pair_drr_p95": _round_or_blank(
-                self._all_pair_drr_samples.percentile(0.95), 3
+            "all_pair_drr_p95": _percentile_attribute(
+                self._all_pair_drr_samples, 0.95, 3
             ),
             "all_pair_ttc_min": _round_or_blank(
                 self._all_pair_ttc_samples.min
                 if self._all_pair_ttc_samples.total else None,
                 3,
             ),
-            "all_pair_ttc_p05": _round_or_blank(
-                self._all_pair_ttc_samples.percentile(0.05), 3
+            "all_pair_ttc_p05": _percentile_attribute(
+                self._all_pair_ttc_samples, 0.05, 3
             ),
             # Pad-shared terminal region: pairs excluded from gap statistics
             # (simplified multi-pad vertiport shares one coordinate) and the
@@ -981,3 +1035,43 @@ class SafetyMetricsWriter:
 
 def _round_or_blank(value, digits: int):
     return "" if value is None else round(float(value), digits)
+
+
+def _percentile_attribute(sampler: "_BinnedSamples", fraction: float, digits: int):
+    """Render one :meth:`_BinnedSamples.percentile` readout for an XML column.
+
+    Three distinguishable outcomes, none of which can be mistaken for one of
+    the others:
+
+    ``""``
+        No samples were accumulated.
+    ``saturated_above_<ceiling>`` / ``saturated_below_0``
+        The percentile fell outside the accumulator's binned range, so its
+        exact value was discarded at ``add`` time. The token is deliberately
+        non-numeric: a downstream reader that used to silently ingest the
+        fabricated bin edge (``1001.0`` m, ``120.25`` s, ``20.05``) as a
+        measurement now fails loudly instead. The companion ``*_min`` /
+        ``*_peak`` columns carry the exact extreme.
+    a number
+        A real bin-resolution measurement.
+    """
+    value = sampler.percentile(fraction)
+    if value is None:
+        return ""
+    if math.isinf(value):
+        above = value > 0
+        report_saturation(
+            f"output.percentile_p{int(round(fraction * 100)):02d}",
+            kind=KIND_OVERFLOW,
+            requested=sampler.max if above else sampler.min,
+            effective=sampler.ceiling if above else 0.0,
+            limit=sampler.ceiling if above else 0.0,
+            detail=(
+                "a reported percentile fell outside the sample accumulator's "
+                "binned range; only a bound exists, not a measurement"
+            ),
+        )
+        if above:
+            return f"saturated_above_{sampler.ceiling:g}"
+        return "saturated_below_0"
+    return round(float(value), digits)
