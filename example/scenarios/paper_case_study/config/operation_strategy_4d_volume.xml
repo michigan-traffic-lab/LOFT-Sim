@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<operation_strategy strategy_id="default_4d_volume_v2" schema_version="2.0">
+  <strategic model="4d_volume">
+    <parameters planning_horizon="3600"
+                separation_time="30.0"
+                node_separation_time="10.0"
+                departure_search_step="1.0"
+                max_departure_delay="900.0"
+                medical_priority_od_node_ids="M-Air,Michigan Medicine"
+                priority_node_ids="Michigan Medicine" />
+  </strategic>
+  <tactical>
+    <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
+  </tactical>
+  <contingency model="threshold_closure" />
+</operation_strategy>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<simulation_config>
+  <input network_file="../network/airspace_network_enriched.osm" demand_file="demand_config.xml" background_osm_file="../network/ann_arbor_north_campus.osm" />
+  <runtime gui="false" random_seed="2002" randomize_seed="false" />
+  <time begin="0" total_duration="600" />
+  <output>
+    <file kind="summary" path="../outputs/baseline/summary.xml" interval="60.0" />
+    <file kind="fcd" path="../outputs/baseline/fcd.xml" interval="1.0" />
+    <file kind="tripinfo" path="../outputs/baseline/tripinfo.xml" />
+    <file kind="corridor_output" path="../outputs/baseline/corridor_output.xml" interval="60.0" />
+    <file kind="safety_metrics" path="../outputs/baseline/safety_metrics.xml" />
+  </output>
+</simulation_config>

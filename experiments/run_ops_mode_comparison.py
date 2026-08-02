@@ -76,8 +76,17 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 
+# The published comparison runs on the FROZEN paper reproduction artifact, not
+# on the recommended-defaults showcase (``example/scenarios/default``). The two
+# scenarios were split precisely so that improving the defaults cannot silently
+# move published numbers.
 DEFAULT_CONFIG = os.path.join(
-    REPO_ROOT, "example", "scenarios", "default", "config", "simulation_config.xml"
+    REPO_ROOT,
+    "example",
+    "scenarios",
+    "paper_case_study",
+    "config",
+    "simulation_config.xml",
 )
 
 # Demand is sampled for exactly one hour.  The fixed observation horizon

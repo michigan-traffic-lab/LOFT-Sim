@@ -1,11 +1,21 @@
 """Golden-run regression test.
 
-Runs the default example scenario headless with a fixed seed and compares a
-behavioral fingerprint (sampled fleet aggregates + final counters) against a
-stored golden file. This guards the Phase 0-4 refactor: any unintended
-behavior change shows up as a fingerprint mismatch.
+Runs an example scenario headless with a fixed seed and compares a behavioral
+fingerprint (sampled fleet aggregates + final counters) against a stored golden
+file. Any unintended behavior change shows up as a fingerprint mismatch.
 
-To regenerate the golden file after an *intentional* behavior change:
+Two golden cases, with deliberately different jobs:
+
+``paper_case_study``
+    The frozen reproduction artifact behind the published results. Its config
+    and geometry never change, and its fingerprint must NEVER be re-baselined.
+``default``
+    The recommended-defaults showcase. It adopts every quality improvement, so
+    its fingerprint is expected to move when a default changes -- it exists to
+    make that movement deliberate rather than accidental. Added to
+    ``GOLDEN_CASES`` once it has adopted the new defaults.
+
+To regenerate a golden file after an *intentional* behavior change:
 
     LOFT_UPDATE_GOLDEN=1 python -m pytest tests/test_golden_run.py
 """
@@ -15,27 +25,43 @@ import os
 
 import pytest
 
-GOLDEN_PATH = os.path.join(os.path.dirname(__file__), "golden", "default_600s.json")
-CONFIG_PATH = os.path.join(
-    os.path.dirname(__file__),
-    "..",
-    "example",
-    "scenarios",
-    "default",
-    "config",
-    "simulation_config.xml",
+GOLDEN_DIR = os.path.join(os.path.dirname(__file__), "golden")
+SCENARIO_DIR = os.path.join(
+    os.path.dirname(__file__), "..", "example", "scenarios"
 )
+
+
+def _config_path(scenario: str) -> str:
+    return os.path.join(SCENARIO_DIR, scenario, "config", "simulation_config.xml")
+
+
+# scenario folder -> (golden file, ``config`` provenance string)
+#
+# The provenance string is the ``config`` field written into the fingerprint.
+# For ``paper_case_study`` it records the path the scenario lived at when the
+# baseline was captured -- it is metadata, not a lookup key, and it is frozen
+# precisely so that splitting the paper artifact out of ``default`` did not
+# rewrite a published golden file. The two strings coincide for exactly that
+# historical reason.
+GOLDEN_CASES = {
+    "paper_case_study": (
+        "default_600s.json",
+        "example/scenarios/default/config/simulation_config.xml",
+    ),
+    # ``default`` joins this table once it has adopted the new smoothing
+    # defaults; its baseline is captured then, not before.
+}
 
 RUN_DURATION_S = 600.0
 SAMPLE_INTERVAL_S = 60.0
 RANDOM_SEED = 4242
 
 
-def _run_fingerprint() -> dict:
+def _run_fingerprint(scenario: str, provenance: str) -> dict:
     from loft.runtime.runner import start_simulation_session
 
     session = start_simulation_session(
-        config_file=CONFIG_PATH,
+        config_file=_config_path(scenario),
         gui=False,
         total_duration=RUN_DURATION_S,
         random_seed=RANDOM_SEED,
@@ -64,7 +90,7 @@ def _run_fingerprint() -> dict:
         session.close()
 
     return {
-        "config": "example/scenarios/default/config/simulation_config.xml",
+        "config": provenance,
         "duration_s": RUN_DURATION_S,
         "seed": RANDOM_SEED,
         "requested": sim.requested_count,
@@ -75,21 +101,27 @@ def _run_fingerprint() -> dict:
     }
 
 
-def test_golden_run_default_scenario():
-    fingerprint = _run_fingerprint()
+@pytest.mark.parametrize("scenario", sorted(GOLDEN_CASES))
+def test_golden_run(scenario):
+    golden_name, provenance = GOLDEN_CASES[scenario]
+    golden_path = os.path.join(GOLDEN_DIR, golden_name)
+    fingerprint = _run_fingerprint(scenario, provenance)
 
-    if os.environ.get("LOFT_UPDATE_GOLDEN") == "1" or not os.path.exists(GOLDEN_PATH):
-        os.makedirs(os.path.dirname(GOLDEN_PATH), exist_ok=True)
-        with open(GOLDEN_PATH, "w", encoding="utf-8") as f:
+    if os.environ.get("LOFT_UPDATE_GOLDEN") == "1" or not os.path.exists(golden_path):
+        os.makedirs(GOLDEN_DIR, exist_ok=True)
+        with open(golden_path, "w", encoding="utf-8") as f:
             json.dump(fingerprint, f, indent=2)
         if os.environ.get("LOFT_UPDATE_GOLDEN") == "1":
             pytest.skip("Golden file regenerated (LOFT_UPDATE_GOLDEN=1).")
         pytest.skip("Golden file created on first run; re-run to compare.")
 
-    with open(GOLDEN_PATH, "r", encoding="utf-8") as f:
+    with open(golden_path, "r", encoding="utf-8") as f:
         golden = json.load(f)
 
     assert fingerprint == golden, (
-        "Behavioral fingerprint differs from golden run. If this change is "
-        "intentional, regenerate with LOFT_UPDATE_GOLDEN=1."
+        f"Behavioral fingerprint for {scenario!r} differs from {golden_name}. "
+        "For 'default' this is expected after an intentional default change: "
+        "regenerate with LOFT_UPDATE_GOLDEN=1. For 'paper_case_study' it is "
+        "NEVER expected -- the published results moved, so fix the cause "
+        "instead of re-baselining."
     )
