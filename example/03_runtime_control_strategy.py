@@ -29,8 +29,8 @@ def main() -> None:
         print(aci.corridor.close(controlled_corridor, duration_s=15.0, reason="example_capacity_drop"))
         print(
             aci.environment.setOverride(
-                mean_wind_x_mps=5.0,
-                mean_wind_y_mps=1.5,
+                mean_wind_x=5.0,
+                mean_wind_y=1.5,
                 base_comm_quality=0.75,
             )
         )

@@ -147,11 +147,11 @@ def test_class_defaults_matching_zero_elements_bind_without_error(tmp_path):
     # priority-class defaults is still fully legal and applies to nothing.
     summary = bind_operation_strategy(
         network,
-        {"tactical": {"class_defaults": {"priority": {"min_headway_m": 120}}}},
+        {"tactical": {"class_defaults": {"class": [{"name": "priority", "min_headway": 120}]}}},
     )
 
     assert summary["class_defaults"] == 0
-    assert network.corridors["C1"].min_headway_m is None
+    assert network.corridors["C1"].min_headway is None
 
 
 def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
@@ -161,7 +161,7 @@ def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
   <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
   <node id="1" lat="42" lon="-83">
     <tag k="altitude" v="0"/><tag k="node_type" v="vertiport"/><tag k="node_id" v="VP"/>
-    <tag k="pad_counts" v="lots"/>
+    <tag k="pad_count" v="lots"/>
   </node>
   <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
@@ -172,13 +172,14 @@ def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
     )
 
     out = capsys.readouterr().out
-    assert "invalid pad_counts='lots'" in out
-    assert network.nodes["VP"].pad_counts == 1  # built-in default
+    assert "invalid pad_count='lots'" in out
+    assert network.nodes["VP"].pad_count == 1  # built-in default
 
     assert "legacy corridor_type 'medical_corridor'" in out
     assert network.corridors["C1"].corridor_type == "priority"
 
-    assert "resource_type 'vertiport_interface'; treated as 'corridor'" in out
+    # resource_type is retired: silently ignored, never read from the file.
+    assert "resource_type" not in out
     assert network.corridors["C1"].resource_type == "corridor"
 
 
@@ -294,12 +295,10 @@ def test_legacy_corridor_type_network_loads_silently_with_derived_way_type(
     main = network.corridors["main"]
     assert main.way_type == "corridor"
     assert main.corridor_type == "arterial_corridor"
-    # The deprecated per-label speed default still applies to legacy labels.
-    from loft.config import settings
-
-    assert main.speed_mps == pytest.approx(
-        settings.active.guidance.arterial_corridor_speed_mps
-    )
+    # corridor_type never influences a parameter: with no authored
+    # nominal_speed the corridor speed stays unset and the ONE fallback (the
+    # vehicle cruise speed) applies downstream.
+    assert main.speed_mps is None
 
 
 def test_way_without_any_gate_tag_is_silently_ignored(tmp_path, capsys):
@@ -341,7 +340,7 @@ def test_infrastructure_node_may_reuse_an_ingested_semantic_id(tmp_path, capsys)
 
     assert set(network.nodes) == {"VP", "B"}
     # The runtime vertiport is the airspace node, not the infrastructure site.
-    assert network.nodes["VP"].pad_counts >= 1
+    assert network.nodes["VP"].pad_count >= 1
     assert "Warning" not in capsys.readouterr().out
 
 

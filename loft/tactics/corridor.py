@@ -35,21 +35,21 @@ class CorridorTactic(AirspaceUnitTactic):
         base_speed = (
             intent.nominal_ground_speed_ref
             if intent.nominal_ground_speed_ref > 0.0
-            else settings.active.vehicle.cruise_speed_mps
+            else settings.active.vehicle.cruise_speed
         )
         base_speed = self._current_corridor_speed_cap(current_corridor, base_speed)
         base_speed = self._next_corridor_speed_cap(drone, current_corridor, estimated_state, base_speed)
         min_headway = (
-            rules.get("min_headway_m")
-            or getattr(current_corridor, "min_headway_m", None)
-            or settings.active.separation.safe_headway_m
+            rules.get("min_headway")
+            or getattr(current_corridor, "min_headway", None)
+            or settings.active.separation.safe_headway
         )
         if getattr(drone, "aci_target_headway_m", None) is not None:
             min_headway = max(float(min_headway), float(drone.aci_target_headway_m))
         queue_gap = (
-            rules.get("queue_gap_m")
-            or getattr(current_corridor, "queue_gap_m", None)
-            or settings.active.separation.queue_gap_m
+            rules.get("queue_gap")
+            or getattr(current_corridor, "queue_gap", None)
+            or settings.active.separation.queue_gap
         )
         hold_reason = ""
         model = self._select_following_model(
@@ -85,7 +85,7 @@ class CorridorTactic(AirspaceUnitTactic):
         along_speed_ref, hard_gap = self._hard_separation_speed_cap(
             dt, drone, current_corridor, along_speed_ref
         )
-        if hard_gap < settings.active.separation.safe_headway_m and along_speed_ref <= 0.1:
+        if hard_gap < settings.active.separation.safe_headway and along_speed_ref <= 0.1:
             hold_reason = hold_reason or "hard separation floor"
 
         return TacticDecision(along_speed_ref=along_speed_ref, hold_reason=hold_reason)

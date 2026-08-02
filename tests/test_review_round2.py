@@ -71,8 +71,8 @@ def _run_dcb_release_count(network, demand_file, capacity_per_hour, duration_s=9
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": capacity_per_hour,
-            "dcb_bucket_s": 60.0,
-            "max_departure_delay_s": 600.0,
+            "dcb_bucket": 60.0,
+            "max_departure_delay": 600.0,
         },
         total_duration_s=duration_s,
     )
@@ -88,7 +88,7 @@ def _window_policy(capacity_per_hour):
 
     policy = DemandCapacityBalancingPolicy({
         "dcb_capacity_per_hour": capacity_per_hour,
-        "dcb_capacity_window_s": 300.0,
+        "dcb_capacity_window": 300.0,
     })
     policy._capacity_cache = {"E1": float(capacity_per_hour), "E2": float(capacity_per_hour)}
     policy._element_windows = {
@@ -152,8 +152,8 @@ def test_dcb_long_run_release_rate_conforms_to_envelope(network, demand_file):
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": 60.0,
-            "dcb_bucket_s": 60.0,
-            "max_departure_delay_s": 600.0,
+            "dcb_bucket": 60.0,
+            "max_departure_delay": 600.0,
         },
         total_duration_s=900.0,
     )
@@ -181,8 +181,8 @@ def test_dcb_closure_after_acceptance_blocks_release_until_recovery(network, dem
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": 60.0,
-            "dcb_bucket_s": 60.0,
-            "max_departure_delay_s": 900.0,
+            "dcb_bucket": 60.0,
+            "max_departure_delay": 900.0,
         },
         total_duration_s=900.0,
     )
@@ -250,7 +250,7 @@ def test_dcb_same_cycle_contingency_closure_blocks_release_and_requeues(network,
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": 120.0,
-            "dcb_bucket_s": 60.0,
+            "dcb_bucket": 60.0,
         },
         total_duration_s=600.0,
     )
@@ -357,7 +357,7 @@ def test_dcb_decision_snapshot_is_json_serializable_and_isolated(network, demand
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": 120.0,
-            "dcb_bucket_s": 60.0,
+            "dcb_bucket": 60.0,
         },
         total_duration_s=300.0,
     )
@@ -419,9 +419,7 @@ def test_unknown_element_rule_value_fails(network, tmp_path):
   <schema_version>2.0</schema_version>
   <tactical>
     <class_defaults>
-      <arterial_corridor>
-        <control_rule>fancy_following</control_rule>
-      </arterial_corridor>
+      <class name="arterial_corridor" control_rule="fancy_following"/>
     </class_defaults>
   </tactical>
 </operation_strategy>
@@ -452,7 +450,7 @@ def test_dcb_decisions_appear_in_policy_manager_log(network, demand_file):
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": 120.0,
-            "dcb_bucket_s": 60.0,
+            "dcb_bucket": 60.0,
         },
         total_duration_s=300.0,
     )
@@ -476,7 +474,7 @@ def test_service_class_survives_preflight_mode(network, demand_file):
     sim = AirspaceSimulation(
         network,
         demand_file=demand_file,
-        strategic_planning_cfg={"model": "4d_volume", "planning_horizon_s": 600.0},
+        strategic_planning_cfg={"model": "4d_volume", "planning_horizon": 600.0},
         total_duration_s=600.0,
     )
     assert sim._scheduled_flights, "expected scheduled flights"

@@ -23,9 +23,9 @@ conflict-point buffer ``beta`` [s], equivalently the nominal rate
 
 - corridor entries (incl. en-route): 4D books a pairwise entry headway of
   ``beta``; DCB enforces a rolling entry-count quota at ``3600/beta``;
-- crossing points: the runner writes ``node_window_s = beta`` on every
+- crossing points: the runner writes ``node_window = beta`` on every
   access-controlled node, which BOTH strategic layers read (the 4D node
-  window and the DCB node capacity ``3600/node_window_s``) -- tactical FCFS
+  window and the DCB node capacity ``3600/node_window``) -- tactical FCFS
   never reads it;
 - vertiport terminals: fixed physical pad envelope on both sides (pad count
   x climb-limited interface traversal, shared single source of truth in
@@ -392,8 +392,8 @@ def _run_one(task: dict) -> dict:
         )
     strategic_cfg = dict(strategic_cfg)
     strategic_cfg["model"] = STRATEGY_MODES[strategy]
-    strategic_cfg["planning_horizon_s"] = DEMAND_HORIZON_S
-    strategic_cfg["max_departure_delay_s"] = MAX_DEPARTURE_DELAY_S
+    strategic_cfg["planning_horizon"] = DEMAND_HORIZON_S
+    strategic_cfg["max_departure_delay"] = MAX_DEPARTURE_DELAY_S
 
     # Unified conflict-point parameter beta [s] for every strategy.  The
     # crossing-node window is a shared STRATEGIC input: the 4D scheduler
@@ -405,13 +405,13 @@ def _run_one(task: dict) -> dict:
         raise ValueError(f"beta must be positive: {task['parameter']!r}")
     for node in network.nodes.values():
         if node.requires_access_control():
-            node.node_window_s = beta_s
+            node.node_window = beta_s
 
     if strategy in {"4d", "4d_opt", "4d_opt_batch"}:
         # Pairwise semantics: corridor entry headway = beta at every
         # directed corridor entry (per-element reservation buffers override
-        # the scheduler-level separation_time_s).
-        strategic_cfg["separation_time_s"] = beta_s
+        # the scheduler-level separation_time).
+        strategic_cfg["separation_time"] = beta_s
         strategic_cfg["fourd_optimize_iterations"] = 150
         strategic_cfg["fourd_optimize_patience"] = 50
         if strategy == "4d_opt_batch" or task.get("fourd_optimizer") == "batch":
@@ -422,22 +422,22 @@ def _run_one(task: dict) -> dict:
             # variant remains available without the flag.
             strategic_cfg["fourd_rolling"] = False
         for corridor in network.corridors.values():
-            corridor.reservation_buffer_s = beta_s
+            corridor.reservation_buffer = beta_s
     else:
         # Rolling-count semantics at the same nominal rate: every corridor
         # entry quota is 3600/beta entries/h (the numeric spec applies to
-        # corridors only; crossing nodes follow node_window_s = beta above
+        # corridors only; crossing nodes follow node_window = beta above
         # and vertiports keep their physical pad envelope).
         strategic_cfg["dcb_capacity_per_hour"] = 3600.0 / beta_s
-        strategic_cfg["dcb_bucket_s"] = 60.0
-        strategic_cfg["dcb_horizon_s"] = 900.0
+        strategic_cfg["dcb_bucket"] = 60.0
+        strategic_cfg["dcb_horizon"] = 900.0
         # Capacity means an entry-count quota in a rolling window.  The
         # controller rounds that quota to an integer and adjusts each
         # element's effective window so its long-run rate remains exact.
-        strategic_cfg["dcb_capacity_window_s"] = 300.0
+        strategic_cfg["dcb_capacity_window"] = 300.0
         # Exact parity with the 4D departure search step (1 s): do not hand
         # DCB a coarser ground-hold quantization than its competitor.
-        strategic_cfg["dcb_release_step_s"] = 1.0
+        strategic_cfg["dcb_release_step"] = 1.0
         if strategy in {"dcb_opt", "dcb_heur"}:
             # dcb_opt: same optimizer budget as the optimized-4D family for a
             # controlled comparison of the ordering effect. dcb_heur: order

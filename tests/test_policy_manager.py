@@ -75,9 +75,9 @@ def test_threshold_closure_policy_closes_after_consecutive_violations(network):
 
     policy = ThresholdClosurePolicy({
         "enabled": True,
-        "evaluation_interval_s": 5.0,
+        "evaluation_interval": 5.0,
         "contingency_count_threshold": 3,
-        "closure_duration_s": 60.0,
+        "closure_duration": 60.0,
         "nav_quality_min": 0.45,
     })
     manager = PolicyManager(ElementOperationsManager(network), contingency=[policy])
@@ -339,9 +339,9 @@ def test_dcb_scaled_auto_envelope(network):
     corridor = next(iter(network.corridors.values()))
     controlled_node = next(node for node in network.nodes.values() if node.requires_access_control())
     vertiport = next(node for node in network.nodes.values() if node.node_type.name == "VERTIPORT")
-    saved = (corridor.speed_mps, corridor.min_headway_m, controlled_node.node_window_s)
-    corridor.speed_mps, corridor.min_headway_m = 15.0, 50.0
-    controlled_node.node_window_s = 10.0
+    saved = (corridor.speed_mps, corridor.min_headway, controlled_node.node_window)
+    corridor.speed_mps, corridor.min_headway = 15.0, 50.0
+    controlled_node.node_window = 10.0
     try:
         auto_policy = DemandCapacityBalancingPolicy({})
         auto_policy.bind_network(network)
@@ -369,7 +369,7 @@ def test_dcb_scaled_auto_envelope(network):
             auto_policy._capacity_cache[vp_key]
         )
     finally:
-        corridor.speed_mps, corridor.min_headway_m, controlled_node.node_window_s = saved
+        corridor.speed_mps, corridor.min_headway, controlled_node.node_window = saved
 
 
 def test_dcb_vertiport_ledger_uses_rolling_count_capacity(network):
@@ -402,7 +402,7 @@ def test_dcb_capacity_is_rolling_count_not_pairwise_headway():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
     from loft.netops.travel_time import ElementEta
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     policy._capacity_cache = {"C": 90.0}
     policy._element_windows = {"C": policy._rolling_quota(90.0)}
     quota, window_s = policy._element_windows["C"]
@@ -429,7 +429,7 @@ def test_dcb_rolling_quota_preserves_rate(
 ):
     from loft.netops.dcb import DemandCapacityBalancingPolicy
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     quota, window_s = policy._rolling_quota(capacity_per_hour)
 
     assert quota == expected_quota
@@ -440,7 +440,7 @@ def test_dcb_rolling_quota_preserves_rate(
 def test_dcb_rolling_count_boundaries_are_half_open_and_not_fixed_buckets():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     quota, window_s = policy._rolling_quota(90.0)
     assert (quota, window_s) == pytest.approx((8, 320.0))
 
@@ -462,7 +462,7 @@ def test_dcb_single_request_repeated_element_counts_every_entry():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
     from loft.netops.travel_time import ElementEta
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     policy._capacity_cache = {"C": 30.0}
     policy._element_windows = {"C": policy._rolling_quota(30.0)}
     policy._ledger = {"C": [100.0, 100.0]}
@@ -502,7 +502,7 @@ def test_dcb_prune_and_rollback_preserve_duplicate_entry_multiplicity():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
     from loft.netops.travel_time import ElementEta
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     policy._capacity_cache = {"C": 90.0}
     policy._element_windows = {"C": policy._rolling_quota(90.0)}
     policy._max_window_s = policy._element_windows["C"][1]
@@ -576,8 +576,8 @@ def test_dcb_mode_meters_demand_against_capacity_envelope(network):
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": 30.0,
-            "dcb_bucket_s": 120.0,
-            "max_departure_delay_s": 300.0,
+            "dcb_bucket": 120.0,
+            "max_departure_delay": 300.0,
         },
         total_duration_s=600.0,
     )
@@ -607,7 +607,7 @@ def test_4d_volume_mode_builds_preflight_schedule(network):
     sim = AirspaceSimulation(
         network,
         arrival_rate_per_sec=0.02,
-        strategic_planning_cfg={"model": "4d_volume", "planning_horizon_s": 300.0},
+        strategic_planning_cfg={"model": "4d_volume", "planning_horizon": 300.0},
         total_duration_s=300.0,
     )
     assert sim.strategic_model == "4d_volume"
@@ -624,9 +624,9 @@ def test_4d_opt_mode_is_rolling_horizon_by_default(network):
         arrival_rate_per_sec=0.02,
         strategic_planning_cfg={
             "model": "4d_volume_opt",
-            "planning_horizon_s": 400.0,
-            "fourd_replan_interval_s": 30.0,
-            "fourd_announce_lead_s": 120.0,
+            "planning_horizon": 400.0,
+            "fourd_replan_interval": 30.0,
+            "fourd_announce_lead": 120.0,
             "fourd_optimize_iterations": 20,
             "fourd_optimize_patience": 10,
         },
@@ -654,7 +654,7 @@ def test_4d_opt_mode_is_rolling_horizon_by_default(network):
         arrival_rate_per_sec=0.02,
         strategic_planning_cfg={
             "model": "4d_volume_opt",
-            "planning_horizon_s": 400.0,
+            "planning_horizon": 400.0,
             "fourd_rolling": "false",
             "fourd_optimize_iterations": 20,
         },

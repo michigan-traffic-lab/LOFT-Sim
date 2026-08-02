@@ -35,8 +35,8 @@ def _corridor(*, end_type=NodeType.WAYPOINT, control_rule=None):
         waypoints=[(0.0, 0.0, 50.0), (1000.0, 0.0, 50.0)],
         speed_mps=12.0,
         control_rule=control_rule,
-        min_headway_m=1.0,
-        queue_gap_m=1.0,
+        min_headway=1.0,
+        queue_gap=1.0,
     )
     return corridor, start, end
 
@@ -150,7 +150,7 @@ def test_global_constant_speed_executes_and_local_corridor_rule_still_wins(monke
 def test_global_uncontrolled_intersection_executes_until_local_fcfs_override():
     corridor, _start, junction = _corridor(end_type=NodeType.INTERSECTION)
     assert junction.priority_rule is None
-    junction.queue_capture_distance_m = 500.0
+    junction.queue_capture_distance = 500.0
     state = _state(speed=5.0)
     vehicle = _vehicle(corridor, state)
     access_requests = []
@@ -168,8 +168,8 @@ def test_global_uncontrolled_intersection_executes_until_local_fcfs_override():
         "next_node_requires_access_control": True,
         "operational_input": {
             "sequencing_rule": None,
-            "queue_capture_distance_m": junction.queue_capture_distance_m,
-            "queue_gap_m": 1.0,
+            "queue_capture_distance": junction.queue_capture_distance,
+            "queue_gap": 1.0,
         },
     }
 

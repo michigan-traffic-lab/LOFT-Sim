@@ -3,25 +3,25 @@
   <bounds minlat='42.357' minlon='-71.1005' maxlat='42.3645' maxlon='-71.087' origin='LOFT-Sim Airspace Network Editor' />
   <node id='-26271' action='modify' lat='42.36060207742' lon='-71.09550953816'>
     <tag k='node_id' v='site_26271' />
-    <tag k='node_type' v='communication_site' />
+    <tag k='node_type' v='comm_site' />
     <tag k='comm_model' v='ppp_2d_sinr' />
     <tag k='comm_protocol' v='cellular_c2_simplified' />
     <tag k='coverage_radius' v='500' />
-    <tag k='transmit_power_dbm' v='30' />
-    <tag k='path_loss_constant_db' v='30' />
+    <tag k='transmit_power' v='30' />
+    <tag k='path_loss_constant' v='30' />
     <tag k='path_loss_exponent' v='3.0' />
-    <tag k='noise_power_dbm' v='-100' />
-    <tag k='sinr_quality_min_db' v='-5' />
-    <tag k='sinr_quality_max_db' v='20' />
+    <tag k='noise_power' v='-100' />
+    <tag k='sinr_quality_min' v='-5' />
+    <tag k='sinr_quality_max' v='20' />
     <tag k='channel_group' v='default' />
     <tag k='channel_load' v='0.30' />
-    <tag k='packet_size_bits' v='512' />
-    <tag k='blocklength_symbols' v='300' />
+    <tag k='packet_size' v='512' />
+    <tag k='blocklength' v='300' />
     <tag k='status_link_bandwidth' v='20000' />
     <tag k='target_packet_error_rate' v='0.001' />
-    <tag k='base_latency_s' v='0.08' />
-    <tag k='retransmission_delay_s' v='0.05' />
-    <tag k='scheduler_interval_s' v='0.02' />
+    <tag k='base_latency' v='0.08' />
+    <tag k='retransmission_delay' v='0.05' />
+    <tag k='scheduler_interval' v='0.02' />
     <tag k='max_retransmissions' v='1' />
     <tag k='desired_update_rate' v='10' />
     <tag k='max_update_rate' v='20' />
@@ -52,9 +52,9 @@
     <tag k='backend_success_rate' v='0.94' />
     <tag k='remote_id_nominal_rate' v='2.36' />
     <tag k='remote_id_min_update_rate' v='0.2' />
-    <tag k='remote_id_base_latency_s' v='1.2' />
-    <tag k='remote_id_extra_gap_latency_s' v='1.5' />
-    <tag k='remote_id_latency_std_s' v='0.8' />
+    <tag k='remote_id_base_latency' v='1.2' />
+    <tag k='remote_id_extra_gap_latency' v='1.5' />
+    <tag k='remote_id_latency_std' v='0.8' />
     <tag k='source_position_error_std' v='5.0' />
     <tag k='source_altitude_error_std' v='10.0' />
   </node>

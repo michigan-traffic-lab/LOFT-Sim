@@ -42,7 +42,7 @@ def _filter(model, target):
 
 
 def test_command_above_profile_max_is_clipped(activate_test_settings):
-    activate_test_settings({"vehicle": {"cruise_speed_mps": 17.0}})
+    activate_test_settings({"vehicle": {"cruise_speed": 17.0}})
     model = VehiclePerformanceModel(vehicle_type="quadrotor")
     # Quadrotor profile: max_speed_factor 1.2 x cruise 17.0 = 20.4 m/s max
     # airspeed; max climb 4.0 m/s; max turn rate 20 deg/s.
@@ -61,7 +61,7 @@ def test_command_above_profile_max_is_clipped(activate_test_settings):
 
 
 def test_command_below_profile_min_is_raised(activate_test_settings):
-    activate_test_settings({"vehicle": {"cruise_speed_mps": 17.0}})
+    activate_test_settings({"vehicle": {"cruise_speed": 17.0}})
     # Fixed-wing profile has a meaningful stall floor: min_airspeed 12 m/s,
     # max descent 2.5 m/s, max turn rate 10 deg/s.
     model = VehiclePerformanceModel(vehicle_type="fixed_wing")
@@ -80,7 +80,7 @@ def test_command_below_profile_min_is_raised(activate_test_settings):
 
 
 def test_in_envelope_command_passes_through_unchanged(activate_test_settings):
-    activate_test_settings({"vehicle": {"cruise_speed_mps": 17.0}})
+    activate_test_settings({"vehicle": {"cruise_speed": 17.0}})
     model = VehiclePerformanceModel(vehicle_type="quadrotor")
     feasible = _filter(
         model,
@@ -99,7 +99,7 @@ def test_in_envelope_command_passes_through_unchanged(activate_test_settings):
 def test_feasible_motion_carries_envelope_and_finite_power(
     activate_test_settings,
 ):
-    activate_test_settings({"vehicle": {"cruise_speed_mps": 17.0}})
+    activate_test_settings({"vehicle": {"cruise_speed": 17.0}})
     model = VehiclePerformanceModel(vehicle_type="quadrotor")
     feasible = _filter(
         model,
@@ -118,7 +118,7 @@ def test_feasible_motion_carries_envelope_and_finite_power(
 
 
 def test_heading_rate_limit_populated_from_profile(activate_test_settings):
-    activate_test_settings({"vehicle": {"cruise_speed_mps": 17.0}})
+    activate_test_settings({"vehicle": {"cruise_speed": 17.0}})
     quad = _filter(
         VehiclePerformanceModel(vehicle_type="quadrotor"), MotionTarget()
     )

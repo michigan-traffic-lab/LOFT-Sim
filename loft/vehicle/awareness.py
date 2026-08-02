@@ -99,11 +99,11 @@ class TrafficAwareness:
         packet_loss_prob = min(0.95, max(0.0, 0.5 * (1.0 - comm_quality)))
         latency_scale = 1.0 / comm_quality
         latency_mean = (
-            settings.active.uncertainty.communication.latency_mean_s
+            settings.active.uncertainty.communication.latency_mean
             * latency_scale
         )
         latency_std = (
-            settings.active.uncertainty.communication.latency_std_s
+            settings.active.uncertainty.communication.latency_std
             * latency_scale
         )
         conditions = (packet_loss_prob, latency_mean, latency_std)
@@ -172,8 +172,8 @@ class TrafficAwareness:
             latency_s=max(0.0, float(latency)),
             # Broadcast carries the leader's own (nav-grade) position estimate; staleness is
             # handled by the coast term in the fusion sigma.
-            position_error_std_m=comm_pos_err,
-            velocity_error_std_mps=comm_vel_err,
+            position_error_std=comm_pos_err,
+            velocity_error_std=comm_vel_err,
         )
 
     # ------------------------------------------------------------------
@@ -228,8 +228,8 @@ class TrafficAwareness:
             state=state,
             track_time_s=float(query_time),
             latency_s=0.0,
-            position_error_std_m=pos_err,
-            velocity_error_std_mps=vel_err,
+            position_error_std=pos_err,
+            velocity_error_std=vel_err,
         )
 
     # ------------------------------------------------------------------
@@ -308,8 +308,8 @@ class TrafficAwareness:
             # dominated by the unknown maneuver -> stale/biased channels are
             # down-weighted, not over-trusted.
             age = max(0.0, float(query_time) - float(track.track_time_s))
-            base = float(getattr(track, "position_error_std_m", 0.0))
-            vel_unc = float(getattr(track, "velocity_error_std_mps", 0.0))
+            base = float(getattr(track, "position_error_std", 0.0))
+            vel_unc = float(getattr(track, "velocity_error_std", 0.0))
             coast_var = (vel_unc * age) ** 2 + (0.5 * maneuver_accel * age * age) ** 2
             return max(0.5, math.sqrt(base * base + coast_var))
 

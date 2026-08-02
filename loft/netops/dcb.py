@@ -29,7 +29,7 @@ Capacity envelopes (per element, flights/hour):
 - ``auto``: derived from static element attributes — corridors from the
   spacing-time formula ``3600 * v / h_min`` (nominal speed over minimum
   headway); controlled nodes from the strategic reservation window
-  ``3600 / node_window_s``.
+  ``3600 / node_window``.
 - ``x<scale>`` (e.g. ``x0.3``): the ``auto`` CORRIDOR capacities scaled by a
   common factor — the calibration sweep that respects corridor heterogeneity
   (a priority corridor keeps being worth more than an access corridor at
@@ -120,7 +120,7 @@ def vertiport_capacity_per_hour(node, network) -> float:
     hold_s = vertiport_movement_hold_s(node, network)
     if hold_s is None:
         return float("inf")
-    pads = max(1, int(getattr(node, "pad_counts", 0) or 0) or 1)
+    pads = max(1, int(getattr(node, "pad_count", 0) or 0) or 1)
     return pads * 3600.0 / hold_s
 
 
@@ -130,22 +130,22 @@ class DemandCapacityBalancingPolicy:
     def __init__(self, strategic_cfg: dict | None = None):
         cfg = strategic_cfg or {}
         self.capacity_spec = cfg.get("dcb_capacity_per_hour", "auto")
-        self.bucket_s = max(1.0, float(cfg.get("dcb_bucket_s", 60.0) or 60.0))
-        self.horizon_s = max(self.bucket_s, float(cfg.get("dcb_horizon_s", 900.0) or 900.0))
-        capacity_window = cfg.get("dcb_capacity_window_s", 300.0)
+        self.bucket_s = max(1.0, float(cfg.get("dcb_bucket", 60.0) or 60.0))
+        self.horizon_s = max(self.bucket_s, float(cfg.get("dcb_horizon", 900.0) or 900.0))
+        capacity_window = cfg.get("dcb_capacity_window", 300.0)
         if capacity_window in {None, ""}:
             capacity_window = 300.0
         self.capacity_window_s = max(1.0, float(capacity_window))
-        release_step = cfg.get("dcb_release_step_s", 1.0)
+        release_step = cfg.get("dcb_release_step", 1.0)
         if release_step in {None, ""}:
             release_step = 1.0
         self.release_step_s = max(1.0, float(release_step))
-        self.metering_interval_s = max(0.5, float(cfg.get("dcb_metering_interval_s", 5.0) or 5.0))
-        max_delay = cfg.get("max_departure_delay_s", 900.0)
+        self.metering_interval = max(0.5, float(cfg.get("dcb_metering_interval", 5.0) or 5.0))
+        max_delay = cfg.get("max_departure_delay", 900.0)
         if max_delay in {None, ""}:
             max_delay = 900.0
-        self.max_ground_delay_s = max(0.0, float(max_delay))
-        self.default_speed_mps = max(0.5, float(cfg.get("dcb_default_speed_mps", 10.0) or 10.0))
+        self.max_ground_delay = max(0.0, float(max_delay))
+        self.default_speed_mps = max(0.5, float(cfg.get("dcb_default_speed", 10.0) or 10.0))
         raw_max_flights = cfg.get("max_flights", "")
         self.max_flights = (
             None
@@ -253,7 +253,7 @@ class DemandCapacityBalancingPolicy:
         if (
             due_requests
             or self._last_metering_time is None
-            or now - self._last_metering_time >= self.metering_interval_s - 1e-9
+            or now - self._last_metering_time >= self.metering_interval - 1e-9
         ):
             self._last_metering_time = now
             started = time.perf_counter()
@@ -333,7 +333,7 @@ class DemandCapacityBalancingPolicy:
     def _find_release_time(self, request, path_corridors, now, monitored_corridors):
         desired = float(request["desired_departure_s"])
         earliest = max(desired, now)
-        latest = desired + self.max_ground_delay_s
+        latest = desired + self.max_ground_delay
         speed_profile = self._speed_profile(path_corridors, request.get("vehicle_type"))
         request["_speed_profile"] = speed_profile
 
@@ -473,7 +473,7 @@ class DemandCapacityBalancingPolicy:
 
     def _or_reject(self, request, now, decisions):
         """Keep a request pending until its ground-delay budget is exhausted."""
-        latest = float(request["desired_departure_s"]) + self.max_ground_delay_s
+        latest = float(request["desired_departure_s"]) + self.max_ground_delay
         if now <= latest + 1e-9:
             return request
         self.rejected_count += 1
@@ -759,7 +759,7 @@ class DemandCapacityBalancingPolicy:
                 self._capacity_cache[corridor.corridor_id] = corridor_override
                 continue
             speed = float(getattr(corridor, "speed_mps", 0.0) or 0.0)
-            headway = float(getattr(corridor, "min_headway_m", 0.0) or 0.0)
+            headway = float(getattr(corridor, "min_headway", 0.0) or 0.0)
             if speed <= 0.0 or headway <= 0.0:
                 self._capacity_cache[corridor.corridor_id] = float("inf")
                 continue
@@ -774,7 +774,7 @@ class DemandCapacityBalancingPolicy:
             # the 4D scheduler's node reservations). The service-side margin
             # sweep may tighten it (below-window arrival pacing); the
             # corridor-only "x" sweep never touches it.
-            window = float(getattr(node, "node_window_s", 0.0) or 0.0)
+            window = float(getattr(node, "node_window", 0.0) or 0.0)
             capacity = 3600.0 / window if window > 0.0 else float("inf")
             self._capacity_cache[key] = service_scale * capacity
 

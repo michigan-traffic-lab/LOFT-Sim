@@ -56,12 +56,12 @@ class IntersectionTactic(AirspaceUnitTactic):
         """
         if self.protected_node is not None:
             protected_exit_distance = (
-                self.protected_node.protected_exit_distance_m
-                or settings.active.separation.protected_exit_distance_m
+                self.protected_node.protected_exit_distance
+                or settings.active.separation.protected_exit_distance
             )
             protected_timeout = (
-                self.protected_node.protected_zone_timeout_s
-                or settings.active.separation.protected_zone_timeout_s
+                self.protected_node.protected_zone_timeout
+                or settings.active.separation.protected_zone_timeout
             )
             cleared = False
             if self.protected_exit_corridor_idx is not None:
@@ -120,7 +120,7 @@ class IntersectionTactic(AirspaceUnitTactic):
         dist_remaining = max(0.0, corridor_len - estimated_state.dist_on_path)
         est_speed = max(
             self._progress_speed(estimated_state),
-            0.1 * settings.active.vehicle.cruise_speed_mps,
+            0.1 * settings.active.vehicle.cruise_speed,
             1.0,
         )
         eta_to_node = dist_remaining / est_speed
@@ -162,17 +162,17 @@ class IntersectionTactic(AirspaceUnitTactic):
         node = getattr(corridor, "end_node", None)
         stop_line_offset = (
             getattr(node, "control_radius_m", None)
-            or settings.active.separation.stop_line_offset_m
+            or settings.active.separation.stop_line_offset
         )
         return max(0.0, corridor_len - stop_line_offset)
 
     def _required_stop_distance(self, estimated_state, queue_gap: float) -> float:
         speed = self._progress_speed(estimated_state)
         braking_distance = (speed * speed) / (
-            2.0 * max(0.1, settings.active.performance.max_decel_mps2)
+            2.0 * max(0.1, settings.active.performance.max_decel)
         )
         return max(
-            settings.active.separation.stop_distance_m,
+            settings.active.separation.stop_distance,
             braking_distance + queue_gap,
         )
 
@@ -194,7 +194,7 @@ class IntersectionTactic(AirspaceUnitTactic):
         dist_to_stop = max(0.0, stop_line_dist - estimated_state.dist_on_path)
         return math.sqrt(
             2.0
-            * max(0.1, settings.active.performance.max_decel_mps2)
+            * max(0.1, settings.active.performance.max_decel)
             * dist_to_stop
         )
 
@@ -223,14 +223,14 @@ class IntersectionTactic(AirspaceUnitTactic):
         # element attributes remain the fallback for standalone use.
         rules = context.get("operational_input") or {}
         queue_capture_distance = (
-            rules.get("queue_capture_distance_m")
-            or getattr(end_node, "queue_capture_distance_m", None)
-            or settings.active.separation.queue_capture_distance_m
+            rules.get("queue_capture_distance")
+            or getattr(end_node, "queue_capture_distance", None)
+            or settings.active.separation.queue_capture_distance
         )
         queue_gap = (
-            rules.get("queue_gap_m")
-            or getattr(current_corridor, "queue_gap_m", None)
-            or settings.active.separation.queue_gap_m
+            rules.get("queue_gap")
+            or getattr(current_corridor, "queue_gap", None)
+            or settings.active.separation.queue_gap
         )
 
         if not next_requires_access:

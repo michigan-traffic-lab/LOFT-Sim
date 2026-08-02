@@ -45,8 +45,8 @@ def test_actual_vertical_phase_uses_estimated_vz_with_hysteresis(
     activate_test_settings(
         {
             "vehicle": {
-                "climb_rate_threshold_mps": 0.5,
-                "flight_mode_hysteresis_mps": 0.1,
+                "climb_rate_threshold": 0.5,
+                "flight_mode_hysteresis": 0.1,
             }
         }
     )
@@ -99,7 +99,7 @@ def test_estimator_dead_reckons_with_3d_along_path_speed(activate_test_settings)
 def test_following_uses_along_path_speed_on_vertical_segments(
     activate_test_settings,
 ):
-    activate_test_settings({"guidance": {"newell_time_shift_s": 1.0}})
+    activate_test_settings({"guidance": {"newell_time_shift": 1.0}})
     tactic = CorridorTactic(model="newell")
     ego = VehicleState(dist_on_path=0.0, groundspeed=0.0, along_path_speed=5.0)
     leader = VehicleState(dist_on_path=16.0, groundspeed=0.0, along_path_speed=5.0)
@@ -120,9 +120,9 @@ def test_intersection_eta_and_braking_use_3d_progress_speed(
 ):
     activate_test_settings(
         {
-            "vehicle": {"cruise_speed_mps": 10.0},
-            "performance": {"max_decel_mps2": 2.0},
-            "separation": {"stop_distance_m": 0.0},
+            "vehicle": {"cruise_speed": 10.0},
+            "performance": {"max_decel": 2.0},
+            "separation": {"stop_distance": 0.0},
         }
     )
     tactic = IntersectionTactic()

@@ -89,9 +89,9 @@ def test_simulation_loader_returns_only_canonical_nested_config():
     assert "include_legacy_aliases" not in inspect.signature(load_simulation_config).parameters
     assert cfg["input"]["network_file"] == "../network/airspace_network_enriched.osm"
     assert cfg["runtime"]["random_seed"] == 2002
-    assert cfg["time"]["step_s"] == pytest.approx(0.2)
-    assert cfg["vehicle"]["cruise_speed_mps"] == pytest.approx(17.0)
-    assert cfg["separation"]["safe_headway_m"] == pytest.approx(90.0)
+    assert cfg["time"]["step"] == pytest.approx(0.2)
+    assert cfg["vehicle"]["cruise_speed"] == pytest.approx(17.0)
+    assert cfg["separation"]["safe_headway"] == pytest.approx(90.0)
 
 
 def test_demand_loader_returns_only_canonical_nested_config():
@@ -152,20 +152,15 @@ def test_unknown_nested_simulation_config_key_fails_loudly(tmp_path):
 @pytest.mark.parametrize(
     "section,key,value,error_key",
     [
-        ("vehicle", "climb_rate_threshold_mps", 0.0, "vehicle.climb_rate_threshold_mps"),
-        ("vehicle", "flight_mode_hysteresis_mps", -0.1, "vehicle.flight_mode_hysteresis_mps"),
-        ("vehicle", "flight_mode_hysteresis_mps", 0.5, "vehicle.flight_mode_hysteresis_mps"),
-        ("vehicle", "flight_mode_hysteresis_mps", 0.6, "vehicle.flight_mode_hysteresis_mps"),
+        ("vehicle", "climb_rate_threshold", 0.0, "vehicle.climb_rate_threshold"),
+        ("vehicle", "flight_mode_hysteresis", -0.1, "vehicle.flight_mode_hysteresis"),
+        ("vehicle", "flight_mode_hysteresis", 0.5, "vehicle.flight_mode_hysteresis"),
+        ("vehicle", "flight_mode_hysteresis", 0.6, "vehicle.flight_mode_hysteresis"),
         ("vehicle", "planned_vertical_slope_threshold", -0.1, "vehicle.planned_vertical_slope_threshold"),
-        ("separation", "vertiport_terminal_distance_m", -1.0, "separation.vertiport_terminal_distance_m"),
-        ("separation", "vertiport_terminal_time_s", float("nan"), "separation.vertiport_terminal_time_s"),
-        ("separation", "vertiport_clearance_altitude_m", float("inf"), "separation.vertiport_clearance_altitude_m"),
-        (
-            "guidance",
-            "vertiport_interface_override_speed_mps",
-            0.0,
-            "guidance.vertiport_interface_override_speed_mps",
-        ),
+        ("separation", "vertiport_terminal_distance", -1.0, "separation.vertiport_terminal_distance"),
+        ("separation", "vertiport_terminal_time", float("nan"), "separation.vertiport_terminal_time"),
+        ("separation", "vertiport_clearance_altitude", float("inf"), "separation.vertiport_clearance_altitude"),
+        ("guidance", "control_update_rate", 0.0, "guidance.control_update_rate"),
     ],
 )
 def test_vertical_and_terminal_parameters_have_finite_ranges(
@@ -187,7 +182,6 @@ def test_vertical_and_terminal_parameters_have_finite_ranges(
             "operation_strategy_file": "",
         }
     )
-    cfg["vehicle"]["profile_file"] = ""
     cfg[section][key] = value
     path = tmp_path / "invalid_parameter.xml"
     save_xml(str(path), cfg, root_tag="simulation_config")
@@ -330,26 +324,13 @@ def test_config_relative_paths_validate_and_run(tmp_path):
     config_file.write_text(
         """<?xml version="1.0" encoding="utf-8"?>
 <simulation_config>
-  <input>
-    <network_file>../network/airspace_network_enriched.osm</network_file>
-    <demand_file>demand_config.xml</demand_file>
-    <background_osm_file>../network/background.osm</background_osm_file>
-    <additional_file></additional_file>
-  </input>
-  <runtime>
-    <gui>false</gui>
-    <random_seed>2002</random_seed>
-    <randomize_seed>false</randomize_seed>
-  </runtime>
-  <time>
-    <begin_s>0</begin_s>
-    <total_duration_s>2</total_duration_s>
-  </time>
+  <input network_file="../network/airspace_network_enriched.osm"
+         demand_file="demand_config.xml"
+         background_osm_file="../network/background.osm" />
+  <runtime gui="false" random_seed="2002" randomize_seed="false" />
+  <time begin="0" total_duration="2" />
   <output>
-    <summary>
-      <path>../outputs/summary.xml</path>
-      <interval_s>1</interval_s>
-    </summary>
+    <file kind="summary" path="../outputs/summary.xml" interval="1"/>
   </output>
 </simulation_config>
 """,
@@ -478,9 +459,9 @@ def test_aci_typed_runtime_overrides_have_effective_state_and_clear_semantics():
         "aci.vertiport.setTacticalRule(vertiport_id, 'constant_speed'); "
         "assert aci.vertiport.getTacticalRule(vertiport_id) == 'constant_speed'; "
         "aci.vertiport.clearTacticalRule(vertiport_id); "
-        "aci.environment.setOverride(mean_wind_x_mps=2.5); "
-        "assert aci.environment.getSnapshot()['mean_wind_x_mps'] == 2.5; "
-        "aci.environment.clearOverride('mean_wind_x_mps'); "
+        "aci.environment.setOverride(mean_wind_x=2.5); "
+        "assert aci.environment.getSnapshot()['mean_wind_x'] == 2.5; "
+        "aci.environment.clearOverride('mean_wind_x'); "
         "assert aci.environment.getSnapshot()['control_source'] != 'aci'; "
         "aci.close()"
     )
@@ -524,23 +505,26 @@ def test_aci_request_override_precedes_default_release():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_arrival_generator_supports_uniform_and_number_models():
+def test_arrival_generator_supports_uniform_and_count_models():
     uniform = {
         "arrival_model": "uniform",
-        "vehs_per_hour": 3600,
-        "arrival_rate_per_sec": 1.0,
-        "begin_s": 0,
-        "end_s": 3,
+        "arrival_rate": 1.0,
+        "begin": 0,
+        "end": 3,
     }
     assert generate_arrival_times(uniform, 3) == [0.0, 1.0, 2.0]
 
-    fixed_number = {
-        "arrival_model": "number",
-        "number": 3,
-        "begin_s": 0,
-        "end_s": 60,
+    # ``uniform`` may also be parameterized by an explicit headway.
+    by_period = {"arrival_model": "uniform", "period": 1.0, "begin": 0, "end": 3}
+    assert generate_arrival_times(by_period, 3) == [0.0, 1.0, 2.0]
+
+    fixed_count = {
+        "arrival_model": "count",
+        "count": 3,
+        "begin": 0,
+        "end": 60,
     }
-    assert generate_arrival_times(fixed_number, 60) == [0.0, 20.0, 40.0]
+    assert generate_arrival_times(fixed_count, 60) == [0.0, 20.0, 40.0]
 
 
 def test_due_arrivals_preserve_exact_event_times():
@@ -555,7 +539,7 @@ def test_due_arrivals_preserve_exact_event_times():
 def test_dcb_new_request_preserves_timestamp_and_triggers_immediate_metering():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
 
-    policy = DemandCapacityBalancingPolicy({"dcb_metering_interval_s": 5.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_metering_interval": 5.0})
     policy._last_metering_time = 9.0
     metered = []
     policy._meter = lambda context, now, decisions: metered.append(
@@ -597,7 +581,7 @@ def test_demand_loader_uses_fixed_arrival_options(tmp_path):
 <demand_config>
   <flows>
     <flow origin="M-Air" destination="Michigan Medicine"
-          arrival_model="number" number="2" end_s="10"/>
+          arrival_model="count" count="2" end="10"/>
   </flows>
 </demand_config>
 """,
@@ -606,11 +590,11 @@ def test_demand_loader_uses_fixed_arrival_options(tmp_path):
     cfg = load_demand_config(str(demand))
     streams = get_od_demand_streams(str(demand))
     assert "od_demand_streams" not in cfg
-    assert cfg["flows"]["flow"]["number"] == 2
-    assert streams[0]["arrival_model"] == "number"
-    assert streams[0]["number"] == 2
+    assert cfg["flows"]["flow"]["count"] == 2
+    assert streams[0]["arrival_model"] == "count"
+    assert streams[0]["count"] == 2
     # The flow id defaults to the document-order auto name.
-    assert streams[0]["id"] == "f0"
+    assert streams[0]["flow_id"] == "f0"
 
 
 def test_batch_writes_canonical_run_config(tmp_path):

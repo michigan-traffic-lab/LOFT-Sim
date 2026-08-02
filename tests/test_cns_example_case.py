@@ -39,8 +39,8 @@ def test_cns_degraded_case_runs_headless_with_active_cns_channels():
 
         # The uncertainty section of the case reached the active settings.
         assert settings.active.uncertainty.enabled
-        assert settings.active.uncertainty.navigation.position_error_std_m == 6.0
-        assert settings.active.uncertainty.communication.latency_mean_s == 2.5
+        assert settings.active.uncertainty.navigation.position_error_std == 6.0
+        assert settings.active.uncertainty.communication.latency_mean == 2.5
         assert settings.active.uncertainty.communication.packet_loss_prob == 0.2
 
         # Surveillance service is constructed, enabled, and covers the

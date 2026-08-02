@@ -116,9 +116,9 @@ def test_onboard_position_error_grows_with_distance(activate_test_settings):
     far = awareness.onboard_sensing_track(_vehicle_stub(env, x=80.0), 0.0)
 
     # The track carries its own error model: pos_err = 5 * (0.5 + dist/range).
-    assert near.position_error_std_m == pytest.approx(5.0 * 0.7)
-    assert far.position_error_std_m == pytest.approx(5.0 * 1.3)
-    assert far.position_error_std_m > near.position_error_std_m
+    assert near.position_error_std == pytest.approx(5.0 * 0.7)
+    assert far.position_error_std == pytest.approx(5.0 * 1.3)
+    assert far.position_error_std > near.position_error_std
 
 
 # ----------------------------------------------------------------------
@@ -176,7 +176,7 @@ def test_communication_track_is_delayed_and_dead_reckoned(
         {
             "uncertainty": {
                 "enabled": True,
-                "communication": {"latency_mean_s": 1.0, "latency_std_s": 0.0},
+                "communication": {"latency_mean": 1.0, "latency_std": 0.0},
             }
         }
     )
@@ -219,8 +219,8 @@ def test_inverse_variance_fusion_weights_lower_sigma_track(
             state=state,
             track_time_s=100.0,  # age 0: no coast-term inflation
             latency_s=0.0,
-            position_error_std_m=pos_err,
-            velocity_error_std_mps=0.0,
+            position_error_std=pos_err,
+            velocity_error_std=0.0,
         )
 
     precise = _track(100.0, 2.0, "surveillance")
@@ -243,7 +243,7 @@ def test_single_track_fusion_returns_that_track(activate_test_settings):
         state=state,
         track_time_s=0.0,
         latency_s=0.0,
-        position_error_std_m=3.0,
+        position_error_std=3.0,
     )
     assert TrafficAwareness.fuse_tracks([only], query_time=0.0) is state
 
@@ -275,13 +275,13 @@ def test_surveillance_produces_configured_tracks_on_covered_corridor():
         {
             "enabled": "true",
             "coverage_corridor_ids": "corridor_A,corridor_B",
-            "update_rate_hz": 1.0,
-            "latency_mean_s": 0.5,
-            "latency_std_s": 0.0,
+            "update_rate": 1.0,
+            "latency_mean": 0.5,
+            "latency_std": 0.0,
             "detection_probability": 1.0,
-            "position_error_std_m": 2.0,
-            "velocity_error_std_mps": 0.5,
-            "altitude_error_std_m": 3.0,
+            "position_error_std": 2.0,
+            "velocity_error_std": 0.5,
+            "altitude_error_std": 3.0,
         }
     )
     target = _surveillance_target(corridor)
@@ -298,8 +298,8 @@ def test_surveillance_produces_configured_tracks_on_covered_corridor():
     assert track.source == "surveillance"
     # Configured latency and error model are carried on the track.
     assert track.latency_s == pytest.approx(0.5)
-    assert track.position_error_std_m == pytest.approx(2.0)
-    assert track.velocity_error_std_mps == pytest.approx(0.5)
+    assert track.position_error_std == pytest.approx(2.0)
+    assert track.velocity_error_std == pytest.approx(0.5)
     # Track time is quantized to the 1 Hz update grid: floor(10 - 0.5) = 9 s,
     # so the reported state is the (noisy) t=9 snapshot near 90 m.
     assert track.track_time_s == pytest.approx(9.0)

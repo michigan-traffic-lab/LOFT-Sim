@@ -75,11 +75,6 @@ def _resolve_input_paths(cfg: dict, *, base_dir: str) -> None:
             raw_path = str(input_cfg.get(key, "") or "").strip()
             if raw_path:
                 input_cfg[key] = resolve_path(raw_path, base_dir=base_dir)
-    vehicle_cfg = cfg.get("vehicle", {})
-    if isinstance(vehicle_cfg, dict):
-        raw_path = str(vehicle_cfg.get("profile_file", "") or "").strip()
-        if raw_path:
-            vehicle_cfg["profile_file"] = resolve_path(raw_path, base_dir=base_dir)
 
 
 def _output_path(cfg: dict, name: str) -> Path | None:
@@ -305,7 +300,7 @@ def _run_single_replication(args: tuple) -> dict:
 
     step_s, begin_s, total_duration_s = resolve_time_window(cfg)
     fcd_interval_s = float(
-        cfg.get("output", {}).get("fcd", {}).get("interval_s", 1.0) or 1.0
+        cfg.get("output", {}).get("fcd", {}).get("interval", 1.0) or 1.0
     )
 
     start = time.perf_counter()

@@ -174,7 +174,7 @@ def main():
         # metrics do not apply there; the guardrail is pad concurrency.
         pad_over = vals(rs, "pad_overcapacity_seconds", 0.0)
         print("pad-concurrency guardrail:",
-              f"{sum(1 for v in pad_over if v > 0)}/{len(rs)} runs exceeded pad_counts")
+              f"{sum(1 for v in pad_over if v > 0)}/{len(rs)} runs exceeded pad_count")
         tz = vals(rs, "terminal_zone_pair_seconds", 0.0)
         if tz:
             print("terminal-zone pair exposure [s/run, excluded from gaps]:",

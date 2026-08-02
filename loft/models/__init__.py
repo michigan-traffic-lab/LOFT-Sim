@@ -24,7 +24,7 @@ from .vehicle import (
     normalize_vehicle_type,
     parse_vehicle_access,
     register_vehicle_profile,
-    register_vehicle_profiles,
+    register_vehicle_types,
     vehicle_access_to_text,
 )
 
@@ -50,6 +50,6 @@ __all__ = [
     "normalize_vehicle_type",
     "parse_vehicle_access",
     "register_vehicle_profile",
-    "register_vehicle_profiles",
+    "register_vehicle_types",
     "vehicle_access_to_text",
 ]

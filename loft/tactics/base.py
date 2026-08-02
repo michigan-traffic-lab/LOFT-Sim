@@ -137,7 +137,7 @@ class AirspaceUnitTactic(ABC):
         if leader_state is None:
             return requested, leader_gap
 
-        hard_headway = max(0.0, float(settings.active.separation.safe_headway_m))
+        hard_headway = max(0.0, float(settings.active.separation.safe_headway))
         if hard_headway <= 0.0:
             return requested, leader_gap
         leader_speed = max(
@@ -171,7 +171,7 @@ class AirspaceUnitTactic(ABC):
         if leader_state is None:
             return base_speed
         queue_gap = (
-            settings.active.separation.queue_gap_m
+            settings.active.separation.queue_gap
             if queue_gap is None
             else queue_gap
         )
@@ -184,7 +184,7 @@ class AirspaceUnitTactic(ABC):
                     "along_path_speed",
                     getattr(leader_state, "groundspeed", getattr(leader_state, "speed", 0.0)),
                 )
-            ) * settings.active.guidance.newell_time_shift_s
+            ) * settings.active.guidance.newell_time_shift
             - queue_gap
         )
         desired_dist = min(desired_progress, delayed_leader_progress)
@@ -194,7 +194,7 @@ class AirspaceUnitTactic(ABC):
         """Intelligent Driver Model speed reference for corridor following.
 
         ``params`` optionally carries merged tactical config overrides
-        (``idm_accel_mps2`` etc.); flat settings constants are the fallback.
+        (``idm_accel`` etc.); flat settings constants are the fallback.
         """
         if leader_state is None or not math.isfinite(gap_m):
             return base_speed
@@ -202,8 +202,8 @@ class AirspaceUnitTactic(ABC):
         params = params or {}
         min_gap = (
             params.get(
-                "idm_min_gap_m",
-                settings.active.tactical.idm_min_gap_m,
+                "idm_min_gap",
+                settings.active.tactical.idm_min_gap,
             )
             if min_gap is None
             else min_gap
@@ -233,7 +233,7 @@ class AirspaceUnitTactic(ABC):
             0.1,
             float(
                 params.get(
-                    "idm_accel_mps2", settings.active.tactical.idm_accel_mps2
+                    "idm_accel", settings.active.tactical.idm_accel
                 )
             ),
         )
@@ -241,7 +241,7 @@ class AirspaceUnitTactic(ABC):
             0.1,
             float(
                 params.get(
-                    "idm_decel_mps2", settings.active.tactical.idm_decel_mps2
+                    "idm_decel", settings.active.tactical.idm_decel
                 )
             ),
         )
@@ -249,8 +249,8 @@ class AirspaceUnitTactic(ABC):
             0.1,
             float(
                 params.get(
-                    "idm_time_headway_s",
-                    settings.active.tactical.idm_time_headway_s,
+                    "idm_time_headway",
+                    settings.active.tactical.idm_time_headway,
                 )
             ),
         )

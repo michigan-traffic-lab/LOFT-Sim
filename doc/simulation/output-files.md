@@ -36,7 +36,7 @@ separation or certification criteria.
 
 **Vertiport measurement scope.** The vertiport model is deliberately
 simplified: all of a vertiport's pads share one modeled coordinate, and the
-pad count (`pad_counts`) — not geometric spacing — is what limits concurrent
+pad count (`pad_count`) — not geometric spacing — is what limits concurrent
 use (see [Traffic Model](traffic-model.md#vertiport-pad-model)). Vehicles
 legally parked or climbing on separate pads of the same vertiport therefore
 register near-zero mutual distances that are an artifact of the shared
@@ -45,7 +45,7 @@ excludes pairs whose members are both inside a derived vertiport terminal
 zone; the excluded exposure is reported as `terminal_zone_pair_samples` /
 `terminal_zone_pair_seconds`. The correct safety check inside that region is
 pad concurrency: `pad_overcapacity_seconds` (time any vertiport's concurrent
-resource holders exceeded its `pad_counts`) and
+resource holders exceeded its `pad_count`) and
 `max_pad_concurrency_excess` — both must be zero in a healthy run. Do not
 apply coordinate-distance collision checks to vehicles inside vertiport
 terminal zones.
@@ -67,21 +67,21 @@ separately for runtime inspection.
 
 ## Example
 
+`<output>` is a container of attribute-style rows; one `<file>` row per
+output kind, and the row's `interval` is in seconds.
+
 ```xml
 <output>
-  <summary>
-    <path>../outputs/preflight/summary.xml</path>
-    <interval_s>60.0</interval_s>
-  </summary>
-  <tripinfo>
-    <path>../outputs/preflight/tripinfo.xml</path>
-  </tripinfo>
-  <element_output>
-    <path>../outputs/preflight/elements.xml</path>
-    <interval_s>10.0</interval_s>
-  </element_output>
+  <file kind="summary" path="../outputs/preflight/summary.xml" interval="60.0"/>
+  <file kind="tripinfo" path="../outputs/preflight/tripinfo.xml"/>
+  <file kind="element_output" path="../outputs/preflight/elements.xml" interval="10.0"/>
 </output>
 ```
+
+Column names inside a written result file keep their explicit unit suffixes
+(`time_s`, `x_m`, `speed_mps`, `energy_j`). A result file is a data product for
+external tools, so it stays self-describing; the suffix-free convention applies
+to configuration keys only.
 
 ## Storage Behavior
 

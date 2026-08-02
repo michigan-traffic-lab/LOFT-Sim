@@ -28,11 +28,11 @@ communication quality, depending on the active environment model.
 
 | Keyword | Unit/range |
 | --- | --- |
-| `mean_wind_x_mps`, `mean_wind_y_mps` | m/s |
-| `gust_amplitude_x_mps`, `gust_amplitude_y_mps` | nonnegative m/s |
-| `gust_frequency_hz` | nonnegative Hz |
-| `base_temperature_c` | degrees Celsius, not below absolute zero |
-| `base_density_kgpm3` | positive kg/m3 |
+| `mean_wind_x`, `mean_wind_y` | m/s |
+| `gust_amplitude_x`, `gust_amplitude_y` | nonnegative m/s |
+| `gust_frequency` | nonnegative Hz |
+| `base_temperature` | degrees Celsius, not below absolute zero |
+| `base_density` | positive kg/m3 |
 | `base_nav_quality`, `base_comm_quality`, `base_visibility_quality` | dimensionless quality in `[0, 1]` |
 
 At least one keyword is required. Unknown keys are rejected by the Python

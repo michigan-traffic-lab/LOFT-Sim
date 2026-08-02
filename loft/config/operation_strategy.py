@@ -27,11 +27,11 @@ from loft.core.osm_schema import is_legacy_raw_derived_semantic_id
 
 DEFAULT_STRATEGIC_CONFIG = {
     "model": "",
-    "planning_horizon_s": "",
-    "separation_time_s": 45.0,
-    "node_separation_time_s": 10.0,
-    "departure_search_step_s": 1.0,
-    "max_departure_delay_s": 900.0,
+    "planning_horizon": "",
+    "separation_time": 45.0,
+    "node_separation_time": 10.0,
+    "departure_search_step": 1.0,
+    "max_departure_delay": 900.0,
     "max_flights": "",
     "vehicle_type": "",
     "regular_vehicle_type": "",
@@ -39,8 +39,8 @@ DEFAULT_STRATEGIC_CONFIG = {
     "capacity_scope": "route_bottleneck",
     "queue_policy": "priority_fifo",
     "default_capacity_per_hour": 60.0,
-    "metering_interval_s": 60.0,
-    "max_ground_delay_s": 600.0,
+    "metering_interval": 60.0,
+    "max_ground_delay": 600.0,
     "reject_after_max_delay": True,
     "initial_bucket_fill": True,
     "route_capacity_per_hour": "",
@@ -51,60 +51,62 @@ DEFAULT_STRATEGIC_CONFIG = {
     "priority_node_ids": "",
     "medical_priority_od_node_ids": "",
     "fourd_rolling": True,
-    "fourd_replan_interval_s": 60.0,
-    "fourd_announce_lead_s": 300.0,
-    "fourd_commit_horizon_s": 0.0,
+    "fourd_replan_interval": 60.0,
+    "fourd_announce_lead": 300.0,
+    "fourd_commit_horizon": 0.0,
     "fourd_optimize_iterations": 240,
     "fourd_optimize_patience": 60,
     "dcb_capacity_per_hour": "auto",
-    "dcb_bucket_s": 60.0,
-    "dcb_capacity_window_s": 300.0,
-    "dcb_horizon_s": 900.0,
-    "dcb_release_step_s": 1.0,
-    "dcb_metering_interval_s": 5.0,
-    "dcb_default_speed_mps": 10.0,
+    "dcb_bucket": 60.0,
+    "dcb_capacity_window": 300.0,
+    "dcb_horizon": 900.0,
+    "dcb_release_step": 1.0,
+    "dcb_metering_interval": 5.0,
+    "dcb_default_speed": 10.0,
 }
 
 DEFAULT_TACTICAL_CONFIG = {
     "corridor_model": "newell",
     "vertiport_model": "newell",
     "intersection_model": "fcfs",
-    "idm_time_headway_s": 1.5,
-    "idm_min_gap_m": 25.0,
-    "idm_accel_mps2": 2.0,
-    "idm_decel_mps2": 3.0,
+    "idm_time_headway": 1.5,
+    "idm_min_gap": 25.0,
+    "idm_accel": 2.0,
+    "idm_decel": 3.0,
     "idm_delta": 4.0,
 }
 
 DEFAULT_CONTINGENCY_CONFIG = {
     "model": "disabled",
     "enabled": False,
-    "evaluation_interval_s": 5.0,
+    "evaluation_interval": 5.0,
     "contingency_count_threshold": 3,
-    "closure_duration_s": 60.0,
+    "closure_duration": 60.0,
     "nav_quality_min": 0.45,
     "comm_quality_min": 0.45,
-    "wind_speed_max_mps": 15.0,
-    "vertical_wind_max_mps": 2.0,
-    "temperature_max_c": 45.0,
+    "wind_speed_max": 15.0,
+    "vertical_wind_max": 2.0,
+    "temperature_max": 45.0,
 }
 
 # Strategy key -> (element attribute, coercion) for corridor-like elements.
+# Authored key and runtime attribute share ONE canonical spelling; the only
+# pair that still differs is sequencing_rule -> priority_rule below.
 CORRIDOR_RULE_ATTRS = {
     "control_rule": ("control_rule", str),
-    "min_headway_m": ("min_headway_m", float),
-    "queue_gap_m": ("queue_gap_m", float),
-    "reservation_buffer_s": ("reservation_buffer_s", float),
+    "min_headway": ("min_headway", float),
+    "queue_gap": ("queue_gap", float),
+    "reservation_buffer": ("reservation_buffer", float),
 }
 
 # Strategy key -> (element attribute, coercion) for node elements.
 NODE_RULE_ATTRS = {
     "sequencing_rule": ("priority_rule", str),
-    "node_occupancy_time_s": ("node_occupancy_time_s", float),
-    "node_window_s": ("node_window_s", float),
-    "protected_exit_distance_m": ("protected_exit_distance_m", float),
-    "protected_zone_timeout_s": ("protected_zone_timeout_s", float),
-    "queue_capture_distance_m": ("queue_capture_distance_m", float),
+    "node_occupancy_time": ("node_occupancy_time", float),
+    "node_window": ("node_window", float),
+    "protected_exit_distance": ("protected_exit_distance", float),
+    "protected_zone_timeout": ("protected_zone_timeout", float),
+    "queue_capture_distance": ("queue_capture_distance", float),
 }
 
 # Vertiports use the node resource fields above and also own the following
@@ -143,31 +145,31 @@ _TACTICAL_MODULE_KEYS = {
     "corridor_model",
     "vertiport_model",
     "intersection_model",
-    "idm_time_headway_s",
-    "idm_min_gap_m",
-    "idm_accel_mps2",
-    "idm_decel_mps2",
+    "idm_time_headway",
+    "idm_min_gap",
+    "idm_accel",
+    "idm_decel",
     "idm_delta",
 }
 _CONTINGENCY_MODULE_KEYS = {
     "model",
     "enabled",
-    "evaluation_interval_s",
+    "evaluation_interval",
     "contingency_count_threshold",
-    "closure_duration_s",
+    "closure_duration",
     "nav_quality_min",
     "comm_quality_min",
-    "wind_speed_max_mps",
-    "vertical_wind_max_mps",
-    "temperature_max_c",
+    "wind_speed_max",
+    "vertical_wind_max",
+    "temperature_max",
 }
 _STRATEGIC_MODULE_KEYS = {
     "model",
-    "planning_horizon_s",
-    "separation_time_s",
-    "node_separation_time_s",
-    "departure_search_step_s",
-    "max_departure_delay_s",
+    "planning_horizon",
+    "separation_time",
+    "node_separation_time",
+    "departure_search_step",
+    "max_departure_delay",
     "max_flights",
     "vehicle_type",
     "regular_vehicle_type",
@@ -177,8 +179,8 @@ _STRATEGIC_MODULE_KEYS = {
     "queue_policy",
     "capacity_scope",
     "default_capacity_per_hour",
-    "metering_interval_s",
-    "max_ground_delay_s",
+    "metering_interval",
+    "max_ground_delay",
     "reject_after_max_delay",
     "initial_bucket_fill",
     "route_capacity_per_hour",
@@ -187,18 +189,18 @@ _STRATEGIC_MODULE_KEYS = {
     "corridor_capacity_per_hour",
     "node_capacity_per_hour",
     "dcb_capacity_per_hour",
-    "dcb_bucket_s",
-    "dcb_capacity_window_s",
-    "dcb_horizon_s",
-    "dcb_release_step_s",
-    "dcb_metering_interval_s",
-    "dcb_default_speed_mps",
+    "dcb_bucket",
+    "dcb_capacity_window",
+    "dcb_horizon",
+    "dcb_release_step",
+    "dcb_metering_interval",
+    "dcb_default_speed",
     "fourd_optimize_iterations",
     "fourd_optimize_patience",
     "fourd_rolling",
-    "fourd_replan_interval_s",
-    "fourd_announce_lead_s",
-    "fourd_commit_horizon_s",
+    "fourd_replan_interval",
+    "fourd_announce_lead",
+    "fourd_commit_horizon",
 }
 
 
@@ -222,55 +224,55 @@ SUPPORTED_OPERATION_STRATEGY_SCHEMA_VERSIONS = {"2", "2.0"}
 # to the effective strategy and prevents NaN/inf from reaching vehicle or
 # resource-control math.
 _LOCAL_POSITIVE_PARAMETERS = {
-    "min_headway_m",
-    "queue_gap_m",
-    "node_occupancy_time_s",
-    "node_window_s",
-    "protected_exit_distance_m",
-    "protected_zone_timeout_s",
-    "queue_capture_distance_m",
+    "min_headway",
+    "queue_gap",
+    "node_occupancy_time",
+    "node_window",
+    "protected_exit_distance",
+    "protected_zone_timeout",
+    "queue_capture_distance",
 }
-_LOCAL_NONNEGATIVE_PARAMETERS = {"reservation_buffer_s"}
+_LOCAL_NONNEGATIVE_PARAMETERS = {"reservation_buffer"}
 
 # key -> (minimum, minimum_is_inclusive, maximum, integer_only)
 _STRATEGIC_NUMERIC_RULES = {
-    "planning_horizon_s": (0.0, False, None, False),
-    "separation_time_s": (0.0, True, None, False),
-    "node_separation_time_s": (0.0, True, None, False),
-    "departure_search_step_s": (0.0, False, None, False),
-    "max_departure_delay_s": (0.0, True, None, False),
+    "planning_horizon": (0.0, False, None, False),
+    "separation_time": (0.0, True, None, False),
+    "node_separation_time": (0.0, True, None, False),
+    "departure_search_step": (0.0, False, None, False),
+    "max_departure_delay": (0.0, True, None, False),
     "max_flights": (0.0, True, None, True),
     "default_capacity_per_hour": (0.0, True, None, False),
-    "metering_interval_s": (0.0, False, None, False),
-    "max_ground_delay_s": (0.0, True, None, False),
-    "dcb_bucket_s": (0.0, False, None, False),
-    "dcb_capacity_window_s": (0.0, False, None, False),
-    "dcb_horizon_s": (0.0, False, None, False),
-    "dcb_release_step_s": (0.0, False, None, False),
-    "dcb_metering_interval_s": (0.0, False, None, False),
-    "dcb_default_speed_mps": (0.0, False, None, False),
+    "metering_interval": (0.0, False, None, False),
+    "max_ground_delay": (0.0, True, None, False),
+    "dcb_bucket": (0.0, False, None, False),
+    "dcb_capacity_window": (0.0, False, None, False),
+    "dcb_horizon": (0.0, False, None, False),
+    "dcb_release_step": (0.0, False, None, False),
+    "dcb_metering_interval": (0.0, False, None, False),
+    "dcb_default_speed": (0.0, False, None, False),
     "fourd_optimize_iterations": (1.0, True, None, True),
     "fourd_optimize_patience": (1.0, True, None, True),
-    "fourd_replan_interval_s": (0.0, False, None, False),
-    "fourd_announce_lead_s": (0.0, True, None, False),
-    "fourd_commit_horizon_s": (0.0, True, None, False),
+    "fourd_replan_interval": (0.0, False, None, False),
+    "fourd_announce_lead": (0.0, True, None, False),
+    "fourd_commit_horizon": (0.0, True, None, False),
 }
 _TACTICAL_NUMERIC_RULES = {
-    "idm_time_headway_s": (0.0, False, None, False),
-    "idm_min_gap_m": (0.0, True, None, False),
-    "idm_accel_mps2": (0.0, False, None, False),
-    "idm_decel_mps2": (0.0, False, None, False),
+    "idm_time_headway": (0.0, False, None, False),
+    "idm_min_gap": (0.0, True, None, False),
+    "idm_accel": (0.0, False, None, False),
+    "idm_decel": (0.0, False, None, False),
     "idm_delta": (1.0, True, None, False),
 }
 _CONTINGENCY_NUMERIC_RULES = {
-    "evaluation_interval_s": (0.0, False, None, False),
+    "evaluation_interval": (0.0, False, None, False),
     "contingency_count_threshold": (1.0, True, None, True),
-    "closure_duration_s": (0.0, False, None, False),
+    "closure_duration": (0.0, False, None, False),
     "nav_quality_min": (0.0, True, 1.0, False),
     "comm_quality_min": (0.0, True, 1.0, False),
-    "wind_speed_max_mps": (0.0, True, None, False),
-    "vertical_wind_max_mps": (0.0, True, None, False),
-    "temperature_max_c": (None, True, None, False),
+    "wind_speed_max": (0.0, True, None, False),
+    "vertical_wind_max": (0.0, True, None, False),
+    "temperature_max": (None, True, None, False),
 }
 
 
@@ -437,7 +439,7 @@ def _validate_strategy_structure(strategy: dict) -> None:
     tactical_defaults = _section(tactical, "defaults")
     _reject_unknown(tactical_defaults, _TACTICAL_MODULE_KEYS, "tactical.defaults")
 
-    class_defaults = _section(tactical, "class_defaults")
+    class_defaults = _class_defaults_map(tactical.get("class_defaults"))
     element_rule_keys = set(CORRIDOR_RULE_ATTRS) | set(NODE_RULE_ATTRS)
     for class_name, parameters in class_defaults.items():
         if not isinstance(parameters, dict):
@@ -516,7 +518,7 @@ def bind_operation_strategy(network, strategy) -> dict:
         return {"class_defaults": 0, "element_overrides": 0}
 
     tactical = _section(strategy, "tactical")
-    class_defaults = tactical.get("class_defaults") or {}
+    class_defaults = _class_defaults_map(tactical.get("class_defaults"))
     overrides = _as_override_list(tactical.get("element_overrides"))
 
     applied_classes = 0
@@ -572,6 +574,61 @@ def _as_override_list(raw):
     if isinstance(raw, list):
         return raw
     return []
+
+
+def _class_defaults_map(raw):
+    """Normalize ``<class_defaults>`` into ``{class_name: {key: value}}``.
+
+    Canonical shape — repeated attribute-style rows, consistent with
+    ``<element_overrides>``::
+
+        <class_defaults>
+          <class name="priority" control_rule="newell" min_headway="50"/>
+          <class name="intersection" sequencing_rule="fcfs" node_window="10"/>
+        </class_defaults>
+
+    ``name`` selects either an authored corridor class (the optional
+    ``corridor_type`` label) or a node class (vertiport / intersection /
+    waypoint / diverging_point).
+    """
+    if raw in (None, ""):
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("operation-strategy tactical class_defaults must be an object")
+    rows = raw.get("class")
+    if rows in (None, ""):
+        extra = sorted(key for key in raw if key != "class")
+        if extra:
+            raise ValueError(
+                "operation-strategy <class_defaults> holds attribute-style rows: "
+                '<class name="priority" control_rule="newell" .../>. Unexpected '
+                f"child element(s)/attribute(s): {', '.join(extra)}"
+            )
+        return {}
+    if sorted(key for key in raw if key != "class"):
+        raise ValueError(
+            "operation-strategy <class_defaults> only contains <class .../> rows"
+        )
+    classes: dict[str, dict] = {}
+    for index, row in enumerate(rows if isinstance(rows, list) else [rows]):
+        if not isinstance(row, dict):
+            raise ValueError(
+                f"operation-strategy tactical class row #{index + 1} is not an "
+                'attribute-style row: <class name="priority" control_rule="newell"/>'
+            )
+        class_name = str(row.get("name", "") or "").strip()
+        if not class_name:
+            raise ValueError(
+                f"operation-strategy tactical class row #{index + 1} requires a name"
+            )
+        if class_name in classes:
+            raise ValueError(
+                f"operation-strategy tactical class {class_name!r} is declared twice"
+            )
+        classes[class_name] = {
+            str(key): value for key, value in row.items() if key != "name"
+        }
+    return classes
 
 
 def _apply_class_defaults(network, class_key, params) -> int:

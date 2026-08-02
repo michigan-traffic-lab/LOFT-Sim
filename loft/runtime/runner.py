@@ -130,16 +130,16 @@ def resolve_time_window(cfg, *, time_step=None, total_duration=None, begin_time=
     Shared by every session constructor (runner, batch, ACI) so the
     begin/end/duration precedence rules cannot drift between entry points.
     """
-    step_s = float(time_step if time_step is not None else cfg["time"]["step_s"])
-    begin_s = float(begin_time if begin_time is not None else cfg["time"].get("begin_s", 0.0) or 0.0)
+    step_s = float(time_step if time_step is not None else cfg["time"]["step"])
+    begin_s = float(begin_time if begin_time is not None else cfg["time"].get("begin", 0.0) or 0.0)
     if total_duration is not None:
         end_s = begin_s + float(total_duration)
     else:
-        raw_end = cfg["time"].get("end_s", "")
+        raw_end = cfg["time"].get("end", "")
         end_s = (
             float(raw_end)
             if raw_end not in {"", None}
-            else begin_s + float(cfg["time"]["total_duration_s"])
+            else begin_s + float(cfg["time"]["total_duration"])
         )
     if not math.isfinite(step_s) or step_s <= 0.0:
         raise ValueError("Simulation time step must be a finite number greater than zero.")

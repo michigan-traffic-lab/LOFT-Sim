@@ -33,19 +33,19 @@ class RouteSpeedProfilePlanner:
         profile = get_vehicle_profile(vehicle_type)["performance"]
         max_speed = (
             float(profile.get("max_speed_factor", 1.0))
-            * settings.active.vehicle.cruise_speed_mps
+            * settings.active.vehicle.cruise_speed
         )
         accel = min(
             self.planned_accel_mps2,
-            max(0.1, float(profile.get("max_accel_mps2", 1.0))),
+            max(0.1, float(profile.get("max_accel", 1.0))),
         )
         decel = min(
             self.planned_decel_mps2,
-            max(0.1, float(profile.get("max_decel_mps2", accel))),
+            max(0.1, float(profile.get("max_decel", accel))),
         )
-        climb_rate = max(0.1, float(profile.get("max_climb_rate_mps", 1.0)))
-        descent_rate = max(0.1, float(profile.get("max_descent_rate_mps", climb_rate)))
-        max_turn_rate = math.radians(max(0.1, float(profile.get("max_turn_rate_degps", 10.0))))
+        climb_rate = max(0.1, float(profile.get("max_climb_rate", 1.0)))
+        descent_rate = max(0.1, float(profile.get("max_descent_rate", climb_rate)))
+        max_turn_rate = math.radians(max(0.1, float(profile.get("max_turn_rate", 10.0))))
 
         caps = [
             self._corridor_speed_cap(
@@ -83,7 +83,7 @@ class RouteSpeedProfilePlanner:
     def _corridor_speed_cap(self, corridor, *, max_speed, max_climb_rate, max_descent_rate, max_turn_rate) -> float:
         nominal = float(
             getattr(corridor, "speed_mps", None)
-            or settings.active.vehicle.cruise_speed_mps
+            or settings.active.vehicle.cruise_speed
         )
         cap = min(nominal, max_speed)
 

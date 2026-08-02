@@ -62,7 +62,7 @@ def _mean_position_error(nav_quality, n_updates=300, seed=1234):
     truth = _truth()
     errors = []
     for k in range(n_updates):
-        t = 0.25 * (k + 1)  # > 1/update_rate_hz, so every call refreshes
+        t = 0.25 * (k + 1)  # > 1/update_rate, so every call refreshes
         estimate = estimator.estimate(truth, _env(nav_quality), t)
         errors.append(math.hypot(estimate.x - truth.x, estimate.y - truth.y))
     return float(np.mean(errors))

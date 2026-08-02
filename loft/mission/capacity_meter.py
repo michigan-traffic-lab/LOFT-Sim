@@ -56,10 +56,10 @@ class CapacityLimitedDepartureController:
             0.0,
             _float(cfg.get("default_capacity_per_hour", 60.0), 60.0),
         )
-        self.metering_interval_s = max(0.2, _float(cfg.get("metering_interval_s", 60.0), 60.0))
-        self.max_ground_delay_s = max(
+        self.metering_interval = max(0.2, _float(cfg.get("metering_interval", 60.0), 60.0))
+        self.max_ground_delay = max(
             0.0,
-            _float(cfg.get("max_ground_delay_s", cfg.get("max_departure_delay_s", 600.0)), 600.0),
+            _float(cfg.get("max_ground_delay", cfg.get("max_departure_delay", 600.0)), 600.0),
         )
         self.reject_after_max_delay = _as_bool(cfg.get("reject_after_max_delay", True))
         self.initial_bucket_fill = _as_bool(cfg.get("initial_bucket_fill", True))
@@ -391,17 +391,17 @@ class CapacityLimitedDepartureController:
         capacity_per_hour = max(0.0, float(capacity_per_hour))
         bucket = self.buckets.get(resource_id)
         if bucket is None:
-            initial_tokens = max(1.0, capacity_per_hour * self.metering_interval_s / 3600.0) if self.initial_bucket_fill else 0.0
+            initial_tokens = max(1.0, capacity_per_hour * self.metering_interval / 3600.0) if self.initial_bucket_fill else 0.0
             bucket = CapacityBucket(
                 resource_id=resource_id,
                 capacity_per_hour=capacity_per_hour,
-                burst_window_s=self.metering_interval_s,
+                burst_window_s=self.metering_interval,
                 tokens=initial_tokens,
             )
             self.buckets[resource_id] = bucket
             return bucket
         bucket.capacity_per_hour = capacity_per_hour
-        bucket.burst_window_s = self.metering_interval_s
+        bucket.burst_window_s = self.metering_interval
         bucket.tokens = min(bucket.tokens, bucket.burst_cap)
         return bucket
 
@@ -410,7 +410,7 @@ class CapacityLimitedDepartureController:
             return
         kept = []
         for request in self.pending:
-            if float(sim.time) - request.desired_departure_time_s > self.max_ground_delay_s + 1e-9:
+            if float(sim.time) - request.desired_departure_time_s > self.max_ground_delay + 1e-9:
                 record = sim.request_ledger.require(request.request_id)
                 sim.request_ledger.set_default(
                     record.request_id,

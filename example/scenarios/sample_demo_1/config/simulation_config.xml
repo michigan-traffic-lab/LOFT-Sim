@@ -1,41 +1,13 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <simulation_config>
-  <input>
-    <network_file>../network/airspace_network_enriched.osm</network_file>
-    <demand_file>demand_config.xml</demand_file>
-    <background_osm_file>../../default/network/ann_arbor_north_campus.osm</background_osm_file>
-    <additional_file>additional.xml</additional_file>
-    <operation_strategy_file>operation_strategy.xml</operation_strategy_file>
-  </input>
-  <runtime>
-    <gui>false</gui>
-    <random_seed>2002</random_seed>
-    <randomize_seed>false</randomize_seed>
-  </runtime>
-  <time>
-    <begin_s>0</begin_s>
-    <total_duration_s>3600</total_duration_s>
-    <end_s />
-  </time>
+  <input network_file="../network/airspace_network_enriched.osm" demand_file="demand_config.xml" background_osm_file="../../default/network/ann_arbor_north_campus.osm" additional_file="additional.xml" operation_strategy_file="operation_strategy.xml" />
+  <runtime gui="false" random_seed="2002" randomize_seed="false" />
+  <time begin="0" total_duration="3600" />
   <output>
-    <summary>
-      <path>../outputs/summary.xml</path>
-      <interval_s>60</interval_s>
-    </summary>
-    <fcd>
-      <path>../outputs/fcd.xml</path>
-      <interval_s>1</interval_s>
-    </fcd>
-    <tripinfo>
-      <path>../outputs/tripinfo.xml</path>
-    </tripinfo>
-    <corridor_output>
-      <path>../outputs/corridor_output.xml</path>
-      <interval_s>60</interval_s>
-    </corridor_output>
-    <safety_metrics>
-      <path>../outputs/safety_metrics.xml</path>
-      <separation_threshold_m>10</separation_threshold_m>
-    </safety_metrics>
+    <file kind="summary" path="../outputs/summary.xml" interval="60" />
+    <file kind="fcd" path="../outputs/fcd.xml" interval="1" />
+    <file kind="tripinfo" path="../outputs/tripinfo.xml" />
+    <file kind="corridor_output" path="../outputs/corridor_output.xml" interval="60" />
+    <file kind="safety_metrics" path="../outputs/safety_metrics.xml" separation_threshold="10" />
   </output>
 </simulation_config>

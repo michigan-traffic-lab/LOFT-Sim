@@ -131,7 +131,7 @@ class Drone:
         self.state_history = collections.deque(maxlen=100)
         self.true_state_history = collections.deque(maxlen=1000)
         self.comm_update_period = 1.0 / max(
-            0.1, settings.active.uncertainty.communication.update_rate_hz
+            0.1, settings.active.uncertainty.communication.update_rate
         )
         self.last_comm_update_time = None
 
@@ -160,11 +160,11 @@ class Drone:
         self._actual_flight_phase = "cruise"
         self.last_motion_target = None
         self.control_update_period = 1.0 / max(
-            0.1, settings.active.guidance.control_update_rate_hz
+            0.1, settings.active.guidance.control_update_rate
         )
         self.last_control_update_time = None
         self.dynamics_update_period = 1.0 / max(
-            0.1, settings.active.dynamics.update_rate_hz
+            0.1, settings.active.dynamics.update_rate
         )
         # Sub-step scheduling state for estimation/control/communication
         # cadences whose period DIFFERS from the macro time step (faster
@@ -193,7 +193,7 @@ class Drone:
         self.dynamics.true_state.yaw = 0.0
         self.dynamics.true_state.airspeed = 0.0
         self.dynamics.true_state.vertical_speed_air = 0.0
-        self.dynamics.true_state.energy_j = self.performance.state.battery_capacity_j
+        self.dynamics.true_state.energy_j = self.performance.state.battery_capacity
         self.dynamics.true_state.flight_mode = "hover"
         self.dynamics.true_state.corridor_id = first_corridor.corridor_id
 
@@ -382,11 +382,11 @@ class Drone:
         """
         del speed  # waiting/holding is determined by tactical state, not mode
         threshold = max(
-            0.0, float(settings.active.vehicle.climb_rate_threshold_mps)
+            0.0, float(settings.active.vehicle.climb_rate_threshold)
         )
         hysteresis = min(
             threshold,
-            max(0.0, float(settings.active.vehicle.flight_mode_hysteresis_mps)),
+            max(0.0, float(settings.active.vehicle.flight_mode_hysteresis)),
         )
         phase = self._actual_flight_phase
         vertical_speed = float(vz)
@@ -439,7 +439,7 @@ class Drone:
         else:
             cache_key = None
 
-        radius_m = max(1.0, settings.active.environment.vicinity_radius_m)
+        radius_m = max(1.0, settings.active.environment.vicinity_radius)
         radius_sq = radius_m * radius_m
         my_state = self.dynamics.true_state
         my_x = float(my_state.x)
@@ -524,8 +524,8 @@ class Drone:
                 continue
 
             queue_gap = (
-                getattr(current_corridor, "queue_gap_m", None)
-                or settings.active.separation.queue_gap_m
+                getattr(current_corridor, "queue_gap", None)
+                or settings.active.separation.queue_gap
             )
             candidate = max(0.0, other_dist - queue_gap)
             if nearest_barrier is None or candidate < nearest_barrier:
@@ -652,12 +652,12 @@ class Drone:
             return TacticDecision(along_speed_ref=float("inf"), hold_reason="")
 
         queue_capture_distance = (
-            getattr(node, "queue_capture_distance_m", None)
-            or settings.active.separation.queue_capture_distance_m
+            getattr(node, "queue_capture_distance", None)
+            or settings.active.separation.queue_capture_distance
         )
         queue_gap = (
-            getattr(current_corridor, "queue_gap_m", None)
-            or settings.active.separation.queue_gap_m
+            getattr(current_corridor, "queue_gap", None)
+            or settings.active.separation.queue_gap
         )
         approach_speed = float(
             getattr(
@@ -674,13 +674,13 @@ class Drone:
                     getattr(
                         self.performance,
                         "max_decel",
-                        settings.active.performance.max_decel_mps2,
+                        settings.active.performance.max_decel,
                     )
                 ),
             )
         )
         required_stop_dist = max(
-            settings.active.separation.stop_distance_m,
+            settings.active.separation.stop_distance,
             braking_distance + queue_gap,
         )
 
@@ -705,7 +705,7 @@ class Drone:
                         getattr(
                             self.performance,
                             "max_decel",
-                            settings.active.performance.max_decel_mps2,
+                            settings.active.performance.max_decel,
                         )
                     ),
                 )
@@ -867,7 +867,7 @@ class Drone:
                     return value
         return max(
             0.0,
-            corridor_len - settings.active.separation.stop_line_offset_m,
+            corridor_len - settings.active.separation.stop_line_offset,
         )
 
     # ------------------------------------------------------------------
@@ -909,8 +909,8 @@ class Drone:
             or (
                 self.current_corridor_idx == 0
                 and self.dynamics.true_state.dist_on_path >= (
-                    self.departure_node.protected_exit_distance_m
-                    or settings.active.separation.protected_exit_distance_m
+                    self.departure_node.protected_exit_distance
+                    or settings.active.separation.protected_exit_distance
                 )
             )
         )
@@ -1099,7 +1099,7 @@ class Drone:
                     float(closure_constraint["boundary_dist"])
                     - float(estimated_state.dist_on_path),
                 )
-                if distance_to_boundary <= settings.active.separation.stop_distance_m:
+                if distance_to_boundary <= settings.active.separation.stop_distance:
                     closure_speed_ref = 0.0
                     self.closure_hold = True
                     closure_reason = closure_constraint["reason"]
@@ -1391,8 +1391,8 @@ class Drone:
                         )
                         break
                     entry_gap = (
-                        getattr(next_corridor, "queue_gap_m", None)
-                        or settings.active.separation.queue_gap_m
+                        getattr(next_corridor, "queue_gap", None)
+                        or settings.active.separation.queue_gap
                     )
                     entry_blocked = any(
                         other.state != DroneState.COMPLETED

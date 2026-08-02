@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<operation_strategy>
-  <strategy_id>case_capacity_limited_departure_v2</strategy_id>
-  <schema_version>2.0</schema_version>
-  <strategic>
-    <model>capacity_limited_departure</model>
-    <parameters>
-      <max_flights>12</max_flights>
-      <capacity_scope>route_bottleneck</capacity_scope>
-      <queue_policy>priority_fifo</queue_policy>
-      <default_capacity_per_hour>40.0</default_capacity_per_hour>
-      <metering_interval_s>60.0</metering_interval_s>
-      <max_ground_delay_s>180.0</max_ground_delay_s>
-    </parameters>
+<operation_strategy strategy_id="case_capacity_limited_departure_v2" schema_version="2.0">
+  <strategic model="capacity_limited_departure">
+    <parameters max_flights="12"
+                capacity_scope="route_bottleneck"
+                queue_policy="priority_fifo"
+                default_capacity_per_hour="40.0"
+                metering_interval="60.0"
+                max_ground_delay="180.0" />
   </strategic>
 </operation_strategy>

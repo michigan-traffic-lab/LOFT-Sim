@@ -117,12 +117,12 @@ class Node:
         resource_type=None,
         priority_rule=None,
         control_radius_m=None,
-        queue_capture_distance_m=None,
-        protected_exit_distance_m=None,
-        protected_zone_timeout_s=None,
-        node_occupancy_time_s=None,
-        node_window_s=None,
-        pad_counts=None,
+        queue_capture_distance=None,
+        protected_exit_distance=None,
+        protected_zone_timeout=None,
+        node_occupancy_time=None,
+        node_window=None,
+        pad_count=None,
         smoothing_weight=1.0,
         smoothing_anchor=False,
     ):
@@ -149,12 +149,12 @@ class Node:
         # a neighbouring corridor's rule.
         self.terminal_control_rule = None
         self.control_radius_m = control_radius_m
-        self.queue_capture_distance_m = queue_capture_distance_m
-        self.protected_exit_distance_m = protected_exit_distance_m
-        self.protected_zone_timeout_s = protected_zone_timeout_s
-        self.node_occupancy_time_s = node_occupancy_time_s
-        self.node_window_s = node_window_s
-        self.pad_counts = self._normalize_pad_counts(pad_counts)
+        self.queue_capture_distance = queue_capture_distance
+        self.protected_exit_distance = protected_exit_distance
+        self.protected_zone_timeout = protected_zone_timeout
+        self.node_occupancy_time = node_occupancy_time
+        self.node_window = node_window
+        self.pad_count = self._normalize_pad_counts(pad_count)
         self.smoothing_weight = max(1e-6, float(smoothing_weight or 1.0))
         self.smoothing_anchor = bool(smoothing_anchor)
 
@@ -171,13 +171,13 @@ class Node:
         self.closed_until_s = 0.0
         self.closure_reason = ""
 
-    def _normalize_pad_counts(self, pad_counts):
+    def _normalize_pad_counts(self, pad_count):
         if self.node_type != NodeType.VERTIPORT:
             return 0
-        if pad_counts in {None, ""}:
+        if pad_count in {None, ""}:
             return 1
         try:
-            return max(1, int(float(pad_counts)))
+            return max(1, int(float(pad_count)))
         except (TypeError, ValueError):
             return 1
 
@@ -238,12 +238,12 @@ class Node:
                 self.reserved_by = drone
                 self.occupancy_start = current_time
                 node_occupancy_time = (
-                    self.node_occupancy_time_s
-                    or settings.active.separation.node_occupancy_time_s
+                    self.node_occupancy_time
+                    or settings.active.separation.node_occupancy_time
                 )
                 protected_timeout = (
-                    self.protected_zone_timeout_s
-                    or settings.active.separation.protected_zone_timeout_s
+                    self.protected_zone_timeout
+                    or settings.active.separation.protected_zone_timeout
                 )
                 self.occupancy_until = current_time + max(node_occupancy_time, protected_timeout)
                 return True
@@ -340,7 +340,7 @@ class Node:
             self.vertiport_queue.append(drone)
         if self.is_temporarily_closed(current_time):
             return False
-        if len(self.vertiport_slots) >= self.pad_counts:
+        if len(self.vertiport_slots) >= self.pad_count:
             rank_class, my_remaining = self._vertiport_queue_rank(drone)
             if rank_class == 0 and my_remaining >= 0.0:
                 holder = self._slot_reclaimable_holder(my_remaining)
@@ -350,7 +350,7 @@ class Node:
                         self.vertiport_queue.append(holder)
                     if hasattr(holder, "_forget_vertiport_slot"):
                         holder._forget_vertiport_slot(self)
-        if len(self.vertiport_slots) < self.pad_counts and drone is min(
+        if len(self.vertiport_slots) < self.pad_count and drone is min(
             self.vertiport_queue, key=self._vertiport_queue_rank
         ):
             self.vertiport_queue = deque(
@@ -377,10 +377,10 @@ class Building:
         self.x = polygon.centroid.x
         self.y = polygon.centroid.y
         self.safe_polygon = self.polygon.buffer(
-            settings.active.map_context.building_safe_buffer_m
+            settings.active.map_context.building_safe_buffer
         )
         self.path_polygon = self.polygon.buffer(
-            settings.active.map_context.building_path_buffer_m
+            settings.active.map_context.building_path_buffer
         )
 
     @classmethod
@@ -407,13 +407,11 @@ class Corridor:
         direction="forward",
         resource_type="corridor",
         control_rule=None,
-        min_headway_m=None,
-        queue_gap_m=None,
-        reservation_buffer_s=None,
-        geofencing_buffer_m=None,
+        min_headway=None,
+        queue_gap=None,
+        reservation_buffer=None,
+        geofencing_buffer=None,
         vehicle_access=None,
-        service_class=None,
-        priority_level=None,
     ):
         # The semantic corridor id is the ONLY public identity of a corridor.
         # Corridors are pre-split by the editor, so every authored way is
@@ -423,9 +421,10 @@ class Corridor:
         self.end_node = end_node
         # ``way_type`` is the canonical structural classification (see
         # osm_schema.CANONICAL_WAY_TYPES); ``corridor_type`` is an OPTIONAL
-        # semantic label ("" when unset) still honored by class-defaults
-        # matching, is_priority_corridor, smoothing filters, and the
-        # deprecated per-label speed defaults.
+        # semantic label ("" when unset) honored by exactly three consumers:
+        # operation-strategy class-defaults matching, is_priority_corridor,
+        # and the network-smoothing ``corridor_types`` filter. It never
+        # influences any numeric parameter.
         self.way_type = str(way_type or "corridor")
         self.corridor_type = str(corridor_type or "")
         self.speed_mps = speed_mps
@@ -438,17 +437,15 @@ class Corridor:
         self.control_rule = (
             None if control_rule is None or control_rule == "" else control_rule
         )
-        self.min_headway_m = min_headway_m
-        self.queue_gap_m = queue_gap_m
-        self.reservation_buffer_s = reservation_buffer_s
-        self.geofencing_buffer_m = (
-            float(geofencing_buffer_m)
-            if geofencing_buffer_m not in {None, ""}
-            else settings.active.separation.geofencing_buffer_m
+        self.min_headway = min_headway
+        self.queue_gap = queue_gap
+        self.reservation_buffer = reservation_buffer
+        self.geofencing_buffer = (
+            float(geofencing_buffer)
+            if geofencing_buffer not in {None, ""}
+            else settings.active.separation.geofencing_buffer
         )
         self.vehicle_access = parse_vehicle_access(vehicle_access)
-        self.service_class = service_class or ""
-        self.priority_level = priority_level or ""
         self.active_drones = []
         self.conflicting_corridors = []
         self.closed_until_s = 0.0
@@ -679,6 +676,8 @@ class Corridor:
         tension=0.8,
         weights=None,
         anchors=None,
+        start_tangent_reference=None,
+        end_tangent_reference=None,
     ):
         """Apply one canonical Editor-aligned smoothing method to the 3-D path."""
         waypoints = self._route_points_to_xyz(self.route_points, node_lookup)
@@ -693,6 +692,8 @@ class Corridor:
             tension=tension,
             weights=weights,
             anchors=anchors,
+            start_tangent_reference=start_tangent_reference,
+            end_tangent_reference=end_tangent_reference,
         )
         smoothed_points = [
             self._coerce_xyz_point(point, label=f"Smoothed corridor path point {index}")

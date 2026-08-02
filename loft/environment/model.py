@@ -16,15 +16,15 @@ class CorridorEnvironmentModel:
     """
 
     def __init__(self):
-        self.base_density = settings.active.environment.base_density_kgpm3
-        self.base_temperature_c = settings.active.environment.base_temperature_c
-        self.density_scale_height_m = settings.active.environment.density_scale_height_m
-        self.temperature_lapse_c_per_m = settings.active.environment.temperature_lapse_c_per_m
-        self.mean_wind_x = settings.active.environment.mean_wind_x_mps
-        self.mean_wind_y = settings.active.environment.mean_wind_y_mps
+        self.base_density = settings.active.environment.base_density
+        self.base_temperature = settings.active.environment.base_temperature
+        self.density_scale_height = settings.active.environment.density_scale_height
+        self.temperature_lapse = settings.active.environment.temperature_lapse
+        self.mean_wind_x = settings.active.environment.mean_wind_x
+        self.mean_wind_y = settings.active.environment.mean_wind_y
         self.gust_amplitude_x = settings.active.environment.gust_amplitude_ratio * self.mean_wind_x
         self.gust_amplitude_y = settings.active.environment.gust_amplitude_ratio * self.mean_wind_y
-        self.gust_frequency_hz = settings.active.environment.gust_frequency_hz
+        self.gust_frequency = settings.active.environment.gust_frequency
         # Network-wide base qualities. When an infrastructure-support file is
         # active, corridors carry corridor-resolved baselines
         # (``corridor.infrastructure_support``) that replace these in
@@ -64,20 +64,20 @@ class CorridorEnvironmentModel:
         environment modifiers below still degrade it. Without an attachment
         (or with ``corridor=None``) behavior is unchanged.
         """
-        gust_phase = 2.0 * math.pi * self.gust_frequency_hz * t
+        gust_phase = 2.0 * math.pi * self.gust_frequency * t
         wind_x = self.mean_wind_x + self.gust_amplitude_x * math.sin(
             gust_phase + settings.active.environment.gust_spatial_frequency_xy * y
         )
         wind_y = self.mean_wind_y + self.gust_amplitude_y * math.cos(
             gust_phase + settings.active.environment.gust_spatial_frequency_xy * x
         )
-        wind_z = settings.active.environment.vertical_wind_amplitude_mps * math.sin(
+        wind_z = settings.active.environment.vertical_wind_amplitude * math.sin(
             gust_phase
             + settings.active.environment.vertical_wind_spatial_frequency_xy * (x + y)
         )
 
-        density = self.base_density * math.exp(-max(0.0, z) / self.density_scale_height_m)
-        temperature_c = self.base_temperature_c - self.temperature_lapse_c_per_m * max(0.0, z)
+        density = self.base_density * math.exp(-max(0.0, z) / self.density_scale_height)
+        temperature_c = self.base_temperature - self.temperature_lapse * max(0.0, z)
 
         base_nav_quality = self.base_nav_quality
         base_comm_quality = self.base_comm_quality
@@ -99,14 +99,14 @@ class CorridorEnvironmentModel:
             settings.active.environment.min_nav_quality,
             base_nav_quality
             - settings.active.environment.nav_quality_altitude_slope * max(0.0, z)
-            - settings.active.environment.nav_quality_density_penalty_per_vehpkm
+            - settings.active.environment.nav_quality_density_penalty
             * local_density,
         )
         comm_quality = max(
             settings.active.environment.min_comm_quality,
             base_comm_quality
             - settings.active.environment.comm_quality_wind_penalty * abs(wind_z)
-            - settings.active.environment.comm_quality_density_penalty_per_vehpkm
+            - settings.active.environment.comm_quality_density_penalty
             * local_density,
         )
 

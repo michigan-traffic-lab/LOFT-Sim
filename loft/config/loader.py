@@ -13,14 +13,14 @@ CONFIG_DIR = os.path.join(DEFAULT_SCENARIO_DIR, "config")
 
 DEFAULT_DEMAND_CONFIG = {
     "traffic": {
-        "arrival_rate_per_sec": 1000.0 / 3600.0,
+        "arrival_rate": 1000.0 / 3600.0,
     },
     "demand_defaults": {
         "vehicle_type": "hybrid",
         "priority_class": "regular",
         "priority_rank": 0,
-        "begin_s": 0.0,
-        "end_s": "",
+        "begin": 0.0,
+        "end": "",
     },
 }
 
@@ -38,109 +38,109 @@ DEFAULT_SIMULATION_CONFIG = {
         "random_seed": 2002,
         "randomize_seed": False,
     },
+    # Unit convention: SI base units are implicit and carry no key suffix
+    # (seconds, metres, m/s, kg, Hz, W, J, degrees for angles).  A key only
+    # carries a unit suffix when the value is NOT in the default unit, and
+    # that suffix is spelled out in full (``arrival_rate_per_hour``).  The
+    # documentation tables in doc/configuration carry the unit of every key.
     "time": {
-        "begin_s": 0.0,
-        "step_s": 0.2,
-        "end_s": "",
-        "total_duration_s": 3600,
+        "begin": 0.0,
+        "step": 0.2,
+        "end": "",
+        "total_duration": 3600,
     },
     "vehicle": {
         "type": "hybrid",
-        "profile_file": "",
-        "cruise_speed_mps": 17.0,
-        "climb_rate_threshold_mps": 0.5,
-        "flight_mode_hysteresis_mps": 0.1,
+        "cruise_speed": 17.0,
+        "climb_rate_threshold": 0.5,
+        "flight_mode_hysteresis": 0.1,
         "planned_vertical_slope_threshold": 0.01,
     },
     "separation": {
-        "safe_headway_m": 90.0,
-        "stop_distance_m": 15.0,
-        "stop_line_offset_m": 40.0,
-        "queue_capture_distance_m": 5.0,
-        "protected_exit_distance_m": 25.0,
-        "protected_zone_timeout_s": 20.0,
-        "node_occupancy_time_s": 2.0,
-        "queue_gap_m": 90.0,
-        "geofencing_buffer_m": 40.0,
+        "safe_headway": 90.0,
+        "stop_distance": 15.0,
+        "stop_line_offset": 40.0,
+        "queue_capture_distance": 5.0,
+        "protected_exit_distance": 25.0,
+        "protected_zone_timeout": 20.0,
+        "node_occupancy_time": 2.0,
+        "queue_gap": 90.0,
+        "geofencing_buffer": 40.0,
         # Spatial radius of each airspace-unit control zone around its node.
-        # intersection_control_radius_m should equal stop_line_offset_m so
-        # that the zone boundary coincides with the FCFS stop line.
-        "intersection_control_radius_m": 40.0,
-        "vertiport_terminal_distance_m": 50.0,
-        "vertiport_terminal_time_s": 5.0,
-        "vertiport_clearance_altitude_m": 30.0,
+        # intersection_control_radius should equal stop_line_offset so that
+        # the zone boundary coincides with the FCFS stop line.
+        "intersection_control_radius": 40.0,
+        "vertiport_terminal_distance": 50.0,
+        "vertiport_terminal_time": 5.0,
+        "vertiport_clearance_altitude": 30.0,
     },
     "estimation": {
-        "update_rate_hz": 5.0,
-        "position_bias_std_m": 0.5,
-        "altitude_bias_std_m": 0.2,
+        "update_rate": 5.0,
+        "position_bias_std": 0.5,
+        "altitude_bias_std": 0.2,
         "position_filter_gain": 0.45,
         "speed_filter_gain": 0.35,
         "heading_filter_gain": 0.3,
     },
     "guidance": {
-        "control_update_rate_hz": 5.0,
-        "priority_corridor_speed_mps": 17.0,
-        "arterial_corridor_speed_mps": 14.0,
-        "access_corridor_speed_mps": 9.0,
-        "vertiport_interface_override_speed_mps": 9.0,
+        "control_update_rate": 5.0,
         "lateral_error_gain": 0.06,
         "vertical_error_gain": 0.2,
-        "heading_time_constant_s": 2.0,
-        "newell_time_shift_s": 1.0,
+        "heading_time_constant": 2.0,
+        "newell_time_shift": 1.0,
     },
     "dynamics": {
-        "update_rate_hz": 20.0,
-        "gravity_mps2": 9.80665,
-        "inertia_xx_kgm2": 0.35,
-        "inertia_yy_kgm2": 0.35,
-        "inertia_zz_kgm2": 0.65,
-        "reference_area_m2": 0.18,
+        "update_rate": 20.0,
+        "gravity": 9.80665,
+        "inertia_xx": 0.35,
+        "inertia_yy": 0.35,
+        "inertia_zz": 0.65,
+        "reference_area": 0.18,
         "drag_coefficient_x": 0.9,
         "drag_coefficient_y": 0.9,
         "drag_coefficient_z": 1.1,
-        "max_control_accel_mps2": 10.0,
-        "attitude_time_constant_s": 0.45,
+        "max_control_accel": 10.0,
+        "attitude_time_constant": 0.45,
         "attitude_damping_ratio": 0.9,
-        "max_roll_deg": 25.0,
-        "max_pitch_deg": 25.0,
-        "max_body_rate_degps": 120.0,
+        "max_roll": 25.0,
+        "max_pitch": 25.0,
+        "max_body_rate": 120.0,
     },
     "environment": {
-        "mean_wind_x_mps": 1.5,
-        "mean_wind_y_mps": 0.5,
-        "base_density_kgpm3": 1.225,
-        "base_temperature_c": 15.0,
-        "density_scale_height_m": 8500.0,
-        "temperature_lapse_c_per_m": 0.0065,
+        "mean_wind_x": 1.5,
+        "mean_wind_y": 0.5,
+        "base_density": 1.225,
+        "base_temperature": 15.0,
+        "density_scale_height": 8500.0,
+        "temperature_lapse": 0.0065,
         "gust_amplitude_ratio": 0.35,
-        "gust_frequency_hz": 0.0083333333,
+        "gust_frequency": 0.0083333333,
         "gust_spatial_frequency_xy": 0.001,
-        "vertical_wind_amplitude_mps": 0.1,
+        "vertical_wind_amplitude": 0.1,
         "vertical_wind_spatial_frequency_xy": 0.0005,
-        "vicinity_radius_m": 75.0,
+        "vicinity_radius": 75.0,
         "nav_quality_altitude_slope": 0.0008,
-        "nav_quality_density_penalty_per_vehpkm": 0.004,
+        "nav_quality_density_penalty": 0.004,
         "min_nav_quality": 0.4,
         "comm_quality_wind_penalty": 0.15,
-        "comm_quality_density_penalty_per_vehpkm": 0.006,
+        "comm_quality_density_penalty": 0.006,
         "min_comm_quality": 0.3,
     },
     "performance": {
-        "mass_kg": 10.0,
-        "payload_kg": 0.0,
-        "battery_capacity_j": 7200000.0,
+        "mass": 10.0,
+        "payload": 0.0,
+        "battery_capacity": 7200000.0,
         "max_speed_factor": 1.2,
-        "min_ground_speed_mps": 0.0,
-        "max_accel_mps2": 10.0,
-        "max_decel_mps2": 10.0,
-        "max_climb_rate_mps": 4.0,
-        "max_descent_rate_mps": 3.0,
-        "max_vertical_accel_mps2": 10.0,
-        "max_turn_rate_degps": 20.0,
-        "speed_response_time_constant_s": 2.0,
-        "vertical_speed_response_time_constant_s": 2.0,
-        "hover_power_w": 1800.0,
+        "min_ground_speed": 0.0,
+        "max_accel": 10.0,
+        "max_decel": 10.0,
+        "max_climb_rate": 4.0,
+        "max_descent_rate": 3.0,
+        "max_vertical_accel": 10.0,
+        "max_turn_rate": 20.0,
+        "speed_response_time_constant": 2.0,
+        "vertical_speed_response_time_constant": 2.0,
+        "hover_power": 1800.0,
         "quadratic_speed_power_coeff": 8.0,
         "cubic_speed_power_coeff": 1.2,
         "climb_power_coeff": 250.0,
@@ -149,30 +149,30 @@ DEFAULT_SIMULATION_CONFIG = {
     "uncertainty": {
         "enabled": True,
         "navigation": {
-            "position_error_std_m": 2.0,
-            "velocity_error_std_mps": 0.5,
-            "altitude_error_std_m": 3.0,
+            "position_error_std": 2.0,
+            "velocity_error_std": 0.5,
+            "altitude_error_std": 3.0,
         },
         "control": {
-            "speed_noise_std_mps": 0.2,
-            "vertical_speed_noise_std_mps": 0.1,
+            "speed_noise_std": 0.2,
+            "vertical_speed_noise_std": 0.1,
         },
         "communication": {
-            "latency_mean_s": 1.0,
-            "latency_std_s": 0.2,
+            "latency_mean": 1.0,
+            "latency_std": 0.2,
             "packet_loss_prob": 0.05,
-            "update_rate_hz": 5.0,
+            "update_rate": 5.0,
         },
         "surveillance": {
             "enabled": False,
             "coverage_corridor_ids": "",
-            "update_rate_hz": 5.0,
-            "latency_mean_s": 0.5,
-            "latency_std_s": 0.1,
+            "update_rate": 5.0,
+            "latency_mean": 0.5,
+            "latency_std": 0.1,
             "detection_probability": 0.95,
-            "position_error_std_m": 2.0,
-            "velocity_error_std_mps": 0.5,
-            "altitude_error_std_m": 3.0,
+            "position_error_std": 2.0,
+            "velocity_error_std": 0.5,
+            "altitude_error_std": 3.0,
         },
     },
     "visualization": {
@@ -180,39 +180,44 @@ DEFAULT_SIMULATION_CONFIG = {
     },
     "map_context": {
         "place_name": "North Campus, Ann Arbor, USA",
-        "building_safe_buffer_m": 15.0,
-        "building_path_buffer_m": 30.0,
-        "default_building_height_m": 30.0,
+        "building_safe_buffer": 15.0,
+        "building_path_buffer": 30.0,
+        "default_building_height": 30.0,
     },
     "output": {
         "summary": {
             "path": "",
-            "interval_s": 60.0,
+            "interval": 60.0,
         },
         "fcd": {
             "path": "",
-            "interval_s": 1.0,
+            "interval": 1.0,
         },
         "tripinfo": {
             "path": "",
         },
         "corridor_output": {
             "path": "",
-            "interval_s": 60.0,
+            "interval": 60.0,
         },
         "element_output": {
             "path": "",
-            "interval_s": 60.0,
+            "interval": 60.0,
         },
         "safety_metrics": {
             "path": "",
-            "separation_threshold_m": "",
+            "separation_threshold": "",
         },
         "preflight_schedule": {
             "path": "",
         },
     },
 }
+
+#: The canonical ``<output>`` record kinds, in the order they are written to
+#: a generated configuration.  ``<output>`` is a container of attribute-style
+#: ``<file kind="..." path="..." .../>`` rows.
+OUTPUT_KINDS = tuple(DEFAULT_SIMULATION_CONFIG["output"])
 
 _RETIRED_SIMULATION_KEYS = {
     "network_file", "demand_file", "additional_file", "gui", "random_seed",
@@ -292,19 +297,22 @@ def _coerce_scalar(text):
 
 
 def _xml_element_to_dict(elem):
+    """Read one configuration element.
+
+    The canonical XML shape is the SUMO principle: nesting is grouping and
+    ATTRIBUTES are values.  This holds for repeated records
+    (``<flow origin="..." .../>``, ``<class name="..." .../>``) and equally
+    for singleton configuration blocks (``<time begin="0" step="0.2"/>``).
+    An element never carries a value as element text.
+    """
     children = list(elem)
     if not children:
-        # Canonical repeated-record shape: one childless element whose XML
-        # ATTRIBUTES carry the row's fields (<flow origin="..." .../>,
-        # <corridor corridor_id="..." .../>). Singleton configuration blocks
-        # keep their child-element form and land in the branch below.
         if elem.attrib:
             return {str(key): _coerce_scalar(value) for key, value in elem.attrib.items()}
         return _coerce_scalar(elem.text or "")
 
-    # XML attributes participate as ordinary keys (e.g. an operation-strategy
-    # override may spell its target as <element element_id="...">); an
-    # explicit child element with the same name wins over an attribute.
+    # A grouping element may carry its own attribute values alongside nested
+    # sub-blocks (``<uncertainty enabled="true"><navigation .../></uncertainty>``).
     result = {str(key): _coerce_scalar(value) for key, value in elem.attrib.items()}
     for child in children:
         value = _xml_element_to_dict(child)
@@ -324,20 +332,57 @@ def load_xml(path):
     return _xml_element_to_dict(root)
 
 
+def _attribute_text(value):
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, (list, tuple)):
+        return ", ".join(str(item) for item in value)
+    return str(value)
+
+
 def _dict_to_xml(parent, data):
-    if isinstance(data, dict):
-        for key, value in data.items():
-            child = ET.SubElement(parent, key)
-            _dict_to_xml(child, value)
-    elif isinstance(data, list):
-        parent.text = ", ".join(str(v) for v in data)
-    else:
-        parent.text = str(data).lower() if isinstance(data, bool) else str(data)
+    """Write one configuration element in the canonical attribute shape.
+
+    Scalar leaves become XML attributes of *parent*; nested mappings become
+    child elements.  A leaf whose value is the empty string is OMITTED: an
+    absent optional value takes its silent default, so an empty placeholder
+    element/attribute carries no information and only invites the
+    mutually-exclusive ``end``/``total_duration`` confusion.
+    """
+    for key, value in data.items():
+        if isinstance(value, dict):
+            continue
+        if value == "" and not isinstance(value, bool):
+            continue
+        parent.set(str(key), _attribute_text(value))
+    for key, value in data.items():
+        if not isinstance(value, dict):
+            continue
+        if key == "output":
+            _output_to_xml(ET.SubElement(parent, "output"), value)
+            continue
+        _dict_to_xml(ET.SubElement(parent, str(key)), value)
+
+
+def _output_to_xml(parent, output_cfg):
+    """Write ``<output>`` as attribute-style ``<file kind="..." .../>`` rows."""
+    for kind in OUTPUT_KINDS:
+        section = output_cfg.get(kind)
+        if not isinstance(section, dict) or not str(section.get("path", "") or ""):
+            continue
+        row = ET.SubElement(parent, "file")
+        row.set("kind", str(kind))
+        for key, value in section.items():
+            if value == "" and not isinstance(value, bool):
+                continue
+            row.set(str(key), _attribute_text(value))
 
 
 def save_xml(path, data, root_tag="config"):
-    """Write nested dictionaries as a small XML configuration file."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    """Write nested dictionaries as a canonical attribute-style XML config."""
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
     root = ET.Element(root_tag)
     _dict_to_xml(root, data)
     ET.indent(root)
@@ -482,12 +527,42 @@ def _parse_corridor_overrides(root):
     return {"corridor_overrides": overrides}
 
 
+def _parse_vehicle_types(root):
+    """Parse the ``<vehicle_types>`` section of an additional configuration.
+
+    Canonical shape — repeated attribute-style rows keyed by ``vehicle_type``,
+    the same name a demand ``<flow>`` uses to reference the type::
+
+        <vehicle_types>
+          <vehicle vehicle_type="heavy_cargo" mass="45" hover_power="4200" .../>
+        </vehicle_types>
+
+    Performance and dynamics fields share one flat row (the two field sets are
+    disjoint). A row naming a built-in type overrides only the fields it lists.
+    """
+    section = root.find("vehicle_types")
+    if section is None:
+        return {}
+    return {
+        "vehicle_types": [
+            _element_attributes(record) for record in section.findall("vehicle")
+        ]
+    }
+
+
+# Singleton blocks of an additional configuration: attribute-style, never
+# element text. ``corridor_overrides`` and ``vehicle_types`` are containers of
+# repeated rows and are validated by their own parsers.
+_ADDITIONAL_SINGLETON_SECTIONS = ("network_smoothing",)
+
+
 def load_additional_config(path=None, *, base_dir=None):
     """Load an optional post-processing configuration file.
 
-    Besides the generic nested-dict view, the ``corridor_overrides`` section is
-    parsed from its canonical attribute-style records into a mapping from
-    corridor id to the measured metric attributes.
+    Every element of the document is attribute-style. Besides the generic
+    nested-dict view, the two repeated-record containers are parsed into their
+    runtime shapes: ``corridor_overrides`` into ``{corridor_id: {metric: ...}}``
+    and ``vehicle_types`` into a list of user-defined vehicle-type records.
     """
     if path in {None, ""}:
         return {}
@@ -497,7 +572,12 @@ def load_additional_config(path=None, *, base_dir=None):
     data = _load_structured_file(resolved)
     data = data if isinstance(data, dict) else {}
     if os.path.splitext(resolved)[1].lower() == ".xml":
-        data.update(_parse_corridor_overrides(ET.parse(resolved).getroot()))
+        root = ET.parse(resolved).getroot()
+        for tag in _ADDITIONAL_SINGLETON_SECTIONS:
+            for element in root.findall(tag):
+                _reject_child_element_values(element, f"<{tag}>")
+        data.update(_parse_corridor_overrides(root))
+        data.update(_parse_vehicle_types(root))
     return data
 
 
@@ -509,26 +589,26 @@ def _as_list(value):
     return [value]
 
 
+# The COMPLETE set of ways a flow may express its arrival process. Exactly
+# one of them is authored per flow; there are no synonym spellings.
+#
+#   arrival_rate           expected arrivals per second
+#   arrival_rate_per_hour  the same rate in the per-hour unit
+#   period                 deterministic headway in seconds
+#   probability            per-second Bernoulli arrival probability
+#   count                  a fixed number of arrivals over the flow window
 _ARRIVAL_SOURCE_KEYS = {
-    "arrival_rate_per_sec",
+    "arrival_rate",
     "arrival_rate_per_hour",
-    "rate_per_sec",
-    "rate_per_hour",
-    "vehs_per_hour",
-    "vehsPerHour",
-    "volume_per_hour",
     "period",
-    "period_s",
-    "poisson_period_s",
     "probability",
-    "probability_per_second",
-    "number",
+    "count",
 }
 
 _ARRIVAL_CONTROL_KEYS = {
     "arrival_model",
-    "begin_s",
-    "end_s",
+    "begin",
+    "end",
 }
 
 _DEMAND_PARAMETER_KEYS = {
@@ -546,67 +626,42 @@ def _nonblank(entry: dict, *keys):
     return None
 
 
-def _parse_period(value):
-    text = str(value or "").strip()
-    if not text:
-        return None, None
-    lowered = text.lower()
-    if lowered.startswith("exp(") and lowered.endswith(")"):
-        return "poisson", max(0.0, float(text[text.find("(") + 1 : -1]))
-    return "period", max(0.0, float(text))
-
-
 def _arrival_spec(entry: dict, defaults: dict, *, context: str) -> dict:
+    """Compile the arrival process of one demand record.
+
+    Exactly one arrival-source key is authored (see ``_ARRIVAL_SOURCE_KEYS``);
+    the optional ``arrival_model`` names the process that consumes it. Without
+    an explicit model the source implies it: a rate implies ``poisson``, a
+    ``period`` implies ``uniform`` (evenly spaced), ``probability`` implies
+    ``probability`` and ``count`` implies ``count``.
+    """
     merged = dict(defaults)
     merged.update(entry)
     sources = []
     spec: dict[str, object] = {}
 
-    if _nonblank(merged, "arrival_rate_per_sec", "rate_per_sec") is not None:
-        rate = max(0.0, float(_nonblank(merged, "arrival_rate_per_sec", "rate_per_sec")))
-        sources.append("arrival_rate_per_sec")
-        spec["arrival_rate_per_sec"] = rate
+    if _nonblank(merged, "arrival_rate") is not None:
+        rate = max(0.0, float(_nonblank(merged, "arrival_rate")))
+        sources.append("arrival_rate")
+        spec["arrival_rate"] = rate
         spec["arrival_rate_per_hour"] = rate * 3600.0
-    elif _nonblank(merged, "arrival_rate_per_hour", "rate_per_hour") is not None:
-        rate_per_hour = max(0.0, float(_nonblank(merged, "arrival_rate_per_hour", "rate_per_hour")))
+    elif _nonblank(merged, "arrival_rate_per_hour") is not None:
+        rate_per_hour = max(0.0, float(_nonblank(merged, "arrival_rate_per_hour")))
         sources.append("arrival_rate_per_hour")
         spec["arrival_rate_per_hour"] = rate_per_hour
-        spec["arrival_rate_per_sec"] = rate_per_hour / 3600.0
+        spec["arrival_rate"] = rate_per_hour / 3600.0
 
-    if _nonblank(merged, "vehs_per_hour", "vehsPerHour", "volume_per_hour") is not None:
-        vehs_per_hour = max(0.0, float(_nonblank(merged, "vehs_per_hour", "vehsPerHour", "volume_per_hour")))
-        sources.append("vehs_per_hour")
-        spec["vehs_per_hour"] = vehs_per_hour
-        spec["volume_per_hour"] = vehs_per_hour
-        spec["arrival_rate_per_hour"] = vehs_per_hour
-        spec["arrival_rate_per_sec"] = vehs_per_hour / 3600.0
-
-    if _nonblank(merged, "period", "period_s") is not None:
-        implied_model, period_s = _parse_period(_nonblank(merged, "period", "period_s"))
+    if _nonblank(merged, "period") is not None:
         sources.append("period")
-        if implied_model == "poisson":
-            spec["poisson_period_s"] = period_s
-            spec["arrival_rate_per_sec"] = 1.0 / period_s if period_s and period_s > 0.0 else 0.0
-            spec["arrival_rate_per_hour"] = float(spec["arrival_rate_per_sec"]) * 3600.0
-        else:
-            spec["period_s"] = period_s
+        spec["period"] = max(0.0, float(_nonblank(merged, "period")))
 
-    if _nonblank(merged, "poisson_period_s") is not None:
-        period_s = max(0.0, float(_nonblank(merged, "poisson_period_s")))
-        sources.append("poisson_period_s")
-        spec["poisson_period_s"] = period_s
-        spec["arrival_rate_per_sec"] = 1.0 / period_s if period_s > 0.0 else 0.0
-        spec["arrival_rate_per_hour"] = float(spec["arrival_rate_per_sec"]) * 3600.0
-
-    if _nonblank(merged, "probability", "probability_per_second") is not None:
-        probability = max(0.0, min(1.0, float(_nonblank(merged, "probability", "probability_per_second"))))
+    if _nonblank(merged, "probability") is not None:
         sources.append("probability")
-        spec["probability_per_second"] = probability
+        spec["probability"] = max(0.0, min(1.0, float(_nonblank(merged, "probability"))))
 
-    if _nonblank(merged, "number") is not None:
-        number = max(0, int(float(_nonblank(merged, "number"))))
-        sources.append("number")
-        spec["number"] = number
+    if _nonblank(merged, "count") is not None:
+        sources.append("count")
+        spec["count"] = max(0, int(float(_nonblank(merged, "count"))))
 
     if not sources:
         raise ValueError(f"{context} must define exactly one arrival model parameter.")
@@ -618,38 +673,32 @@ def _arrival_spec(entry: dict, defaults: dict, *, context: str) -> dict:
     raw_model = str(merged.get("arrival_model", "") or "").strip()
     if raw_model:
         model = normalize_arrival_model(raw_model)
-    elif sources[0] in {"vehs_per_hour"}:
-        model = "uniform"
     elif sources[0] == "period":
-        model = "poisson" if "poisson_period_s" in spec else "period"
-    elif sources[0] == "poisson_period_s":
-        model = "poisson"
-    elif sources[0] == "probability":
-        model = "probability"
-    elif sources[0] == "number":
-        model = "number"
+        model = "uniform"
+    elif sources[0] in {"probability", "count"}:
+        model = sources[0]
     else:
         model = "poisson"
 
-    if model == "uniform" and "period_s" not in spec:
-        rate = float(spec.get("arrival_rate_per_sec", 0.0) or 0.0)
-        if rate <= 0.0:
-            raise ValueError(f"{context} uniform arrival requires a positive rate or period_s.")
-    if model == "period" and "period_s" not in spec:
-        raise ValueError(f"{context} period arrival requires period_s.")
-    if model == "poisson" and float(spec.get("arrival_rate_per_sec", 0.0) or 0.0) <= 0.0:
-        raise ValueError(f"{context} poisson arrival requires a positive rate or poisson_period_s.")
-    if model == "probability" and "probability_per_second" not in spec:
-        raise ValueError(f"{context} probability arrival requires probability_per_second.")
-    if model == "number" and "number" not in spec:
-        raise ValueError(f"{context} number arrival requires number.")
+    if model in {"poisson", "uniform"}:
+        rate = float(spec.get("arrival_rate", 0.0) or 0.0)
+        period = float(spec.get("period", 0.0) or 0.0)
+        if rate <= 0.0 and period <= 0.0:
+            raise ValueError(
+                f"{context} {model} arrival requires a positive arrival_rate, "
+                "arrival_rate_per_hour, or period."
+            )
+    if model == "probability" and "probability" not in spec:
+        raise ValueError(f"{context} probability arrival requires probability.")
+    if model == "count" and "count" not in spec:
+        raise ValueError(f"{context} count arrival requires count.")
 
     spec["arrival_model"] = model
-    spec["begin_s"] = max(0.0, float(merged.get("begin_s", 0.0) or 0.0))
-    raw_end = merged.get("end_s", "")
-    spec["end_s"] = "" if raw_end in {"", None} else max(0.0, float(raw_end))
-    spec["arrival_rate_per_sec"] = expected_rate_per_sec(spec)
-    spec["arrival_rate_per_hour"] = float(spec["arrival_rate_per_sec"]) * 3600.0
+    spec["begin"] = max(0.0, float(merged.get("begin", 0.0) or 0.0))
+    raw_end = merged.get("end", "")
+    spec["end"] = "" if raw_end in {"", None} else max(0.0, float(raw_end))
+    spec["arrival_rate"] = expected_rate_per_sec(spec)
+    spec["arrival_rate_per_hour"] = float(spec["arrival_rate"]) * 3600.0
     return spec
 
 
@@ -688,7 +737,7 @@ def _fixed_parameters(entry: dict, defaults: dict, reserved: set[str], *, contex
 # Path-definition and identity attributes of a <flow> record. Everything else
 # is an arrival-process key or a demand parameter (see the key sets above).
 _FLOW_RESERVED_KEYS = {
-    "id",
+    "flow_id",
     "origin",
     "destination",
     "routing_mode",
@@ -743,8 +792,8 @@ def _demand_defaults(cfg):
         "vehicle_type": "hybrid",
         "priority_class": "regular",
         "priority_rank": 0,
-        "begin_s": 0.0,
-        "end_s": "",
+        "begin": 0.0,
+        "end": "",
     }
     result.update({str(key): value for key, value in defaults.items()})
     return result
@@ -753,7 +802,7 @@ def _demand_defaults(cfg):
 def _assign_flow_ids(flows):
     """Resolve the flow identities in place.
 
-    Every flow carries an ``id`` that names it (SUMO-style: several flows may
+    Every flow carries a ``flow_id`` that names it (SUMO-style: several flows may
     run over the same route or OD pair, each with its own arrival process).
     Authoring it is optional; a blank id takes the document-order auto name
     ``f0``, ``f1``, ... over the single ``<flows>`` list. Ids must be unique —
@@ -762,16 +811,16 @@ def _assign_flow_ids(flows):
     """
     seen: dict[str, int] = {}
     for index, flow in enumerate(flows):
-        flow_id = str(flow.get("id", "") or "").strip() or f"f{index}"
+        flow_id = str(flow.get("flow_id", "") or "").strip() or f"f{index}"
         previous = seen.get(flow_id)
         if previous is not None:
             raise ValueError(
                 f"Duplicate demand flow id {flow_id!r} on flow #{previous + 1} "
-                f"and flow #{index + 1}. Flow ids must be unique; omit id to "
+                f"and flow #{index + 1}. Flow ids must be unique; omit flow_id to "
                 "take the auto-generated f0/f1/... name."
             )
         seen[flow_id] = index
-        flow["id"] = flow_id
+        flow["flow_id"] = flow_id
 
 
 def _flow_path_form(entry: dict, context: str) -> str:
@@ -832,7 +881,7 @@ def _configured_demand_streams(cfg):
     for index, entry in enumerate(_as_list(flows_cfg.get("flow", []))):
         if not isinstance(entry, dict):
             continue
-        authored_id = str(entry.get("id", "") or "").strip()
+        authored_id = str(entry.get("flow_id", "") or "").strip()
         context = f"flow {authored_id!r}" if authored_id else f"flow #{index + 1}"
         _reject_retired_demand_keys(entry, context)
         _reject_raw_derived_demand_references(entry, context)
@@ -841,7 +890,7 @@ def _configured_demand_streams(cfg):
         params = _fixed_parameters(entry, defaults, _FLOW_RESERVED_KEYS, context=context)
         # Blank means "auto-generate"; _assign_flow_ids fills the
         # document-order f0/f1/... name once every record is compiled.
-        stream = {"id": authored_id}
+        stream = {"flow_id": authored_id}
         if form == "route":
             if str(entry.get("routing_mode", "") or "").strip():
                 routing_mode_on_route_flow.append(context)
@@ -890,7 +939,7 @@ def _configured_od_arrival_rates(cfg):
     rates = {}
     for stream in _configured_od_demand_streams(cfg):
         key = (stream["origin"], stream["destination"])
-        rates[key] = rates.get(key, 0.0) + float(stream["arrival_rate_per_sec"])
+        rates[key] = rates.get(key, 0.0) + float(stream["arrival_rate"])
     return rates
 
 
@@ -902,7 +951,48 @@ def get_total_arrival_rate_from_config(cfg):
     total += sum(expected_rate_per_sec(stream) for stream in route_streams)
     if total > 0.0:
         return total
-    return float(cfg["traffic"]["arrival_rate_per_sec"])
+    return float(cfg["traffic"]["arrival_rate"])
+
+
+def _normalize_output_section(raw):
+    """Turn the parsed ``<output>`` container into the canonical kind map.
+
+    ``<output>`` is a container of attribute-style rows::
+
+        <output>
+          <file kind="summary" path="../outputs/summary.xml" interval="60"/>
+          <file kind="tripinfo" path="../outputs/tripinfo.xml"/>
+        </output>
+
+    The runtime view stays ``{"summary": {"path": ..., "interval": ...}}``, so
+    every consumer keeps indexing by output kind.  An unknown ``kind`` lands in
+    the map unchanged and is reported by the generic unknown-key check.
+    """
+    if not isinstance(raw, dict):
+        return {}
+    rows = raw.get("file")
+    if rows in (None, ""):
+        return {key: value for key, value in raw.items() if key != "file"}
+    normalized = {key: value for key, value in raw.items() if key != "file"}
+    for index, row in enumerate(rows if isinstance(rows, list) else [rows]):
+        if not isinstance(row, dict):
+            raise ValueError(
+                f"<output> record #{index + 1} is not an attribute-style row: "
+                '<file kind="summary" path="..." interval="60"/>.'
+            )
+        kind = str(row.get("kind", "") or "").strip()
+        if not kind:
+            raise ValueError(
+                f"<output> record #{index + 1} has no kind attribute; one of "
+                + ", ".join(OUTPUT_KINDS)
+                + " is required."
+            )
+        if kind in normalized:
+            raise ValueError(f"<output> declares kind {kind!r} more than once.")
+        normalized[kind] = {
+            key: value for key, value in row.items() if key != "kind"
+        }
+    return normalized
 
 
 def ensure_default_config_files():
@@ -923,6 +1013,9 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
     if os.path.exists(path):
         updates = _load_structured_file(path)
         if kind == "simulation" and isinstance(updates, dict):
+            updates["output"] = _normalize_output_section(updates.get("output"))
+            if not updates["output"]:
+                del updates["output"]
             retired = sorted(set(updates) & _RETIRED_SIMULATION_KEYS)
             retired.extend(
                 f"{section}.{key}"
@@ -966,11 +1059,23 @@ _RETIRED_DEMAND_SECTIONS = {
 }
 
 
-def _validate_demand_document_shape(path):
-    """Reject retired demand sections and child-element flow records.
+def _reject_child_element_values(element, label):
+    child_tags = sorted({str(child.tag) for child in element})
+    if not child_tags:
+        return
+    rendered = " ".join(f'{tag}="..."' for tag in child_tags)
+    raise ValueError(
+        f"{label} uses child element(s) {', '.join(child_tags)}. "
+        f"Values are XML attributes, never element text: <{element.tag} {rendered}/>."
+    )
 
-    ``<flow>`` is an attribute-style row; the singleton ``<traffic>`` and
-    ``<demand_defaults>`` blocks keep their child elements.
+
+def _validate_demand_document_shape(path):
+    """Reject retired demand sections and child-element values.
+
+    Every demand element is attribute-style: the repeated ``<flow>`` rows and
+    the singleton ``<traffic>`` / ``<demand_defaults>`` blocks alike. ``<flows>``
+    is the only container, and it groups rather than carrying a value.
     """
     root = ET.parse(path).getroot()
     retired = [tag for tag in _RETIRED_DEMAND_SECTIONS if root.find(tag) is not None]
@@ -981,17 +1086,12 @@ def _validate_demand_document_shape(path):
             + ", ".join(f"<{tag}>" for tag in retired)
             + f". Demand is authored as one <flows> list: {hints}."
         )
+    for tag in ("traffic", "demand_defaults"):
+        for element in root.findall(tag):
+            _reject_child_element_values(element, f"<{tag}>")
     for section in root.findall("flows"):
         for index, record in enumerate(section.findall("flow")):
-            child_tags = sorted({str(child.tag) for child in record})
-            if not child_tags:
-                continue
-            rendered = " ".join(f'{tag}="..."' for tag in child_tags)
-            raise ValueError(
-                f"<flow> #{index + 1} uses child element(s) "
-                f"{', '.join(child_tags)}. A flow is an attribute-style row: "
-                f"<flow {rendered}/>."
-            )
+            _reject_child_element_values(record, f"<flow> #{index + 1}")
 
 
 def load_demand_config(path=None, *, base_dir=None):
@@ -1037,7 +1137,7 @@ def explicit_uncertainty_paths(path=None, *, base_dir=None):
     in". Infrastructure-derived support conditions must only fill keys the
     user left unset, so this helper re-reads the raw file and reports which
     ``uncertainty`` leaves the user actually wrote (empty-string values count
-    as unset). Example result: ``{"enabled", "navigation.position_error_std_m"}``.
+    as unset). Example result: ``{"enabled", "navigation.position_error_std"}``.
     """
     resolved = resolve_path(
         path or os.path.join(CONFIG_DIR, "simulation_config.xml"),
@@ -1091,26 +1191,24 @@ def validate_simulation_config(path=None) -> dict:
     _validate_referenced_file(cfg, "input.additional_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.infrastructure_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.operation_strategy_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
-    _validate_referenced_file(cfg, "vehicle.profile_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
 
     for dotted, minimum in {
-        "time.begin_s": -1.0,
-        "time.step_s": 0.0,
-        "vehicle.cruise_speed_mps": 0.0,
-        "vehicle.climb_rate_threshold_mps": 0.0,
-        "separation.safe_headway_m": 0.0,
-        "separation.queue_gap_m": 0.0,
-        "guidance.control_update_rate_hz": 0.0,
-        "guidance.vertiport_interface_override_speed_mps": 0.0,
-        "dynamics.update_rate_hz": 0.0,
+        "time.begin": -1.0,
+        "time.step": 0.0,
+        "vehicle.cruise_speed": 0.0,
+        "vehicle.climb_rate_threshold": 0.0,
+        "separation.safe_headway": 0.0,
+        "separation.queue_gap": 0.0,
+        "guidance.control_update_rate": 0.0,
+        "dynamics.update_rate": 0.0,
     }.items():
         _validate_positive_number(cfg, dotted, minimum=minimum, errors=errors)
     for dotted in (
-        "vehicle.flight_mode_hysteresis_mps",
+        "vehicle.flight_mode_hysteresis",
         "vehicle.planned_vertical_slope_threshold",
-        "separation.vertiport_terminal_distance_m",
-        "separation.vertiport_terminal_time_s",
-        "separation.vertiport_clearance_altitude_m",
+        "separation.vertiport_terminal_distance",
+        "separation.vertiport_terminal_time",
+        "separation.vertiport_clearance_altitude",
     ):
         _validate_nonnegative_number(cfg, dotted, errors=errors)
     _validate_flight_mode_hysteresis(cfg, errors)
@@ -1206,8 +1304,8 @@ def _validate_nonnegative_number(cfg: dict, dotted: str, *, errors: list[str]) -
 
 
 def _validate_flight_mode_hysteresis(cfg: dict, errors: list[str]) -> None:
-    raw_threshold = _get_dotted(cfg, "vehicle.climb_rate_threshold_mps")
-    raw_hysteresis = _get_dotted(cfg, "vehicle.flight_mode_hysteresis_mps")
+    raw_threshold = _get_dotted(cfg, "vehicle.climb_rate_threshold")
+    raw_hysteresis = _get_dotted(cfg, "vehicle.flight_mode_hysteresis")
     try:
         threshold = float(raw_threshold)
         hysteresis = float(raw_hysteresis)
@@ -1217,44 +1315,44 @@ def _validate_flight_mode_hysteresis(cfg: dict, errors: list[str]) -> None:
         return
     if threshold > 0.0 and hysteresis >= threshold:
         errors.append(
-            "vehicle.flight_mode_hysteresis_mps must be less than "
-            "vehicle.climb_rate_threshold_mps."
+            "vehicle.flight_mode_hysteresis must be less than "
+            "vehicle.climb_rate_threshold."
         )
 
 
 def _validate_simulation_time_window(cfg: dict, errors: list[str]) -> None:
     time_cfg = cfg.get("time", {}) if isinstance(cfg, dict) else {}
     try:
-        begin_s = float(time_cfg.get("begin_s", 0.0) or 0.0)
+        begin_s = float(time_cfg.get("begin", 0.0) or 0.0)
     except (TypeError, ValueError):
-        errors.append("time.begin_s must be numeric.")
+        errors.append("time.begin must be numeric.")
         return
     if not math.isfinite(begin_s):
-        errors.append("time.begin_s must be finite.")
+        errors.append("time.begin must be finite.")
         return
-    raw_end = time_cfg.get("end_s", "")
+    raw_end = time_cfg.get("end", "")
     if raw_end in {"", None}:
         try:
-            duration_s = float(time_cfg.get("total_duration_s", 0.0) or 0.0)
+            duration_s = float(time_cfg.get("total_duration", 0.0) or 0.0)
         except (TypeError, ValueError):
-            errors.append("time.total_duration_s must be numeric.")
+            errors.append("time.total_duration must be numeric.")
             return
         if not math.isfinite(duration_s):
-            errors.append("time.total_duration_s must be finite.")
+            errors.append("time.total_duration must be finite.")
             return
         if duration_s <= 0.0:
-            errors.append("time.total_duration_s must be greater than 0.0.")
+            errors.append("time.total_duration must be greater than 0.0.")
         return
     try:
         end_s = float(raw_end)
     except (TypeError, ValueError):
-        errors.append("time.end_s must be numeric when provided.")
+        errors.append("time.end must be numeric when provided.")
         return
     if not math.isfinite(end_s):
-        errors.append("time.end_s must be finite when provided.")
+        errors.append("time.end must be finite when provided.")
         return
     if end_s <= begin_s:
-        errors.append("time.end_s must be greater than time.begin_s.")
+        errors.append("time.end must be greater than time.begin.")
 
 
 def get_arrival_rate_per_sec(demand_file=None, explicit_arrival_rate_per_sec=None, explicit_demand_rate_per_hour=None):

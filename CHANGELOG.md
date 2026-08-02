@@ -2,12 +2,106 @@
 
 ## Unreleased
 
+- **Every configuration value is an XML attribute.** One rule now holds across
+  every input document (the SUMO principle): nesting GROUPS, attributes carry
+  VALUES, and no element ever holds a value as element text. This was already
+  true for repeated records; it now also holds for singleton configuration
+  blocks (`<time begin="0" step="0.2" total_duration="3600"/>`,
+  `<traffic arrival_rate="0.28"/>`, `<network_smoothing enabled="true" .../>`,
+  `<operation_strategy strategy_id="..." schema_version="2.0">`). A
+  child-element value in a demand or additional document is rejected with the
+  attribute-style spelling of the same element. Generated configurations are
+  written in this shape too, and an empty optional value is OMITTED rather
+  than written as a placeholder (the `<end_s/>` pattern is gone).
+- **Configuration keys carry no unit suffix.** SI base units are implicit
+  (seconds, metres, m/s, m/s^2, kg, Hz, W, J, degrees); a key spells out its
+  unit only when the value is NOT in the base unit, and then in full
+  (`arrival_rate_per_hour`, `*_capacity_per_hour`). Every renamed key is a
+  pure rename with identical numeric behavior. Examples:
+  `separation.safe_headway_m` -> `separation.safe_headway`,
+  `vehicle.cruise_speed_mps` -> `vehicle.cruise_speed`,
+  `time.step_s` -> `time.step`, `time.total_duration_s` -> `time.total_duration`,
+  `estimation.update_rate_hz` -> `estimation.update_rate`,
+  `performance.mass_kg` -> `performance.mass`,
+  `dynamics.inertia_xx_kgm2` -> `dynamics.inertia_xx`,
+  `uncertainty.navigation.position_error_std_m` ->
+  `uncertainty.navigation.position_error_std`,
+  `output.*.interval_s` -> `interval`, and the CNS site tags
+  `transmit_power_dbm` -> `transmit_power`, `packet_size_bits` ->
+  `packet_size`, `blocklength_symbols` -> `blocklength`,
+  `min_link_distance_m` -> `min_link_distance`, `base_latency_s` ->
+  `base_latency`. The unit of every key is now documented in the configuration
+  tables, which gained an explicit unit column. Output COLUMN names in written
+  result files keep their suffixes (`x_m`, `speed_mps`, `energy_j`): a result
+  file is a data product for external tools, not a configuration key.
+- **`corridor_type` no longer influences any parameter.** The per-label
+  nominal-speed compatibility layer and its configuration keys
+  (`guidance.priority_corridor_speed_mps`, `arterial_corridor_speed_mps`,
+  `access_corridor_speed_mps`, `vertiport_interface_override_speed_mps`) are
+  DELETED. A corridor without an authored `nominal_speed` has exactly ONE
+  fallback: `vehicle.cruise_speed`. `corridor_type` survives as an optional
+  semantic label with exactly three consumers: operation-strategy
+  `class_defaults` matching, `is_priority_corridor`, and the network-smoothing
+  `corridor_types` filter.
+- **Dead network reads removed.** Node and way `resource_type`, way
+  `service_class` and `priority_level`, and a route relation's display `name`
+  are no longer read from the network file (the derived `Node.resource_type`
+  value stays, and `Route.name` is gone). The relation gate is `type=route`
+  only; the `object_type=route` alias is removed. These tags are now silently
+  ignored like any unknown tag, and `scripts/migrate_legacy_network.py` drops
+  them. The flow-level `service_class` in demand is a DIFFERENT field and is
+  unchanged.
+- **Network node tag `pad_counts` renamed to `pad_count`**, and the CNS node
+  type `communication_site` renamed to `comm_site` for prefix consistency with
+  `comm_model` / `comm_protocol` / `comm_quality`. `navigation_site` and
+  `surveillance_site` are unchanged.
+- **Demand flow identity is `flow_id`.** The bare `id` attribute is renamed;
+  the OSM-format primitives (`id`, `lat`, `lon`, `k`, `v`, `ref`) and the
+  relation's `type=route` are not ours and stay bare.
+- **Arrival models reduced to one canonical spelling each.** There are exactly
+  four models (`poisson`, `uniform`, `probability`, `count`) and exactly five
+  parameters (`arrival_rate`, `arrival_rate_per_hour`, `period`,
+  `probability`, `count`). The synonym spellings `rate_per_sec`,
+  `rate_per_hour`, `vehs_per_hour`, `vehsPerHour`, `volume_per_hour`,
+  `poisson_period_s`, `probability_per_second` and the `exp(X)` period value
+  form are removed. `number` became `count` (both the model name and the
+  parameter key). The `period` MODEL name is removed so no word does double
+  duty: `uniform` is the model for evenly spaced arrivals and `period` is a
+  parameter key.
+- **`<output>` became a container of attribute-style rows**:
+  `<file kind="summary" path="..." interval="60"/>`. Every output kind,
+  including `element_output`, is reachable through the same enumeration. A row
+  without a `kind`, a duplicate `kind`, and an unknown `kind` are hard errors.
+- **`<class_defaults>` became attribute-style rows**
+  (`<class name="priority" control_rule="newell" min_headway="50"/>`),
+  consistent with `<element_overrides>`, whose `<element element_id="..."/>`
+  rows are now the only accepted form.
+- **User-defined vehicle types moved into `additional.xml`.** A new
+  `<vehicle_types>` section holds one attribute-style
+  `<vehicle vehicle_type="..." mass="45" .../>` row per type, with the
+  performance and dynamics fields flat on the row. A row naming a built-in
+  type overrides only the fields it lists; a new type needs the complete field
+  set. The separate `vehicle.profile_file` input, the `<vehicle_profiles>`
+  XML/JSON format, and the shipped `vehicle_profiles.example.xml` /
+  `vehicle_profiles.json` files are RETIRED.
+- **The two smoothing options the Editor writes are implemented**, so preview
+  geometry equals flown geometry. `preserve_vertiport_interfaces` (default
+  `true`, matching the Editor) skips ways whose `way_type` is
+  `vertiport_terminal`. `blend_endpoint_tangents` (default `false`) takes a
+  Catmull-Rom corridor's endpoint control point from its unique upstream /
+  downstream neighbour's adjacent waypoint instead of mirroring its own first /
+  last segment, making the curve C1-continuous across a shared node; at a
+  network end or an ambiguous diverging/merging node the endpoint keeps its
+  mirrored control point. It applies to `catmull_rom` only.
+
+## Earlier unreleased work
+
 - CNS infrastructure moved into its own OSM layer. A CNS site is a geographic
   object, so its position and its parameters now live together on ONE element
   of ONE file: the new optional `input.infrastructure_file` (for example
   `network/infrastructure.osm`), a normal `.osm` document JOSM opens as another
   layer. Each site is one `<node>` with `lat`/`lon`, a `node_id` tag, a
-  `node_type` tag in `communication_site` / `navigation_site` /
+  `node_type` tag in `comm_site` / `navigation_site` /
   `surveillance_site` (which selects the support dimension), and every device
   parameter as an ordinary node tag. There is no join with any other file:
   the airspace network `.osm` carries ZERO infrastructure content (the loader's
@@ -27,16 +121,14 @@
   behavior is bit-identical.
 - Demand is authored as SUMO-style FLOWS. `<od_demand>`/`<od_pair>` and
   `<route_demand>`/`<route>` are replaced by ONE `<flows>` section of
-  attribute-style `<flow>` records; the singleton `<traffic>` and
-  `<demand_defaults>` blocks keep their child-element form. Both retired
-  sections, and child elements inside a `<flow>`, are rejected with the
-  canonical spelling. A flow declares its path in exactly one of two ways —
+  attribute-style `<flow>` records. Both retired sections, and child elements
+  inside a `<flow>`, are rejected with the canonical spelling. A flow declares its path in exactly one of two ways —
   `origin` + `destination` (OD flow, optional `routing_mode`) or `route_id`
   (route flow) — and neither form, or both, is a hard error naming the flow. A
   route is a standalone path and carries its own endpoints, so a route flow no
   longer authors `origin`/`destination`, and `routing_mode` on a route flow
   warns once and is ignored.
-- Demand flow ids became functional. `id` is an optional `<flow>` attribute
+- Demand flow ids became functional. `flow_id` is an optional `<flow>` attribute
   that defaults to the document-order auto name `f0`, `f1`, ... over the single
   `<flows>` list; ids must be unique and a duplicate (authored or colliding
   with an auto name) fails the load. Several flows may share one `route_id`,
@@ -55,8 +147,7 @@
   label and derives the way_type silently for legacy files
   (`vertiport_interface` -> `vertiport_terminal`). A way is ingested iff it
   carries any of `way_type`, `corridor_id`, or `corridor_type`, so a way
-  with only a `corridor_id` no longer vanishes silently. The per-label
-  nominal-speed defaults are retained as a deprecated compatibility layer.
+  with only a `corridor_id` no longer vanishes silently.
 - Loader validation is scoped to ingested elements only (nodes referenced by
   an airspace way, airspace ways, route relations). Editor infrastructure
   sites and other inert elements may carry arbitrary ids and tags. Node and
@@ -68,8 +159,8 @@
   load. Genuinely unknown tags stay silently ignored.
 - Malformed `nominal_speed` / `geofencing_buffer` values warn and fall back
   to the same default as an absent tag instead of failing the load.
-- Vertiport `pad_counts` default (absent tag) changed from 3 to 1. All
-  shipped example networks author `pad_counts` explicitly and are
+- Vertiport `pad_count` default (absent tag) changed from 3 to 1. All
+  shipped example networks author `pad_count` explicitly and are
   unaffected.
 - Multi-stop route rejection message reworded: interior vertiport stops are
   not supported yet; split the itinerary into route legs (landing at

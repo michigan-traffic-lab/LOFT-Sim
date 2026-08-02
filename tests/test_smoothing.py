@@ -253,3 +253,111 @@ def test_additional_config_does_not_accept_historical_smoothing_section(monkeypa
     )
 
     assert called == []
+
+
+# ---------------------------------------------------------------------------
+# The two Editor-parity smoothing options
+# ---------------------------------------------------------------------------
+
+_TWO_CORRIDOR_OSM = """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.02" maxlon="-82.97"/>
+  <node id="1" lat="42.000" lon="-83.000">
+    <tag k="altitude" v="0"/><tag k="node_type" v="vertiport"/><tag k="node_id" v="VP"/>
+  </node>
+  <node id="2" lat="42.002" lon="-82.998"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
+  <node id="3" lat="42.006" lon="-82.994"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <node id="4" lat="42.010" lon="-82.994"><tag k="altitude" v="50"/><tag k="node_id" v="C"/></node>
+  <node id="5" lat="42.014" lon="-82.990"><tag k="altitude" v="50"/><tag k="node_id" v="D"/></node>
+  <node id="6" lat="42.018" lon="-82.980"><tag k="altitude" v="50"/><tag k="node_id" v="E"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/>
+    <tag k="way_type" v="vertiport_terminal"/><tag k="corridor_id" v="term"/>
+  </way>
+  <way id="11"><nd ref="3"/><nd ref="4"/><nd ref="5"/><nd ref="6"/>
+    <tag k="way_type" v="corridor"/><tag k="corridor_id" v="main"/>
+  </way>
+</osm>"""
+
+_SMOOTHING_BASE = {"enabled": "true", "method": "catmull_rom", "samples_per_segment": 6}
+
+
+def _smoothed_network(tmp_path, **options):
+    from loft.core.network import AirspaceNetwork
+
+    path = tmp_path / "network.osm"
+    path.write_text(_TWO_CORRIDOR_OSM, encoding="utf-8")
+    network, _, _ = AirspaceNetwork.load_osm(path)
+    authored = {
+        corridor.corridor_id: list(corridor.path_points)
+        for corridor in network.corridors.values()
+    }
+    network.apply_additional_config(
+        {"network_smoothing": {**_SMOOTHING_BASE, **options}}
+    )
+    return network, authored
+
+
+def test_preserve_vertiport_interfaces_skips_terminal_ways(tmp_path) -> None:
+    network, authored = _smoothed_network(tmp_path, preserve_vertiport_interfaces="true")
+
+    # way_type=vertiport_terminal keeps its authored geometry ...
+    assert network.corridors["term"].path_points == authored["term"]
+    # ... while an ordinary corridor is still smoothed.
+    assert network.corridors["main"].path_points != authored["main"]
+
+
+def test_preserve_vertiport_interfaces_defaults_to_the_editor_value(tmp_path) -> None:
+    # The Editor writes preserve_vertiport_interfaces=true by default
+    # (tools/airspace_geometry.py `_should_smooth`), so an additional config
+    # that omits the key must behave the same way in the simulator.
+    network, authored = _smoothed_network(tmp_path)
+    assert network.corridors["term"].path_points == authored["term"]
+
+
+def test_preserve_vertiport_interfaces_off_smooths_terminal_ways(tmp_path) -> None:
+    network, authored = _smoothed_network(tmp_path, preserve_vertiport_interfaces="false")
+    assert network.corridors["term"].path_points != authored["term"]
+
+
+def test_blend_endpoint_tangents_uses_the_neighbouring_corridor(tmp_path) -> None:
+    plain, _ = _smoothed_network(
+        tmp_path,
+        preserve_vertiport_interfaces="false",
+        blend_endpoint_tangents="false",
+    )
+    blended, _ = _smoothed_network(
+        tmp_path,
+        preserve_vertiport_interfaces="false",
+        blend_endpoint_tangents="true",
+    )
+
+    plain_main = plain.corridors["main"].path_points
+    blended_main = blended.corridors["main"].path_points
+    # Same sampling, different endpoint tangent at the shared node B.
+    assert len(plain_main) == len(blended_main)
+    assert plain_main[1] != blended_main[1]
+    # Endpoints stay pinned to the authored waypoints in both cases.
+    assert plain_main[0] == blended_main[0]
+    assert plain_main[-1] == blended_main[-1]
+
+
+def test_blend_endpoint_tangents_defaults_to_off(tmp_path) -> None:
+    default, _ = _smoothed_network(tmp_path, preserve_vertiport_interfaces="false")
+    explicit_off, _ = _smoothed_network(
+        tmp_path,
+        preserve_vertiport_interfaces="false",
+        blend_endpoint_tangents="false",
+    )
+    assert default.corridors["main"].path_points == explicit_off.corridors["main"].path_points
+
+
+def test_smooth_path_tangent_references_only_affect_catmull_rom() -> None:
+    reference = (-100.0, -100.0, 0.0)
+    plain = smooth_path(SOURCE, method="catmull_rom")
+    blended = smooth_path(SOURCE, method="catmull_rom", start_tangent_reference=reference)
+    assert plain[1] != blended[1]
+    assert plain[0] == blended[0]
+
+    for method in ("bspline", "nurbs", "chaikin"):
+        assert smooth_path(SOURCE, method=method) == smooth_path(
+            SOURCE, method=method, start_tangent_reference=reference
+        )

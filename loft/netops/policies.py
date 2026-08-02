@@ -96,11 +96,11 @@ class ThresholdClosurePolicy(ContingencyPolicy):
         else:
             enabled = settings.active.contingency.enabled
         self.enabled = enabled
-        self.evaluation_interval_s = max(
+        self.evaluation_interval = max(
             0.1,
             self._cfg_float(
-                cfg.get("evaluation_interval_s"),
-                settings.active.contingency.evaluation_interval_s,
+                cfg.get("evaluation_interval"),
+                settings.active.contingency.evaluation_interval,
             ),
         )
         self.count_threshold = max(
@@ -112,11 +112,11 @@ class ThresholdClosurePolicy(ContingencyPolicy):
                 )
             ),
         )
-        self.closure_duration_s = max(
+        self.closure_duration = max(
             0.0,
             self._cfg_float(
-                cfg.get("closure_duration_s"),
-                settings.active.contingency.closure_duration_s,
+                cfg.get("closure_duration"),
+                settings.active.contingency.closure_duration,
             ),
         )
         self.nav_quality_min = self._cfg_float(
@@ -125,17 +125,17 @@ class ThresholdClosurePolicy(ContingencyPolicy):
         self.comm_quality_min = self._cfg_float(
             cfg.get("comm_quality_min"), settings.active.contingency.comm_quality_min
         )
-        self.wind_speed_max_mps = self._cfg_float(
-            cfg.get("wind_speed_max_mps"),
-            settings.active.contingency.wind_speed_max_mps,
+        self.wind_speed_max = self._cfg_float(
+            cfg.get("wind_speed_max"),
+            settings.active.contingency.wind_speed_max,
         )
-        self.vertical_wind_max_mps = self._cfg_float(
-            cfg.get("vertical_wind_max_mps"),
-            settings.active.contingency.vertical_wind_max_mps,
+        self.vertical_wind_max = self._cfg_float(
+            cfg.get("vertical_wind_max"),
+            settings.active.contingency.vertical_wind_max,
         )
-        self.temperature_max_c = self._cfg_float(
-            cfg.get("temperature_max_c"),
-            settings.active.contingency.temperature_max_c,
+        self.temperature_max = self._cfg_float(
+            cfg.get("temperature_max"),
+            settings.active.contingency.temperature_max,
         )
         self.last_evaluation_time = None
         # Policy-owned algorithm memory: consecutive degraded samples per
@@ -162,7 +162,7 @@ class ThresholdClosurePolicy(ContingencyPolicy):
         current_time = float(context.time_s)
         if (
             self.last_evaluation_time is not None
-            and current_time - self.last_evaluation_time < self.evaluation_interval_s
+            and current_time - self.last_evaluation_time < self.evaluation_interval
         ):
             return []
         self.last_evaluation_time = current_time
@@ -212,11 +212,11 @@ class ThresholdClosurePolicy(ContingencyPolicy):
             reasons.append("low_nav_quality")
         if env_sample.comm_quality < self.comm_quality_min:
             reasons.append("low_comm_quality")
-        if horizontal_wind > self.wind_speed_max_mps:
+        if horizontal_wind > self.wind_speed_max:
             reasons.append("high_horizontal_wind")
-        if abs(env_sample.wind_z) > self.vertical_wind_max_mps:
+        if abs(env_sample.wind_z) > self.vertical_wind_max:
             reasons.append("high_vertical_wind")
-        if env_sample.temperature_c > self.temperature_max_c:
+        if env_sample.temperature_c > self.temperature_max:
             reasons.append("high_temperature")
         return reasons
 
@@ -233,7 +233,7 @@ class ThresholdClosurePolicy(ContingencyPolicy):
                 target_kind=kind,
                 target_id=resource_id,
                 params={
-                    "duration_s": self.closure_duration_s,
+                    "duration_s": self.closure_duration,
                     "reason": ",".join(reasons),
                 },
                 policy=self.name,

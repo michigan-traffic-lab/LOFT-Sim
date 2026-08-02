@@ -88,7 +88,7 @@ def _demand_flow_id(stream) -> str:
     Several flows may share one route or one OD pair, so every diagnostic and
     every generated request names the flow, not just its path.
     """
-    return str((stream or {}).get("id", "") or "").strip()
+    return str((stream or {}).get("flow_id", "") or "").strip()
 
 
 def _finite_float(value, name: str, *, minimum=None, inclusive=True) -> float:
@@ -358,7 +358,7 @@ class AirspaceSimulation:
             validated_stream.update({
                 "origin": start_node.node_id,
                 "destination": end_node.node_id,
-                "arrival_rate_per_sec": float(stream["arrival_rate_per_sec"]),
+                "arrival_rate": float(stream["arrival_rate"]),
                 "vehicle_type": vehicle_type or "",
                 "priority_class": priority_class,
                 "priority_rank": priority_rank,
@@ -426,7 +426,7 @@ class AirspaceSimulation:
                 "route_id": route.route_id,
                 "origin": route_origin,
                 "destination": route_destination,
-                "arrival_rate_per_sec": float(stream["arrival_rate_per_sec"]),
+                "arrival_rate": float(stream["arrival_rate"]),
                 "vehicle_type": effective_vehicle_type,
                 "priority_class": priority_class,
                 "priority_rank": priority_rank,
@@ -521,11 +521,11 @@ class AirspaceSimulation:
         if self.arrival_rate_per_sec <= 0.0:
             return None
         stream = {
-            "id": FALLBACK_FLOW_ID,
+            "flow_id": FALLBACK_FLOW_ID,
             "arrival_model": "poisson",
-            "arrival_rate_per_sec": float(self.arrival_rate_per_sec),
-            "begin_s": self.simulation_begin_s,
-            "end_s": self.simulation_end_s,
+            "arrival_rate": float(self.arrival_rate_per_sec),
+            "begin": self.simulation_begin_s,
+            "end": self.simulation_end_s,
         }
         return {
             "stream": stream,
@@ -682,7 +682,7 @@ class AirspaceSimulation:
         if summary_cfg.get("path", ""):
             w = SummaryWriter(
                 summary_cfg["path"],
-                float(summary_cfg.get("interval_s", 60.0)),
+                float(summary_cfg.get("interval", 60.0)),
             )
             self._summary_writer = w
             self._writers.append(w)
@@ -691,7 +691,7 @@ class AirspaceSimulation:
         if fcd_cfg.get("path", ""):
             w = FCDWriter(
                 fcd_cfg["path"],
-                float(fcd_cfg.get("interval_s", 1.0)),
+                float(fcd_cfg.get("interval", 1.0)),
             )
             self._fcd_writer = w
             self._writers.append(w)
@@ -710,7 +710,7 @@ class AirspaceSimulation:
         if corridor_cfg.get("path", ""):
             w = CorridorOutputWriter(
                 corridor_cfg["path"],
-                float(corridor_cfg.get("interval_s", 60.0)),
+                float(corridor_cfg.get("interval", 60.0)),
                 network=self.network,
             )
             self._corridor_writer = w
@@ -720,7 +720,7 @@ class AirspaceSimulation:
         if isinstance(element_cfg, dict) and element_cfg.get("path", ""):
             w = ElementOutputWriter(
                 element_cfg["path"],
-                float(element_cfg.get("interval_s", 60.0)),
+                float(element_cfg.get("interval", 60.0)),
             )
             self._element_writer = w
             self._writers.append(w)
@@ -729,7 +729,7 @@ class AirspaceSimulation:
         if safety_cfg.get("path", ""):
             w = SafetyMetricsWriter(
                 safety_cfg["path"],
-                safety_cfg.get("separation_threshold_m", None),
+                safety_cfg.get("separation_threshold", None),
             )
             self._safety_writer = w
             self._writers.append(w)
@@ -1224,14 +1224,14 @@ class AirspaceSimulation:
     def vertiport_set_pad_capacity(self, vertiport_id, *, capacity) -> dict:
         node = self._require_vertiport(vertiport_id)
         value = _positive_integer(capacity, "Vertiport pad capacity")
-        self._remember_baseline("vertiport", node, "pad_counts")
+        self._remember_baseline("vertiport", node, "pad_count")
         self.netops.element_manager.set_vertiport_capacity(node, value)
         self._element_override("vertiport", node)["pad_capacity"] = value
         return self._aci_result("vertiport_set_pad_capacity", vertiport_id, capacity=value)
 
     def vertiport_clear_pad_capacity(self, vertiport_id) -> dict:
         node = self._require_vertiport(vertiport_id)
-        baseline = self._restore_baseline("vertiport", node, "pad_counts")
+        baseline = self._restore_baseline("vertiport", node, "pad_count")
         if baseline is not _NO_BASELINE:
             self.netops.element_manager.set_vertiport_capacity(node, baseline)
         self._element_override("vertiport", node).pop("pad_capacity", None)
@@ -1244,13 +1244,13 @@ class AirspaceSimulation:
     def environment_get_snapshot(self) -> dict:
         env = self.environment_model
         return {
-            "mean_wind_x_mps": float(env.mean_wind_x),
-            "mean_wind_y_mps": float(env.mean_wind_y),
-            "gust_amplitude_x_mps": float(env.gust_amplitude_x),
-            "gust_amplitude_y_mps": float(env.gust_amplitude_y),
-            "gust_frequency_hz": float(env.gust_frequency_hz),
-            "base_temperature_c": float(env.base_temperature_c),
-            "base_density_kgpm3": float(env.base_density),
+            "mean_wind_x": float(env.mean_wind_x),
+            "mean_wind_y": float(env.mean_wind_y),
+            "gust_amplitude_x": float(env.gust_amplitude_x),
+            "gust_amplitude_y": float(env.gust_amplitude_y),
+            "gust_frequency": float(env.gust_frequency),
+            "base_temperature": float(env.base_temperature),
+            "base_density": float(env.base_density),
             "base_nav_quality": float(env.base_nav_quality),
             "base_comm_quality": float(env.base_comm_quality),
             "base_visibility_quality": float(env.base_visibility_quality),
@@ -1300,13 +1300,13 @@ class AirspaceSimulation:
 
     def environment_set_override(self, **parameters) -> dict:
         mapping = {
-            "mean_wind_x_mps": "mean_wind_x",
-            "mean_wind_y_mps": "mean_wind_y",
-            "gust_amplitude_x_mps": "gust_amplitude_x",
-            "gust_amplitude_y_mps": "gust_amplitude_y",
-            "gust_frequency_hz": "gust_frequency_hz",
-            "base_temperature_c": "base_temperature_c",
-            "base_density_kgpm3": "base_density",
+            "mean_wind_x": "mean_wind_x",
+            "mean_wind_y": "mean_wind_y",
+            "gust_amplitude_x": "gust_amplitude_x",
+            "gust_amplitude_y": "gust_amplitude_y",
+            "gust_frequency": "gust_frequency",
+            "base_temperature": "base_temperature",
+            "base_density": "base_density",
             "base_nav_quality": "base_nav_quality",
             "base_comm_quality": "base_comm_quality",
             "base_visibility_quality": "base_visibility_quality",
@@ -1318,13 +1318,13 @@ class AirspaceSimulation:
             public_name: _finite_float(value, f"Environment parameter {public_name}")
             for public_name, value in parameters.items()
         }
-        for name in ("gust_amplitude_x_mps", "gust_amplitude_y_mps", "gust_frequency_hz"):
+        for name in ("gust_amplitude_x", "gust_amplitude_y", "gust_frequency"):
             if name in validated and validated[name] < 0.0:
                 raise ValueError(f"Environment parameter {name} must be at least 0.0.")
-        if "base_density_kgpm3" in validated and validated["base_density_kgpm3"] <= 0.0:
-            raise ValueError("Environment parameter base_density_kgpm3 must be greater than 0.0.")
-        if "base_temperature_c" in validated and validated["base_temperature_c"] < -273.15:
-            raise ValueError("Environment parameter base_temperature_c cannot be below absolute zero.")
+        if "base_density" in validated and validated["base_density"] <= 0.0:
+            raise ValueError("Environment parameter base_density must be greater than 0.0.")
+        if "base_temperature" in validated and validated["base_temperature"] < -273.15:
+            raise ValueError("Environment parameter base_temperature cannot be below absolute zero.")
         for name in ("base_nav_quality", "base_comm_quality", "base_visibility_quality"):
             if name in validated and not 0.0 <= validated[name] <= 1.0:
                 raise ValueError(f"Environment parameter {name} must be between 0 and 1.")
@@ -1339,13 +1339,13 @@ class AirspaceSimulation:
     def environment_clear_override(self, *, parameter_names=None) -> dict:
         names = list(parameter_names or self._aci_overrides["environment"].keys())
         mapping = {
-            "mean_wind_x_mps": "mean_wind_x",
-            "mean_wind_y_mps": "mean_wind_y",
-            "gust_amplitude_x_mps": "gust_amplitude_x",
-            "gust_amplitude_y_mps": "gust_amplitude_y",
-            "gust_frequency_hz": "gust_frequency_hz",
-            "base_temperature_c": "base_temperature_c",
-            "base_density_kgpm3": "base_density",
+            "mean_wind_x": "mean_wind_x",
+            "mean_wind_y": "mean_wind_y",
+            "gust_amplitude_x": "gust_amplitude_x",
+            "gust_amplitude_y": "gust_amplitude_y",
+            "gust_frequency": "gust_frequency",
+            "base_temperature": "base_temperature",
+            "base_density": "base_density",
             "base_nav_quality": "base_nav_quality",
             "base_comm_quality": "base_comm_quality",
             "base_visibility_quality": "base_visibility_quality",
@@ -1968,7 +1968,7 @@ class AirspaceSimulation:
             service_class=request.get("service_class", ""),
             max_delay_s=request.get(
                 "max_delay_s",
-                self.strategic_planning_cfg.get("max_departure_delay_s", 0.0),
+                self.strategic_planning_cfg.get("max_departure_delay", 0.0),
             ),
             path_corridors=request.get("path_corridors"),
             route_id=request.get("route_id", ""),
@@ -2215,10 +2215,10 @@ class AirspaceSimulation:
         return Preflight4DScheduler(
             self.network,
             self.vertiport_od_pairs,
-            separation_time_s=float(cfg.get("separation_time_s", 20.0)),
-            node_separation_time_s=float(cfg.get("node_separation_time_s", 10.0)),
-            departure_search_step_s=float(cfg.get("departure_search_step_s", 1.0)),
-            max_departure_delay_s=float(cfg.get("max_departure_delay_s", 900.0)),
+            separation_time=float(cfg.get("separation_time", 20.0)),
+            node_separation_time=float(cfg.get("node_separation_time", 10.0)),
+            departure_search_step=float(cfg.get("departure_search_step", 1.0)),
+            max_departure_delay=float(cfg.get("max_departure_delay", 900.0)),
             vehicle_type=self.vehicle_type,
             vehicle_types=self.vehicle_types,
             priority_vehicle_type=self.priority_vehicle_type,
@@ -2228,8 +2228,8 @@ class AirspaceSimulation:
 
     def _build_rolling_4d_scheduler(self, total_duration_s=None):
         cfg = self.strategic_planning_cfg
-        planning_horizon_s = float(
-            cfg.get("planning_horizon_s")
+        planning_horizon = float(
+            cfg.get("planning_horizon")
             or max(0.0, self.simulation_end_s - self.simulation_begin_s)
             or 3600.0
         )
@@ -2243,8 +2243,8 @@ class AirspaceSimulation:
             od_demand_streams=self._validated_od_demand_streams,
             route_demand_streams=self._validated_route_demand_streams,
             # Generate the complete demand input through the simulation end.
-            # planning_horizon_s controls rolling visibility, not existence.
-            planning_horizon_s=self.simulation_end_s,
+            # planning_horizon controls rolling visibility, not existence.
+            planning_horizon=self.simulation_end_s,
             simulation_begin_s=self.simulation_begin_s,
             max_flights=None,
         )
@@ -2258,12 +2258,12 @@ class AirspaceSimulation:
 
         rolling = RollingHorizon4DOptScheduler(
             scheduler,
-            replan_interval_s=float(cfg.get("fourd_replan_interval_s", 60.0) or 60.0),
-            announce_lead_s=float(cfg.get("fourd_announce_lead_s", 300.0) or 300.0),
-            commit_horizon_s=float(cfg.get("fourd_commit_horizon_s", 0.0) or 0.0) or None,
+            replan_interval_s=float(cfg.get("fourd_replan_interval", 60.0) or 60.0),
+            announce_lead_s=float(cfg.get("fourd_announce_lead", 300.0) or 300.0),
+            commit_horizon_s=float(cfg.get("fourd_commit_horizon", 0.0) or 0.0) or None,
             optimize_iterations=int(cfg.get("fourd_optimize_iterations", 240) or 240),
             optimize_patience=int(cfg.get("fourd_optimize_patience", 60) or 60),
-            planning_horizon_s=planning_horizon_s,
+            planning_horizon=planning_horizon,
             max_flights=max_flights,
         )
         rolling.load_requests(requests)
@@ -2315,7 +2315,7 @@ class AirspaceSimulation:
     def _build_preflight_schedule(self, total_duration_s=None):
         cfg = self.strategic_planning_cfg
         planning_window_s = float(
-            cfg.get("planning_horizon_s")
+            cfg.get("planning_horizon")
             or max(0.0, self.simulation_end_s - self.simulation_begin_s)
             or 3600.0
         )
@@ -2332,7 +2332,7 @@ class AirspaceSimulation:
             od_arrival_rates=self.od_arrival_rates,
             od_demand_streams=self._validated_od_demand_streams,
             route_demand_streams=self._validated_route_demand_streams,
-            planning_horizon_s=planning_end_s,
+            planning_horizon=planning_end_s,
             demand_horizon_s=self.simulation_end_s,
             simulation_begin_s=self.simulation_begin_s,
             max_flights=max_flights,
@@ -2369,7 +2369,7 @@ class AirspaceSimulation:
         """
         cfg = self.strategic_planning_cfg
         planning_window_s = float(
-            cfg.get("planning_horizon_s")
+            cfg.get("planning_horizon")
             or max(0.0, self.simulation_end_s - self.simulation_begin_s)
             or 3600.0
         )
@@ -2395,10 +2395,10 @@ class AirspaceSimulation:
             spread_delay_tolerance_s=float(
                 cfg.get("dcb_opt_spread_tolerance_s", 0.0) or 0.0
             ),
-            separation_time_s=float(cfg.get("separation_time_s", 20.0)),
-            node_separation_time_s=float(cfg.get("node_separation_time_s", 10.0)),
-            departure_search_step_s=float(cfg.get("dcb_release_step_s", 1.0) or 1.0),
-            max_departure_delay_s=float(cfg.get("max_departure_delay_s", 900.0)),
+            separation_time=float(cfg.get("separation_time", 20.0)),
+            node_separation_time=float(cfg.get("node_separation_time", 10.0)),
+            departure_search_step=float(cfg.get("dcb_release_step", 1.0) or 1.0),
+            max_departure_delay=float(cfg.get("max_departure_delay", 900.0)),
             vehicle_type=self.vehicle_type,
             vehicle_types=self.vehicle_types,
             priority_vehicle_type=self.priority_vehicle_type,
@@ -2410,7 +2410,7 @@ class AirspaceSimulation:
             od_arrival_rates=self.od_arrival_rates,
             od_demand_streams=self._validated_od_demand_streams,
             route_demand_streams=self._validated_route_demand_streams,
-            planning_horizon_s=planning_end_s,
+            planning_horizon=planning_end_s,
             demand_horizon_s=self.simulation_end_s,
             simulation_begin_s=self.simulation_begin_s,
             max_flights=max_flights,

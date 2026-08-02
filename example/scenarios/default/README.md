@@ -12,7 +12,7 @@ example/scenarios/default/
     demand_config.xml
     additional.xml
     sim_config_*.xml
-    vehicle_profiles.example.xml
+    operation_strategy.xml
 
   network/
     airspace_network.osm

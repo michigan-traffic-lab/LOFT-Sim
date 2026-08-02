@@ -7,8 +7,7 @@
     "enriched_network": "network/airspace_network_enriched.osm",
     "export_manifest": "export/package_manifest.json",
     "simulation_config": "config/simulation_config.xml",
-    "skeleton_network": "network/airspace_network.osm",
-    "vehicle_profile_metadata": "config/vehicle_profiles.json"
+    "skeleton_network": "network/airspace_network.osm"
   },
   "josm": {
     "preset": "josm\\presets\\loft_airspace_presets.xml",

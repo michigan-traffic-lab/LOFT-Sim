@@ -120,8 +120,8 @@ class FeasibleMotion:
     commanded_airspeed: float
     commanded_heading_rate: float
     commanded_vertical_speed: float
-    speed_response_time_constant_s: float = 2.0
-    vertical_speed_response_time_constant_s: float = 2.0
+    speed_response_time_constant: float = 2.0
+    vertical_speed_response_time_constant: float = 2.0
     power_required: float = 0.0
     stop_line_dist: float | None = None
 
@@ -129,10 +129,10 @@ class FeasibleMotion:
 @dataclass(slots=True)
 class VehiclePerformanceState:
     vehicle_type: str = "quadrotor"
-    mass_kg: float = 10.0
-    payload_kg: float = 0.0
+    mass: float = 10.0
+    payload: float = 0.0
     soc: float = 1.0
-    battery_capacity_j: float = 7.2e6
+    battery_capacity: float = 7.2e6
     total_energy_consumed: float = 0.0
     current_power: float = 0.0
 

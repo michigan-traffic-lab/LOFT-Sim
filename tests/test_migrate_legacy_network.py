@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "migrate_legacy_network.py"
 
 LEGACY_TAGS = {
+    # operation-strategy rules that belong in operation_strategy.xml
     "access_rule",
     "priority_rule",
     "sequencing_rule",
@@ -36,13 +37,20 @@ LEGACY_TAGS = {
     "reservation_buffer",
     "reservation_buffer_s",
     "contingency_rule",
+    # retired geometry flags
     "follow_path_altitude",
     "insert_endpoint_vertical_legs",
     "legacy_endpoint_interface",
-    "pad_count",
+    # legacy static spellings (canonical: pad_count / nominal_speed /
+    # geofencing_buffer / vehicle_access)
+    "pad_counts",
     "nominal_speed_mps",
     "geofencing_buffer_m",
     "vehicle_class",
+    # retired tags the runtime never reads
+    "resource_type",
+    "service_class",
+    "priority_level",
 }
 
 
@@ -77,7 +85,7 @@ LEGACY_OSM = """<?xml version="1.0" encoding="utf-8"?>
     <tag k="queue_gap" v="90"/>
     <tag k="reservation_buffer" v="45"/>
     <tag k="nominal_speed_mps" v="9"/>
-    <tag k="geofencing_buffer_m" v="40"/>
+    <tag k="geofencing_buffer" v="40"/>
     <tag k="vehicle_class" v="all"/>
     <tag k="contingency_rule" v="threshold_closure"/>
   </way>
@@ -143,7 +151,7 @@ def test_write_materializes_3d_geometry_and_extracts_strategy(tmp_path: Path) ->
     nodes = {node.get("id"): _tags(node) for node in root.findall("node")}
     way_tags = _tags(root.find("way"))
     assert nodes["1"]["altitude"] == "0"
-    assert nodes["1"]["pad_counts"] == "3"
+    assert nodes["1"]["pad_count"] == "3"
     assert nodes["2"]["altitude"] == "120"
     assert not (LEGACY_TAGS & set(nodes["1"]))
     assert not (LEGACY_TAGS & set(nodes["2"]))
@@ -151,7 +159,7 @@ def test_write_materializes_3d_geometry_and_extracts_strategy(tmp_path: Path) ->
     assert way_tags["nominal_speed"] == "9"
     assert way_tags["geofencing_buffer"] == "40"
     assert way_tags["vehicle_access"] == "all"
-    assert way_tags["resource_type"] == "corridor"
+    assert "resource_type" not in way_tags
     assert not (LEGACY_TAGS & set(way_tags))
 
     strategy_root = ET.parse(strategy).getroot()
@@ -166,9 +174,9 @@ def test_write_materializes_3d_geometry_and_extracts_strategy(tmp_path: Path) ->
     assert "origin" not in overrides
     assert overrides["merge"] == {"sequencing_rule": "fcfs"}
     assert overrides["departure"] == {
-        "min_headway_m": "90",
-        "queue_gap_m": "90",
-        "reservation_buffer_s": "45",
+        "min_headway": "90",
+        "queue_gap": "90",
+        "reservation_buffer": "45",
     }
     strategy_text = strategy.read_text(encoding="utf-8")
     assert "contingency_rule=threshold_closure" in strategy_text
@@ -343,7 +351,7 @@ def test_migration_generates_stable_ids_and_clones_split_corridor_overrides(
   </node>
   <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/>
     <tag k="corridor_type" v="access_corridor"/>
-    <tag k="corridor_id" v="way:10"/><tag k="min_headway_m" v="77"/>
+    <tag k="corridor_id" v="way:10"/><tag k="min_headway" v="77"/>
   </way>
   <way id="11"><nd ref="2"/><nd ref="4"/>
     <tag k="corridor_type" v="access_corridor"/>
@@ -388,7 +396,7 @@ def test_migration_generates_stable_ids_and_clones_split_corridor_overrides(
 
     strategy_root = ET.parse(strategy).getroot()
     overrides = {
-        element.findtext("element_id"): element.findtext("min_headway_m")
+        element.findtext("element_id"): element.findtext("min_headway")
         for element in strategy_root.findall("./tactical/element_overrides/element")
     }
     assert overrides == {"corridor_001": "77", "corridor_003": "77"}
@@ -432,7 +440,7 @@ def test_migration_rewrites_namespaced_sidecars_without_losing_existing_strategy
     <tag k="node_id" v="branch"/><tag k="altitude" v="50"/></node>
   <way id="201"><nd ref="101"/><nd ref="102"/><nd ref="103"/>
     <tag k="corridor_type" v="access_corridor"/>
-    <tag k="corridor_id" v="way:-201"/><tag k="min_headway_m" v="77"/>
+    <tag k="corridor_id" v="way:-201"/><tag k="min_headway" v="77"/>
   </way>
   <way id="202"><nd ref="102"/><nd ref="104"/>
     <tag k="corridor_type" v="access_corridor"/>
@@ -463,7 +471,7 @@ def test_migration_rewrites_namespaced_sidecars_without_losing_existing_strategy
   </strategic>
   <tactical><defaults><corridor_model>newell</corridor_model></defaults>
     <element_overrides><element object_id="way:-201">
-      <object_id>way:-201</object_id><queue_gap_m>88</queue_gap_m>
+      <object_id>way:-201</object_id><queue_gap>88</queue_gap>
     </element></element_overrides>
   </tactical>
 </operation_strategy>""",
@@ -524,8 +532,8 @@ def test_migration_rewrites_namespaced_sidecars_without_losing_existing_strategy
     }
     for element_id, values in overrides:
         assert values["element_id"] == element_id
-        assert values["queue_gap_m"] == "88"
-        assert values["min_headway_m"] == "77"
+        assert values["queue_gap"] == "88"
+        assert values["min_headway"] == "77"
     strategy_text = strategy.read_text(encoding="utf-8")
     assert "way:-201" not in strategy_text
     assert "route:-301" not in strategy_text
@@ -754,10 +762,10 @@ def test_sample_demo_1_references_the_migrated_strategy() -> None:
     config = ET.parse(
         REPO_ROOT / "example/scenarios/sample_demo_1/config/simulation_config.xml"
     ).getroot()
-    assert config.findtext("./input/operation_strategy_file") == "operation_strategy.xml"
+    assert config.find("./input").get("operation_strategy_file") == "operation_strategy.xml"
     strategy = REPO_ROOT / "example/scenarios/sample_demo_1/config/operation_strategy.xml"
     assert strategy.is_file()
-    assert ET.parse(strategy).getroot().findtext("schema_version") == "2.0"
+    assert ET.parse(strategy).getroot().get("schema_version") == "2.0"
 
 
 def test_sample_demo_1_strategy_preserves_spacing_without_dead_access_rule() -> None:
@@ -774,10 +782,10 @@ def test_sample_demo_1_strategy_preserves_spacing_without_dead_access_rule() -> 
 
     for corridor in network.corridors.values():
         if corridor.corridor_type == "priority":
-            assert (corridor.min_headway_m, corridor.queue_gap_m) == (150.0, 150.0)
+            assert (corridor.min_headway, corridor.queue_gap) == (150.0, 150.0)
         elif corridor.corridor_type == "vertiport_interface":
-            assert (corridor.min_headway_m, corridor.queue_gap_m) == (90.0, 90.0)
-        assert corridor.reservation_buffer_s == 45.0
+            assert (corridor.min_headway, corridor.queue_gap) == (90.0, 90.0)
+        assert corridor.reservation_buffer == 45.0
     vertiports = [
         node for node in network.nodes.values() if node.node_type == NodeType.VERTIPORT
     ]

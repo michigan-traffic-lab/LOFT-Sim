@@ -96,7 +96,7 @@ class CorridorGuidanceModel:
         )
 
         lateral_gain = settings.active.guidance.lateral_error_gain
-        buffer_m = getattr(current_corridor, "geofencing_buffer_m", None)
+        buffer_m = getattr(current_corridor, "geofencing_buffer", None)
         if buffer_m and abs(lateral_error) > buffer_m:
             excess_ratio = (abs(lateral_error) - float(buffer_m)) / max(float(buffer_m), 1.0)
             lateral_gain *= 1.0 + min(5.0, 2.0 * excess_ratio)
@@ -120,7 +120,7 @@ class CorridorGuidanceModel:
         )
         heading_error = self._wrap_angle(target_heading - est_state.heading)
         target_heading_rate = heading_error / max(
-            settings.active.guidance.heading_time_constant_s, 1e-6
+            settings.active.guidance.heading_time_constant, 1e-6
         )
         target_vertical_speed = (
             along_speed_ref * tangent_z

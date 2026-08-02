@@ -1,6 +1,6 @@
 """Estimation/control update-interval scheduling in the Drone macro-step loop.
 
-``Drone.update`` propagates dynamics in sub-steps (``dynamics.update_rate_hz``)
+``Drone.update`` propagates dynamics in sub-steps (``dynamics.update_rate``)
 inside each macro time step (``time.step_s``). Historically the estimator and
 controller rate gates only ever saw macro-step boundary times, so cadences
 configured FASTER than the macro rate were silently quantized down to the
@@ -219,8 +219,8 @@ def test_fast_rates_fire_per_substep(tmp_path, monkeypatch):
     config_path = _write_config(
         tmp_path,
         {
-            "estimation": {"update_rate_hz": 20.0},
-            "guidance": {"control_update_rate_hz": 20.0},
+            "estimation": {"update_rate": 20.0},
+            "guidance": {"control_update_rate": 20.0},
         },
     )
     est_records = _spy_estimator(monkeypatch)
@@ -281,7 +281,7 @@ def test_fast_rates_fire_per_substep(tmp_path, monkeypatch):
 def test_slow_estimation_rate_fires_every_other_macro_step(tmp_path, monkeypatch):
     config_path = _write_config(
         tmp_path,
-        {"estimation": {"update_rate_hz": 2.5}},  # period 0.4 s = 2 macro steps
+        {"estimation": {"update_rate": 2.5}},  # period 0.4 s = 2 macro steps
     )
     est_records = _spy_estimator(monkeypatch)
 

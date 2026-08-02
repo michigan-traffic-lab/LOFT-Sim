@@ -168,7 +168,7 @@ def test_node_and_vertiport_closure_blocks_only_new_admission():
         NodeType.INTERSECTION,
         access_controlled=True,
     )
-    vertiport = Node("VP", 10.0, 0.0, NodeType.VERTIPORT, pad_counts=1)
+    vertiport = Node("VP", 10.0, 0.0, NodeType.VERTIPORT, pad_count=1)
     network._register_node(controlled)
     network._register_node(vertiport)
     manager = ElementOperationsManager(network)

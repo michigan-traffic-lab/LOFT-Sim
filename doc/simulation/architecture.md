@@ -175,7 +175,7 @@ interfaces are not part of the maintained runtime contract.
 
 Network tags carry stable properties such as `corridor_type`, waypoint altitude,
 `nominal_speed`, `vehicle_access`, `geofencing_buffer`, and vertiport
-`pad_counts`. Following/headway/queue rules, reservation buffers,
+`pad_count`. Following/headway/queue rules, reservation buffers,
 sequencing, node timing, and contingency thresholds live in the independent
 XML operation-strategy file. OSM policy tags and legacy runtime-geometry flags are rejected.
 Use `scripts/migrate_legacy_network.py` once to convert an older map and extract
@@ -199,7 +199,7 @@ INTERSECTION > VERTIPORT_TERMINAL > CORRIDOR
 | --- | --- |
 | Corridor | `newell`, `idm`, or `constant_speed` longitudinal behavior |
 | Intersection / merging point | `fcfs` protected-node access or `uncontrolled` |
-| Derived vertiport terminal zone | Corridor following plus Vertiport node `pad_counts` admission, release, sequencing, and queueing |
+| Derived vertiport terminal zone | Corridor following plus Vertiport node `pad_count` admission, release, sequencing, and queueing |
 
 Departure and arrival terminal zones are derived at route-connected vertiport
 endpoints from the authored 3-D geometry and configurable distance, travel-time,

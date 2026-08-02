@@ -48,61 +48,44 @@ strategy is supplied.
 
 ## Complete V2 Example
 
+Every element is attribute-style: nesting only groups, and a value is always an
+XML attribute. Keys carry no unit suffix - seconds, metres, metres per second
+and metres per second squared are implicit, and a key spells out its unit only
+when it is not the base unit (`*_capacity_per_hour`).
+
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<operation_strategy>
-  <strategy_id>dcb_fcfs_following_v2</strategy_id>
-  <schema_version>2.0</schema_version>
+<operation_strategy strategy_id="dcb_fcfs_following_v2" schema_version="2.0">
 
-  <strategic>
-    <model>element_centric_dcb</model>
-    <parameters>
-      <dcb_capacity_per_hour>auto</dcb_capacity_per_hour>
-      <dcb_bucket_s>60</dcb_bucket_s>
-      <dcb_horizon_s>900</dcb_horizon_s>
-      <max_departure_delay_s>900</max_departure_delay_s>
-    </parameters>
+  <strategic model="element_centric_dcb">
+    <parameters dcb_capacity_per_hour="auto"
+                dcb_bucket="60"
+                dcb_horizon="900"
+                max_departure_delay="900" />
   </strategic>
 
   <tactical>
-    <defaults>
-      <corridor_model>newell</corridor_model>
-      <vertiport_model>newell</vertiport_model>
-      <intersection_model>fcfs</intersection_model>
-    </defaults>
+    <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
 
     <class_defaults>
-      <arterial_corridor>
-        <control_rule>newell</control_rule>
-        <min_headway_m>50</min_headway_m>
-        <queue_gap_m>50</queue_gap_m>
-        <reservation_buffer_s>45</reservation_buffer_s>
-      </arterial_corridor>
-      <intersection>
-        <sequencing_rule>fcfs</sequencing_rule>
-        <node_occupancy_time_s>2</node_occupancy_time_s>
-        <node_window_s>10</node_window_s>
-      </intersection>
+      <class name="arterial_corridor" control_rule="newell"
+             min_headway="50" queue_gap="50" reservation_buffer="45" />
+      <class name="intersection" sequencing_rule="fcfs"
+             node_occupancy_time="2" node_window="10" />
     </class_defaults>
 
     <element_overrides>
-      <element>
-        <element_id>priority_corridor_001</element_id>
-        <min_headway_m>80</min_headway_m>
-      </element>
+      <element element_id="priority_corridor_001" min_headway="80" />
     </element_overrides>
   </tactical>
 
-  <contingency>
-    <model>threshold_closure</model>
-    <parameters>
-      <evaluation_interval_s>5</evaluation_interval_s>
-      <contingency_count_threshold>3</contingency_count_threshold>
-      <closure_duration_s>60</closure_duration_s>
-      <nav_quality_min>0.45</nav_quality_min>
-      <comm_quality_min>0.45</comm_quality_min>
-      <wind_speed_max_mps>15</wind_speed_max_mps>
-    </parameters>
+  <contingency model="threshold_closure">
+    <parameters evaluation_interval="5"
+                contingency_count_threshold="3"
+                closure_duration="60"
+                nav_quality_min="0.45"
+                comm_quality_min="0.45"
+                wind_speed_max="15" />
   </contingency>
 </operation_strategy>
 ```
@@ -114,8 +97,8 @@ point and assign a distinct `strategy_id` for experiment provenance.
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `strategy_id` | Yes | Non-empty identity propagated into runtime metadata and supporting outputs |
-| `schema_version` | Yes | `2.0` (the short spelling `2` is also accepted) |
+| `strategy_id` | Yes | Non-empty identity propagated into runtime metadata and supporting outputs. An attribute of `<operation_strategy>` |
+| `schema_version` | Yes | `2.0` (the short spelling `2` is also accepted). An attribute of `<operation_strategy>` |
 | `strategic` | No | One internal strategic model and its parameters; empty/omitted means no strategic model |
 | `tactical` | No | Module defaults, class defaults, and exact element overrides |
 | `contingency` | No | One contingency model and its parameters; empty/omitted means disabled |
@@ -151,7 +134,7 @@ descriptions of each model live in the
 `max_flights` is a strategic **admission cap**, not a demand-generation limit.
 Every request from the demand input is still created in the request ledger;
 requests beyond the cap receive an explicit internal `decline` decision that
-ACI can inspect or override. Likewise, `planning_horizon_s` controls which
+ACI can inspect or override. Likewise, `planning_horizon` controls which
 requests the 4D planner can consider, but never deletes future demand. The
 preflight model records out-of-window requests as explicit declines, while the
 rolling model keeps them pending until they enter its visibility window.
@@ -174,59 +157,59 @@ an explicit message.
 
 General admission and scheduling (all strategic models):
 
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `planning_horizon_s` | unset | How far ahead of its scheduled departure a request becomes visible to the planner; positive |
-| `separation_time_s` | `45` | Required time separation between scheduled flights sharing a volume |
-| `node_separation_time_s` | `10` | Required time separation at shared nodes |
-| `departure_search_step_s` | `1` | Search step when sliding a departure to a feasible time; positive |
-| `max_departure_delay_s` | `900` | Maximum scheduled ground delay before a request is declined |
-| `max_flights` | unset | Strategic admission cap (see below); positive integer |
-| `priority_node_ids` | unset | Comma-separated node `node_id` list; requests touching any of them rank as priority in scheduling |
-| `medical_priority_od_node_ids` | unset | Comma-separated origin/destination pair; requests matching exactly this OD rank as medical priority (takes precedence over `priority_node_ids`) |
-| `vehicle_type` | simulation `vehicle.type` | Vehicle profile assumed by strategic planning (`quadrotor`, `fixed_wing`, `hybrid`, or a registered custom profile) |
-| `regular_vehicle_type` | `vehicle_type` | Profile assigned to regular missions |
-| `priority_vehicle_type` | `hybrid` | Profile assigned to priority missions |
+| Key | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `planning_horizon` | s | unset | How far ahead of its scheduled departure a request becomes visible to the planner; positive |
+| `separation_time` | s | `45` | Required time separation between scheduled flights sharing a volume |
+| `node_separation_time` | s | `10` | Required time separation at shared nodes |
+| `departure_search_step` | s | `1` | Search step when sliding a departure to a feasible time; positive |
+| `max_departure_delay` | s | `900` | Maximum scheduled ground delay before a request is declined |
+| `max_flights` | count | unset | Strategic admission cap (see below); positive integer |
+| `priority_node_ids` | list | unset | Comma-separated node `node_id` list; requests touching any of them rank as priority in scheduling |
+| `medical_priority_od_node_ids` | list | unset | Comma-separated origin/destination pair; requests matching exactly this OD rank as medical priority (takes precedence over `priority_node_ids`) |
+| `vehicle_type` | name | simulation `vehicle.type` | Vehicle profile assumed by strategic planning (`quadrotor`, `fixed_wing`, `hybrid`, or a registered custom profile) |
+| `regular_vehicle_type` | name | `vehicle_type` | Profile assigned to regular missions |
+| `priority_vehicle_type` | name | `hybrid` | Profile assigned to priority missions |
 
 Capacity metering (`capacity_limited_departure`):
 
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `capacity_scope` | `route_bottleneck` | `origin`, `route`, `route_bottleneck`, or `resource_path` |
-| `queue_policy` | `priority_fifo` | `fifo` or `priority_fifo` |
-| `default_capacity_per_hour` | `60` | Capacity rate applied where no explicit per-scope rate is given |
-| `metering_interval_s` | `60` | Interval between release evaluations; positive |
-| `max_ground_delay_s` | `600` | Maximum time a request may wait in the meter queue |
-| `reject_after_max_delay` | `true` | Decline requests that exceed `max_ground_delay_s` instead of holding them forever |
-| `initial_bucket_fill` | `true` | Start capacity buckets full so the first flights release immediately |
-| `route_capacity_per_hour` | unset | Per-route rate map, e.g. `route_a:30,route_b:45` |
-| `origin_capacity_per_hour` | unset | Per-origin-vertiport rate map |
-| `destination_capacity_per_hour` | unset | Per-destination-vertiport rate map |
-| `corridor_capacity_per_hour` | unset | Per-corridor rate map (used by `resource_path` scope) |
-| `node_capacity_per_hour` | unset | Per-node rate map (used by `resource_path` scope) |
+| Key | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `capacity_scope` | name | `route_bottleneck` | `origin`, `route`, `route_bottleneck`, or `resource_path` |
+| `queue_policy` | name | `priority_fifo` | `fifo` or `priority_fifo` |
+| `default_capacity_per_hour` | 1/h | `60` | Capacity rate applied where no explicit per-scope rate is given |
+| `metering_interval` | s | `60` | Interval between release evaluations; positive |
+| `max_ground_delay` | s | `600` | Maximum time a request may wait in the meter queue |
+| `reject_after_max_delay` | boolean | `true` | Decline requests that exceed `max_ground_delay` instead of holding them forever |
+| `initial_bucket_fill` | boolean | `true` | Start capacity buckets full so the first flights release immediately |
+| `route_capacity_per_hour` | 1/h map | unset | Per-route rate map, e.g. `route_a:30,route_b:45` |
+| `origin_capacity_per_hour` | 1/h map | unset | Per-origin-vertiport rate map |
+| `destination_capacity_per_hour` | 1/h map | unset | Per-destination-vertiport rate map |
+| `corridor_capacity_per_hour` | 1/h map | unset | Per-corridor rate map (used by `resource_path` scope) |
+| `node_capacity_per_hour` | 1/h map | unset | Per-node rate map (used by `resource_path` scope) |
 
 Demand-capacity balancing (`element_centric_dcb`):
 
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `dcb_capacity_per_hour` | `auto` | Positive fixed rate, `auto`, `x<scale>` (analytic corridor-capacity scale), or `svc<scale>` (service-resource scale) |
-| `dcb_bucket_s` | `60` | Width of each element/time capacity bucket |
-| `dcb_horizon_s` | `900` | Projection horizon over which envelopes are checked |
-| `dcb_capacity_window_s` | `300` | Sliding window used to estimate realized element throughput |
-| `dcb_release_step_s` | `1` | Step when searching for the next feasible release time |
-| `dcb_metering_interval_s` | `5` | Interval between DCB metering evaluations |
-| `dcb_default_speed_mps` | `10` | Speed assumed for element transit-time projection when no corridor speed applies |
+| Key | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `dcb_capacity_per_hour` | 1/h or keyword | `auto` | Positive fixed rate, `auto`, `x<scale>` (analytic corridor-capacity scale), or `svc<scale>` (service-resource scale) |
+| `dcb_bucket` | s | `60` | Width of each element/time capacity bucket |
+| `dcb_horizon` | s | `900` | Projection horizon over which envelopes are checked |
+| `dcb_capacity_window` | s | `300` | Sliding window used to estimate realized element throughput |
+| `dcb_release_step` | s | `1` | Step when searching for the next feasible release time |
+| `dcb_metering_interval` | s | `5` | Interval between DCB metering evaluations |
+| `dcb_default_speed` | m/s | `10` | Speed assumed for element transit-time projection when no corridor speed applies |
 
 4D volume scheduling (`4d_volume`, `4d_volume_opt`):
 
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `fourd_rolling` | `true` | `true` runs the rolling-horizon planner that replans in flight; `false` builds one preflight schedule before the run |
-| `fourd_replan_interval_s` | `60` | Rolling planner replan interval |
-| `fourd_announce_lead_s` | `300` | How far before departure a request is announced to the rolling planner |
-| `fourd_commit_horizon_s` | `0` | Once scheduled within this horizon a departure is frozen; `0` disables freezing |
-| `fourd_optimize_iterations` | `240` | (`4d_volume_opt`) local-search iteration budget |
-| `fourd_optimize_patience` | `60` | (`4d_volume_opt`) iterations without improvement before stopping early |
+| Key | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `fourd_rolling` | boolean | `true` | `true` runs the rolling-horizon planner that replans in flight; `false` builds one preflight schedule before the run |
+| `fourd_replan_interval` | s | `60` | Rolling planner replan interval |
+| `fourd_announce_lead` | s | `300` | How far before departure a request is announced to the rolling planner |
+| `fourd_commit_horizon` | s | `0` | Once scheduled within this horizon a departure is frozen; `0` disables freezing |
+| `fourd_optimize_iterations` | count | `240` | (`4d_volume_opt`) local-search iteration budget |
+| `fourd_optimize_patience` | count | `60` | (`4d_volume_opt`) iterations without improvement before stopping early |
 
 ## Tactical Layer
 
@@ -234,59 +217,68 @@ Tactical behavior is resolved locally for each airspace element.
 
 ### Module Defaults
 
-Place module-wide choices below `<tactical><defaults>`:
+Place module-wide choices in the attribute-style `<tactical><defaults .../>`
+element:
 
-| Key | Supported values |
-| --- | --- |
-| `corridor_model` | `newell`, `idm`, `constant_speed` |
-| `vertiport_model` | `newell`, `idm`, `constant_speed` |
-| `intersection_model` | `fcfs`, `uncontrolled` |
-| `idm_time_headway_s` | Positive IDM desired time headway |
-| `idm_min_gap_m` | Nonnegative IDM minimum gap; consumed directly by the IDM model |
-| `idm_accel_mps2` | Positive IDM comfortable acceleration |
-| `idm_decel_mps2` | Positive IDM comfortable deceleration |
-| `idm_delta` | IDM acceleration exponent, at least `1` |
+| Key | Unit | Supported values |
+| --- | --- | --- |
+| `corridor_model` | name | `newell`, `idm`, `constant_speed` |
+| `vertiport_model` | name | `newell`, `idm`, `constant_speed` |
+| `intersection_model` | name | `fcfs`, `uncontrolled` |
+| `idm_time_headway` | s | Positive IDM desired time headway |
+| `idm_min_gap` | m | Nonnegative IDM minimum gap; consumed directly by the IDM model |
+| `idm_accel` | m/s^2 | Positive IDM comfortable acceleration |
+| `idm_decel` | m/s^2 | Positive IDM comfortable deceleration |
+| `idm_delta` | ratio | IDM acceleration exponent, at least `1` |
 
 ### Class Defaults and Element Overrides
 
 `class_defaults` targets authored element classes. Corridor keys match
 `corridor_type`; controlled-node keys include `intersection`, `vertiport`,
 `diverging_point`, and `waypoint`. `element_overrides` targets exactly one
-element by its semantic ID — an `element_id` whose value is the element's
-`node_id` or `corridor_id` from the network file (an `element_id="..."`
-attribute on `<element>` is also accepted). The retired shared-ID spelling is
-rejected with a rename hint. Because corridors are pre-split and fully
+element by its semantic ID - an `element_id` attribute whose value is the
+element's `node_id` or `corridor_id` from the network file. The retired
+shared-ID spelling is rejected with a rename hint. Because corridors are pre-split and fully
 independent, an override on one split segment (for example `corridor_001`) never
 affects another segment (`corridor_002`). The IDs do not encode a parent/sibling
 relationship.
 
+`<class_defaults>` and `<element_overrides>` are both containers of
+attribute-style rows. A `<class>` row is keyed by `name`; an `<element>` row is
+keyed by `element_id`.
+
 ```xml
 <tactical>
   <class_defaults>
-    <access_corridor>
-      <min_headway_m>60</min_headway_m>
-    </access_corridor>
+    <class name="access_corridor" min_headway="60" />
   </class_defaults>
   <element_overrides>
-    <element>
-      <element_id>hospital_merge</element_id>
-      <sequencing_rule>fcfs</sequencing_rule>
-    </element>
+    <element element_id="hospital_merge" sequencing_rule="fcfs" />
   </element_overrides>
 </tactical>
 ```
 
+A `<class>` row without a `name`, and a duplicate `name`, are hard errors.
+
 Supported local fields are:
 
-| Target | Fields |
-| --- | --- |
-| Corridor-like element | `control_rule`, `min_headway_m`, `queue_gap_m`, `reservation_buffer_s` |
-| Controlled node | `sequencing_rule`, `node_occupancy_time_s`, `node_window_s`, `protected_exit_distance_m`, `protected_zone_timeout_s`, `queue_capture_distance_m` |
-| Vertiport | The node fields above plus `control_rule` for its derived terminal zones |
+| Target | Field | Unit |
+| --- | --- | --- |
+| Corridor-like element | `control_rule` | name |
+| Corridor-like element | `min_headway` | m |
+| Corridor-like element | `queue_gap` | m |
+| Corridor-like element | `reservation_buffer` | s |
+| Controlled node | `sequencing_rule` | name |
+| Controlled node | `node_occupancy_time` | s |
+| Controlled node | `node_window` | s |
+| Controlled node | `protected_exit_distance` | m |
+| Controlled node | `protected_zone_timeout` | s |
+| Controlled node | `queue_capture_distance` | m |
+| Vertiport | The node fields above plus `control_rule` (name) for its derived terminal zones | |
 
 All distances, durations, rates, and thresholds must be finite. Local
 headways, queue gaps, node windows, occupancy times, capture distances, and
-protected-zone timeouts must be positive; `reservation_buffer_s` may be zero.
+protected-zone timeouts must be positive; `reservation_buffer` may be zero.
 Quality thresholds such as `nav_quality_min` and `comm_quality_min` must be in
 `[0, 1]`. Invalid values are rejected while loading the strategy instead of
 being clamped at runtime.
@@ -310,16 +302,16 @@ evaluation interval it observes environmental/CNS conditions and can close
 affected resources after a configured number of degraded samples. Its
 parameters belong below `<contingency><parameters>`.
 
-| Parameter | Meaning |
-| --- | --- |
-| `evaluation_interval_s` | Time between checks |
-| `contingency_count_threshold` | Consecutive degraded samples required |
-| `closure_duration_s` | Temporary closure duration |
-| `nav_quality_min`, `comm_quality_min` | Minimum acceptable CNS quality |
-| `wind_speed_max_mps`, `vertical_wind_max_mps` | Wind limits |
-| `temperature_max_c` | Temperature limit |
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| `evaluation_interval` | s | Time between checks |
+| `contingency_count_threshold` | count | Consecutive degraded samples required |
+| `closure_duration` | s | Temporary closure duration |
+| `nav_quality_min`, `comm_quality_min` | ratio | Minimum acceptable CNS quality |
+| `wind_speed_max`, `vertical_wind_max` | m/s | Wind limits |
+| `temperature_max` | degC | Temperature limit |
 
-Use `<model>disabled</model>` or omit the contingency section for no
+Use `<contingency model="disabled" />` or omit the contingency section for no
 network-level contingency strategy. Hard vehicle and separation safety remains
 active.
 

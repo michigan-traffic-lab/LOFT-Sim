@@ -40,7 +40,7 @@ class BehaviorIntentModel:
             )
         stop_line_dist = max(
             0.0,
-            corridor_len - settings.active.separation.stop_line_offset_m,
+            corridor_len - settings.active.separation.stop_line_offset,
         )
 
         return BehaviorIntent(

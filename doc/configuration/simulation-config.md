@@ -11,23 +11,41 @@ vehicle, physical, environment, visualization, and output settings. Operational
 model selection does not belong in this file; use the optional independent
 `operation_strategy.xml` input.
 
+## Document Shape and Units
+
+Every configuration element is **attribute-style**: nesting only groups, and a
+value is always an XML attribute. No element carries a value as element text.
+
+```xml
+<time begin="0" step="0.2" total_duration="3600" />
+```
+
+**Keys carry no unit suffix.** SI base units are implicit - seconds, metres,
+metres per second, metres per second squared, kilograms, hertz, watts, joules,
+and degrees for angles. A key spells out its unit only when the value is *not*
+in the base unit, and then it spells it in full (`arrival_rate_per_hour`). The
+unit of every key is documented in the tables below.
+
 ## Inputs and Runtime
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `input.network_file` | maintained scenario network | Simulation-ready 3D Digital Airspace Network |
-| `input.demand_file` | maintained scenario demand | Demand-arrival and request configuration |
-| `input.operation_strategy_file` | `""` | Optional V2 operation-strategy XML |
-| `input.background_osm_file` | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
-| `input.additional_file` | `""` | Optional additional configuration: network smoothing and the measured `corridor_overrides` table |
-| `input.infrastructure_file` | `""` | Optional CNS infrastructure `.osm` layer: one node per site, position and device parameters together |
-| `runtime.gui` | `true` | Enable a viewer by default (the browser web viewer) |
-| `runtime.random_seed` | `2002` | Repeatable stochastic seed |
-| `runtime.randomize_seed` | `false` | Seed from system time unless an explicit seed is supplied |
-| `time.begin_s` | `0` | Absolute simulation start time |
-| `time.step_s` | `0.2` | Integration step duration |
-| `time.total_duration_s` | `3600` | Duration when `time.end_s` is empty |
-| `time.end_s` | `""` | Optional absolute end time |
+| Variable | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `input.network_file` | path | maintained scenario network | Simulation-ready 3D Digital Airspace Network |
+| `input.demand_file` | path | maintained scenario demand | Demand-arrival and request configuration |
+| `input.operation_strategy_file` | path | `""` | Optional V2 operation-strategy XML |
+| `input.background_osm_file` | path | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
+| `input.additional_file` | path | `""` | Optional additional configuration: network smoothing, user-defined vehicle types, and the measured `corridor_overrides` table |
+| `input.infrastructure_file` | path | `""` | Optional CNS infrastructure `.osm` layer: one node per site, position and device parameters together |
+| `runtime.gui` | boolean | `true` | Enable a viewer by default (the browser web viewer) |
+| `runtime.random_seed` | integer | `2002` | Repeatable stochastic seed |
+| `runtime.randomize_seed` | boolean | `false` | Seed from system time unless an explicit seed is supplied |
+| `time.begin` | s | `0` | Absolute simulation start time |
+| `time.step` | s | `0.2` | Integration step duration |
+| `time.total_duration` | s | `3600` | Duration when `time.end` is omitted |
+| `time.end` | s | *(omitted)* | Optional absolute end time; mutually exclusive with `time.total_duration` |
+
+Omit `time.end` entirely when `time.total_duration` should govern; an empty
+placeholder element is not a canonical form.
 
 Input paths are resolved relative to the selected simulation configuration.
 Keep scenario packages self-contained with sibling `config/`, `network/`, and
@@ -39,21 +57,30 @@ no network-level contingency model. ACI also requires no declaration here.
 
 ## Vehicle and Separation
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `vehicle.type` | `hybrid` | Active built-in or loaded vehicle profile |
-| `vehicle.profile_file` | `""` | Optional XML/JSON profile definitions |
-| `vehicle.cruise_speed_mps` | `17.0` | Nominal cruise fallback |
-| `vehicle.climb_rate_threshold_mps` | `0.5` | Vertical-speed magnitude for realized climb/descent state |
-| `vehicle.flight_mode_hysteresis_mps` | `0.1` | Return threshold offset that prevents phase chatter |
-| `vehicle.planned_vertical_slope_threshold` | `0.01` | Local 3D path-slope threshold for planned climb/descent |
-| `separation.safe_headway_m` | `90.0` | Global same-corridor safety fallback |
-| `separation.stop_distance_m` | `15.0` | Braking look-ahead near controlled junctions |
-| `separation.stop_line_offset_m` | `40.0` | Virtual stop-line offset |
-| `separation.intersection_control_radius_m` | `40.0` | Controlled-junction execution-zone radius |
-| `separation.vertiport_terminal_distance_m` | `50.0` | Minimum derived terminal-zone path extent |
-| `separation.vertiport_terminal_time_s` | `5.0` | Minimum derived terminal-zone travel-time extent |
-| `separation.vertiport_clearance_altitude_m` | `30.0` | Relative clearance criterion for terminal-zone extent |
+| Variable | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `vehicle.type` | name | `hybrid` | Active built-in or user-defined vehicle type |
+| `vehicle.cruise_speed` | m/s | `17.0` | The ONE nominal-speed fallback for a corridor without `nominal_speed` |
+| `vehicle.climb_rate_threshold` | m/s | `0.5` | Vertical-speed magnitude for realized climb/descent state |
+| `vehicle.flight_mode_hysteresis` | m/s | `0.1` | Return threshold offset that prevents phase chatter |
+| `vehicle.planned_vertical_slope_threshold` | ratio | `0.01` | Local 3D path-slope threshold for planned climb/descent |
+| `separation.safe_headway` | m | `90.0` | Global same-corridor safety fallback |
+| `separation.stop_distance` | m | `15.0` | Braking look-ahead near controlled junctions |
+| `separation.stop_line_offset` | m | `40.0` | Virtual stop-line offset |
+| `separation.queue_capture_distance` | m | `5.0` | Distance at which a vehicle joins a junction queue |
+| `separation.protected_exit_distance` | m | `25.0` | Protected-exit distance past a controlled junction |
+| `separation.protected_zone_timeout` | s | `20.0` | Protected-zone reservation timeout |
+| `separation.node_occupancy_time` | s | `2.0` | Time a vehicle occupies a controlled node |
+| `separation.queue_gap` | m | `90.0` | Standing gap between queued vehicles |
+| `separation.geofencing_buffer` | m | `40.0` | Corridor-centerline containment radius fallback |
+| `separation.intersection_control_radius` | m | `40.0` | Controlled-junction execution-zone radius |
+| `separation.vertiport_terminal_distance` | m | `50.0` | Minimum derived terminal-zone path extent |
+| `separation.vertiport_terminal_time` | s | `5.0` | Minimum derived terminal-zone travel-time extent |
+| `separation.vertiport_clearance_altitude` | m | `30.0` | Relative clearance criterion for terminal-zone extent |
+
+`separation.intersection_control_radius` should equal
+`separation.stop_line_offset` so the execution-zone boundary coincides with the
+FCFS stop line.
 
 The route's authored 3D waypoints define vertical motion. Planned phase uses
 local path slope; actual climb/descent uses estimated vertical speed plus
@@ -67,26 +94,30 @@ reservations, preflight scheduling, and DCB consume the same vertiport
 resource/terminal-zone model. `corridor_type=vertiport_interface` is not
 required.
 
-See [Vehicle Profile Configuration](../vehicle-profile-config/) for built-in
-`quadrotor`, `fixed_wing`, and `hybrid` behavior and custom profiles.
+See [Vehicle Type Configuration](../vehicle-profile-config/) for built-in
+`quadrotor`, `fixed_wing`, and `hybrid` behavior and user-defined types.
 
 ## Physical and Environment Blocks
 
-The simulation configuration also contains these typed parameter groups:
+The simulation configuration also contains these typed parameter groups. Every
+key follows the unit convention above; the unit column names the unit each key
+of the group uses.
 
-- `estimation.*`: state-estimation rates, gains, and biases;
-- `guidance.*`: control rate, path tracking, and nominal speed fallbacks;
-- `dynamics.*`: reduced-order 6-DOF propagation and attitude limits;
-- `performance.*`: mass, battery, speed/acceleration/rate limits, and power;
-- `environment.*`: atmosphere, wind, gust, and CNS-quality models;
-- `uncertainty.*`: navigation, control, communication, and surveillance noise;
-- `visualization.*`: viewer presentation settings;
-- `map_context.*`: background-map/building defaults for supporting tools.
+| Group | Units | Contents |
+| --- | --- | --- |
+| `estimation.*` | Hz (`update_rate`); m (`position_bias_std`, `altitude_bias_std`); ratio (`*_filter_gain`) | State-estimation rate, gains, and biases |
+| `guidance.*` | Hz (`control_update_rate`); s (`heading_time_constant`, `newell_time_shift`); ratio (`*_error_gain`) | Control rate and path tracking |
+| `dynamics.*` | Hz (`update_rate`); m/s^2 (`gravity`, `max_control_accel`); kg*m^2 (`inertia_xx`, `inertia_yy`, `inertia_zz`); m^2 (`reference_area`); s (`attitude_time_constant`); deg (`max_roll`, `max_pitch`); deg/s (`max_body_rate`); ratio (`drag_coefficient_*`, `attitude_damping_ratio`) | Reduced-order 6-DOF propagation and attitude limits |
+| `performance.*` | kg (`mass`, `payload`); J (`battery_capacity`); m/s (`min_ground_speed`, `max_climb_rate`, `max_descent_rate`); m/s^2 (`max_accel`, `max_decel`, `max_vertical_accel`); deg/s (`max_turn_rate`); s (`speed_response_time_constant`, `vertical_speed_response_time_constant`); W (`hover_power`); ratio (`max_speed_factor`, `*_power_coeff`) | Mass, battery, speed/acceleration/rate limits, and power |
+| `environment.*` | m/s (`mean_wind_x`, `mean_wind_y`, `vertical_wind_amplitude`); kg/m^3 (`base_density`); degC (`base_temperature`); m (`density_scale_height`, `vicinity_radius`); degC/m (`temperature_lapse`); Hz (`gust_frequency`); 1/m (`gust_spatial_frequency_xy`, `vertical_wind_spatial_frequency_xy`, `nav_quality_altitude_slope`); per veh/km (`nav_quality_density_penalty`, `comm_quality_density_penalty`); ratio (`gust_amplitude_ratio`, `min_nav_quality`, `comm_quality_wind_penalty`, `min_comm_quality`) | Atmosphere, wind, gust, and CNS-quality models |
+| `uncertainty.*` | m (`position_error_std`, `altitude_error_std`); m/s (`velocity_error_std`, `speed_noise_std`, `vertical_speed_noise_std`); s (`latency_mean`, `latency_std`); Hz (`update_rate`); probability (`packet_loss_prob`, `detection_probability`) | Navigation, control, communication, and surveillance noise |
+| `visualization.*` | name (`color_mode`) | Viewer presentation settings |
+| `map_context.*` | m (`building_safe_buffer`, `building_path_buffer`, `default_building_height`); text (`place_name`) | Background-map/building defaults for supporting tools |
 
 Stable per-element physical values belong in the network. For example,
 `nominal_speed`, `capacity`, `vehicle_access`, geometry, and containment are
-network properties. Local operational rules such as `min_headway_m`,
-`queue_gap_m`, sequencing, and reservation buffers belong in the operation
+network properties. Local operational rules such as `min_headway`,
+`queue_gap`, sequencing, and reservation buffers belong in the operation
 strategy.
 
 The current simulation schema is strict: unknown sections and keys are errors.
@@ -108,7 +139,7 @@ A CNS site is a geographic object, so its position and its parameters live on
 the same element of the same file. `infrastructure.osm` is a normal OSM
 document — JOSM opens it as another layer next to the airspace network — with
 one `<node>` per site carrying `lat`/`lon`, a `node_id` tag, a `node_type` tag
-in `communication_site` / `navigation_site` / `surveillance_site` (which
+in `comm_site` / `navigation_site` / `surveillance_site` (which
 selects the support dimension), and every device parameter as an ordinary node
 tag:
 
@@ -117,11 +148,11 @@ tag:
   <bounds minlat='42.357' minlon='-71.1005' maxlat='42.3645' maxlon='-71.087'/>
   <node id='-26271' lat='42.36060207742' lon='-71.09550953816'>
     <tag k='node_id' v='site_26271'/>
-    <tag k='node_type' v='communication_site'/>
+    <tag k='node_type' v='comm_site'/>
     <tag k='comm_model' v='ppp_2d_sinr'/>
     <tag k='comm_protocol' v='cellular_c2_simplified'/>
     <tag k='coverage_radius' v='500'/>
-    <tag k='transmit_power_dbm' v='30'/>
+    <tag k='transmit_power' v='30'/>
     <tag k='status_link_bandwidth' v='20000'/>
     <tag k='max_update_rate' v='20'/>
   </node>
@@ -152,8 +183,8 @@ relations in the infrastructure file are ignored (one warning), as are nodes
 whose `node_type` is not a CNS site type. Parameter names are the canonical
 suffix-stripped spellings shown above (`coverage_radius`, `core_radius`,
 `max_update_rate`, `rtk_baseline_midpoint`, `remote_id_d50`,
-`source_position_error_std`, ...); time-valued keys keep their `_s` suffix
-(`base_latency_s`, `remote_id_base_latency_s`). Unknown tags are ignored.
+`source_position_error_std`, `base_latency`, `remote_id_base_latency`, ...).
+Unknown tags are ignored.
 Vehicle-velocity error stds are not authorable; the models use built-in
 defaults.
 
@@ -204,16 +235,16 @@ of) an infrastructure file:
 
 ```xml
 <corridor_overrides>
-  <corridor corridor_id="c3" comm_quality="0.9" comm_latency_mean_s="0.08"
+  <corridor corridor_id="c3" comm_quality="0.9" comm_latency_mean="0.08"
             comm_packet_loss_prob="0.02"
-            nav_quality="0.85" nav_position_error_std_m="1.2"/>
+            nav_quality="0.85" nav_position_error_std="1.2"/>
 </corridor_overrides>
 ```
 
 All keys are optional per corridor (recognized keys: `comm_quality`,
-`comm_latency_mean_s`, `comm_latency_std_s`, `comm_packet_loss_prob`,
-`comm_update_rate_hz`, `nav_quality`, `nav_position_error_std_m`,
-`nav_velocity_error_std_mps`, `nav_altitude_error_std_m`). Values are authored
+`comm_latency_mean`, `comm_latency_std`, `comm_packet_loss_prob`,
+`comm_update_rate`, `nav_quality`, `nav_position_error_std`,
+`nav_velocity_error_std`, `nav_altitude_error_std`). Values are authored
 measurements: they take highest precedence for that corridor and are never
 degraded by other sites' derivation (environment modifiers still apply at
 runtime — measurements are a baseline). A scenario with only
@@ -240,7 +271,10 @@ infrastructure support.
 
 When `input.additional_file` enables `network_smoothing`, the canonical method
 names are `catmull_rom`, `bspline`, `nurbs`, and `chaikin`. Historical aliases
-such as `B_Spline` or `B-Spline` are rejected.
+such as `B_Spline` or `B-Spline` are rejected. See
+[Additional Configuration](../vehicle-profile-config/#network-smoothing) for
+the full attribute list, including `preserve_vertiport_interfaces` and
+`blend_endpoint_tangents`.
 
 With `smooth_z=false`, smoothing changes XY and restores altitude by original
 3D arc length. With `smooth_z=true`, it smooths XYZ. NURBS may use waypoint
@@ -248,51 +282,51 @@ With `smooth_z=false`, smoothing changes XY and restores altitude by original
 
 ## Optional Outputs
 
-Outputs are disabled when their path is empty.
+`<output>` is a container of attribute-style rows. Each row selects one output
+kind; omit a row to disable that output entirely.
 
-| Variable | Meaning |
-| --- | --- |
-| `output.summary.path` / `interval_s` | Simulation-wide aggregate rows |
-| `output.fcd.path` / `interval_s` | Per-vehicle state rows |
-| `output.tripinfo.path` | Completed-mission summaries |
-| `output.preflight_schedule.path` | Strategic 4D schedule metadata |
-| `output.corridor_output.path` / `interval_s` | Per-corridor state rows |
-| `output.element_output.path` / `interval_s` | Monitored network-operation element state |
-| `output.safety_metrics.path` | Separation and queueing diagnostics |
-| `output.safety_metrics.separation_threshold_m` | Optional metric threshold; otherwise `safe_headway_m` |
+```xml
+<output>
+  <file kind="summary" path="../outputs/summary.xml" interval="60"/>
+  <file kind="element_output" path="../outputs/element_output.xml" interval="60"/>
+  <file kind="safety_metrics" path="../outputs/safety_metrics.xml" separation_threshold="10"/>
+</output>
+```
+
+| `kind` | Row attributes (unit) | Meaning |
+| --- | --- | --- |
+| `summary` | `path`, `interval` (s) | Simulation-wide aggregate rows |
+| `fcd` | `path`, `interval` (s) | Per-vehicle state rows |
+| `tripinfo` | `path` | Completed-mission summaries |
+| `preflight_schedule` | `path` | Strategic 4D schedule metadata |
+| `corridor_output` | `path`, `interval` (s) | Per-corridor state rows |
+| `element_output` | `path`, `interval` (s) | Monitored network-operation element state |
+| `safety_metrics` | `path`, `separation_threshold` (m) | Separation and queueing diagnostics; the threshold defaults to `separation.safe_headway` |
+
+A row without a `kind`, a duplicate `kind`, and an unknown `kind` are all hard
+errors.
+
+Output *column* names keep their explicit unit suffixes (`x_m`, `speed_mps`,
+`energy_j`): a written result file is a data product read by external tools,
+not a configuration key, so it stays self-describing. See
+[Output Files](../../simulation/output-files/).
 
 ## Example
 
 ```xml
 <simulation_config>
-  <input>
-    <network_file>../network/airspace_network_enriched.osm</network_file>
-    <demand_file>demand_config.xml</demand_file>
-    <operation_strategy_file>operation_strategy.xml</operation_strategy_file>
-    <background_osm_file>../network/ann_arbor_north_campus.osm</background_osm_file>
-    <additional_file></additional_file>
-  </input>
-  <runtime>
-    <gui>false</gui>
-    <random_seed>2002</random_seed>
-    <randomize_seed>false</randomize_seed>
-  </runtime>
-  <time>
-    <begin_s>0</begin_s>
-    <step_s>0.2</step_s>
-    <total_duration_s>3600</total_duration_s>
-  </time>
-  <vehicle>
-    <type>hybrid</type>
-    <climb_rate_threshold_mps>0.5</climb_rate_threshold_mps>
-    <flight_mode_hysteresis_mps>0.1</flight_mode_hysteresis_mps>
-    <planned_vertical_slope_threshold>0.01</planned_vertical_slope_threshold>
-  </vehicle>
+  <input network_file="../network/airspace_network_enriched.osm"
+         demand_file="demand_config.xml"
+         operation_strategy_file="operation_strategy.xml"
+         background_osm_file="../network/ann_arbor_north_campus.osm" />
+  <runtime gui="false" random_seed="2002" randomize_seed="false" />
+  <time begin="0" step="0.2" total_duration="3600" />
+  <vehicle type="hybrid"
+           climb_rate_threshold="0.5"
+           flight_mode_hysteresis="0.1"
+           planned_vertical_slope_threshold="0.01" />
   <output>
-    <summary>
-      <path>../outputs/summary.xml</path>
-      <interval_s>60</interval_s>
-    </summary>
+    <file kind="summary" path="../outputs/summary.xml" interval="60"/>
   </output>
 </simulation_config>
 ```

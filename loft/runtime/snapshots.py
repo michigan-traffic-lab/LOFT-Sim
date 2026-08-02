@@ -161,7 +161,7 @@ def build_corridor_snapshot(sim, corridor) -> dict:
     active = list(getattr(corridor, "active_drones", []))
     length_km = max(float(getattr(corridor, "length", 0.0)) / 1000.0, 1e-9)
     speed = _nullable_float(getattr(corridor, "speed_mps", None))
-    headway = _nullable_float(getattr(corridor, "min_headway_m", None))
+    headway = _nullable_float(getattr(corridor, "min_headway", None))
     derived_capacity = (
         3600.0 * speed / headway if speed is not None and headway not in {None, 0.0} else None
     )
@@ -286,7 +286,7 @@ def build_node_snapshot(sim, node) -> dict:
         slots = list(getattr(node, "vertiport_slots", []))
         common.update(
             {
-                "pad_capacity": int(getattr(node, "pad_counts", 0) or 0),
+                "pad_capacity": int(getattr(node, "pad_count", 0) or 0),
                 "pad_capacity_source": control_sources["pad_capacity"],
                 "occupied_pads": len(slots),
                 "arrival_queue": [
@@ -300,7 +300,7 @@ def build_node_snapshot(sim, node) -> dict:
                     if getattr(vehicle, "start_node", None) is node
                 ],
                 "reservations": _vertiport_reservations(sim, node),
-                "available_slots": max(0, int(getattr(node, "pad_counts", 0) or 0) - len(slots)),
+                "available_slots": max(0, int(getattr(node, "pad_count", 0) or 0) - len(slots)),
                 "terminal_zones": _terminal_zones(sim, node),
             }
         )
@@ -404,7 +404,7 @@ def _baseline_speed(vehicle, corridor, route_index: int) -> float:
             return max(0.0, float(value))
     if corridor is not None and getattr(corridor, "speed_mps", None) not in {None, ""}:
         return max(0.0, float(corridor.speed_mps))
-    return float(settings.active.vehicle.cruise_speed_mps)
+    return float(settings.active.vehicle.cruise_speed)
 
 
 def _allowed_speed(vehicle, default: float) -> float:

@@ -56,8 +56,8 @@ def interface_traversal_hold_s(corridor) -> float:
 
     try:
         performance = settings.active.performance
-        climb = float(getattr(performance, "max_climb_rate_mps", 0.0) or 0.0)
-        descent = float(getattr(performance, "max_descent_rate_mps", 0.0) or 0.0)
+        climb = float(getattr(performance, "max_climb_rate", 0.0) or 0.0)
+        descent = float(getattr(performance, "max_descent_rate", 0.0) or 0.0)
     except Exception:
         climb = descent = 0.0
     vertical_rate = min(rate for rate in (climb or 4.0, descent or 3.0))

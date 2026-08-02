@@ -39,11 +39,20 @@ def smooth_path(
     tension: float = 0.8,
     weights: Sequence[float] | None = None,
     anchors: Sequence[bool] | None = None,
+    start_tangent_reference: Sequence[float] | None = None,
+    end_tangent_reference: Sequence[float] | None = None,
 ) -> list[Point3D]:
     """Return a smoothed 3-D path using one canonical method.
 
     ``weights`` and ``anchors`` are used by ``nurbs`` only. Missing weights
     default to ``1``; the first and last points are always NURBS anchors.
+
+    ``start_tangent_reference`` / ``end_tangent_reference`` are used by
+    ``catmull_rom`` only (the Hermite family, the only one whose endpoint
+    tangent is a free parameter). Each replaces the mirrored phantom control
+    point the curve otherwise fabricates from its own first/last segment, so
+    the endpoint tangent can be taken across a corridor boundary instead
+    (see ``blend_endpoint_tangents``).
 
     Args:
         points: Ordered ``(x, y, z)`` waypoints.
@@ -56,6 +65,10 @@ def smooth_path(
         tension: Catmull-Rom tension, clamped to ``[0, 1]``.
         weights: Optional positive NURBS weights aligned with ``points``.
         anchors: Optional NURBS hard anchors aligned with ``points``.
+        start_tangent_reference: Optional ``(x, y, z)`` point BEFORE the first
+            waypoint, used as the leading Catmull-Rom control point.
+        end_tangent_reference: Optional ``(x, y, z)`` point AFTER the last
+            waypoint, used as the trailing Catmull-Rom control point.
 
     Raises:
         ValueError: If the method is not canonical or a point is not finite 3-D
@@ -79,10 +92,13 @@ def smooth_path(
         working = [(point[0], point[1]) for point in source]
 
     if method == "catmull_rom":
+        dimensions = len(working[0])
         result = _catmull_rom_path(
             working,
             samples_per_segment=max(2, int(samples_per_segment)),
             tension=min(1.0, max(0.0, float(tension))),
+            before=_tangent_reference(start_tangent_reference, dimensions),
+            after=_tangent_reference(end_tangent_reference, dimensions),
         )
     elif method == "bspline":
         result = _bspline_path(working, max(2, int(num_points)))
@@ -149,11 +165,26 @@ def _aligned_values(
     return [aligned[index] for index in kept_indices]
 
 
+def _tangent_reference(
+    reference: Sequence[float] | None,
+    dimensions: int,
+) -> Point | None:
+    """Project an optional 3-D tangent reference onto the working dimensions."""
+    if reference is None:
+        return None
+    values = tuple(float(value) for value in reference)
+    if len(values) < dimensions or not all(math.isfinite(v) for v in values):
+        return None
+    return values[:dimensions]
+
+
 def _catmull_rom_path(
     waypoints: Sequence[Point],
     *,
     samples_per_segment: int,
     tension: float,
+    before: Point | None = None,
+    after: Point | None = None,
 ) -> list[Point]:
     clean = _clean_points(waypoints, tolerance=0.1)
     if len(clean) < 3:
@@ -161,13 +192,21 @@ def _catmull_rom_path(
 
     start_scale = max(_distance(clean[1], clean[0]), 1.0)
     end_scale = max(_distance(clean[-1], clean[-2]), 1.0)
-    p_before = _sub(
-        clean[0],
-        _scale(_unit_or_default(_sub(clean[1], clean[0])), start_scale),
+    p_before = (
+        before
+        if before is not None and _distance(before, clean[0]) > 0.1
+        else _sub(
+            clean[0],
+            _scale(_unit_or_default(_sub(clean[1], clean[0])), start_scale),
+        )
     )
-    p_after = _add(
-        clean[-1],
-        _scale(_unit_or_default(_sub(clean[-1], clean[-2])), end_scale),
+    p_after = (
+        after
+        if after is not None and _distance(after, clean[-1]) > 0.1
+        else _add(
+            clean[-1],
+            _scale(_unit_or_default(_sub(clean[-1], clean[-2])), end_scale),
+        )
     )
     extended = [p_before, *clean, p_after]
     tangent_scale = 0.5 * (1.0 - tension)

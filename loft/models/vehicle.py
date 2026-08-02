@@ -11,20 +11,20 @@ VEHICLE_TYPE_HYBRID = "hybrid"
 DEFAULT_VEHICLE_TYPE = VEHICLE_TYPE_HYBRID
 
 PERFORMANCE_PROFILE_KEYS = {
-    "mass_kg",
-    "payload_kg",
-    "battery_capacity_j",
-    "min_airspeed_mps",
+    "mass",
+    "payload",
+    "battery_capacity",
+    "min_airspeed",
     "max_speed_factor",
-    "max_accel_mps2",
-    "max_decel_mps2",
-    "max_climb_rate_mps",
-    "max_descent_rate_mps",
-    "max_vertical_accel_mps2",
-    "max_turn_rate_degps",
-    "speed_response_time_constant_s",
-    "vertical_speed_response_time_constant_s",
-    "hover_power_w",
+    "max_accel",
+    "max_decel",
+    "max_climb_rate",
+    "max_descent_rate",
+    "max_vertical_accel",
+    "max_turn_rate",
+    "speed_response_time_constant",
+    "vertical_speed_response_time_constant",
+    "hover_power",
     "quadratic_speed_power_coeff",
     "cubic_speed_power_coeff",
     "climb_power_coeff",
@@ -32,19 +32,19 @@ PERFORMANCE_PROFILE_KEYS = {
 }
 
 DYNAMICS_PROFILE_KEYS = {
-    "inertia_xx_kgm2",
-    "inertia_yy_kgm2",
-    "inertia_zz_kgm2",
-    "reference_area_m2",
+    "inertia_xx",
+    "inertia_yy",
+    "inertia_zz",
+    "reference_area",
     "drag_coefficient_x",
     "drag_coefficient_y",
     "drag_coefficient_z",
-    "max_control_accel_mps2",
-    "attitude_time_constant_s",
+    "max_control_accel",
+    "attitude_time_constant",
     "attitude_damping_ratio",
-    "max_roll_deg",
-    "max_pitch_deg",
-    "max_body_rate_degps",
+    "max_roll",
+    "max_pitch",
+    "max_body_rate",
 }
 
 
@@ -52,115 +52,115 @@ VEHICLE_PROFILES = {
     VEHICLE_TYPE_QUADROTOR: {
         "label": "Quadrotor",
         "performance": {
-            "mass_kg": 10.0,
-            "payload_kg": 0.0,
-            "battery_capacity_j": 7.2e6,
-            "min_airspeed_mps": 0.0,
+            "mass": 10.0,
+            "payload": 0.0,
+            "battery_capacity": 7.2e6,
+            "min_airspeed": 0.0,
             "max_speed_factor": 1.2,
-            "max_accel_mps2": 10.0,
-            "max_decel_mps2": 10.0,
-            "max_climb_rate_mps": 4.0,
-            "max_descent_rate_mps": 3.0,
-            "max_vertical_accel_mps2": 10.0,
-            "max_turn_rate_degps": 20.0,
-            "speed_response_time_constant_s": 2.0,
-            "vertical_speed_response_time_constant_s": 2.0,
-            "hover_power_w": 1800.0,
+            "max_accel": 10.0,
+            "max_decel": 10.0,
+            "max_climb_rate": 4.0,
+            "max_descent_rate": 3.0,
+            "max_vertical_accel": 10.0,
+            "max_turn_rate": 20.0,
+            "speed_response_time_constant": 2.0,
+            "vertical_speed_response_time_constant": 2.0,
+            "hover_power": 1800.0,
             "quadratic_speed_power_coeff": 8.0,
             "cubic_speed_power_coeff": 1.2,
             "climb_power_coeff": 250.0,
             "turn_power_coeff": 35.0,
         },
         "dynamics": {
-            "inertia_xx_kgm2": 0.35,
-            "inertia_yy_kgm2": 0.35,
-            "inertia_zz_kgm2": 0.65,
-            "reference_area_m2": 0.18,
+            "inertia_xx": 0.35,
+            "inertia_yy": 0.35,
+            "inertia_zz": 0.65,
+            "reference_area": 0.18,
             "drag_coefficient_x": 0.9,
             "drag_coefficient_y": 0.9,
             "drag_coefficient_z": 1.1,
-            "max_control_accel_mps2": 10.0,
-            "attitude_time_constant_s": 0.45,
+            "max_control_accel": 10.0,
+            "attitude_time_constant": 0.45,
             "attitude_damping_ratio": 0.9,
-            "max_roll_deg": 25.0,
-            "max_pitch_deg": 25.0,
-            "max_body_rate_degps": 120.0,
+            "max_roll": 25.0,
+            "max_pitch": 25.0,
+            "max_body_rate": 120.0,
         },
     },
     VEHICLE_TYPE_FIXED_WING: {
         "label": "Fixed-wing",
         "performance": {
-            "mass_kg": 18.0,
-            "payload_kg": 2.0,
-            "battery_capacity_j": 12.0e6,
-            "min_airspeed_mps": 12.0,
+            "mass": 18.0,
+            "payload": 2.0,
+            "battery_capacity": 12.0e6,
+            "min_airspeed": 12.0,
             "max_speed_factor": 2.0,
-            "max_accel_mps2": 10.0,
-            "max_decel_mps2": 10.0,
-            "max_climb_rate_mps": 3.0,
-            "max_descent_rate_mps": 2.5,
-            "max_vertical_accel_mps2": 10.0,
-            "max_turn_rate_degps": 10.0,
-            "speed_response_time_constant_s": 3.0,
-            "vertical_speed_response_time_constant_s": 3.0,
-            "hover_power_w": 900.0,
+            "max_accel": 10.0,
+            "max_decel": 10.0,
+            "max_climb_rate": 3.0,
+            "max_descent_rate": 2.5,
+            "max_vertical_accel": 10.0,
+            "max_turn_rate": 10.0,
+            "speed_response_time_constant": 3.0,
+            "vertical_speed_response_time_constant": 3.0,
+            "hover_power": 900.0,
             "quadratic_speed_power_coeff": 4.0,
             "cubic_speed_power_coeff": 0.35,
             "climb_power_coeff": 320.0,
             "turn_power_coeff": 55.0,
         },
         "dynamics": {
-            "inertia_xx_kgm2": 0.9,
-            "inertia_yy_kgm2": 1.4,
-            "inertia_zz_kgm2": 2.0,
-            "reference_area_m2": 0.75,
+            "inertia_xx": 0.9,
+            "inertia_yy": 1.4,
+            "inertia_zz": 2.0,
+            "reference_area": 0.75,
             "drag_coefficient_x": 0.18,
             "drag_coefficient_y": 0.8,
             "drag_coefficient_z": 0.9,
-            "max_control_accel_mps2": 10.0,
-            "attitude_time_constant_s": 0.8,
+            "max_control_accel": 10.0,
+            "attitude_time_constant": 0.8,
             "attitude_damping_ratio": 0.8,
-            "max_roll_deg": 35.0,
-            "max_pitch_deg": 15.0,
-            "max_body_rate_degps": 70.0,
+            "max_roll": 35.0,
+            "max_pitch": 15.0,
+            "max_body_rate": 70.0,
         },
     },
     VEHICLE_TYPE_HYBRID: {
         "label": "Hybrid VTOL",
         "performance": {
-            "mass_kg": 25.0,
-            "payload_kg": 4.0,
-            "battery_capacity_j": 18.0e6,
-            "min_airspeed_mps": 0.0,
+            "mass": 25.0,
+            "payload": 4.0,
+            "battery_capacity": 18.0e6,
+            "min_airspeed": 0.0,
             "max_speed_factor": 1.8,
-            "max_accel_mps2": 10.0,
-            "max_decel_mps2": 10.0,
-            "max_climb_rate_mps": 3.5,
-            "max_descent_rate_mps": 3.0,
-            "max_vertical_accel_mps2": 10.0,
-            "max_turn_rate_degps": 14.0,
-            "speed_response_time_constant_s": 2.5,
-            "vertical_speed_response_time_constant_s": 2.5,
-            "hover_power_w": 2600.0,
+            "max_accel": 10.0,
+            "max_decel": 10.0,
+            "max_climb_rate": 3.5,
+            "max_descent_rate": 3.0,
+            "max_vertical_accel": 10.0,
+            "max_turn_rate": 14.0,
+            "speed_response_time_constant": 2.5,
+            "vertical_speed_response_time_constant": 2.5,
+            "hover_power": 2600.0,
             "quadratic_speed_power_coeff": 5.5,
             "cubic_speed_power_coeff": 0.6,
             "climb_power_coeff": 380.0,
             "turn_power_coeff": 50.0,
         },
         "dynamics": {
-            "inertia_xx_kgm2": 1.2,
-            "inertia_yy_kgm2": 1.6,
-            "inertia_zz_kgm2": 2.4,
-            "reference_area_m2": 0.65,
+            "inertia_xx": 1.2,
+            "inertia_yy": 1.6,
+            "inertia_zz": 2.4,
+            "reference_area": 0.65,
             "drag_coefficient_x": 0.35,
             "drag_coefficient_y": 0.75,
             "drag_coefficient_z": 0.9,
-            "max_control_accel_mps2": 10.0,
-            "attitude_time_constant_s": 0.65,
+            "max_control_accel": 10.0,
+            "attitude_time_constant": 0.65,
             "attitude_damping_ratio": 0.85,
-            "max_roll_deg": 30.0,
-            "max_pitch_deg": 20.0,
-            "max_body_rate_degps": 90.0,
+            "max_roll": 30.0,
+            "max_pitch": 20.0,
+            "max_body_rate": 90.0,
         },
     },
 }
@@ -242,17 +242,85 @@ def register_vehicle_profile(vehicle_type: str, profile: dict, source: str = "")
     return normalized
 
 
-def register_vehicle_profiles(profile_data: dict, source: str = "") -> list[str]:
-    if not isinstance(profile_data, dict):
-        raise ValueError(f"Vehicle profile config {source or ''} must contain a mapping")
+# One user-defined vehicle type is ONE attribute-style record. Performance
+# and dynamics fields share a single flat row because the two key sets are
+# disjoint; the loader splits them back apart on registration.
+VEHICLE_TYPE_IDENTITY_KEY = "vehicle_type"
+VEHICLE_TYPE_RECORD_KEYS = (
+    frozenset({VEHICLE_TYPE_IDENTITY_KEY, "label"})
+    | PERFORMANCE_PROFILE_KEYS
+    | DYNAMICS_PROFILE_KEYS
+)
 
-    profiles = profile_data.get("vehicle_profiles", profile_data)
-    profiles = profiles.get("profiles", profiles) if isinstance(profiles, dict) else profiles
-    if not isinstance(profiles, dict):
-        raise ValueError(f"Vehicle profile config {source or ''} must contain profile mappings")
 
-    registered = []
-    for vehicle_type, profile in profiles.items():
+def _vehicle_type_record_blocks(record: dict, *, label: str) -> tuple[dict, dict, str]:
+    """Split one flat ``<vehicle .../>`` row into performance/dynamics blocks.
+
+    A malformed numeric value produces one warning and is dropped (so a
+    built-in override keeps its built-in value and a brand-new type reports
+    the field as missing); an unknown attribute is silently ignored.
+    """
+    performance: dict[str, float] = {}
+    dynamics: dict[str, float] = {}
+    display_label = str(record.get("label", "") or "")
+    malformed: list[str] = []
+    for key, value in record.items():
+        key = str(key)
+        if key in {VEHICLE_TYPE_IDENTITY_KEY, "label"}:
+            continue
+        if key in PERFORMANCE_PROFILE_KEYS:
+            target = performance
+        elif key in DYNAMICS_PROFILE_KEYS:
+            target = dynamics
+        else:
+            continue
+        if value in {None, ""}:
+            continue
+        try:
+            target[key] = float(value)
+        except (TypeError, ValueError):
+            malformed.append(key)
+    if malformed:
+        print(
+            f"Warning: vehicle type {label} has non-numeric value(s) for "
+            f"{', '.join(sorted(malformed))}; the field(s) were ignored."
+        )
+    return performance, dynamics, display_label
+
+
+def register_vehicle_types(records, source: str = "") -> list[str]:
+    """Register the ``<vehicle_types>`` records of an additional config.
+
+    ``records`` is the list of attribute-style rows::
+
+        <vehicle_types>
+          <vehicle vehicle_type="heavy_cargo" mass="45" .../>
+        </vehicle_types>
+
+    A row naming a built-in type (``quadrotor`` / ``fixed_wing`` / ``hybrid``)
+    overrides only the fields it lists; a row naming a new type must carry the
+    complete performance and dynamics field set.
+    """
+    registered: list[str] = []
+    for index, record in enumerate(records or []):
+        if not isinstance(record, dict):
+            raise ValueError(
+                f"vehicle type record #{index + 1} is not an attribute-style row: "
+                '<vehicle vehicle_type="..." mass="..." .../>.'
+            )
+        vehicle_type = str(record.get(VEHICLE_TYPE_IDENTITY_KEY, "") or "").strip()
+        if not vehicle_type:
+            raise ValueError(
+                f"vehicle type record #{index + 1} requires a vehicle_type attribute "
+                "naming the type a flow can reference."
+            )
+        label = repr(vehicle_type)
+        performance, dynamics, display_label = _vehicle_type_record_blocks(
+            record, label=label
+        )
+        profile: dict = {"performance": performance, "dynamics": dynamics}
+        if display_label:
+            profile["label"] = display_label
         registered.append(register_vehicle_profile(vehicle_type, profile, source=source))
     return registered
 

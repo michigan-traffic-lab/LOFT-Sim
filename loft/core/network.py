@@ -47,11 +47,11 @@ class _OsmProjection:
 
 
 class Route:
-    """A named, user-defined path through the network: an ordered chain of
+    """A user-defined path through the network: an ordered chain of
     consecutive directed corridors (typically authored as an OSM relation of
     type=route whose members are corridor ways)."""
 
-    def __init__(self, route_id, corridors, name=""):
+    def __init__(self, route_id, corridors):
         route_id = str(route_id)
         corridor_list = list(corridors)
         if not corridor_list:
@@ -77,7 +77,6 @@ class Route:
                 "vertiports is a planned feature)."
             )
         self.route_id = route_id
-        self.name = str(name or "")
         self.corridors = corridor_list
 
     @property
@@ -224,10 +223,10 @@ class AirspaceNetwork:
         without knowing the individual separation parameters.
         """
         self.compute_airspace_zones(
-            settings.active.separation.intersection_control_radius_m,
-            settings.active.separation.vertiport_terminal_distance_m,
-            settings.active.separation.vertiport_terminal_time_s,
-            settings.active.separation.vertiport_clearance_altitude_m,
+            settings.active.separation.intersection_control_radius,
+            settings.active.separation.vertiport_terminal_distance,
+            settings.active.separation.vertiport_terminal_time,
+            settings.active.separation.vertiport_clearance_altitude,
         )
 
     def apply_additional_config(self, additional_cfg):
@@ -250,11 +249,38 @@ class AirspaceNetwork:
         chaikin_iterations = int(float(smoothing_cfg.get("chaikin_iterations", 2)))
         smooth_z = self._cfg_bool(smoothing_cfg.get("smooth_z"), False)
         corridor_types = self._cfg_set(smoothing_cfg.get("corridor_types", "all"))
+        # Editor parity (tools/airspace_geometry.py `_should_smooth`): terminal
+        # ways keep their authored vertical geometry by default.
+        preserve_vertiport_interfaces = self._cfg_bool(
+            smoothing_cfg.get("preserve_vertiport_interfaces"), True
+        )
+        blend_endpoint_tangents = self._cfg_bool(
+            smoothing_cfg.get("blend_endpoint_tangents"), False
+        )
 
-        for corridor in self.corridors.values():
-            if corridor_types and "all" not in corridor_types and str(corridor.corridor_type).lower() not in corridor_types:
-                continue
+        selected = [
+            corridor
+            for corridor in self.corridors.values()
+            if self._corridor_is_smoothed(
+                corridor,
+                corridor_types=corridor_types,
+                preserve_vertiport_interfaces=preserve_vertiport_interfaces,
+            )
+        ]
+        # Tangent references are read from the AUTHORED geometry of every
+        # neighbour, before any corridor is replaced, so the blended result
+        # does not depend on corridor iteration order.
+        tangent_references = (
+            self._endpoint_tangent_references(selected)
+            if blend_endpoint_tangents and method == "catmull_rom"
+            else {}
+        )
+
+        for corridor in selected:
             weights, anchors = self._corridor_smoothing_metadata(corridor)
+            start_reference, end_reference = tangent_references.get(
+                corridor.corridor_id, (None, None)
+            )
             corridor.apply_smoothing(
                 method=method,
                 node_lookup=self.nodes,
@@ -265,10 +291,74 @@ class AirspaceNetwork:
                 tension=tension,
                 weights=weights,
                 anchors=anchors,
+                start_tangent_reference=start_reference,
+                end_tangent_reference=end_reference,
             )
 
         self._refresh_graph_weights()
         self.recompute_airspace_zones_from_settings()
+
+    @staticmethod
+    def _corridor_is_smoothed(corridor, *, corridor_types, preserve_vertiport_interfaces):
+        """Whether the smoothing pass rewrites this corridor's geometry.
+
+        Mirrors the Editor's preview filter so preview geometry equals flown
+        geometry: terminal ways are skipped when
+        ``preserve_vertiport_interfaces`` is on, and the ``corridor_types``
+        filter selects by the optional ``corridor_type`` label.
+        """
+        if preserve_vertiport_interfaces and corridor.way_type == "vertiport_terminal":
+            return False
+        if corridor_types and "all" not in corridor_types:
+            return str(corridor.corridor_type).lower() in corridor_types
+        return True
+
+    def _endpoint_tangent_references(self, corridors):
+        """Resolve the cross-corridor Catmull-Rom endpoint control points.
+
+        ``blend_endpoint_tangents`` removes the tangent discontinuity at a node
+        two corridors share. Without it, each corridor fabricates its endpoint
+        control point by mirroring its own first/last segment, so both curves
+        arrive straight and the joint shows a kink whenever the corridors meet
+        at an angle. With it, a corridor's leading control point is the last
+        interior waypoint of its unique upstream neighbour and its trailing
+        control point is the first interior waypoint of its unique downstream
+        neighbour, which is exactly the interior Catmull-Rom tangent and
+        therefore C1-continuous across the boundary.
+
+        A blend needs an unambiguous neighbour: at a network end, or at a
+        diverging/merging node with several candidates, the endpoint keeps its
+        mirrored phantom control point.
+        """
+        smoothed_ids = {corridor.corridor_id for corridor in corridors}
+        inbound: dict[str, list] = {}
+        outbound: dict[str, list] = {}
+        for corridor in self.corridors.values():
+            inbound.setdefault(corridor.end_node.node_id, []).append(corridor)
+            outbound.setdefault(corridor.start_node.node_id, []).append(corridor)
+
+        def _sole(candidates, exclude_id):
+            others = [c for c in candidates or [] if c.corridor_id != exclude_id]
+            return others[0] if len(others) == 1 else None
+
+        references: dict[str, tuple] = {}
+        for corridor in corridors:
+            upstream = _sole(inbound.get(corridor.start_node.node_id), corridor.corridor_id)
+            downstream = _sole(outbound.get(corridor.end_node.node_id), corridor.corridor_id)
+            start_reference = (
+                upstream.raw_waypoints[-2]
+                if upstream is not None and len(upstream.raw_waypoints) >= 2
+                else None
+            )
+            end_reference = (
+                downstream.raw_waypoints[1]
+                if downstream is not None and len(downstream.raw_waypoints) >= 2
+                else None
+            )
+            if start_reference is not None or end_reference is not None:
+                references[corridor.corridor_id] = (start_reference, end_reference)
+        del smoothed_ids
+        return references
 
     def _corridor_smoothing_metadata(self, corridor):
         weights = []
@@ -367,7 +457,7 @@ class AirspaceNetwork:
         if corridor.length <= 1e-9:
             return []
         speed = float(
-            corridor.speed_mps or settings.active.vehicle.cruise_speed_mps
+            corridor.speed_mps or settings.active.vehicle.cruise_speed
         )
         base_extent = max(
             0.0,
@@ -778,12 +868,12 @@ class AirspaceNetwork:
             # Cosmetic/capacity node tags degrade gracefully: a malformed
             # value falls back to the built-in default with a warning instead
             # of failing the whole network load.
-            pad_counts = cls._osm_lenient_element_tag(
+            pad_count = cls._osm_lenient_element_tag(
                 cls._osm_optional_positive_integer,
                 tags,
-                "pad_counts",
+                "pad_count",
                 element_label=node_label,
-                default_note="the default pad_counts=1",
+                default_note="the default pad_count=1",
             )
             smoothing_weight = cls._osm_lenient_element_tag(
                 cls._osm_optional_float,
@@ -809,8 +899,7 @@ class AirspaceNetwork:
                 z=altitude,
                 access_controlled=node_type == NodeType.INTERSECTION,
                 access_control_exempt=False,
-                resource_type=tags.get("resource_type"),
-                pad_counts=pad_counts,
+                pad_count=pad_count,
                 smoothing_weight=1.0 if smoothing_weight is None else smoothing_weight,
                 smoothing_anchor=False if smoothing_anchor is None else smoothing_anchor,
             )
@@ -851,31 +940,22 @@ class AirspaceNetwork:
                     f"{corridor_type!r}; normalized to {canonical_type!r}"
                 )
                 corridor_type = canonical_type
-            resource_type = str(tags.get("resource_type") or "").strip()
-            if resource_type and resource_type != "corridor":
-                print(
-                    f"Warning: corridor {corridor_id!r} has resource_type "
-                    f"{resource_type!r}; treated as 'corridor'"
-                )
-            explicit_speed = cls._osm_lenient_element_tag(
+            # Absent/malformed nominal_speed leaves the corridor speed unset;
+            # the ONE fallback is the vehicle cruise speed, applied downstream.
+            speed_mps = cls._osm_lenient_element_tag(
                 cls._osm_optional_measurement,
                 tags,
                 "nominal_speed",
                 element_label=corridor_label,
-                default_note="the corridor-class/vehicle default speed",
+                default_note="the vehicle cruise speed",
                 positive=True,
             )
-            speed_mps = (
-                explicit_speed
-                if explicit_speed is not None
-                else cls._deprecated_corridor_type_speed_default(corridor_type)
-            )
-            geofencing_buffer_m = cls._osm_lenient_element_tag(
+            geofencing_buffer = cls._osm_lenient_element_tag(
                 cls._osm_optional_measurement,
                 tags,
                 "geofencing_buffer",
                 element_label=corridor_label,
-                default_note="the configured separation.geofencing_buffer_m",
+                default_note="the configured separation.geofencing_buffer",
                 nonnegative=True,
             )
             segments = cls._materialize_required_splits(
@@ -911,11 +991,8 @@ class AirspaceNetwork:
                     corridor_type=corridor_type,
                     speed_mps=speed_mps,
                     direction="forward",
-                    resource_type="corridor",
-                    geofencing_buffer_m=geofencing_buffer_m,
+                    geofencing_buffer=geofencing_buffer,
                     vehicle_access=tags.get("vehicle_access"),
-                    service_class=tags.get("service_class"),
-                    priority_level=tags.get("priority_level"),
                 )
                 network._register_corridor(corridor)
                 way_corridors.append(corridor)
@@ -1012,11 +1089,7 @@ class AirspaceNetwork:
                     "feature)"
                 )
 
-            route = Route(
-                route_id=route_id,
-                corridors=corridors,
-                name=tags.get("name", ""),
-            )
+            route = Route(route_id=route_id, corridors=corridors)
             network._register_route(route)
 
     @classmethod
@@ -1103,7 +1176,7 @@ class AirspaceNetwork:
 
     @staticmethod
     def _is_route_relation(tags):
-        return tags.get("type") == "route" or tags.get("object_type") == "route"
+        return tags.get("type") == "route"
 
     @staticmethod
     def _resolve_way_type(tags, *, element):
@@ -1269,27 +1342,6 @@ class AirspaceNetwork:
         return value
 
     @staticmethod
-    def _deprecated_corridor_type_speed_default(corridor_type):
-        """DEPRECATED per-label speed compatibility layer.
-
-        Applied only when ``nominal_speed`` is absent (or malformed, after a
-        warning) and the optional ``corridor_type`` label matches one of the
-        historical classes. New networks should author ``nominal_speed`` on
-        every corridor or rely on the way_type default
-        (``vehicle.cruise_speed_mps``, applied where speed stays ``None``).
-        """
-        normalized = str(corridor_type or "").strip()
-        if normalized == "priority":
-            return settings.active.guidance.priority_corridor_speed_mps
-        if normalized == "arterial_corridor":
-            return settings.active.guidance.arterial_corridor_speed_mps
-        if normalized == "access_corridor":
-            return settings.active.guidance.access_corridor_speed_mps
-        if normalized == "vertiport_interface":
-            return settings.active.guidance.vertiport_interface_override_speed_mps
-        return None
-
-    @staticmethod
     def _materialize_required_splits(refs, nodes_by_raw_ref, ref_use_counts):
         """Split one corridor way's nd-ref list at interior topology boundaries.
 
@@ -1421,7 +1473,7 @@ class AirspaceNetwork:
         roof_levels = cls._optional_float(tags.get("roof:levels")) or 0.0
         if levels is not None and levels > 0.0:
             return (levels + roof_levels) * 3.0
-        return settings.active.map_context.default_building_height_m
+        return settings.active.map_context.default_building_height
 
     @classmethod
     def _measurement_to_m(cls, value, default=None):

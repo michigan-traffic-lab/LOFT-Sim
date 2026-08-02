@@ -57,8 +57,8 @@ class _StubScheduler(PreflightDCBScheduler):
         self._entry_ledgers = {}
         self._offset_cache = {}
         self._offsets_by_route = offsets_by_route
-        self.departure_search_step_s = 1.0
-        self.max_departure_delay_s = 900.0
+        self.departure_search_step = 1.0
+        self.max_departure_delay = 900.0
         self.smoothing_weight = 0.0
         self.last_burstiness = 0.0
         self.reservations_by_resource = {}
@@ -114,7 +114,7 @@ def test_booking_rejects_beyond_delay_budget():
         {"E": (1, 1000.0)},
         {"R1": [("E", 0.0, 1, 1000.0)]},
     )
-    scheduler.max_departure_delay_s = 500.0
+    scheduler.max_departure_delay = 500.0
     scheduled, _delay, rejected = scheduler._book_in_order(
         [_request(0, 0.0), _request(1, 0.0)]
     )

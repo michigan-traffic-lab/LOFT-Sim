@@ -36,7 +36,7 @@ _NODE_PROVENANCE = {
     "queue_length": "authoritative",
     "occupied": "authoritative",
     "slots_in_use": "authoritative",
-    "pad_counts": "authoritative",
+    "pad_count": "authoritative",
     "closed": "authoritative",
     "closure_reason": "authoritative",
 }
@@ -133,7 +133,7 @@ class ElementStateMonitor:
             if node.node_type == NodeType.VERTIPORT:
                 record["queue_length"] = node.vertiport_queue_length()
                 record["slots_in_use"] = len(getattr(node, "vertiport_slots", ()))
-                record["pad_counts"] = int(getattr(node, "pad_counts", 0) or 0)
+                record["pad_count"] = int(getattr(node, "pad_count", 0) or 0)
             elif node.requires_access_control():
                 record["queue_length"] = len(getattr(node, "queue", ()))
                 record["occupied"] = getattr(node, "occupier", None) is not None

@@ -72,28 +72,28 @@ def parse_canonical_bool(value: object) -> bool | None:
 NODE_STRATEGY_TAG_MAP = {
     "priority_rule": "sequencing_rule",
     "sequencing_rule": "sequencing_rule",
-    "node_occupancy_time": "node_occupancy_time_s",
-    "node_occupancy_time_s": "node_occupancy_time_s",
-    "node_window": "node_window_s",
-    "node_window_s": "node_window_s",
-    "protected_exit_distance": "protected_exit_distance_m",
-    "protected_exit_distance_m": "protected_exit_distance_m",
-    "protected_zone_timeout": "protected_zone_timeout_s",
-    "protected_zone_timeout_s": "protected_zone_timeout_s",
-    "queue_capture_distance": "queue_capture_distance_m",
-    "queue_capture_distance_m": "queue_capture_distance_m",
+    "node_occupancy_time": "node_occupancy_time",
+    "node_occupancy_time_s": "node_occupancy_time",
+    "node_window": "node_window",
+    "node_window_s": "node_window",
+    "protected_exit_distance": "protected_exit_distance",
+    "protected_exit_distance_m": "protected_exit_distance",
+    "protected_zone_timeout": "protected_zone_timeout",
+    "protected_zone_timeout_s": "protected_zone_timeout",
+    "queue_capture_distance": "queue_capture_distance",
+    "queue_capture_distance_m": "queue_capture_distance",
 }
 
 
 # Historical OSM spellings that can be migrated to Corridor strategy overrides.
 CORRIDOR_STRATEGY_TAG_MAP = {
     "control_rule": "control_rule",
-    "min_headway": "min_headway_m",
-    "min_headway_m": "min_headway_m",
-    "queue_gap": "queue_gap_m",
-    "queue_gap_m": "queue_gap_m",
-    "reservation_buffer": "reservation_buffer_s",
-    "reservation_buffer_s": "reservation_buffer_s",
+    "min_headway": "min_headway",
+    "min_headway_m": "min_headway",
+    "queue_gap": "queue_gap",
+    "queue_gap_m": "queue_gap",
+    "reservation_buffer": "reservation_buffer",
+    "reservation_buffer_s": "reservation_buffer",
 }
 
 
@@ -111,11 +111,11 @@ UNMAPPED_STRATEGY_TAG_HINTS = {
         "configure the contingency module explicitly"
     ),
     "control_radius": (
-        "configure separation.intersection_control_radius_m in the simulation "
+        "configure separation.intersection_control_radius in the simulation "
         "configuration"
     ),
     "control_radius_m": (
-        "configure separation.intersection_control_radius_m in the simulation "
+        "configure separation.intersection_control_radius in the simulation "
         "configuration"
     ),
 }
@@ -164,7 +164,7 @@ AIRSPACE_WAY_GATE_TAGS = ("way_type", "corridor_id", "corridor_type")
 # One-time spelling migrations for static network attributes. Runtime loading
 # accepts only the values on the right-hand side.
 LEGACY_STATIC_TAG_ALIASES = {
-    "pad_count": "pad_counts",
+    "pad_counts": "pad_count",
     "nominal_speed_mps": "nominal_speed",
     "geofencing_buffer_m": "geofencing_buffer",
     "vehicle_class": "vehicle_access",
@@ -218,7 +218,7 @@ CANONICAL_NODE_TYPES = frozenset(
 # network file contains no infrastructure content — a stray site node left in
 # an old network file is simply a node no way references, and is ignored.
 INFRASTRUCTURE_SITE_NODE_TYPES = frozenset(
-    {"communication_site", "navigation_site", "surveillance_site"}
+    {"comm_site", "navigation_site", "surveillance_site"}
 )
 LEGACY_NODE_TYPE_ALIASES = {
     "merge": "intersection",
@@ -231,11 +231,15 @@ LEGACY_CORRIDOR_TYPE_ALIASES = {
     "medical_corridor": "priority",
 }
 
-# Older editor exports copied the interface corridor label into resource_type.
-# Corridor resources are now always canonical ``corridor`` resources; terminal
-# and pad resources belong to the vertiport node/resource model.
-LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES = {
-    "vertiport_interface": "corridor",
+# Retired network tags: the runtime never reads them, and the one-time
+# migration tool DROPS them. Corridor resources are always canonical
+# ``corridor`` resources and node resources derive from node_type; way
+# service/priority labels had no runtime meaning; a route relation's display
+# ``name`` was write-only.
+RETIRED_NETWORK_TAGS_BY_KIND = {
+    "node": ("resource_type",),
+    "way": ("resource_type", "service_class", "priority_level"),
+    "relation": ("name",),
 }
 
 

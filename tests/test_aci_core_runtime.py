@@ -26,7 +26,7 @@ def _minimal_network():
 
     network = AirspaceNetwork()
     nodes = {
-        "A": Node("A", 0.0, 0.0, NodeType.VERTIPORT, z=0.0, pad_counts=2),
+        "A": Node("A", 0.0, 0.0, NodeType.VERTIPORT, z=0.0, pad_count=2),
         "J": Node(
             "J",
             300.0,
@@ -36,7 +36,7 @@ def _minimal_network():
             access_controlled=True,
         ),
         "W": Node("W", 600.0, 0.0, NodeType.WAYPOINT, z=50.0),
-        "B": Node("B", 900.0, 0.0, NodeType.VERTIPORT, z=0.0, pad_counts=2),
+        "B": Node("B", 900.0, 0.0, NodeType.VERTIPORT, z=0.0, pad_count=2),
     }
     for node in nodes.values():
         network._register_node(node)
@@ -48,7 +48,7 @@ def _minimal_network():
             nodes["J"],
             waypoints=[(0.0, 0.0, 0.0), (80.0, 0.0, 50.0), (300.0, 0.0, 50.0)],
             speed_mps=10.0,
-            min_headway_m=90.0,
+            min_headway=90.0,
             control_rule="newell",
         ),
         "C2": Corridor(
@@ -57,7 +57,7 @@ def _minimal_network():
             nodes["W"],
             waypoints=[(300.0, 0.0, 50.0), (600.0, 0.0, 50.0)],
             speed_mps=10.0,
-            min_headway_m=90.0,
+            min_headway=90.0,
             control_rule="newell",
         ),
         "C3": Corridor(
@@ -66,7 +66,7 @@ def _minimal_network():
             nodes["B"],
             waypoints=[(600.0, 0.0, 50.0), (820.0, 0.0, 50.0), (900.0, 0.0, 0.0)],
             speed_mps=10.0,
-            min_headway_m=90.0,
+            min_headway=90.0,
             control_rule="newell",
         ),
     }
@@ -87,7 +87,7 @@ def _add_alternate_route(network, nodes):
             waypoint,
             waypoints=[(300.0, 0.0, 50.0), (600.0, 120.0, 60.0)],
             speed_mps=8.0,
-            min_headway_m=90.0,
+            min_headway=90.0,
         ),
         "C_ALT_3": Corridor(
             "C_ALT_3",
@@ -95,7 +95,7 @@ def _add_alternate_route(network, nodes):
             nodes["B"],
             waypoints=[(600.0, 120.0, 60.0), (900.0, 0.0, 0.0)],
             speed_mps=8.0,
-            min_headway_m=90.0,
+            min_headway=90.0,
         ),
     }
     for corridor in corridors.values():
@@ -146,9 +146,9 @@ def _make_dcb_runtime():
             "model": "element_centric_dcb",
             "strategy_id": "aci-dcb-contract",
             "dcb_capacity_per_hour": 3600.0,
-            "dcb_capacity_window_s": 1.0,
-            "dcb_metering_interval_s": 0.5,
-            "max_departure_delay_s": 20.0,
+            "dcb_capacity_window": 1.0,
+            "dcb_metering_interval": 0.5,
+            "max_departure_delay": 20.0,
         },
         tactical_cfg={},
         contingency_cfg={"model": "disabled"},
@@ -615,7 +615,7 @@ def test_request_vehicle_identity_and_vehicle_commands_remain_safety_constrained
     sim.step(0.2)
     assert (
         vehicle.last_motion_target.nominal_ground_speed_ref
-        <= float(settings.active.vehicle.cruise_speed_mps) + 1e-9
+        <= float(settings.active.vehicle.cruise_speed) + 1e-9
     )
     assert vehicle.dynamics.true_state.airspeed <= vehicle.performance.max_airspeed + 1e-9
 
@@ -865,14 +865,14 @@ def test_junction_vertiport_and_environment_overlays_clear_to_baseline(runtime):
     assert sim.vertiport_get_snapshot("A")["tactical_rule"] == "newell"
 
     baseline = sim.environment_get_snapshot()
-    sim.environment_set_override(mean_wind_x_mps=3.0, base_visibility_quality=0.7)
+    sim.environment_set_override(mean_wind_x=3.0, base_visibility_quality=0.7)
     overridden = sim.environment_get_snapshot()
-    assert overridden["mean_wind_x_mps"] == 3.0
+    assert overridden["mean_wind_x"] == 3.0
     assert overridden["base_visibility_quality"] == 0.7
     assert overridden["control_source"] == "aci"
-    sim.environment_clear_override(parameter_names=["mean_wind_x_mps"])
+    sim.environment_clear_override(parameter_names=["mean_wind_x"])
     partly_cleared = sim.environment_get_snapshot()
-    assert partly_cleared["mean_wind_x_mps"] == baseline["mean_wind_x_mps"]
+    assert partly_cleared["mean_wind_x"] == baseline["mean_wind_x"]
     assert partly_cleared["control_source"] == "aci"
     sim.environment_clear_override(parameter_names=["base_visibility_quality"])
     assert sim.environment_get_snapshot() == baseline
@@ -890,11 +890,11 @@ def test_invalid_element_and_environment_commands_are_atomic(runtime):
     ]
     assert unchanged_corridor["closure_source"] == original_corridor["closure_source"]
 
-    sim.environment_set_override(mean_wind_x_mps=3.0, base_nav_quality=0.8)
+    sim.environment_set_override(mean_wind_x=3.0, base_nav_quality=0.8)
     before_failed_clear = sim.environment_get_snapshot()
     with pytest.raises(ValueError, match="Unknown environment"):
         sim.environment_clear_override(
-            parameter_names=["mean_wind_x_mps", "not_a_parameter"]
+            parameter_names=["mean_wind_x", "not_a_parameter"]
         )
     assert sim.environment_get_snapshot() == before_failed_clear
 
@@ -983,7 +983,7 @@ def test_corridor_capacity_read_model_uses_active_strategic_envelope():
         total_duration_s=10.0,
     )
     try:
-        analytic = 3600.0 * corridors["C1"].speed_mps / corridors["C1"].min_headway_m
+        analytic = 3600.0 * corridors["C1"].speed_mps / corridors["C1"].min_headway
         snapshot = sim.corridor_get_snapshot("C1")
         assert snapshot["capacity_veh_per_hour"] == pytest.approx(0.5 * analytic)
         assert snapshot["capacity_source"] == "operation_strategy"

@@ -38,14 +38,14 @@ def _sim(drones, time_s: float = 0.2):
 def test_slow_queue_pair_is_visible_in_all_pair_sensitivity_once(tmp_path):
     corridor = SimpleNamespace(
         is_priority_corridor=True,
-        geofencing_buffer_m=None,
+        geofencing_buffer=None,
     )
     sim = _sim([
         _drone("behind", 0.0, 4.0, corridor),
         _drone("ahead", 2.0, 3.0, corridor),
     ])
     output = tmp_path / "safety.xml"
-    writer = SafetyMetricsWriter(str(output), separation_threshold_m=10.0)
+    writer = SafetyMetricsWriter(str(output), separation_threshold=10.0)
 
     writer.step(sim)
     sim.time = 0.4
@@ -88,14 +88,14 @@ def test_slow_queue_pair_is_visible_in_all_pair_sensitivity_once(tmp_path):
 def test_nonqueue_pair_has_matching_primary_and_sensitivity_metrics(tmp_path):
     corridor = SimpleNamespace(
         is_priority_corridor=True,
-        geofencing_buffer_m=None,
+        geofencing_buffer=None,
     )
     sim = _sim([
         _drone("behind", 0.0, 6.0, corridor),
         _drone("ahead", 2.0, 4.0, corridor),
     ])
     output = tmp_path / "safety.xml"
-    writer = SafetyMetricsWriter(str(output), separation_threshold_m=10.0)
+    writer = SafetyMetricsWriter(str(output), separation_threshold=10.0)
     writer.step(sim)
     writer.close()
 

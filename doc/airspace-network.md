@@ -79,7 +79,7 @@ grouping and no shared override semantics. The one-time
 `scripts/migrate_legacy_network.py` tool performs the same canonicalization
 for legacy networks.
 
-Vertiport pad capacity is a node resource (`pad_counts`, default `1` when the
+Vertiport pad capacity is a node resource (`pad_count`, default `1` when the
 tag is absent). At load time the simulator derives departure and arrival
 terminal zones at corridors whose route endpoints are Vertiport nodes, using
 configured distance, travel-time, and clearance-altitude conditions. This
@@ -109,29 +109,65 @@ and a legacy `corridor_type` is present, the way_type is derived silently
 so existing networks load unchanged and without warnings.
 
 `corridor_type` itself remains supported as an **optional semantic label**
-(empty when unset). It is still honored by operation-strategy
-`class_defaults` matching, priority-corridor semantics (`priority`), the
-network-smoothing `corridor_types` filter, and a **deprecated** per-label
-nominal-speed compatibility layer (`priority`, `arterial_corridor`,
-`access_corridor`, `vertiport_interface`) applied only when `nominal_speed`
-is absent. New networks should author `nominal_speed` on every corridor (or
-accept the vehicle cruise-speed default) instead of relying on the label.
+(empty when unset). It never influences any numeric parameter. It is honored
+by exactly three consumers:
+
+1. operation-strategy `class_defaults` matching (a `<class name="...">` row
+   whose name is a corridor class matches by `corridor_type`);
+2. priority-corridor semantics (`corridor_type=priority`);
+3. the network-smoothing `corridor_types` filter.
+
+A corridor without an authored `nominal_speed` has exactly ONE fallback: the
+configured `vehicle.cruise_speed`. The former per-label nominal-speed
+compatibility layer (`guidance.priority_corridor_speed_mps`,
+`arterial_corridor_speed_mps`, `access_corridor_speed_mps`,
+`vertiport_interface_override_speed_mps`) is deleted along with those
+configuration keys. Author `nominal_speed` on every corridor that should not
+fly at the vehicle cruise speed.
+
+### Tag Units
+
+Network tag values carry no unit suffix in the tag NAME. A measurement tag may
+carry an explicit unit in its VALUE (`nominal_speed=17`, `altitude=80 m`,
+`geofencing_buffer=40 ft`); metres and metres per second are the defaults, and
+`ft`/`feet`/`foot` are converted.
+
+| Tag | Element | Unit | Default |
+| --- | --- | --- | --- |
+| `altitude` | node | m | required |
+| `pad_count` | vertiport node | count | `1` |
+| `smoothing_weight` | node | ratio | `1.0` |
+| `smoothing_anchor` | node | boolean | `false` |
+| `nominal_speed` | way | m/s | `vehicle.cruise_speed` |
+| `geofencing_buffer` | way | m | `separation.geofencing_buffer` |
+| `vehicle_access` | way | name list | all types |
+| `way_type` | way | name | `corridor` |
+| `corridor_type` | way | label | `""` |
+| `direction` | way | name | `forward` |
 
 ### Tag Policy
 
 - **Absent optional tags** take their documented defaults silently — the
   loader never warns about something you did not write.
 - **Present but malformed optional values** (for example an unparseable
-  `nominal_speed`, `geofencing_buffer`, or `pad_counts`) produce one warning
+  `nominal_speed`, `geofencing_buffer`, or `pad_count`) produce one warning
   and fall back to the same default as an absent tag. Structure and geometry
   stay strict: identity collisions among ingested elements, broken
   references, and missing/invalid node coordinates or altitudes are errors.
 - **Registered non-network tags** — operation-strategy rules
-  (`min_headway_m`, `sequencing_rule`, …), way-level `altitude` (altitude
+  (`min_headway`, `sequencing_rule`, …), way-level `altitude` (altitude
   lives on nodes), retired geometry flags, legacy static spellings
-  (`pad_count`, `nominal_speed_mps`, …), and the retired `object_id` tag —
-  produce one warning per element and are **ignored**; their values are
-  never honored. `scripts/migrate_legacy_network.py` renames/relocates them.
+  (`pad_counts`, `nominal_speed_mps`, `geofencing_buffer_m`, `vehicle_class`),
+  and the retired `object_id` tag — produce one warning per element and are
+  **ignored**; their values are never honored.
+  `scripts/migrate_legacy_network.py` renames/relocates them.
+- **Retired tags** — node and way `resource_type`, way `service_class` and
+  `priority_level`, and a route relation's display `name` — are no longer read
+  from the file at all. They are silently ignored like any unknown tag; the
+  migration tool drops them. A corridor resource is always the canonical
+  `corridor` resource, and a node resource derives from its `node_type`.
+- The relation gate is `type=route` only; the retired `object_type=route`
+  alias is gone.
 - **Genuinely unknown tags** are silently ignored.
 - Validation applies to **ingested elements only** (nodes referenced by an
   airspace way, airspace ways, and route relations). Non-ingested elements may

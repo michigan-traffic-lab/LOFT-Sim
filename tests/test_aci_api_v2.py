@@ -384,7 +384,7 @@ def test_element_and_environment_domains_are_direct_and_typed(api):
     api.corridor.setSpeedRestriction("C1", 7.0)
     api.junction.setTacticalRule("J1", "fcfs")
     api.vertiport.setPadCapacity("V-A", 4)
-    api.environment.setOverride(mean_wind_x_mps=2.0)
+    api.environment.setOverride(mean_wind_x=2.0)
 
     assert [row[0] for row in api.sim.calls] == [
         "corridor_close",

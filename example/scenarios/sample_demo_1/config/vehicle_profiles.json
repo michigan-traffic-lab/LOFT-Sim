@@ -1,9 +1,0 @@
-{
-  "known_vehicle_access_values": [
-    "all",
-    "quadrotor",
-    "fixed_wing",
-    "hybrid"
-  ],
-  "note": "Editor metadata. LOFT-Sim built-in profiles are selected by name unless a simulator profile_file is supplied."
-}

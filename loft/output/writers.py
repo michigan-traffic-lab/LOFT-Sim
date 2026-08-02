@@ -403,9 +403,9 @@ class ElementOutputWriter:
                 "closed": str(bool(record.get("closed", False))).lower(),
                 "closure_reason": record.get("closure_reason", ""),
             }
-            if "pad_counts" in record:
+            if "pad_count" in record:
                 row["slots_in_use"] = record.get("slots_in_use", 0)
-                row["pad_counts"] = record.get("pad_counts", 0)
+                row["pad_count"] = record.get("pad_count", 0)
             else:
                 row["occupied"] = str(bool(record.get("occupied", False))).lower()
             node_rows.append(row)
@@ -479,12 +479,12 @@ class SafetyMetricsWriter:
     rather than only reporting periodic snapshots.
     """
 
-    def __init__(self, path: str, separation_threshold_m=None) -> None:
+    def __init__(self, path: str, separation_threshold=None) -> None:
         self._xml = _XMLStreamWriter(path, "safety_metrics_output")
         self._separation_threshold_m = (
-            float(separation_threshold_m)
-            if separation_threshold_m not in {"", None}
-            else float(settings.active.separation.safe_headway_m)
+            float(separation_threshold)
+            if separation_threshold not in {"", None}
+            else float(settings.active.separation.safe_headway)
         )
         self._gap_samples = _BinnedSamples(1.0, 1000.0)
         # Queue-filtered metrics above remain the primary safety definition.
@@ -497,13 +497,13 @@ class SafetyMetricsWriter:
         # Pairs with BOTH members inside a derived vertiport terminal zone.
         # Pads share one modeled coordinate, so along-track gaps there are a
         # simplification artifact: separation inside the terminal region is
-        # governed by pad concurrency (<= pad_counts), never by distance.
+        # governed by pad concurrency (<= pad_count), never by distance.
         # These pairs are excluded from every gap/precursor statistic and
         # reported separately for transparency.
         self._terminal_zone_pair_samples = 0
         self._terminal_zone_pair_seconds = 0.0
         # Correct safety guardrail for the pad-shared region: concurrent
-        # holders of one vertiport resource must never exceed pad_counts.
+        # holders of one vertiport resource must never exceed pad_count.
         self._pad_overcapacity_seconds = 0.0
         self._max_pad_concurrency_excess = 0
         self._cruise_flight_seconds = 0.0
@@ -661,11 +661,11 @@ class SafetyMetricsWriter:
 
         Inside a vertiport's terminal zones separation is not a distance:
         the model is safe exactly when the number of concurrent holders of
-        one vertiport resource stays at or below its ``pad_counts``.
+        one vertiport resource stays at or below its ``pad_count``.
         """
         self._ensure_node_cache(sim)
         for node in self._vertiport_nodes:
-            pads = max(1, int(getattr(node, "pad_counts", 1) or 1))
+            pads = max(1, int(getattr(node, "pad_count", 1) or 1))
             holders = len(getattr(node, "vertiport_slots", ()) or ())
             excess = holders - pads
             if excess > 0:
@@ -773,7 +773,7 @@ class SafetyMetricsWriter:
 
             control_radius = (
                 getattr(node, "control_radius_m", None)
-                or settings.active.separation.intersection_control_radius_m
+                or settings.active.separation.intersection_control_radius
             )
             radius_sq = float(control_radius) * float(control_radius)
             inside = 0
@@ -853,7 +853,7 @@ class SafetyMetricsWriter:
             if idx < 0 or idx >= len(corridors):
                 continue
             corridor = corridors[idx]
-            buffer_m = getattr(corridor, "geofencing_buffer_m", None)
+            buffer_m = getattr(corridor, "geofencing_buffer", None)
             if buffer_m in {None, ""}:
                 continue
 
@@ -886,6 +886,8 @@ class SafetyMetricsWriter:
         )
         self._xml.write_element("metrics", {
             "time_s": round(self._last_time_s, 3),
+            # Output COLUMN names stay self-describing with explicit units; the
+            # configuration key that feeds this is `separation_threshold`.
             "separation_threshold_m": round(self._separation_threshold_m, 3),
             "minimum_observed_separation_m": round(min_sep, 3),
             "separation_violation_count": self._separation_violation_count,
@@ -970,7 +972,7 @@ class SafetyMetricsWriter:
             ),
             # Pad-shared terminal region: pairs excluded from gap statistics
             # (simplified multi-pad vertiport shares one coordinate) and the
-            # region's actual safety guardrail, pad concurrency vs pad_counts.
+            # region's actual safety guardrail, pad concurrency vs pad_count.
             "terminal_zone_pair_samples": self._terminal_zone_pair_samples,
             "terminal_zone_pair_seconds": round(self._terminal_zone_pair_seconds, 2),
             "pad_overcapacity_seconds": round(self._pad_overcapacity_seconds, 2),
