@@ -1363,77 +1363,171 @@ def _rewrite_delimited_text(element: ET.Element, rewrites: dict[str, str]) -> in
     return changes
 
 
+# Legacy demand sections and the record element they contained. Demand is now
+# authored as ONE <flows> list of attribute-style <flow> rows.
+_LEGACY_DEMAND_SECTIONS = {
+    "od_demand": "od_pair",
+    "route_demand": "route",
+}
+_LEGACY_DEMAND_FIELD_RENAMES = {
+    "origin_object_id": "origin",
+    "destination_object_id": "destination",
+    "route_object_id": "route_id",
+}
+
+
+def _canonical_demand_fields(fields: dict[str, str]) -> dict[str, str]:
+    """Apply the retired shared-ID renames to one demand record's fields."""
+
+    canonical: dict[str, str] = {}
+    for key, value in fields.items():
+        target = _LEGACY_DEMAND_FIELD_RENAMES.get(key, key)
+        previous = canonical.get(target)
+        if previous is not None and previous.strip() != str(value).strip():
+            raise ValueError(
+                f"demand entry has conflicting legacy shared-ID and {target} values"
+            )
+        canonical[target] = str(value)
+    return canonical
+
+
+def _reshape_demand_flows(root: ET.Element) -> int:
+    """Convert legacy ``<od_demand>``/``<route_demand>`` sections into ``<flows>``.
+
+    A flow declares its path exactly one way, so a converted route record drops
+    its ``origin``/``destination``: the route already carries its endpoints.
+    """
+
+    sections = [
+        (index, element)
+        for index, element in enumerate(list(root))
+        if _local_name(element.tag) in _LEGACY_DEMAND_SECTIONS
+    ]
+    if not sections:
+        # Already flow-shaped: only the retired field spellings need renaming.
+        changes = 0
+        for flow in _demand_flow_elements(root):
+            fields = {_local_name(key): value for key, value in flow.attrib.items()}
+            canonical = _canonical_demand_fields(fields)
+            if canonical != fields:
+                flow.attrib.clear()
+                flow.attrib.update(canonical)
+                changes += 1
+        return changes
+
+    flows = next(
+        (element for element in list(root) if _local_name(element.tag) == "flows"),
+        None,
+    )
+    if flows is None:
+        flows = ET.Element(_with_local_name(root.tag, "flows"))
+        root.insert(sections[0][0], flows)
+
+    changes = 0
+    for _index, section in sections:
+        record_tag = _LEGACY_DEMAND_SECTIONS[_local_name(section.tag)]
+        is_route_section = record_tag == "route"
+        for record in list(section):
+            if _local_name(record.tag) != record_tag:
+                continue
+            fields = {_local_name(key): value for key, value in record.attrib.items()}
+            for child in list(record):
+                fields[_local_name(child.tag)] = str(child.text or "").strip()
+            fields = _canonical_demand_fields(fields)
+            if is_route_section:
+                # The route defines the endpoints; a route flow never repeats
+                # them (origin/destination alongside route_id is ambiguous).
+                fields.pop("origin", None)
+                fields.pop("destination", None)
+            flow = ET.SubElement(flows, _with_local_name(root.tag, "flow"))
+            for key, value in fields.items():
+                flow.set(key, value)
+            changes += 1
+        root.remove(section)
+        changes += 1
+    return changes
+
+
+def _demand_flow_elements(root: ET.Element) -> list[ET.Element]:
+    return [
+        record
+        for section in list(root)
+        if _local_name(section.tag) == "flows"
+        for record in list(section)
+        if _local_name(record.tag) == "flow"
+    ]
+
+
+def _rewrite_demand_flow_attribute(
+    flow: ET.Element,
+    name: str,
+    rewrites: dict[str, str],
+    *,
+    delimited: bool = False,
+) -> int:
+    key = next((key for key in flow.attrib if _local_name(key) == name), None)
+    if key is None:
+        return 0
+    text = str(flow.get(key) or "")
+    if not delimited:
+        replacement = rewrites.get(text.strip())
+        if replacement is None or replacement == text.strip():
+            return 0
+        flow.set(key, replacement)
+        return 1
+    parts = re.split(r"([,;])", text)
+    changes = 0
+    for index in range(0, len(parts), 2):
+        token = parts[index]
+        stripped = token.strip()
+        replacement = rewrites.get(stripped)
+        if replacement is None or replacement == stripped:
+            continue
+        leading = token[: len(token) - len(token.lstrip())]
+        trailing = token[len(token.rstrip()) :]
+        parts[index] = f"{leading}{replacement}{trailing}"
+        changes += 1
+    if changes:
+        flow.set(key, "".join(parts))
+    return changes
+
+
 def rewrite_demand_sidecar(
     tree: ET.ElementTree,
     report: MigrationReport,
 ) -> int:
-    """Rewrite only the Editor-approved demand identity fields."""
+    """Migrate a demand sidecar to the canonical ``<flows>`` shape and rewrite
+    the Editor-approved demand identity fields."""
 
     node_rewrites = _combined_rewrites(report, "node")
     route_rewrites = _combined_rewrites(report, "relation")
-    scalar_rewrites = {
-        "origin": node_rewrites,
-        "destination": node_rewrites,
-        "route_id": route_rewrites,
-        "origin_object_id": node_rewrites,
-        "destination_object_id": node_rewrites,
-        "route_object_id": route_rewrites,
-    }
-    changes = 0
     root = tree.getroot()
     if _local_name(root.tag) != "demand_config":
         raise ValueError("demand sidecar root must be <demand_config>")
-    parent_by_child = {
-        child: parent for parent in root.iter() for child in list(parent)
-    }
-    for element in list(root.iter()):
-        local_name = _local_name(element.tag)
-        rewrites = scalar_rewrites.get(local_name)
-        if rewrites is not None:
-            changes += _rewrite_scalar_text(element, rewrites)
-        elif local_name == "route_ids":
-            changes += _rewrite_delimited_text(element, route_rewrites)
 
-    legacy_renames = {
-        "origin_object_id": "origin",
-        "destination_object_id": "destination",
-        "route_object_id": "route_id",
-    }
-    for element in list(root.iter()):
-        local_name = _local_name(element.tag)
-        canonical_name = legacy_renames.get(local_name)
-        if canonical_name is None:
-            continue
-        parent = parent_by_child.get(element)
-        if parent is None:
-            raise ValueError("legacy demand identity field cannot be used as the root element")
-        canonical = next(
-            (child for child in list(parent) if _local_name(child.tag) == canonical_name),
-            None,
+    changes = _reshape_demand_flows(root)
+    for flow in _demand_flow_elements(root):
+        changes += _rewrite_demand_flow_attribute(flow, "origin", node_rewrites)
+        changes += _rewrite_demand_flow_attribute(flow, "destination", node_rewrites)
+        changes += _rewrite_demand_flow_attribute(flow, "route_id", route_rewrites)
+        changes += _rewrite_demand_flow_attribute(
+            flow, "route_ids", route_rewrites, delimited=True
         )
-        if canonical is not None:
-            if str(canonical.text or "").strip() != str(element.text or "").strip():
-                raise ValueError(
-                    f"demand entry has conflicting legacy shared-ID and {canonical_name} values"
-                )
-            parent.remove(element)
-        else:
-            element.tag = _with_local_name(element.tag, canonical_name)
-        changes += 1
 
-    for element in root.iter():
-        local_name = _local_name(element.tag)
-        if local_name in {"origin", "destination", "route_id"}:
-            if is_legacy_raw_derived_semantic_id(str(element.text or "").strip()):
-                raise ValueError(
-                    f"demand {local_name} retains a legacy raw-derived ID after rewrite"
-                )
-        elif local_name == "route_ids":
-            for token in re.split(r"[,;]", str(element.text or "")):
-                if is_legacy_raw_derived_semantic_id(token.strip()):
+    for flow in _demand_flow_elements(root):
+        for key, value in flow.attrib.items():
+            name = _local_name(key)
+            if name in {"origin", "destination", "route_id"}:
+                if is_legacy_raw_derived_semantic_id(str(value).strip()):
                     raise ValueError(
-                        "demand route_ids retains a legacy raw-derived ID after rewrite"
+                        f"demand {name} retains a legacy raw-derived ID after rewrite"
                     )
+            elif name == "route_ids":
+                for token in re.split(r"[,;]", str(value)):
+                    if is_legacy_raw_derived_semantic_id(token.strip()):
+                        raise ValueError(
+                            "demand route_ids retains a legacy raw-derived ID after rewrite"
+                        )
     return changes
 
 

@@ -134,9 +134,11 @@ accept the vehicle cruise-speed default) instead of relying on the label.
   never honored. `scripts/migrate_legacy_network.py` renames/relocates them.
 - **Genuinely unknown tags** are silently ignored.
 - Validation applies to **ingested elements only** (nodes referenced by an
-  airspace way, airspace ways, and route relations). Editor infrastructure
-  sites and other non-ingested elements may carry any ids or tags — they
-  never reach the runtime.
+  airspace way, airspace ways, and route relations). Non-ingested elements may
+  carry any ids or tags — they never reach the runtime. CNS infrastructure
+  sites are authored in their own `.osm` layer
+  (`input.infrastructure_file`), so a site node left in an old network file is
+  just another unreferenced node.
 
 ![Airspace Network Editor workflow from base map to separate strategy and simulation-ready package]({{ '/figures/airspace-ide/network-editor-workflow.svg' | relative_url }})
 

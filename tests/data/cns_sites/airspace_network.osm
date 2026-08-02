@@ -80,18 +80,6 @@
     <tag k='smoothing_anchor' v='false' />
     <tag k='smoothing_weight' v='1.0' />
   </node>
-  <node id='-26271' action='modify' lat='42.36060207742' lon='-71.09550953816'>
-    <tag k='node_id' v='site_26271' />
-    <tag k='node_type' v='communication_site' />
-  </node>
-  <node id='-26272' action='modify' lat='42.36037336968' lon='-71.09132001578'>
-    <tag k='node_id' v='site_26272' />
-    <tag k='node_type' v='navigation_site' />
-  </node>
-  <node id='-26273' action='modify' lat='42.35867437184' lon='-71.09447044818'>
-    <tag k='node_id' v='site_26273' />
-    <tag k='node_type' v='surveillance_site' />
-  </node>
   <way id='-1797' action='modify'>
     <nd ref='-26136' />
     <nd ref='-26174' />

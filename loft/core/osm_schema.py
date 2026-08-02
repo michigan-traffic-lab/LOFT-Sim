@@ -211,11 +211,12 @@ CANONICAL_NODE_TYPES = frozenset(
     {"waypoint", "vertiport", "intersection", "diverging_point"}
 )
 
-# CNS infrastructure-site node types. Site nodes are minimal network nodes
-# (position + node_id + node_type) that are never referenced by an airspace
-# way, so they stay non-ingested; the loader collects them separately and the
-# additional-config site sections join to them by node_id. The node_type value
-# classifies the support dimension (communication/navigation/surveillance).
+# CNS infrastructure-site node types. Site nodes live in their OWN .osm layer
+# (``input.infrastructure_file``), one node per site carrying its position and
+# every device parameter as node tags; the node_type value classifies the
+# support dimension (communication/navigation/surveillance). The airspace
+# network file contains no infrastructure content — a stray site node left in
+# an old network file is simply a node no way references, and is ignored.
 INFRASTRUCTURE_SITE_NODE_TYPES = frozenset(
     {"communication_site", "navigation_site", "surveillance_site"}
 )

@@ -30,6 +30,7 @@ DEFAULT_SIMULATION_CONFIG = {
         "demand_file": "example/scenarios/default/config/demand_config.xml",
         "background_osm_file": "",
         "additional_file": "",
+        "infrastructure_file": "",
         "operation_strategy_file": "",
     },
     "runtime": {
@@ -293,6 +294,12 @@ def _coerce_scalar(text):
 def _xml_element_to_dict(elem):
     children = list(elem)
     if not children:
+        # Canonical repeated-record shape: one childless element whose XML
+        # ATTRIBUTES carry the row's fields (<flow origin="..." .../>,
+        # <corridor corridor_id="..." .../>). Singleton configuration blocks
+        # keep their child-element form and land in the branch below.
+        if elem.attrib:
+            return {str(key): _coerce_scalar(value) for key, value in elem.attrib.items()}
         return _coerce_scalar(elem.text or "")
 
     # XML attributes participate as ordinary keys (e.g. an operation-strategy
@@ -445,59 +452,42 @@ def load_structured_config_file(path, *, base_dir=None):
     return _load_structured_file(resolved)
 
 
-# CNS infrastructure-site sections of an additional configuration file.
-# Canonical shape: one child element per site whose XML ATTRIBUTES carry the
-# parameters, joined to a network node by ``node_id`` (or standalone with
-# explicit ``lat``/``lon`` attributes):
-#
-#     <communication_sites>
-#       <communication_site node_id="s1" comm_model="ppp_2d_sinr"
-#                           coverage_radius="500" transmit_power_dbm="30"/>
-#     </communication_sites>
-_INFRASTRUCTURE_SITE_SECTIONS = {
-    "communication_sites": "communication_site",
-    "navigation_sites": "navigation_site",
-    "surveillance_sites": "surveillance_site",
-}
-
-
 def _element_attributes(elem):
     return {str(key): _coerce_scalar(str(value)) for key, value in elem.attrib.items()}
 
 
-def _parse_infrastructure_sections(root):
-    """Parse the CNS site sections and corridor overrides of an additional
-    configuration document (canonical attribute-style elements)."""
-    sections = {}
-    for section_tag, site_tag in _INFRASTRUCTURE_SITE_SECTIONS.items():
-        section_elem = root.find(section_tag)
-        if section_elem is None:
-            continue
-        sections[section_tag] = [
-            _element_attributes(site_elem)
-            for site_elem in section_elem.findall(site_tag)
-        ]
+def _parse_corridor_overrides(root):
+    """Parse the measured per-corridor support table of an additional
+    configuration document into ``{corridor_id: {metric: value}}``.
+
+    Canonical shape — a repeated attribute-style record keyed by corridor_id:
+
+        <corridor_overrides>
+          <corridor corridor_id="c3" comm_quality="0.9" nav_quality="0.85"/>
+        </corridor_overrides>
+
+    This is a non-geographic measurement table, so it stays in the additional
+    configuration; the CNS sites themselves are geographic objects and live in
+    the ``input.infrastructure_file`` OSM document.
+    """
     overrides_elem = root.find("corridor_overrides")
-    if overrides_elem is not None:
-        overrides = {}
-        for corridor_elem in overrides_elem.findall("corridor"):
-            attributes = _element_attributes(corridor_elem)
-            corridor_id = str(attributes.pop("corridor_id", "") or "").strip()
-            if corridor_id:
-                overrides[corridor_id] = attributes
-        sections["corridor_overrides"] = overrides
-    return sections
+    if overrides_elem is None:
+        return {}
+    overrides = {}
+    for corridor_elem in overrides_elem.findall("corridor"):
+        attributes = _element_attributes(corridor_elem)
+        corridor_id = str(attributes.pop("corridor_id", "") or "").strip()
+        if corridor_id:
+            overrides[corridor_id] = attributes
+    return {"corridor_overrides": overrides}
 
 
 def load_additional_config(path=None, *, base_dir=None):
     """Load an optional post-processing configuration file.
 
-    Besides the generic nested-dict view, the CNS infrastructure sections
-    (``communication_sites`` / ``navigation_sites`` / ``surveillance_sites``
-    and ``corridor_overrides``) are parsed from their canonical
-    attribute-style elements: each returned site entry is the plain attribute
-    mapping of one site element, and ``corridor_overrides`` maps corridor ids
-    to their metric attributes.
+    Besides the generic nested-dict view, the ``corridor_overrides`` section is
+    parsed from its canonical attribute-style records into a mapping from
+    corridor id to the measured metric attributes.
     """
     if path in {None, ""}:
         return {}
@@ -507,7 +497,7 @@ def load_additional_config(path=None, *, base_dir=None):
     data = _load_structured_file(resolved)
     data = data if isinstance(data, dict) else {}
     if os.path.splitext(resolved)[1].lower() == ".xml":
-        data.update(_parse_infrastructure_sections(ET.parse(resolved).getroot()))
+        data.update(_parse_corridor_overrides(ET.parse(resolved).getroot()))
     return data
 
 
@@ -695,7 +685,9 @@ def _fixed_parameters(entry: dict, defaults: dict, reserved: set[str], *, contex
     return params
 
 
-_OD_DEMAND_RESERVED_KEYS = {
+# Path-definition and identity attributes of a <flow> record. Everything else
+# is an arrival-process key or a demand parameter (see the key sets above).
+_FLOW_RESERVED_KEYS = {
     "id",
     "origin",
     "destination",
@@ -758,89 +750,140 @@ def _demand_defaults(cfg):
     return result
 
 
-def _configured_od_demand_streams(cfg):
-    od_cfg = cfg.get("od_demand", {})
-    if not isinstance(od_cfg, dict):
-        return []
+def _assign_flow_ids(flows):
+    """Resolve the flow identities in place.
+
+    Every flow carries an ``id`` that names it (SUMO-style: several flows may
+    run over the same route or OD pair, each with its own arrival process).
+    Authoring it is optional; a blank id takes the document-order auto name
+    ``f0``, ``f1``, ... over the single ``<flows>`` list. Ids must be unique —
+    a collision, whether between two authored ids or between an authored id and
+    an auto-generated one, is an identity error and fails the load.
+    """
+    seen: dict[str, int] = {}
+    for index, flow in enumerate(flows):
+        flow_id = str(flow.get("id", "") or "").strip() or f"f{index}"
+        previous = seen.get(flow_id)
+        if previous is not None:
+            raise ValueError(
+                f"Duplicate demand flow id {flow_id!r} on flow #{previous + 1} "
+                f"and flow #{index + 1}. Flow ids must be unique; omit id to "
+                "take the auto-generated f0/f1/... name."
+            )
+        seen[flow_id] = index
+        flow["id"] = flow_id
+
+
+def _flow_path_form(entry: dict, context: str) -> str:
+    """Classify a flow record as an ``od`` or a ``route`` flow.
+
+    A flow declares its path in exactly ONE of two ways: ``origin`` +
+    ``destination`` (the system derives the path) or ``route_id`` (the flow
+    follows that authored route). Neither form, or both, is a hard error:
+    the path definition would be ambiguous and there is no sensible default.
+    """
+    origin = str(entry.get("origin", "") or "").strip()
+    destination = str(entry.get("destination", "") or "").strip()
+    route_id = str(entry.get("route_id", "") or "").strip()
+    has_od = bool(origin or destination)
+    if has_od and route_id:
+        raise ValueError(
+            f"{context} defines both an OD pair (origin/destination) and a "
+            "route_id. A flow declares its path exactly one way: origin + "
+            "destination, or route_id. A route already carries its endpoints."
+        )
+    if route_id:
+        return "route"
+    if origin and destination:
+        if origin == destination:
+            raise ValueError(
+                f"{context} has origin == destination {origin!r}; an OD flow "
+                "must connect two different nodes."
+            )
+        return "od"
+    if has_od:
+        missing = "destination" if origin else "origin"
+        raise ValueError(
+            f"{context} is missing {missing}. An OD flow needs both origin and "
+            "destination; a route flow needs route_id instead."
+        )
+    raise ValueError(
+        f"{context} declares no path. Give it either origin + destination "
+        "(OD flow) or route_id (route flow)."
+    )
+
+
+def _configured_demand_streams(cfg):
+    """Compile the ``<flows>`` records of a demand configuration.
+
+    Returns ``(od_streams, route_streams)``: the two downstream resolution
+    paths genuinely differ (OD pair routing vs route lookup), but they are one
+    authored list sharing one flow-id numbering space.
+    """
+    flows_cfg = cfg.get("flows", {})
+    if not isinstance(flows_cfg, dict):
+        return [], []
 
     defaults = _demand_defaults(cfg)
-    streams = []
-    for index, entry in enumerate(_as_list(od_cfg.get("od_pair", []))):
+    ordered: list[dict] = []
+    od_streams: list[dict] = []
+    route_streams: list[dict] = []
+    routing_mode_on_route_flow: list[str] = []
+    for index, entry in enumerate(_as_list(flows_cfg.get("flow", []))):
         if not isinstance(entry, dict):
             continue
-        entry_context = f"od_pair #{index + 1}"
-        _reject_retired_demand_keys(entry, entry_context)
-        _reject_raw_derived_demand_references(entry, entry_context)
-        origin = str(entry.get("origin", "")).strip()
-        destination = str(entry.get("destination", "")).strip()
-        if origin and destination and origin != destination:
-            context = f"od_pair {origin}->{destination}"
-            arrival = _arrival_spec(entry, defaults, context=context)
-            params = _fixed_parameters(entry, defaults, _OD_DEMAND_RESERVED_KEYS, context=context)
+        authored_id = str(entry.get("id", "") or "").strip()
+        context = f"flow {authored_id!r}" if authored_id else f"flow #{index + 1}"
+        _reject_retired_demand_keys(entry, context)
+        _reject_raw_derived_demand_references(entry, context)
+        form = _flow_path_form(entry, context)
+        arrival = _arrival_spec(entry, defaults, context=context)
+        params = _fixed_parameters(entry, defaults, _FLOW_RESERVED_KEYS, context=context)
+        # Blank means "auto-generate"; _assign_flow_ids fills the
+        # document-order f0/f1/... name once every record is compiled.
+        stream = {"id": authored_id}
+        if form == "route":
+            if str(entry.get("routing_mode", "") or "").strip():
+                routing_mode_on_route_flow.append(context)
+            stream["route_id"] = str(entry.get("route_id", "")).strip()
+        else:
             routing_mode = str(entry.get("routing_mode", "") or "").strip().lower().replace("-", "_")
             if not routing_mode:
                 if str(entry.get("route_distribution", "") or "").strip():
                     routing_mode = "route_distribution"
-                elif str(entry.get("route_ids", "") or "").strip() or str(entry.get("route_id", "") or "").strip():
+                elif str(entry.get("route_ids", "") or "").strip():
                     routing_mode = "route"
                 else:
                     routing_mode = "shortest_path"
-            stream = {
-                "id": str(entry.get("id", "") or f"{origin}->{destination}").strip(),
-                "origin": origin,
-                "destination": destination,
+            stream.update({
+                "origin": str(entry.get("origin", "")).strip(),
+                "destination": str(entry.get("destination", "")).strip(),
                 "routing_mode": routing_mode,
-                "route_id": str(entry.get("route_id", "") or "").strip(),
+                "route_id": "",
                 "route_ids": str(entry.get("route_ids", "") or "").strip(),
                 "route_distribution": str(entry.get("route_distribution", "") or "").strip(),
-            }
-            stream.update(arrival)
-            stream.update(params)
-            streams.append(stream)
-    return streams
+            })
+        stream.update(arrival)
+        stream.update(params)
+        ordered.append(stream)
+        (route_streams if form == "route" else od_streams).append(stream)
+
+    if routing_mode_on_route_flow:
+        print(
+            "Warning: routing_mode is meaningless on a route flow (the route "
+            "defines the path) and was ignored on "
+            f"{', '.join(routing_mode_on_route_flow)}."
+        )
+    _assign_flow_ids(ordered)
+    return od_streams, route_streams
 
 
-_ROUTE_DEMAND_RESERVED_KEYS = {
-    "id",
-    "route",
-    "route_id",
-    "origin",
-    "destination",
-}
+def _configured_od_demand_streams(cfg):
+    return _configured_demand_streams(cfg)[0]
 
 
 def _configured_route_demand_streams(cfg):
-    route_cfg = cfg.get("route_demand", {})
-    if not isinstance(route_cfg, dict):
-        return []
-
-    defaults = _demand_defaults(cfg)
-    streams = []
-    for index, entry in enumerate(_as_list(route_cfg.get("route", []))):
-        if not isinstance(entry, dict):
-            continue
-        entry_context = f"route demand entry #{index + 1}"
-        _reject_retired_demand_keys(entry, entry_context)
-        _reject_raw_derived_demand_references(entry, entry_context)
-        route_id = str(entry.get("route_id", "")).strip()
-        origin = str(entry.get("origin", "")).strip()
-        destination = str(entry.get("destination", "")).strip()
-        if route_id:
-            context = f"route demand {route_id}"
-            if not origin or not destination:
-                raise ValueError(f"{context} must define origin and destination.")
-            arrival = _arrival_spec(entry, defaults, context=context)
-            params = _fixed_parameters(entry, defaults, _ROUTE_DEMAND_RESERVED_KEYS, context=context)
-            stream = {
-                "id": str(entry.get("id", "") or route_id).strip(),
-                "route_id": route_id,
-                "origin": origin,
-                "destination": destination,
-            }
-            stream.update(arrival)
-            stream.update(params)
-            streams.append(stream)
-    return streams
+    return _configured_demand_streams(cfg)[1]
 
 
 def _configured_od_arrival_rates(cfg):
@@ -915,8 +958,54 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
     return cfg
 
 
+# Retired demand sections. Demand is authored as ONE <flows> list; a flow is
+# an OD flow (origin + destination) or a route flow (route_id).
+_RETIRED_DEMAND_SECTIONS = {
+    "od_demand": "<flows><flow origin=\"...\" destination=\"...\" .../></flows>",
+    "route_demand": "<flows><flow route_id=\"...\" .../></flows>",
+}
+
+
+def _validate_demand_document_shape(path):
+    """Reject retired demand sections and child-element flow records.
+
+    ``<flow>`` is an attribute-style row; the singleton ``<traffic>`` and
+    ``<demand_defaults>`` blocks keep their child elements.
+    """
+    root = ET.parse(path).getroot()
+    retired = [tag for tag in _RETIRED_DEMAND_SECTIONS if root.find(tag) is not None]
+    if retired:
+        hints = "; ".join(f"<{tag}> -> {_RETIRED_DEMAND_SECTIONS[tag]}" for tag in retired)
+        raise ValueError(
+            "Retired demand section(s) "
+            + ", ".join(f"<{tag}>" for tag in retired)
+            + f". Demand is authored as one <flows> list: {hints}."
+        )
+    for section in root.findall("flows"):
+        for index, record in enumerate(section.findall("flow")):
+            child_tags = sorted({str(child.tag) for child in record})
+            if not child_tags:
+                continue
+            rendered = " ".join(f'{tag}="..."' for tag in child_tags)
+            raise ValueError(
+                f"<flow> #{index + 1} uses child element(s) "
+                f"{', '.join(child_tags)}. A flow is an attribute-style row: "
+                f"<flow {rendered}/>."
+            )
+
+
 def load_demand_config(path=None, *, base_dir=None):
     """Load the canonical nested demand configuration with defaults applied."""
+    resolved = resolve_path(
+        path or os.path.join(CONFIG_DIR, "demand_config.xml"),
+        base_dir=base_dir,
+    )
+    if (
+        resolved
+        and os.path.splitext(str(resolved))[1].lower() == ".xml"
+        and os.path.exists(resolved)
+    ):
+        _validate_demand_document_shape(resolved)
     cfg = _load_config(
         path,
         DEFAULT_DEMAND_CONFIG,
@@ -926,8 +1015,7 @@ def load_demand_config(path=None, *, base_dir=None):
     )
     # Compile once for schema/row validation, but never inject the derived
     # runtime views back into the canonical user configuration tree.
-    _configured_od_demand_streams(cfg)
-    _configured_route_demand_streams(cfg)
+    _configured_demand_streams(cfg)
     return cfg
 
 
@@ -1001,6 +1089,7 @@ def validate_simulation_config(path=None) -> dict:
     _validate_referenced_file(cfg, "input.demand_file", required=True, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.background_osm_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.additional_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
+    _validate_referenced_file(cfg, "input.infrastructure_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.operation_strategy_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "vehicle.profile_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
 
@@ -1183,10 +1272,12 @@ def get_od_arrival_rates(demand_file=None):
 
 
 def get_od_demand_streams(demand_file=None):
+    """The OD flows (origin + destination) of a demand configuration."""
     cfg = load_demand_config(demand_file)
     return _configured_od_demand_streams(cfg)
 
 
 def get_route_demand_streams(demand_file=None):
+    """The route flows (route_id) of a demand configuration."""
     cfg = load_demand_config(demand_file)
     return _configured_route_demand_streams(cfg)

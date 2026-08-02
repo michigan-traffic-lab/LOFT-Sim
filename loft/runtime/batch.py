@@ -69,6 +69,7 @@ def _resolve_input_paths(cfg: dict, *, base_dir: str) -> None:
             "demand_file",
             "background_osm_file",
             "additional_file",
+            "infrastructure_file",
             "operation_strategy_file",
         ):
             raw_path = str(input_cfg.get(key, "") or "").strip()

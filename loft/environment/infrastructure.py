@@ -1,22 +1,26 @@
 """CNS infrastructure-site models and support-condition derivation.
 
 This module owns the "device parameters -> service quality" mapping the
-Airspace Network Editor used to run at export time. CNS sites are authored in
-two coordinated places:
+Airspace Network Editor used to run at export time. A CNS site is a
+GEOGRAPHIC OBJECT, so its position and its parameters live together on one
+element of one file: the ``input.infrastructure_file`` OSM document
+(``network/infrastructure.osm``). It is a normal ``.osm`` layer — JOSM opens
+it next to the airspace network — carrying one ``<node>`` per site with
 
-- The network ``.osm`` carries one minimal node per site: position
-  (lat/lon) + ``node_id`` + ``node_type`` in ``communication_site`` /
-  ``navigation_site`` / ``surveillance_site``. Site nodes are never
-  referenced by an airspace way, so they stay non-ingested; the network
-  loader records them in ``network.infrastructure_site_nodes``.
-- The ``additional.xml`` input carries the parameters in the
-  ``<communication_sites>`` / ``<navigation_sites>`` /
-  ``<surveillance_sites>`` sections — one attribute-style element per site,
-  joined to the network node by ``node_id``. A site element with explicit
-  ``lat``/``lon`` attributes needs no network node (standalone site).
+- ``lat``/``lon`` attributes for the position,
+- a ``node_id`` tag naming the site,
+- a ``node_type`` tag in ``communication_site`` / ``navigation_site`` /
+  ``surveillance_site`` selecting the support dimension, and
+- every canonical device parameter as an ordinary node tag
+  (``coverage_radius``, ``comm_model``, ``rtk_baseline_midpoint``, ...).
 
-:func:`assemble_infrastructure_sites` performs that join and produces the
-sites document the derivation functions consume. The derived support
+There is no join with any other file. The airspace network ``.osm`` contains
+zero infrastructure content, and ways/relations in the infrastructure document
+are ignored.
+
+:func:`load_infrastructure_sites` reads that document into the sites document
+the derivation functions consume, projecting each site into the simulator's
+network frame with the loaded network's projection. The derived support
 conditions are the ones the editor previously baked into the exported
 ``<uncertainty>`` section: navigation error stds, communication
 latency/loss/update-rate, and surveillance parameters with per-corridor
@@ -59,12 +63,14 @@ the user's configured packet-loss) remain the no-coverage fallback: corridor
 support replaces the base only where sites actually provide coverage (or a
 measured override exists).
 
-The additional configuration may also carry authored per-corridor
-measurements in a ``<corridor_overrides>`` section
-(``<corridor corridor_id="c3" comm_quality="0.9" nav_quality="0.85"/>``).
-Overrides take highest precedence for their corridor and are never degraded
-by other sites' derivation; a document with only ``corridor_overrides`` and
-no sites is valid (pure measured mode).
+The additional configuration carries authored per-corridor measurements in its
+``<corridor_overrides>`` section
+(``<corridor corridor_id="c3" comm_quality="0.9" nav_quality="0.85"/>``). That
+table is not geographic — it is keyed by corridor_id — so it stays in
+``additional.xml`` rather than moving to the infrastructure layer. Overrides
+take highest precedence for their corridor and are never degraded by other
+sites' derivation; a scenario with only ``corridor_overrides`` and no
+infrastructure file is valid (pure measured mode).
 
 The :class:`InfrastructureSupportField` API exposes the underlying
 per-position site models so a future step can move from per-corridor
@@ -74,6 +80,7 @@ averages to per-position runtime queries.
 from __future__ import annotations
 
 import math
+import xml.etree.ElementTree as ET
 from copy import deepcopy
 
 
@@ -83,16 +90,11 @@ from copy import deepcopy
 
 _SUPPORT_DIMENSIONS = ("comm", "nav", "surveillance")
 
-# Support dimension by site node_type / additional-config section.
+# Support dimension by infrastructure-site node_type.
 SITE_NODE_TYPE_DIMENSIONS = {
     "communication_site": "comm",
     "navigation_site": "nav",
     "surveillance_site": "surveillance",
-}
-SITE_SECTION_DIMENSIONS = {
-    "communication_sites": "comm",
-    "navigation_sites": "nav",
-    "surveillance_sites": "surveillance",
 }
 
 # Vehicle-velocity error stds are not authorable site parameters; the models
@@ -560,72 +562,118 @@ def surveillance_point_metrics(point: tuple[float, float], facilities: list[tupl
 
 
 # ---------------------------------------------------------------------------
-# Site assembly: additional-config sections joined with network site nodes
+# The infrastructure OSM layer: one node per CNS site, parameters as node tags
 # ---------------------------------------------------------------------------
 
-def assemble_infrastructure_sites(additional_cfg: dict, network) -> dict:
-    """Assemble the CNS sites document from an additional configuration.
+def parse_infrastructure_osm(path: str, network) -> list[dict]:
+    """Read a CNS infrastructure ``.osm`` document into site records.
 
-    ``additional_cfg`` is a loaded additional configuration
-    (:func:`loft.config.loader.load_additional_config`): each site section
-    (``communication_sites`` / ``navigation_sites`` / ``surveillance_sites``)
-    is a list of attribute mappings, one per authored site element. Every
-    entry is joined against the network's infrastructure-site nodes
-    (``network.infrastructure_site_nodes``) by ``node_id``, which contributes
-    the position; an entry with explicit ``lat``/``lon`` attributes needs no
-    network node (standalone site). The support dimension is the section the
-    entry appears in (equivalently the site node's ``node_type``).
+    Every ``<node>`` whose ``node_type`` tag names a support dimension
+    (``communication_site`` / ``navigation_site`` / ``surveillance_site``) is
+    one CNS site: the element's ``lat``/``lon`` give the position and every
+    other tag is a device parameter. Positions are projected into the
+    simulator's network frame with the LOADED NETWORK's projection, so the two
+    layers share one coordinate system.
 
-    Returns ``{"sites": [{"xy": (x, y), "dimension": ..., "tags": {...}}],
-    "corridor_overrides": {...}}`` in the simulator's network frame. Site
-    entries whose position cannot be resolved are skipped with one warning.
+    Returns ``[{"node_id": ..., "dimension": ..., "xy": (x, y),
+    "tags": {...}}]``. Ways and relations are ignored (one warning). Nodes that
+    are not CNS sites, and sites without a usable position, are skipped with
+    one warning each.
     """
-    additional_cfg = additional_cfg if isinstance(additional_cfg, dict) else {}
-    site_nodes = getattr(network, "infrastructure_site_nodes", None) or {}
+    root = ET.parse(path).getroot()
+    if root.tag != "osm":
+        raise ValueError(
+            f"Infrastructure file root must be <osm>, found <{root.tag}> in {path}"
+        )
     projection = getattr(network, "projection", None)
+    if projection is None:
+        print(
+            "Warning: the loaded network has no projection; the infrastructure "
+            f"sites in {path} cannot be placed and were ignored."
+        )
+        return []
 
     sites: list[dict] = []
     unresolved: list[str] = []
-    for section, dimension in SITE_SECTION_DIMENSIONS.items():
-        entries = additional_cfg.get(section)
-        if not isinstance(entries, list):
+    non_sites: list[str] = []
+    unnamed = 0
+    for index, node_elem in enumerate(root.findall("node")):
+        tags = {
+            str(tag.get("k")): str(tag.get("v") or "")
+            for tag in node_elem.findall("tag")
+            if tag.get("k")
+        }
+        node_type = str(tags.get("node_type") or "").strip()
+        dimension = SITE_NODE_TYPE_DIMENSIONS.get(node_type)
+        node_id = str(tags.get("node_id") or "").strip()
+        label = node_id or f"node #{index + 1}"
+        if dimension is None:
+            non_sites.append(label)
             continue
-        for index, entry in enumerate(entries):
-            if not isinstance(entry, dict):
-                continue
-            node_id = str(entry.get("node_id", "") or "").strip()
-            label = node_id or f"{section} #{index + 1}"
-            xy = None
-            node = site_nodes.get(node_id) if node_id else None
-            if node is not None:
-                xy = (float(node["x"]), float(node["y"]))
-            else:
-                lat = entry.get("lat", "")
-                lon = entry.get("lon", "")
-                if projection is not None and lat not in {"", None} and lon not in {"", None}:
-                    try:
-                        xy = projection.to_xy(float(lat), float(lon))
-                    except (TypeError, ValueError):
-                        xy = None
-            if xy is None:
-                unresolved.append(label)
-                continue
-            tags = {
-                str(key): str(value)
-                for key, value in entry.items()
-                if str(key) not in {"node_id", "lat", "lon"}
-            }
-            sites.append({"node_id": node_id, "dimension": dimension, "xy": xy, "tags": tags})
+        if not node_id:
+            unnamed += 1
+        try:
+            xy = projection.to_xy(node_elem.get("lat"), node_elem.get("lon"))
+        except (TypeError, ValueError):
+            unresolved.append(label)
+            continue
+        parameters = {
+            key: value
+            for key, value in tags.items()
+            if key not in {"node_id", "node_type"}
+        }
+        sites.append({
+            "node_id": node_id,
+            "dimension": dimension,
+            "xy": (float(xy[0]), float(xy[1])),
+            "tags": parameters,
+        })
+
+    if root.find("way") is not None or root.find("relation") is not None:
+        print(
+            f"Warning: the infrastructure file {path} contains way/relation "
+            "elements; only nodes describe CNS sites and the rest was ignored."
+        )
+    if non_sites:
+        print(
+            "Warning: infrastructure node(s) without a CNS node_type "
+            "(communication_site / navigation_site / surveillance_site) were "
+            f"ignored: {', '.join(non_sites)}"
+        )
     if unresolved:
         print(
-            "Warning: infrastructure site entr(ies) without a resolvable "
-            "position (no matching network site node and no lat/lon) were "
+            "Warning: infrastructure site(s) without a usable lat/lon were "
             f"skipped: {', '.join(unresolved)}"
         )
+    if unnamed:
+        print(
+            f"Warning: {unnamed} infrastructure site(s) carry no node_id tag; "
+            "they are still used but cannot be named in diagnostics."
+        )
+    return sites
 
-    overrides = additional_cfg.get("corridor_overrides", {})
-    overrides = overrides if isinstance(overrides, dict) else {}
-    return {"sites": sites, "corridor_overrides": overrides}
+
+def load_infrastructure_sites(
+    infrastructure_file: str | None,
+    network,
+    *,
+    corridor_overrides: dict | None = None,
+) -> dict:
+    """Build the CNS sites document consumed by the derivation functions.
+
+    ``infrastructure_file`` is the resolved ``input.infrastructure_file`` path
+    (empty/``None`` when the scenario configures no infrastructure layer).
+    ``corridor_overrides`` is the measured per-corridor table from the
+    additional configuration — a non-geographic table that stays there.
+
+    Returns ``{"sites": [...], "corridor_overrides": {...}}``. With no
+    infrastructure file and no overrides the document is empty and the runtime
+    derives nothing at all.
+    """
+    path = str(infrastructure_file or "").strip()
+    sites = parse_infrastructure_osm(path, network) if path else []
+    overrides = corridor_overrides if isinstance(corridor_overrides, dict) else {}
+    return {"sites": sites, "corridor_overrides": dict(overrides)}
 
 
 class InfrastructureSupportField:
@@ -646,8 +694,8 @@ class InfrastructureSupportField:
 
     @classmethod
     def from_document(cls, sites_document: dict) -> "InfrastructureSupportField":
-        """Build the field from an assembled sites document
-        (:func:`assemble_infrastructure_sites`): every site record carries its
+        """Build the field from a loaded sites document
+        (:func:`load_infrastructure_sites`): every site record carries its
         network-frame ``xy``, its ``dimension``, and its parameter ``tags``."""
         facilities: dict[str, list[tuple[tuple[float, float], dict]]] = {
             dimension: [] for dimension in _SUPPORT_DIMENSIONS

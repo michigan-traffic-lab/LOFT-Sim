@@ -12,58 +12,10 @@
     <blend_endpoint_tangents>false</blend_endpoint_tangents>
     <corridor_types>all</corridor_types>
   </network_smoothing>
-  <communication_sites>
-    <communication_site node_id="site_26271"
-                        comm_model="ppp_2d_sinr"
-                        comm_protocol="cellular_c2_simplified"
-                        coverage_radius="500"
-                        transmit_power_dbm="30"
-                        path_loss_constant_db="30"
-                        path_loss_exponent="3.0"
-                        noise_power_dbm="-100"
-                        sinr_quality_min_db="-5"
-                        sinr_quality_max_db="20"
-                        channel_group="default"
-                        channel_load="0.30"
-                        packet_size_bits="512"
-                        blocklength_symbols="300"
-                        status_link_bandwidth="20000"
-                        target_packet_error_rate="0.001"
-                        base_latency_s="0.08"
-                        retransmission_delay_s="0.05"
-                        scheduler_interval_s="0.02"
-                        max_retransmissions="1"
-                        desired_update_rate="10"
-                        max_update_rate="20"
-                        min_update_rate="1" />
-  </communication_sites>
-  <navigation_sites>
-    <navigation_site node_id="site_26272"
-                     nav_model="rtk_single_base"
-                     coverage_radius="500"
-                     rtk_baseline_midpoint="16000"
-                     rtk_baseline_transition="4000"
-                     rtk_correction_quality="1.0"
-                     rtk_correction_link_quality="1.0"
-                     rtk_fixed_horizontal_error="0.05"
-                     rtk_fixed_vertical_error="0.10"
-                     standalone_horizontal_error="2.0"
-                     standalone_vertical_error="3.0" />
-  </navigation_sites>
-  <surveillance_sites>
-    <surveillance_site node_id="site_26273"
-                       surveillance_model="remote_id_network_receiver"
-                       coverage_radius="500"
-                       remote_id_d50="1000"
-                       remote_id_transition="250"
-                       receiver_availability="0.99"
-                       backend_success_rate="0.94"
-                       remote_id_nominal_rate="2.36"
-                       remote_id_min_update_rate="0.2"
-                       remote_id_base_latency_s="1.2"
-                       remote_id_extra_gap_latency_s="1.5"
-                       remote_id_latency_std_s="0.8"
-                       source_position_error_std="5.0"
-                       source_altitude_error_std="10.0" />
-  </surveillance_sites>
+  <!-- CNS sites are geographic objects and live in the infrastructure .osm
+       layer. What stays here is the non-geographic measured support table,
+       keyed by corridor_id:
+       <corridor_overrides>
+         <corridor corridor_id="c0" comm_quality="0.9" nav_quality="0.85"/>
+       </corridor_overrides> -->
 </additional_config>

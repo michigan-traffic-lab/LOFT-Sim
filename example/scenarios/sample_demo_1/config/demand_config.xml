@@ -10,33 +10,14 @@
     <begin_s>0</begin_s>
     <end_s />
   </demand_defaults>
-  <od_demand>
-    <od_pair>
-      <origin>mair</origin>
-      <destination>michigan_medicine</destination>
-      <id>1</id>
-      <arrival_model>uniform</arrival_model>
-      <arrival_rate_per_sec>0.2</arrival_rate_per_sec>
-      <begin_s>0</begin_s>
-      <end_s>3600</end_s>
-      <routing_mode>shortest_path</routing_mode>
-      <vehicle_type>quadrotor</vehicle_type>
-      <priority_class>medical</priority_class>
-      <priority_rank>0</priority_rank>
-    </od_pair>
-    <od_pair>
-      <origin>michigan_medicine</origin>
-      <destination>mair</destination>
-      <id>2</id>
-      <arrival_model>uniform</arrival_model>
-      <arrival_rate_per_sec>0.2</arrival_rate_per_sec>
-      <begin_s>0</begin_s>
-      <end_s>3600</end_s>
-      <routing_mode>shortest_path</routing_mode>
-      <vehicle_type>quadrotor</vehicle_type>
-      <priority_class>medical</priority_class>
-      <priority_rank>0</priority_rank>
-    </od_pair>
-  </od_demand>
-  <route_demand />
+  <flows>
+    <flow id="mair_to_michigan_medicine" origin="mair" destination="michigan_medicine"
+          routing_mode="shortest_path" arrival_model="uniform" arrival_rate_per_sec="0.2"
+          begin_s="0" end_s="3600" vehicle_type="quadrotor" priority_class="medical"
+          priority_rank="0"/>
+    <flow id="michigan_medicine_to_mair" origin="michigan_medicine" destination="mair"
+          routing_mode="shortest_path" arrival_model="uniform" arrival_rate_per_sec="0.2"
+          begin_s="0" end_s="3600" vehicle_type="quadrotor" priority_class="medical"
+          priority_rank="0"/>
+  </flows>
 </demand_config>

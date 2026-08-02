@@ -13,6 +13,10 @@
     <background_osm_file>../network/ann_arbor_north_campus.osm</background_osm_file>
     <!-- Optional post-processing file, e.g. additional.xml. Leave empty to use the authored JOSM geometry unchanged. -->
     <additional_file></additional_file>
+    <!-- Optional CNS infrastructure .osm layer, e.g. ../network/infrastructure.osm:
+         one node per site carrying its position and every device parameter as
+         node tags. Leave empty for no infrastructure-derived support. -->
+    <infrastructure_file></infrastructure_file>
   </input>
 
   <map_context>

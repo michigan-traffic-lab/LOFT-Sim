@@ -10,7 +10,6 @@ from loft.core.osm_schema import (
     CANONICAL_CORRIDOR_DIRECTIONS,
     CANONICAL_NODE_TYPES,
     CANONICAL_WAY_TYPES,
-    INFRASTRUCTURE_SITE_NODE_TYPES,
     LEGACY_CORRIDOR_TYPE_ALIASES,
     LEGACY_STATIC_TAG_ALIASES,
     SEMANTIC_ID_TAG_BY_KIND,
@@ -111,16 +110,10 @@ class AirspaceNetwork:
         self.corridors = {}
         self.routes = {}
         # Lat/lon -> local-xy projection of the source OSM document. Set by
-        # load_osm; used to place externally referenced positions (e.g. CNS
-        # infrastructure sites) in the same frame as node coordinates.
+        # load_osm; used to place externally authored positions (e.g. the CNS
+        # sites of the infrastructure .osm layer) in the same frame as node
+        # coordinates.
         self.projection = None
-        # CNS infrastructure-site nodes (node_type in
-        # INFRASTRUCTURE_SITE_NODE_TYPES). These are NOT runtime nodes: no
-        # corridor may reference them, they never enter ``self.nodes`` or the
-        # routing graph. The loader records only their identity and position
-        # (``{node_id: {"x", "y", "node_type"}}``); site parameters live in
-        # the additional-config site sections and join here by node_id.
-        self.infrastructure_site_nodes = {}
         # Semantic ids (node_id / corridor_id / route_id) share ONE uniqueness
         # namespace: a value may identify at most one element of any kind.
         self._element_id_kinds = {}
@@ -823,34 +816,6 @@ class AirspaceNetwork:
             )
             network._register_node(node)
             nodes_by_raw_ref[raw_node_id] = node
-
-        # CNS infrastructure-site nodes: minimal nodes classified by node_type
-        # (communication_site / navigation_site / surveillance_site). They are
-        # non-ingested by construction (no corridor references them — a
-        # referenced site node fails the CANONICAL_NODE_TYPES check above), so
-        # they never join ``network.nodes`` or the routing graph. Only their
-        # identity and projected position are recorded; parameters come from
-        # the additional-config site sections, joined by node_id.
-        for node_elem in root.findall("node"):
-            raw_node_id = node_elem.get("id")
-            if raw_node_id in used_node_ids:
-                continue
-            tags = cls._osm_tags(node_elem)
-            node_type = str(tags.get("node_type") or "").strip()
-            if node_type not in INFRASTRUCTURE_SITE_NODE_TYPES:
-                continue
-            site_node_id = str(tags.get("node_id") or "").strip()
-            if not site_node_id:
-                continue
-            try:
-                x, y = projection.to_xy(node_elem.get("lat"), node_elem.get("lon"))
-            except (TypeError, ValueError):
-                continue
-            network.infrastructure_site_nodes[site_node_id] = {
-                "x": float(x),
-                "y": float(y),
-                "node_type": node_type,
-            }
 
         ref_use_counts = {}
         for way_elem in root.findall("way"):

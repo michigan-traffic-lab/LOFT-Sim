@@ -1,0 +1,61 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='42.357' minlon='-71.1005' maxlat='42.3645' maxlon='-71.087' origin='LOFT-Sim Airspace Network Editor' />
+  <node id='-26271' action='modify' lat='42.36060207742' lon='-71.09550953816'>
+    <tag k='node_id' v='site_26271' />
+    <tag k='node_type' v='communication_site' />
+    <tag k='comm_model' v='ppp_2d_sinr' />
+    <tag k='comm_protocol' v='cellular_c2_simplified' />
+    <tag k='coverage_radius' v='500' />
+    <tag k='transmit_power_dbm' v='30' />
+    <tag k='path_loss_constant_db' v='30' />
+    <tag k='path_loss_exponent' v='3.0' />
+    <tag k='noise_power_dbm' v='-100' />
+    <tag k='sinr_quality_min_db' v='-5' />
+    <tag k='sinr_quality_max_db' v='20' />
+    <tag k='channel_group' v='default' />
+    <tag k='channel_load' v='0.30' />
+    <tag k='packet_size_bits' v='512' />
+    <tag k='blocklength_symbols' v='300' />
+    <tag k='status_link_bandwidth' v='20000' />
+    <tag k='target_packet_error_rate' v='0.001' />
+    <tag k='base_latency_s' v='0.08' />
+    <tag k='retransmission_delay_s' v='0.05' />
+    <tag k='scheduler_interval_s' v='0.02' />
+    <tag k='max_retransmissions' v='1' />
+    <tag k='desired_update_rate' v='10' />
+    <tag k='max_update_rate' v='20' />
+    <tag k='min_update_rate' v='1' />
+  </node>
+  <node id='-26272' action='modify' lat='42.36037336968' lon='-71.09132001578'>
+    <tag k='node_id' v='site_26272' />
+    <tag k='node_type' v='navigation_site' />
+    <tag k='nav_model' v='rtk_single_base' />
+    <tag k='coverage_radius' v='500' />
+    <tag k='rtk_baseline_midpoint' v='16000' />
+    <tag k='rtk_baseline_transition' v='4000' />
+    <tag k='rtk_correction_quality' v='1.0' />
+    <tag k='rtk_correction_link_quality' v='1.0' />
+    <tag k='rtk_fixed_horizontal_error' v='0.05' />
+    <tag k='rtk_fixed_vertical_error' v='0.10' />
+    <tag k='standalone_horizontal_error' v='2.0' />
+    <tag k='standalone_vertical_error' v='3.0' />
+  </node>
+  <node id='-26273' action='modify' lat='42.35867437184' lon='-71.09447044818'>
+    <tag k='node_id' v='site_26273' />
+    <tag k='node_type' v='surveillance_site' />
+    <tag k='surveillance_model' v='remote_id_network_receiver' />
+    <tag k='coverage_radius' v='500' />
+    <tag k='remote_id_d50' v='1000' />
+    <tag k='remote_id_transition' v='250' />
+    <tag k='receiver_availability' v='0.99' />
+    <tag k='backend_success_rate' v='0.94' />
+    <tag k='remote_id_nominal_rate' v='2.36' />
+    <tag k='remote_id_min_update_rate' v='0.2' />
+    <tag k='remote_id_base_latency_s' v='1.2' />
+    <tag k='remote_id_extra_gap_latency_s' v='1.5' />
+    <tag k='remote_id_latency_std_s' v='0.8' />
+    <tag k='source_position_error_std' v='5.0' />
+    <tag k='source_altitude_error_std' v='10.0' />
+  </node>
+</osm>

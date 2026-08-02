@@ -2,26 +2,53 @@
 
 ## Unreleased
 
-- CNS infrastructure input moved into the canonical scenario files. Sites are
-  authored as minimal network nodes (lat/lon + `node_id` + `node_type` in
-  `communication_site` / `navigation_site` / `surveillance_site`) with their
-  parameters in the additional configuration's `<communication_sites>` /
-  `<navigation_sites>` / `<surveillance_sites>` sections — one attribute-style
-  element per site, joined to the network node by `node_id` (a site element
-  with explicit `lat`/`lon` attributes needs no network node). The support
-  dimension derives from `node_type`; `object_type` / `infrastructure_type` /
-  `support_dimension` / `support_level` are no longer part of the contract.
-  Parameter spellings are the suffix-stripped canonical names
-  (`coverage_radius`, `core_radius`, `status_link_bandwidth`,
-  `max_update_rate`, `rtk_baseline_midpoint`, `remote_id_d50`,
-  `source_position_error_std`, ...); vehicle-velocity error stds are retired
-  as inputs (models use built-in defaults). `corridor_overrides` moved into
-  the additional configuration as a `<corridor_overrides>` section of
-  `<corridor corridor_id="..." .../>` elements. The
-  `input.infrastructure_support_file` JSON sidecar input was REMOVED: the key
-  is no longer part of the simulation-config schema (strict validation rejects
-  it) and the sidecar document format is no longer read. Without site sections
-  and overrides, behavior is unchanged.
+- CNS infrastructure moved into its own OSM layer. A CNS site is a geographic
+  object, so its position and its parameters now live together on ONE element
+  of ONE file: the new optional `input.infrastructure_file` (for example
+  `network/infrastructure.osm`), a normal `.osm` document JOSM opens as another
+  layer. Each site is one `<node>` with `lat`/`lon`, a `node_id` tag, a
+  `node_type` tag in `communication_site` / `navigation_site` /
+  `surveillance_site` (which selects the support dimension), and every device
+  parameter as an ordinary node tag. There is no join with any other file:
+  the airspace network `.osm` carries ZERO infrastructure content (the loader's
+  `network.infrastructure_site_nodes` collection is gone, and a stray site node
+  left in an old network file is simply an unreferenced node the loader
+  ignores), and the additional configuration's `<communication_sites>` /
+  `<navigation_sites>` / `<surveillance_sites>` sections were REMOVED. Ways and
+  relations in the infrastructure file are ignored with one warning. Parameter
+  spellings are the suffix-stripped canonical names (`coverage_radius`,
+  `core_radius`, `status_link_bandwidth`, `max_update_rate`,
+  `rtk_baseline_midpoint`, `remote_id_d50`, `source_position_error_std`, ...);
+  vehicle-velocity error stds are not authorable (models use built-in
+  defaults). `corridor_overrides` STAYS in the additional configuration — it is
+  a non-geographic table keyed by `corridor_id`. The
+  `input.infrastructure_support_file` JSON sidecar input remains REMOVED.
+  Without an infrastructure file and without overrides, nothing is derived and
+  behavior is bit-identical.
+- Demand is authored as SUMO-style FLOWS. `<od_demand>`/`<od_pair>` and
+  `<route_demand>`/`<route>` are replaced by ONE `<flows>` section of
+  attribute-style `<flow>` records; the singleton `<traffic>` and
+  `<demand_defaults>` blocks keep their child-element form. Both retired
+  sections, and child elements inside a `<flow>`, are rejected with the
+  canonical spelling. A flow declares its path in exactly one of two ways —
+  `origin` + `destination` (OD flow, optional `routing_mode`) or `route_id`
+  (route flow) — and neither form, or both, is a hard error naming the flow. A
+  route is a standalone path and carries its own endpoints, so a route flow no
+  longer authors `origin`/`destination`, and `routing_mode` on a route flow
+  warns once and is ignored.
+- Demand flow ids became functional. `id` is an optional `<flow>` attribute
+  that defaults to the document-order auto name `f0`, `f1`, ... over the single
+  `<flows>` list; ids must be unique and a duplicate (authored or colliding
+  with an auto name) fails the load. Several flows may share one `route_id`,
+  each with its own arrival process, so every demand diagnostic now names the
+  flow, every generated request carries its `demand_id` (also on the request
+  ledger record and its ACI snapshot), and the preflight-schedule output writes
+  it as the `demand_id` attribute of each `<flight>` row (the positional `id`
+  attribute is unchanged).
+- `scripts/migrate_legacy_network.py` migrates a legacy demand sidecar to the
+  `<flows>` shape (records become attribute rows, route records drop their
+  redundant `origin`/`destination`) in addition to rewriting its identity
+  fields, and now rewrites those fields on attribute-style rows.
 - Network schema minimization. `way_type` (`corridor` /
   `vertiport_terminal`) is the canonical structural classification of an
   airspace way; `corridor_type` remains supported as an optional semantic

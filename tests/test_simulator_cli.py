@@ -578,14 +578,10 @@ def test_demand_loader_rejects_unknown_row_parameters(tmp_path):
     demand.write_text(
         """<?xml version="1.0" encoding="utf-8"?>
 <demand_config>
-  <od_demand>
-    <od_pair>
-      <origin>M-Air</origin>
-      <destination>Michigan Medicine</destination>
-      <arrival_rate_per_hour>10</arrival_rate_per_hour>
-      <cargo_mass_kg>25</cargo_mass_kg>
-    </od_pair>
-  </od_demand>
+  <flows>
+    <flow origin="M-Air" destination="Michigan Medicine"
+          arrival_rate_per_hour="10" cargo_mass_kg="25"/>
+  </flows>
 </demand_config>
 """,
         encoding="utf-8",
@@ -599,15 +595,10 @@ def test_demand_loader_uses_fixed_arrival_options(tmp_path):
     demand.write_text(
         """<?xml version="1.0" encoding="utf-8"?>
 <demand_config>
-  <od_demand>
-    <od_pair>
-      <origin>M-Air</origin>
-      <destination>Michigan Medicine</destination>
-      <arrival_model>number</arrival_model>
-      <number>2</number>
-      <end_s>10</end_s>
-    </od_pair>
-  </od_demand>
+  <flows>
+    <flow origin="M-Air" destination="Michigan Medicine"
+          arrival_model="number" number="2" end_s="10"/>
+  </flows>
 </demand_config>
 """,
         encoding="utf-8",
@@ -615,9 +606,11 @@ def test_demand_loader_uses_fixed_arrival_options(tmp_path):
     cfg = load_demand_config(str(demand))
     streams = get_od_demand_streams(str(demand))
     assert "od_demand_streams" not in cfg
-    assert cfg["od_demand"]["od_pair"]["number"] == 2
+    assert cfg["flows"]["flow"]["number"] == 2
     assert streams[0]["arrival_model"] == "number"
     assert streams[0]["number"] == 2
+    # The flow id defaults to the document-order auto name.
+    assert streams[0]["id"] == "f0"
 
 
 def test_batch_writes_canonical_run_config(tmp_path):

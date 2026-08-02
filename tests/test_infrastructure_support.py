@@ -3,12 +3,12 @@
 Model unit tests are ported from the Airspace Network Editor
 (``tests/test_semantic_id_interfaces.py``) so the simulator-side port of the
 site models stays behaviorally identical to the editor's export-time math.
-Integration tests cover the canonical input contract — minimal
-``node_type``-classified site nodes in the network ``.osm`` joined by
-``node_id`` with attribute-style site elements in the ``additional.xml``
-sections — the derived ``uncertainty.*`` mapping, and the precedence rules
-(explicit config keys always win over derived values; measured
-``corridor_overrides`` win over site derivation).
+Integration tests cover the canonical input contract — one node per CNS site
+in the ``input.infrastructure_file`` ``.osm`` layer, carrying its position and
+every device parameter as node tags — the derived ``uncertainty.*`` mapping,
+and the precedence rules (explicit config keys always win over derived values;
+measured ``corridor_overrides`` from ``additional.xml`` win over site
+derivation).
 """
 
 import math
@@ -22,6 +22,7 @@ from loft.environment import infrastructure as infra
 DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "data", "cns_sites"))
 FIXTURE_NETWORK = os.path.join(DATA_DIR, "airspace_network.osm")
 FIXTURE_ADDITIONAL = os.path.join(DATA_DIR, "additional.xml")
+FIXTURE_INFRASTRUCTURE = os.path.join(DATA_DIR, "infrastructure.osm")
 
 EXAMPLE_NETWORK = os.path.abspath(
     os.path.join(
@@ -45,6 +46,31 @@ EXAMPLE_DEMAND = os.path.abspath(
         "demand_config.xml",
     )
 )
+
+
+def _infrastructure_osm(sites, bounds=None):
+    """Render a CNS infrastructure .osm layer from ``(lat, lon, tags)`` rows."""
+    minlat, minlon, maxlat, maxlon = bounds or (42.357, -71.1005, 42.3645, -71.087)
+    nodes = []
+    for index, (lat, lon, tags) in enumerate(sites):
+        rendered = "".join(
+            f"<tag k='{key}' v='{value}' />" for key, value in tags.items()
+        )
+        nodes.append(
+            f"<node id='-{9000 + index}' lat='{lat}' lon='{lon}'>{rendered}</node>"
+        )
+    return (
+        "<?xml version='1.0' encoding='UTF-8'?>"
+        "<osm version='0.6' generator='test'>"
+        f"<bounds minlat='{minlat}' minlon='{minlon}' maxlat='{maxlat}' maxlon='{maxlon}' />"
+        + "".join(nodes)
+        + "</osm>"
+    )
+
+
+def _write_infrastructure_osm(path, sites):
+    path.write_text(_infrastructure_osm(sites), encoding="utf-8")
+    return str(path)
 
 
 # ---------------------------------------------------------------------------
@@ -218,7 +244,7 @@ def test_cellular_c2_protocol_adds_scheduler_retransmission_and_load_effects():
 
 
 # ---------------------------------------------------------------------------
-# Canonical input contract: network site nodes + additional.xml site sections
+# Canonical input contract: one node per CNS site in the infrastructure .osm
 # ---------------------------------------------------------------------------
 
 def _load_fixture_network():
@@ -228,42 +254,74 @@ def _load_fixture_network():
     return network
 
 
-def test_site_nodes_are_collected_and_stay_non_ingested():
+def test_airspace_network_carries_no_infrastructure_content():
     network = _load_fixture_network()
 
-    # The three *_site nodes never become runtime nodes...
     assert set(network.nodes) == {f"n{i}" for i in range(11)}
     assert set(network.corridors) == {"c0", "c1"}
-    # ...but their identity + position are recorded for the additional-config
-    # join, classified by node_type.
-    sites = network.infrastructure_site_nodes
-    assert set(sites) == {"site_26271", "site_26272", "site_26273"}
-    assert sites["site_26271"]["node_type"] == "communication_site"
-    assert sites["site_26272"]["node_type"] == "navigation_site"
-    assert sites["site_26273"]["node_type"] == "surveillance_site"
-    expected_xy = network.projection.to_xy(42.36060207742, -71.09550953816)
-    assert sites["site_26271"]["x"] == pytest.approx(expected_xy[0])
-    assert sites["site_26271"]["y"] == pytest.approx(expected_xy[1])
+    # The airspace loader knows nothing about CNS sites any more.
+    assert not hasattr(network, "infrastructure_site_nodes")
 
 
-def test_additional_config_parses_attribute_style_site_sections():
-    from loft.config.loader import load_additional_config
+def test_stray_site_node_in_a_network_file_is_harmless(tmp_path):
+    """An old network file may still carry a CNS node; no way references it,
+    so it stays inert context exactly like any other unused node."""
+    from loft.core.network import AirspaceNetwork
 
-    cfg = load_additional_config(FIXTURE_ADDITIONAL)
+    text = open(FIXTURE_NETWORK, encoding="utf-8").read()
+    stray = (
+        "<node id='-26271' lat='42.36060207742' lon='-71.09550953816'>"
+        "<tag k='node_id' v='site_26271' />"
+        "<tag k='node_type' v='communication_site' />"
+        "<tag k='coverage_radius' v='500' />"
+        "</node>"
+    )
+    path = tmp_path / "airspace_network.osm"
+    path.write_text(text.replace("<way id='-1797'", stray + "<way id='-1797'"), encoding="utf-8")
 
-    comm = cfg["communication_sites"]
-    nav = cfg["navigation_sites"]
-    surv = cfg["surveillance_sites"]
-    assert [entry["node_id"] for entry in comm] == ["site_26271"]
-    assert [entry["node_id"] for entry in nav] == ["site_26272"]
-    assert [entry["node_id"] for entry in surv] == ["site_26273"]
-    # Attribute values are scalar-coerced.
-    assert comm[0]["coverage_radius"] == 500
-    assert comm[0]["comm_model"] == "ppp_2d_sinr"
-    assert nav[0]["rtk_fixed_horizontal_error"] == 0.05
-    assert surv[0]["remote_id_nominal_rate"] == 2.36
-    # The generic sections of the same file stay available.
-    assert cfg["network_smoothing"]["method"] == "catmull_rom"
+    network, _, _ = AirspaceNetwork.load_osm(str(path))
+    assert set(network.nodes) == {f"n{i}" for i in range(11)}
+    assert set(network.corridors) == {"c0", "c1"}
+
+
+def test_infrastructure_osm_carries_position_and_parameters_on_one_node():
+    network = _load_fixture_network()
+    sites = infra.parse_infrastructure_osm(FIXTURE_INFRASTRUCTURE, network)
+
+    by_id = {site["node_id"]: site for site in sites}
+    assert set(by_id) == {"site_26271", "site_26272", "site_26273"}
+    assert by_id["site_26271"]["dimension"] == "comm"
+    assert by_id["site_26272"]["dimension"] == "nav"
+    assert by_id["site_26273"]["dimension"] == "surveillance"
+    # Position comes from the node's own lat/lon, projected into the loaded
+    # network's frame; parameters are that same node's tags.
+    assert by_id["site_26271"]["xy"] == pytest.approx(
+        network.projection.to_xy(42.36060207742, -71.09550953816)
+    )
+    assert by_id["site_26272"]["tags"]["rtk_baseline_midpoint"] == "16000"
+    assert by_id["site_26271"]["tags"]["status_link_bandwidth"] == "20000"
+    # node_id / node_type are identity, not device parameters.
+    assert "node_id" not in by_id["site_26271"]["tags"]
+    assert "node_type" not in by_id["site_26271"]["tags"]
+
+    document = infra.load_infrastructure_sites(FIXTURE_INFRASTRUCTURE, network)
+    assert document["corridor_overrides"] == {}
+    derived = infra.derive_support_settings(document, network)
+    assert derived["enabled"] is True
+    assert derived["navigation"]["position_error_std_m"] > 0.0
+    assert 0.0 < derived["communication"]["packet_loss_prob"] < 1.0
+    assert "surveillance" in derived
+
+    support = infra.derive_infrastructure_support(document, network)
+    assert support["facilities"] == {"comm": 1, "nav": 1, "surveillance": 1}
+
+
+def test_no_infrastructure_file_derives_nothing():
+    network = _load_fixture_network()
+    document = infra.load_infrastructure_sites("", network)
+    assert document == {"sites": [], "corridor_overrides": {}}
+    assert infra.derive_infrastructure_support(document, network) == {}
+    assert infra.derive_support_settings(document, network) == {}
 
 
 def test_corridor_overrides_parse_from_additional_xml(tmp_path):
@@ -281,86 +339,85 @@ def test_corridor_overrides_parse_from_additional_xml(tmp_path):
     assert cfg["corridor_overrides"] == {"c3": {"comm_quality": 0.9, "nav_quality": 0.85}}
 
 
-def test_assemble_joins_additional_sections_with_network_site_nodes():
+def test_additional_config_no_longer_parses_site_sections():
+    """CNS sites are geographic objects; the additional configuration keeps
+    only the non-geographic corridor_overrides table."""
     from loft.config.loader import load_additional_config
 
+    cfg = load_additional_config(FIXTURE_ADDITIONAL)
+    assert "communication_sites" not in cfg
+    assert "navigation_sites" not in cfg
+    assert "surveillance_sites" not in cfg
+    assert cfg["network_smoothing"]["method"] == "catmull_rom"
+
+
+def test_infrastructure_ways_and_foreign_nodes_are_ignored_with_warnings(tmp_path, capsys):
     network = _load_fixture_network()
-    additional_cfg = load_additional_config(FIXTURE_ADDITIONAL)
-    document = infra.assemble_infrastructure_sites(additional_cfg, network)
-
-    sites = {site["node_id"]: site for site in document["sites"]}
-    assert set(sites) == {"site_26271", "site_26272", "site_26273"}
-    assert sites["site_26271"]["dimension"] == "comm"
-    assert sites["site_26272"]["dimension"] == "nav"
-    assert sites["site_26273"]["dimension"] == "surveillance"
-    # Position comes from the network node; parameters from additional.xml.
-    node = network.infrastructure_site_nodes["site_26272"]
-    assert sites["site_26272"]["xy"] == (node["x"], node["y"])
-    assert sites["site_26272"]["tags"]["rtk_baseline_midpoint"] == "16000"
-    assert sites["site_26271"]["tags"]["status_link_bandwidth"] == "20000"
-    assert document["corridor_overrides"] == {}
-
-    # The joined document derives support against the fixture network.
-    derived = infra.derive_support_settings(document, network)
-    assert derived["enabled"] is True
-    assert derived["navigation"]["position_error_std_m"] > 0.0
-    assert 0.0 < derived["communication"]["packet_loss_prob"] < 1.0
-    assert "surveillance" in derived
-
-    support = infra.derive_infrastructure_support(document, network)
-    assert support["facilities"] == {"comm": 1, "nav": 1, "surveillance": 1}
-
-
-def test_standalone_site_entry_with_latlon_needs_no_network_node():
-    network = _load_fixture_network()
-    additional_cfg = {
-        "navigation_sites": [
-            {
-                "node_id": "extra_nav",
-                "lat": 42.3600,
-                "lon": -71.0940,
-                "nav_model": "radius_decay",
-                "coverage_radius": 800,
-                "max_quality": 0.9,
-            }
-        ]
-    }
-    document = infra.assemble_infrastructure_sites(additional_cfg, network)
-    assert len(document["sites"]) == 1
-    site = document["sites"][0]
-    assert site["dimension"] == "nav"
-    assert site["xy"] == pytest.approx(network.projection.to_xy(42.3600, -71.0940))
-
-
-def test_site_entry_without_position_is_skipped_with_warning(capsys):
-    network = _load_fixture_network()
-    additional_cfg = {
-        "communication_sites": [
-            {"node_id": "no_such_node", "coverage_radius": 100},
-        ]
-    }
-    document = infra.assemble_infrastructure_sites(additional_cfg, network)
+    path = tmp_path / "infrastructure.osm"
+    path.write_text(
+        "<?xml version='1.0' encoding='UTF-8'?>"
+        "<osm version='0.6' generator='test'>"
+        "<bounds minlat='42.357' minlon='-71.1005' maxlat='42.3645' maxlon='-71.087' />"
+        "<node id='-1' lat='42.3600' lon='-71.0940'>"
+        "<tag k='node_id' v='nav1' /><tag k='node_type' v='navigation_site' />"
+        "<tag k='nav_model' v='radius_decay' /><tag k='coverage_radius' v='800' />"
+        "</node>"
+        "<node id='-2' lat='42.3601' lon='-71.0941'>"
+        "<tag k='node_id' v='not_a_site' /><tag k='node_type' v='vertiport' />"
+        "</node>"
+        "<way id='-3'><nd ref='-1' /><nd ref='-2' /></way>"
+        "</osm>",
+        encoding="utf-8",
+    )
+    sites = infra.parse_infrastructure_osm(str(path), network)
     out = capsys.readouterr().out
-    assert document["sites"] == []
-    assert "no_such_node" in out
+
+    assert [site["node_id"] for site in sites] == ["nav1"]
+    assert "way/relation" in out
+    assert "not_a_site" in out
+
+
+def test_site_without_usable_position_is_skipped_with_warning(tmp_path, capsys):
+    network = _load_fixture_network()
+    path = tmp_path / "infrastructure.osm"
+    path.write_text(
+        "<?xml version='1.0' encoding='UTF-8'?>"
+        "<osm version='0.6' generator='test'>"
+        "<bounds minlat='42.357' minlon='-71.1005' maxlat='42.3645' maxlon='-71.087' />"
+        "<node id='-1'>"
+        "<tag k='node_id' v='no_position' />"
+        "<tag k='node_type' v='communication_site' />"
+        "</node>"
+        "</osm>",
+        encoding="utf-8",
+    )
+    sites = infra.parse_infrastructure_osm(str(path), network)
+    out = capsys.readouterr().out
+
+    assert sites == []
+    assert "no_position" in out
     assert "skipped" in out
 
 
-def test_unknown_site_attribute_is_ignored():
+def test_unknown_site_tag_is_ignored(tmp_path):
     network = _load_fixture_network()
-    additional_cfg = {
-        "navigation_sites": [
+    path = _write_infrastructure_osm(
+        tmp_path / "infrastructure.osm",
+        [(
+            42.36037336968,
+            -71.09132001578,
             {
                 "node_id": "site_26272",
+                "node_type": "navigation_site",
                 "nav_model": "radius_decay",
-                "coverage_radius": 100000,
-                "max_quality": 0.9,
-                "bogus_parameter": 123,
+                "coverage_radius": "100000",
+                "max_quality": "0.9",
+                "bogus_parameter": "123",
                 "support_level": "high",  # retired key: plain unknown now
-            }
-        ]
-    }
-    document = infra.assemble_infrastructure_sites(additional_cfg, network)
+            },
+        )],
+    )
+    document = infra.load_infrastructure_sites(path, network)
     derived = infra.derive_support_settings(document, network)
     assert derived["enabled"] is True
     assert derived["navigation"]["position_error_std_m"] > 0.0
@@ -545,7 +602,7 @@ def test_explicit_uncertainty_paths_reads_only_user_keys(tmp_path):
     assert paths == {"enabled", "communication.latency_mean_s"}
 
 
-def _write_example_additional_xml(path, site_elements, overrides=None):
+def _write_example_additional_xml(path, overrides=None):
     override_elements = "".join(
         f"<corridor corridor_id=\"{corridor_id}\" "
         + " ".join(f"{key}=\"{value}\"" for key, value in metrics.items())
@@ -558,14 +615,27 @@ def _write_example_additional_xml(path, site_elements, overrides=None):
         else ""
     )
     path.write_text(
-        f"<additional_config>{site_elements}{overrides_xml}</additional_config>",
+        f"<additional_config>{overrides_xml}</additional_config>",
         encoding="utf-8",
     )
 
 
-def _site_element(tag, attributes):
-    rendered = " ".join(f"{key}=\"{value}\"" for key, value in attributes.items())
-    return f"<{tag} {rendered}/>"
+def _write_sites_document_as_osm(path, network, sites_document, node_ids):
+    """Author a sites document as the canonical infrastructure .osm layer."""
+    node_type_by_dimension = {
+        dimension: node_type
+        for node_type, dimension in infra.SITE_NODE_TYPE_DIMENSIONS.items()
+    }
+    rows = []
+    for node_id, site in zip(node_ids, sites_document["sites"]):
+        lat, lon = _latlon_for_network_xy(network, *site["xy"])
+        tags = {
+            "node_id": node_id,
+            "node_type": node_type_by_dimension[site["dimension"]],
+            **site["tags"],
+        }
+        rows.append((lat, lon, tags))
+    return _write_infrastructure_osm(path, rows)
 
 
 def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
@@ -575,32 +645,11 @@ def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
     network = _load_example_network()
     sites_doc = _example_sites_document(network)
 
-    # The same three centroid sites authored the canonical way: standalone
-    # attribute-style entries with explicit lat/lon in additional.xml.
-    centroid_xy = sites_doc["sites"][0]["xy"]
-    lat, lon = _latlon_for_network_xy(network, *centroid_xy)
-    sections = (
-        "<communication_sites>"
-        + _site_element(
-            "communication_site",
-            {"node_id": "comm1", "lat": lat, "lon": lon, **sites_doc["sites"][0]["tags"]},
-        )
-        + "</communication_sites>"
-        "<navigation_sites>"
-        + _site_element(
-            "navigation_site",
-            {"node_id": "nav1", "lat": lat, "lon": lon, **sites_doc["sites"][1]["tags"]},
-        )
-        + "</navigation_sites>"
-        "<surveillance_sites>"
-        + _site_element(
-            "surveillance_site",
-            {"node_id": "surv1", "lat": lat, "lon": lon, **sites_doc["sites"][2]["tags"]},
-        )
-        + "</surveillance_sites>"
+    # The same three centroid sites authored the canonical way: one node per
+    # site in the infrastructure .osm layer.
+    _write_sites_document_as_osm(
+        tmp_path / "infrastructure.osm", network, sites_doc, ["comm1", "nav1", "surv1"]
     )
-    additional_path = tmp_path / "additional.xml"
-    _write_example_additional_xml(additional_path, sections)
 
     config_path = tmp_path / "simulation_config.xml"
     config_path.write_text(
@@ -608,7 +657,7 @@ def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
         "<input>"
         f"<network_file>{EXAMPLE_NETWORK}</network_file>"
         f"<demand_file>{EXAMPLE_DEMAND}</demand_file>"
-        "<additional_file>additional.xml</additional_file>"
+        "<infrastructure_file>infrastructure.osm</infrastructure_file>"
         "</input>"
         "<runtime><gui>false</gui></runtime>"
         "<uncertainty><communication>"
@@ -811,13 +860,15 @@ def test_overrides_only_additional_config_works(tmp_path):
     network = _load_example_network()
     corridor_id = sorted(network.corridors)[0]
 
-    # Pure measured mode: an additional config with only corridor_overrides.
+    # Pure measured mode: no infrastructure layer, only corridor_overrides.
     path = tmp_path / "additional.xml"
     _write_example_additional_xml(
-        path, "", overrides={corridor_id: {"comm_quality": 0.42, "nav_quality": 0.77}}
+        path, overrides={corridor_id: {"comm_quality": 0.42, "nav_quality": 0.77}}
     )
     additional_cfg = load_additional_config(str(path))
-    document = infra.assemble_infrastructure_sites(additional_cfg, network)
+    document = infra.load_infrastructure_sites(
+        "", network, corridor_overrides=additional_cfg.get("corridor_overrides", {})
+    )
     assert document["sites"] == []
 
     support = infra.derive_infrastructure_support(document, network)
@@ -874,28 +925,15 @@ def test_session_attaches_corridor_resolved_support(tmp_path):
     near_id, far_id, samples = _two_separated_corridors(network)
     doc = _single_corridor_sites_document(network, near_id, far_id, samples)
 
-    # Author the same scenario the canonical way: standalone lat/lon site
-    # entries in additional.xml plus a measured override for the far corridor.
-    site_xy = doc["sites"][0]["xy"]
-    lat, lon = _latlon_for_network_xy(network, *site_xy)
-    sections = (
-        "<communication_sites>"
-        + _site_element(
-            "communication_site",
-            {"node_id": "comm1", "lat": lat, "lon": lon, **doc["sites"][0]["tags"]},
-        )
-        + "</communication_sites>"
-        "<navigation_sites>"
-        + _site_element(
-            "navigation_site",
-            {"node_id": "nav1", "lat": lat, "lon": lon, **doc["sites"][1]["tags"]},
-        )
-        + "</navigation_sites>"
+    # Author the same scenario the canonical way: the sites in the
+    # infrastructure .osm layer, the measured override for the far corridor in
+    # additional.xml.
+    _write_sites_document_as_osm(
+        tmp_path / "infrastructure.osm", network, doc, ["comm1", "nav1"]
     )
     additional_path = tmp_path / "additional.xml"
     _write_example_additional_xml(
         additional_path,
-        sections,
         overrides={far_id: {"comm_quality": 0.5, "nav_quality": 0.6}},
     )
 
@@ -906,6 +944,7 @@ def test_session_attaches_corridor_resolved_support(tmp_path):
         f"<network_file>{EXAMPLE_NETWORK}</network_file>"
         f"<demand_file>{EXAMPLE_DEMAND}</demand_file>"
         "<additional_file>additional.xml</additional_file>"
+        "<infrastructure_file>infrastructure.osm</infrastructure_file>"
         "</input>"
         "<runtime><gui>false</gui></runtime>"
         "</simulation_config>",
@@ -950,17 +989,16 @@ def test_session_attaches_corridor_resolved_support(tmp_path):
 
 
 def test_session_with_owner_fixture_files_end_to_end(tmp_path):
-    """The reference scenario: minimal *_site nodes in the network .osm,
-    attribute-style parameters in additional.xml, joined by node_id."""
+    """The reference scenario: an airspace network with zero infrastructure
+    content plus a separate infrastructure.osm layer carrying the CNS sites."""
     from loft.config import settings
     from loft.runtime.runner import start_simulation_session
 
     demand_path = tmp_path / "demand_config.xml"
     demand_path.write_text(
-        "<demand_config><od_demand><od_pair>"
-        "<origin>n0</origin><destination>n1</destination>"
-        "<arrival_rate_per_hour>60</arrival_rate_per_hour>"
-        "</od_pair></od_demand></demand_config>",
+        "<demand_config><flows>"
+        '<flow origin="n0" destination="n1" arrival_rate_per_hour="60"/>'
+        "</flows></demand_config>",
         encoding="utf-8",
     )
     config_path = tmp_path / "simulation_config.xml"
@@ -970,6 +1008,7 @@ def test_session_with_owner_fixture_files_end_to_end(tmp_path):
         f"<network_file>{FIXTURE_NETWORK}</network_file>"
         f"<demand_file>{demand_path}</demand_file>"
         f"<additional_file>{FIXTURE_ADDITIONAL}</additional_file>"
+        f"<infrastructure_file>{FIXTURE_INFRASTRUCTURE}</infrastructure_file>"
         "</input>"
         "<runtime><gui>false</gui></runtime>"
         "</simulation_config>",
@@ -985,11 +1024,6 @@ def test_session_with_owner_fixture_files_end_to_end(tmp_path):
     try:
         sim = session.sim
         network = sim.network
-        assert set(network.infrastructure_site_nodes) == {
-            "site_26271",
-            "site_26272",
-            "site_26273",
-        }
         # Derived support reached the runtime settings...
         assert settings.active.uncertainty.enabled is True
         # ...and the corridor-resolved quality channel is attached (site

@@ -20,18 +20,21 @@ from loft.config.loader import (
 
 
 def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=None, config_base_dir=None):
-    """Derive support conditions from the additional-config CNS site sections.
+    """Derive support conditions from the scenario's CNS infrastructure layer.
 
-    ``additional_cfg`` is the loaded ``input.additional_file`` document (an
-    empty mapping when the input is not configured). When it carries site
-    sections (``communication_sites`` / ``navigation_sites`` /
-    ``surveillance_sites``, joined to the network's site nodes by ``node_id``)
-    or ``corridor_overrides``, the sites are evaluated against the loaded
-    *network* and the derived values fill every ``uncertainty`` key the user
-    did not explicitly set in their simulation config (explicit keys always
-    win). The effective section is written back into ``cfg`` and installed
-    into the active runtime settings, so it must run BEFORE the simulation is
-    constructed.
+    The CNS sites come from ``input.infrastructure_file`` — a normal ``.osm``
+    document with one node per site carrying its position and every device
+    parameter as node tags — resolved here from *cfg* so every entry point
+    reads the same input. ``additional_cfg`` is the loaded
+    ``input.additional_file`` document (an empty mapping when the input is not
+    configured); the only infrastructure content it still carries is the
+    non-geographic ``corridor_overrides`` measurement table.
+
+    The sites are evaluated against the loaded *network* and the derived values
+    fill every ``uncertainty`` key the user did not explicitly set in their
+    simulation config (explicit keys always win). The effective section is
+    written back into ``cfg`` and installed into the active runtime settings,
+    so it must run BEFORE the simulation is constructed.
 
     Additionally (Stage 2), the corridor-resolved comm/nav QUALITY records are
     attached to the loaded network's Corridor objects as
@@ -45,20 +48,30 @@ def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=No
 
     Shared by every session constructor (runner/ACI and batch) so the
     derivation and precedence rules cannot drift between entry points.
-    Returns the effective uncertainty section, or ``None`` when the
-    additional configuration carries no site sections or the sites derive no
-    network-wide support (corridor attachments may still be applied in that
-    case, e.g. a pure ``corridor_overrides`` document).
+    Returns the effective uncertainty section, or ``None`` when the scenario
+    configures no infrastructure layer or the sites derive no network-wide
+    support (corridor attachments may still be applied in that case, e.g. a
+    pure ``corridor_overrides`` document).
     """
     from loft.environment.infrastructure import (
-        assemble_infrastructure_sites,
         corridor_support_map,
         derive_infrastructure_support,
         derive_support_settings,
+        load_infrastructure_sites,
         merge_derived_uncertainty,
     )
 
-    sites_document = assemble_infrastructure_sites(additional_cfg, network)
+    input_cfg = cfg.get("input", {}) if isinstance(cfg, dict) else {}
+    input_cfg = input_cfg if isinstance(input_cfg, dict) else {}
+    infrastructure_file = str(input_cfg.get("infrastructure_file", "") or "").strip()
+    if infrastructure_file:
+        infrastructure_file = resolve_path(infrastructure_file, base_dir=config_base_dir)
+    additional_cfg = additional_cfg if isinstance(additional_cfg, dict) else {}
+    sites_document = load_infrastructure_sites(
+        infrastructure_file,
+        network,
+        corridor_overrides=additional_cfg.get("corridor_overrides", {}),
+    )
     if not sites_document["sites"] and not sites_document["corridor_overrides"]:
         # No CNS infrastructure input: behavior stays bit-identical to a run
         # without any infrastructure support derivation.

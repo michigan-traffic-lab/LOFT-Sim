@@ -77,6 +77,19 @@ PREFLIGHT_BATCH_MODES = PREFLIGHT_4D_MODES | PREFLIGHT_DCB_OPT_MODES
 _MISSING = object()
 _NO_BASELINE = object()
 
+# Identity of the aggregate arrival process used when a scenario configures no
+# demand flows at all.
+FALLBACK_FLOW_ID = "fallback_aggregate"
+
+
+def _demand_flow_id(stream) -> str:
+    """The flow id of a demand stream (SUMO-style flow identity).
+
+    Several flows may share one route or one OD pair, so every diagnostic and
+    every generated request names the flow, not just its path.
+    """
+    return str((stream or {}).get("id", "") or "").strip()
+
 
 def _finite_float(value, name: str, *, minimum=None, inclusive=True) -> float:
     try:
@@ -312,13 +325,14 @@ class AirspaceSimulation:
         for stream in od_demand_streams:
             start_id = str(stream.get("origin", "")).strip()
             end_id = str(stream.get("destination", "")).strip()
+            flow = f"flow '{_demand_flow_id(stream)}'"
             start_node = self.network.find_node(start_id)
             end_node = self.network.find_node(end_id)
             if start_node is None or end_node is None:
-                print(f"Warning: demand OD pair {start_id}->{end_id} references a missing node.")
+                print(f"Warning: demand {flow} ({start_id}->{end_id}) references a missing node.")
                 continue
             if start_node.node_type != NodeType.VERTIPORT or end_node.node_type != NodeType.VERTIPORT:
-                print(f"Warning: demand OD pair {start_id}->{end_id} is not a vertiport-to-vertiport pair.")
+                print(f"Warning: demand {flow} ({start_id}->{end_id}) is not a vertiport-to-vertiport pair.")
                 continue
             raw_vehicle_type = str(stream.get("vehicle_type", "") or "").strip()
             vehicle_type = None
@@ -326,13 +340,13 @@ class AirspaceSimulation:
                 try:
                     vehicle_type = normalize_vehicle_type(raw_vehicle_type)
                 except ValueError as exc:
-                    print(f"Warning: demand OD pair {start_id}->{end_id} has invalid vehicle_type: {exc}")
+                    print(f"Warning: demand {flow} ({start_id}->{end_id}) has invalid vehicle_type: {exc}")
                     continue
             if not self._has_routable_profile(start_node, end_node, vehicle_type=vehicle_type):
                 vehicle_text = f" for {vehicle_type}" if vehicle_type else ""
                 print(
-                    "Warning: "
-                    f"Vertiport {_public_node_id(start_node)} and {_public_node_id(end_node)} "
+                    f"Warning: demand {flow}: vertiports "
+                    f"{_public_node_id(start_node)} and {_public_node_id(end_node)} "
                     f"do not have a connected airborne corridor path{vehicle_text}."
                 )
                 continue
@@ -367,15 +381,18 @@ class AirspaceSimulation:
         streams = []
         for stream in route_demand_streams:
             key = str(stream.get("route_id", "")).strip()
+            # Several flows may share one route, so diagnostics name the flow
+            # first and the route it follows second.
+            flow = f"flow '{_demand_flow_id(stream)}' (route '{key}')"
             route = self.network.find_route(stream.get("route_id"))
             if route is None:
-                print(f"Warning: route demand stream '{key}' references an unknown route relation.")
+                print(f"Warning: demand {flow} references an unknown route relation.")
                 continue
             if (
                 route.start_node.node_type != NodeType.VERTIPORT
                 or route.end_node.node_type != NodeType.VERTIPORT
             ):
-                print(f"Warning: route demand stream '{key}' does not start and end at vertiports.")
+                print(f"Warning: demand {flow} does not start and end at vertiports.")
                 continue
             raw_vehicle_type = str(stream.get("vehicle_type", "") or "").strip()
             vehicle_type = None
@@ -383,7 +400,7 @@ class AirspaceSimulation:
                 try:
                     vehicle_type = normalize_vehicle_type(raw_vehicle_type)
                 except ValueError as exc:
-                    print(f"Warning: route demand stream '{key}' has invalid vehicle_type: {exc}")
+                    print(f"Warning: demand {flow} has invalid vehicle_type: {exc}")
                     continue
             priority_rank = self._demand_priority_rank(stream, route.start_node, route.end_node)
             priority_class = str(stream.get("priority_class", "") or "").strip() or (
@@ -394,26 +411,15 @@ class AirspaceSimulation:
             )
             if not route.allows_vehicle(effective_vehicle_type):
                 print(
-                    f"Warning: route demand stream '{key}' is not accessible "
+                    f"Warning: demand {flow} is not accessible "
                     f"for vehicle type {effective_vehicle_type}."
                 )
                 continue
-            stream_origin = str(stream.get("origin", "") or "").strip()
-            stream_destination = str(stream.get("destination", "") or "").strip()
+            # A route is a standalone path and carries its own endpoints, so a
+            # route flow never authors origin/destination: they are read off
+            # the route here.
             route_origin = _public_node_id(route.start_node)
             route_destination = _public_node_id(route.end_node)
-            if stream_origin and stream_origin != route_origin:
-                print(
-                    f"Warning: route demand stream '{key}' origin {stream_origin} "
-                    f"does not match route origin {route_origin}."
-                )
-                continue
-            if stream_destination and stream_destination != route_destination:
-                print(
-                    f"Warning: route demand stream '{key}' destination {stream_destination} "
-                    f"does not match route destination {route_destination}."
-                )
-                continue
             validated_stream = dict(stream)
             validated_stream.update({
                 "route": route,
@@ -430,22 +436,23 @@ class AirspaceSimulation:
         return streams
 
     def _validated_od_route_choices(self, stream, start_node, end_node, vehicle_type):
+        flow = f"flow '{_demand_flow_id(stream)}'"
         routing_mode = str(stream.get("routing_mode", "shortest_path") or "shortest_path").strip().lower()
         routing_mode = routing_mode.replace("-", "_")
         if routing_mode in {"", "shortest", "shortest_path", "fastest", "fastest_path"}:
             return []
         if routing_mode not in {"route", "explicit_route", "route_distribution"}:
             print(
-                f"Warning: demand OD pair {_public_node_id(start_node)}->{_public_node_id(end_node)} "
-                f"uses unsupported routing_mode '{routing_mode}'."
+                f"Warning: demand {flow} uses unsupported routing_mode '{routing_mode}'."
             )
             return None
 
         choices = self._parse_route_choices(stream)
         if not choices:
             print(
-                f"Warning: demand OD pair {_public_node_id(start_node)}->{_public_node_id(end_node)} "
-                "requires route_id, route_ids, or route_distribution for explicit routing."
+                f"Warning: demand {flow} requires route_ids or route_distribution "
+                "for explicit routing (a flow that follows a single authored "
+                "route is a route flow: give it route_id and no origin/destination)."
             )
             return None
 
@@ -454,26 +461,26 @@ class AirspaceSimulation:
         for route_id, weight in choices:
             route = self.network.find_route(route_id)
             if route is None:
-                print(f"Warning: OD route choice '{route_id}' references an unknown route relation.")
+                print(
+                    f"Warning: demand {flow} route choice '{route_id}' references "
+                    "an unknown route relation."
+                )
                 continue
             if route.start_node is not start_node or route.end_node is not end_node:
                 print(
-                    f"Warning: OD route choice '{route_id}' does not connect "
+                    f"Warning: demand {flow} route choice '{route_id}' does not connect "
                     f"{_public_node_id(start_node)} -> {_public_node_id(end_node)}."
                 )
                 continue
             if not route.allows_vehicle(effective_vehicle_type):
                 print(
-                    f"Warning: OD route choice '{route_id}' is not accessible for "
-                    f"vehicle type {effective_vehicle_type}."
+                    f"Warning: demand {flow} route choice '{route_id}' is not accessible "
+                    f"for vehicle type {effective_vehicle_type}."
                 )
                 continue
             validated.append((route, max(0.0, float(weight))))
         if not validated:
-            print(
-                f"Warning: demand OD pair {_public_node_id(start_node)}->{_public_node_id(end_node)} "
-                "has no valid route choices."
-            )
+            print(f"Warning: demand {flow} has no valid route choices.")
             return None
         return validated
 
@@ -514,7 +521,7 @@ class AirspaceSimulation:
         if self.arrival_rate_per_sec <= 0.0:
             return None
         stream = {
-            "id": "fallback_aggregate",
+            "id": FALLBACK_FLOW_ID,
             "arrival_model": "poisson",
             "arrival_rate_per_sec": float(self.arrival_rate_per_sec),
             "begin_s": self.simulation_begin_s,
@@ -575,6 +582,7 @@ class AirspaceSimulation:
             "service_class": str(stream.get("service_class", "") or ""),
             "path_corridors": list(route.corridors) if route is not None else None,
             "route_id": getattr(route, "route_id", "") if route is not None else "",
+            "demand_id": _demand_flow_id(stream),
         }
 
     def _request_from_route_stream(self, stream) -> dict:
@@ -588,6 +596,7 @@ class AirspaceSimulation:
             "service_class": str(stream.get("service_class", "") or ""),
             "path_corridors": list(route.corridors),
             "route_id": getattr(route, "route_id", ""),
+            "demand_id": _demand_flow_id(stream),
         }
 
     def _request_from_fallback(self):
@@ -603,6 +612,7 @@ class AirspaceSimulation:
             "priority_rank": priority_rank,
             "path_corridors": None,
             "route_id": "",
+            "demand_id": FALLBACK_FLOW_ID,
         }
 
     @staticmethod
@@ -742,6 +752,9 @@ class AirspaceSimulation:
                 "flight",
                 {
                     "id": f"D{index}",
+                    # Demand flow that generated this flight: several flows may
+                    # share one route, so the schedule stays groupable by flow.
+                    "demand_id": str(getattr(flight, "demand_id", "") or ""),
                     "origin": flight.start_node.node_id,
                     "destination": flight.end_node.node_id,
                     "vehicle_type": flight.vehicle_type,
@@ -1959,6 +1972,7 @@ class AirspaceSimulation:
             ),
             path_corridors=request.get("path_corridors"),
             route_id=request.get("route_id", ""),
+            demand_id=request.get("demand_id", ""),
             speed_profile=speed_profile or request.get("speed_profile"),
             default_action=default_action,
             default_source=default_source,

@@ -483,14 +483,18 @@ def test_migration_rewrites_namespaced_sidecars_without_losing_existing_strategy
         assert raw_legacy_id not in result.stdout + result.stderr
 
     demand_root = ET.parse(demand).getroot()
-    demand_values = {
-        element.tag.rsplit("}", 1)[-1]: (element.text or "").strip()
-        for element in demand_root.iter()
-    }
-    assert "origin_object_id" not in demand_values
-    assert demand_values["origin"] == "vertiport_001"
-    assert demand_values["route_id"] == "route_001"
-    assert demand_values["route_ids"] == "route_001 ; stable_route"
+    # The legacy <od_demand>/<od_pair> section is migrated to the canonical
+    # <flows> list of attribute-style <flow> rows.
+    assert [element.tag.rsplit("}", 1)[-1] for element in demand_root] == ["flows"]
+    flows = [
+        {key.rsplit("}", 1)[-1]: value for key, value in element.attrib.items()}
+        for element in demand_root[0]
+    ]
+    assert len(flows) == 1
+    assert "origin_object_id" not in flows[0]
+    assert flows[0]["origin"] == "vertiport_001"
+    assert flows[0]["route_id"] == "route_001"
+    assert flows[0]["route_ids"] == "route_001 ; stable_route"
 
     strategy_root = ET.parse(strategy).getroot()
     strategy_values = {
