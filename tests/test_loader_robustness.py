@@ -261,14 +261,10 @@ def test_unknown_way_type_warns_and_is_treated_as_corridor(tmp_path, capsys):
     assert network.corridors["C1"].way_type == "corridor"
 
 
-def test_legacy_corridor_type_network_loads_silently_with_derived_way_type(
-    tmp_path, capsys
-):
-    # Every shipped network still uses corridor_type without way_type: it must
-    # load without ANY warning and behave identically. vertiport_interface
-    # derives way_type=vertiport_terminal (keeping the terminal-zone relabel);
-    # every other label derives way_type=corridor and stays available as the
-    # semantic corridor_type label.
+def test_corridor_type_is_an_inert_label_and_derives_no_way_type(tmp_path, capsys):
+    # corridor_type is parsed and stored verbatim and drives nothing. In
+    # particular it no longer derives the structural way_type: a way that only
+    # carries corridor_type="vertiport_interface" is an ordinary corridor.
     network, _, _ = _load(
         tmp_path,
         """<osm version="0.6">
@@ -289,9 +285,8 @@ def test_legacy_corridor_type_network_loads_silently_with_derived_way_type(
 
     assert "Warning" not in capsys.readouterr().out
     iface = network.corridors["iface"]
-    assert iface.way_type == "vertiport_terminal"
+    assert iface.way_type == "corridor"
     assert iface.corridor_type == "vertiport_interface"
-    assert iface.departure_terminal_zone.source == "derived+explicit-corridor-override"
     main = network.corridors["main"]
     assert main.way_type == "corridor"
     assert main.corridor_type == "arterial_corridor"
@@ -299,6 +294,27 @@ def test_legacy_corridor_type_network_loads_silently_with_derived_way_type(
     # nominal_speed the corridor speed stays unset and the ONE fallback (the
     # vehicle cruise speed) applies downstream.
     assert main.speed_mps is None
+    assert main.is_priority_corridor is False
+
+
+def test_priority_is_authored_explicitly_not_derived_from_a_label(tmp_path):
+    labelled, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(
+            way_tags='<tag k="corridor_id" v="C1"/>'
+            '<tag k="corridor_type" v="priority"/>'
+        ),
+    )
+    assert labelled.corridors["C1"].is_priority_corridor is False
+
+    authored, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(
+            way_tags='<tag k="corridor_id" v="C1"/>'
+            '<tag k="priority_corridor" v="true"/>'
+        ),
+    )
+    assert authored.corridors["C1"].is_priority_corridor is True
 
 
 def test_way_without_any_gate_tag_is_silently_ignored(tmp_path, capsys):

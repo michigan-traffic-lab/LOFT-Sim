@@ -86,36 +86,39 @@ configured distance, travel-time, and clearance-altitude conditions. This
 shared resource model does not require a separately drawn `vertiport_interface`
 corridor class.
 
-## Way Classification: `way_type` and the Optional `corridor_type` Label
+## Way Classification: `way_type`, and `corridor_type` as a Free-Form Label
 
 A way belongs to the airspace network iff it carries **any** of `way_type`,
-`corridor_id`, or (legacy) `corridor_type`. Ways with none of these tags are
-silently ignored context (background geometry, editor infrastructure sites),
-exactly like nodes no corridor references. A way that carries only a
-`corridor_id` is therefore a full airspace corridor — forgetting the type tag
-no longer makes a corridor silently vanish.
+`corridor_id`, or `corridor_type`. Ways with none of these tags are silently
+ignored context (background geometry, editor infrastructure sites), exactly
+like nodes no corridor references. That is a presence test only. A way that
+carries only a `corridor_id` is a full airspace corridor — forgetting the type
+tag no longer makes a corridor silently vanish.
 
-`way_type` is the canonical **structural** classification of an airspace way:
+`way_type` is the canonical **structural** classification of an airspace way,
+and the only way classification that drives behaviour:
 
 | `way_type` | Meaning |
 | --- | --- |
 | `corridor` (default) | An ordinary corridor resource |
 | `vertiport_terminal` | A corridor drawn as an explicit vertiport interface leg |
 
-An absent `way_type` defaults to `corridor` silently. An unknown value
-produces one warning and is treated as `corridor`. When `way_type` is absent
-and a legacy `corridor_type` is present, the way_type is derived silently
-(`vertiport_interface` → `vertiport_terminal`, anything else → `corridor`),
-so existing networks load unchanged and without warnings.
+An absent `way_type` defaults to `corridor` silently. An unknown value produces
+one warning and is treated as `corridor`. It is **not** derived from
+`corridor_type`: author it. `scripts/migrate_legacy_network.py` writes it for
+legacy files that only implied it.
 
-`corridor_type` itself remains supported as an **optional semantic label**
-(empty when unset). It never influences any numeric parameter. It is honored
-by exactly three consumers:
+`corridor_type` is a **free-form authoring label** (empty when unset). It is
+parsed, stored, and written back out unchanged, and it drives nothing:
 
-1. operation-strategy `class_defaults` matching (a `<class name="...">` row
-   whose name is a corridor class matches by `corridor_type`);
-2. priority-corridor semantics (`corridor_type=priority`);
-3. the network-smoothing `corridor_types` filter.
+- it does not select `class_defaults` — a `<class name="...">` row matches a
+  corridor by `way_type`;
+- it does not make a corridor a priority corridor — author the explicit
+  boolean `priority_corridor` way tag;
+- it does not select corridors for smoothing — the `network_smoothing`
+  `way_types` filter reads `way_type`;
+- it does not derive `way_type`;
+- it never influences any numeric parameter.
 
 A corridor without an authored `nominal_speed` has exactly ONE fallback: the
 configured `vehicle.cruise_speed`. The former per-label nominal-speed
@@ -142,6 +145,7 @@ carry an explicit unit in its VALUE (`nominal_speed=17`, `altitude=80 m`,
 | `geofencing_buffer` | way | m | `separation.geofencing_buffer` |
 | `vehicle_access` | way | name list | all types |
 | `way_type` | way | name | `corridor` |
+| `priority_corridor` | way | boolean | `false` |
 | `corridor_type` | way | label | `""` |
 | `direction` | way | name | `forward` |
 

@@ -403,6 +403,7 @@ class Corridor:
         node_lookup=None,
         way_type="corridor",
         corridor_type="",
+        priority_corridor=False,
         speed_mps=None,
         direction="forward",
         resource_type="corridor",
@@ -420,12 +421,14 @@ class Corridor:
         self.start_node = start_node
         self.end_node = end_node
         # ``way_type`` is the canonical structural classification (see
-        # osm_schema.CANONICAL_WAY_TYPES); ``corridor_type`` is an OPTIONAL
-        # semantic label ("" when unset) honored by exactly two consumers:
-        # operation-strategy class-defaults matching and is_priority_corridor.
-        # It never influences any numeric parameter.
+        # osm_schema.CANONICAL_WAY_TYPES) and is what every behavioural
+        # consumer keys on. ``corridor_type`` is a FREE-FORM AUTHORING LABEL
+        # ("" when unset): it is parsed, stored, and written back out
+        # unchanged, and drives nothing at all.
         self.way_type = str(way_type or "corridor")
         self.corridor_type = str(corridor_type or "")
+        # Priority is authored explicitly, never derived from a label.
+        self.priority_corridor = bool(priority_corridor)
         self.speed_mps = speed_mps
         self.direction = direction or "forward"
         self.resource_type = resource_type or "corridor"
@@ -463,7 +466,13 @@ class Corridor:
 
     @property
     def is_priority_corridor(self) -> bool:
-        return str(self.corridor_type or "") == "priority"
+        """Whether the author declared this corridor a priority corridor.
+
+        Reads the explicit ``priority_corridor`` attribute. It used to be
+        inferred from ``corridor_type == "priority"``, which made a free-form
+        label decide which corridors the safety metrics single out.
+        """
+        return self.priority_corridor
 
     def _normalize_route_points(self, route_points, waypoints):
         if route_points is not None and waypoints is not None:

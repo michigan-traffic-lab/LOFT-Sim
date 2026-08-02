@@ -3,12 +3,13 @@
   <strategic />
   <tactical>
     <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
+    <!-- A class name is a corridor way_type (corridor / vertiport_terminal)
+         or a node class. corridor_type is a free-form authoring label and is
+         never matched here. A class that matches no element in the paired
+         network simply binds to zero elements. -->
     <class_defaults>
-      <class name="priority" min_headway="150" queue_gap="150" reservation_buffer="45" />
-      <!-- This network authors vertiport_interface corridors, so this class
-           default applies to them. A class that matches no element in the
-           paired network simply binds to zero elements. -->
-      <class name="vertiport_interface" min_headway="90" queue_gap="90" reservation_buffer="45" />
+      <class name="corridor" min_headway="150" queue_gap="150" reservation_buffer="45" />
+      <class name="vertiport_terminal" min_headway="90" queue_gap="90" reservation_buffer="45" />
     </class_defaults>
   </tactical>
   <contingency />

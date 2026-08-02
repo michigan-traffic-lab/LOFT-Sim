@@ -587,9 +587,11 @@ def _class_defaults_map(raw):
           <class name="intersection" sequencing_rule="fcfs" node_window="10"/>
         </class_defaults>
 
-    ``name`` selects either an authored corridor class (the optional
-    ``corridor_type`` label) or a node class (vertiport / intersection /
-    waypoint / diverging_point).
+    ``name`` selects either a corridor class -- the canonical structural
+    ``way_type`` (``corridor`` / ``vertiport_terminal``) -- or a node class
+    (vertiport / intersection / waypoint / diverging_point). It is deliberately
+    NOT matched against ``corridor_type``, which is a free-form authoring label
+    that drives no behaviour.
     """
     if raw in (None, ""):
         return {}
@@ -645,7 +647,7 @@ def _apply_class_defaults(network, class_key, params) -> int:
         return count
 
     for corridor in network.corridors.values():
-        if str(getattr(corridor, "corridor_type", "")).strip().lower() == normalized:
+        if str(getattr(corridor, "way_type", "")).strip().lower() == normalized:
             _apply_params(corridor, params, CORRIDOR_RULE_ATTRS)
             count += 1
     return count

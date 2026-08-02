@@ -66,6 +66,7 @@
   <way id="-6001" action="modify" visible="true">
     <nd ref="-25575" />
     <nd ref="-25574" />
+    <tag k="way_type" v="vertiport_terminal" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="vertiport_interface" />
     <tag k="direction" v="forward" />
@@ -79,6 +80,8 @@
     <nd ref="-25577" />
     <nd ref="-25578" />
     <nd ref="-25579" />
+    <tag k="way_type" v="corridor" />
+    <tag k="priority_corridor" v="true" />
     <tag k="airspace" v="yes" />
     <tag k="comm_level" v="required" />
     <tag k="corridor_type" v="priority" />
@@ -93,6 +96,7 @@
   <way id="-6003" action="modify" visible="true">
     <nd ref="-25579" />
     <nd ref="-25580" />
+    <tag k="way_type" v="vertiport_terminal" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="vertiport_interface" />
     <tag k="direction" v="forward" />
@@ -106,6 +110,8 @@
     <nd ref="-25582" />
     <nd ref="-25583" />
     <nd ref="-25575" />
+    <tag k="way_type" v="corridor" />
+    <tag k="priority_corridor" v="true" />
     <tag k="airspace" v="yes" />
     <tag k="comm_level" v="required" />
     <tag k="corridor_type" v="priority" />
@@ -120,6 +126,7 @@
   <way id="-6005" action="modify" visible="true">
     <nd ref="-25574" />
     <nd ref="-25576" />
+    <tag k="way_type" v="vertiport_terminal" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="vertiport_interface" />
     <tag k="direction" v="forward" />
@@ -131,6 +138,7 @@
   <way id="-6006" action="modify" visible="true">
     <nd ref="-25580" />
     <nd ref="-25581" />
+    <tag k="way_type" v="vertiport_terminal" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="vertiport_interface" />
     <tag k="direction" v="forward" />

@@ -142,23 +142,27 @@ WAY_ALTITUDE_TAGS = frozenset({"altitude", "corridor_altitude"})
 # OSM nd order. Reverse/bidirectional execution is not implemented by the Core.
 CANONICAL_CORRIDOR_DIRECTIONS = frozenset({"", "forward"})
 
-# ``way_type`` is the canonical STRUCTURAL classification of an airspace way.
-# It replaces the double duty ``corridor_type`` used to perform (structural
-# marker + semantic label): ``corridor_type`` remains supported as an optional
-# semantic label only. Exported for the Airspace Network Editor.
+# ``way_type`` is the canonical STRUCTURAL classification of an airspace way,
+# and the ONLY way classification any behaviour keys on: the smoothing filter,
+# operation-strategy class defaults, and terminal-zone handling all read it.
+# Exported for the Airspace Network Editor.
 #
 # - absent way_type  -> "corridor" (silent default)
 # - unknown way_type -> one warning, treated as "corridor"
-# - legacy derivation: way_type absent + corridor_type present derives the
-#   way_type silently (corridor_type=vertiport_interface -> vertiport_terminal,
-#   anything else -> corridor), so existing networks load unchanged.
+#
+# ``corridor_type`` is a FREE-FORM AUTHORING LABEL. It is parsed, stored, and
+# written back out unchanged, and it derives nothing -- not the way_type, not
+# priority (see the explicit ``priority_corridor`` way tag), not a class
+# default. scripts/migrate_legacy_network.py writes both explicit tags for
+# legacy files that only implied them through the label.
 CANONICAL_WAY_TYPES = ("corridor", "vertiport_terminal")
 
 # Ingestion gate: a way belongs to the airspace network iff it carries ANY of
 # these tags. Ways with none of them are silently ignored context (background
-# geometry, editor infrastructure), exactly like unused nodes. Keying the gate
-# on corridor_id as well fixes the historical hazard where a way that forgot
-# its corridor_type silently vanished from the network.
+# geometry, editor infrastructure), exactly like unused nodes. This is a
+# PRESENCE test, not a value branch: corridor_type is listed only so a legacy
+# way that carries nothing else is still ingested rather than vanishing, and
+# corridor_id is listed so a way that forgot its label is not lost either.
 AIRSPACE_WAY_GATE_TAGS = ("way_type", "corridor_id", "corridor_type")
 
 # One-time spelling migrations for static network attributes. Runtime loading

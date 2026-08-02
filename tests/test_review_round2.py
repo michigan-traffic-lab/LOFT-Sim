@@ -419,7 +419,7 @@ def test_unknown_element_rule_value_fails(network, tmp_path):
   <schema_version>2.0</schema_version>
   <tactical>
     <class_defaults>
-      <class name="arterial_corridor" control_rule="fancy_following"/>
+      <class name="corridor" control_rule="fancy_following"/>
     </class_defaults>
   </tactical>
 </operation_strategy>

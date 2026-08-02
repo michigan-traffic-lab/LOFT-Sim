@@ -1068,6 +1068,13 @@ class AirspaceNetwork:
                     f"{corridor_type!r}; normalized to {canonical_type!r}"
                 )
                 corridor_type = canonical_type
+            priority_corridor = cls._osm_lenient_element_tag(
+                cls._osm_optional_bool,
+                tags,
+                "priority_corridor",
+                element_label=corridor_label,
+                default_note="the default priority_corridor=false",
+            )
             # Absent/malformed nominal_speed leaves the corridor speed unset;
             # the ONE fallback is the vehicle cruise speed, applied downstream.
             speed_mps = cls._osm_lenient_element_tag(
@@ -1117,6 +1124,7 @@ class AirspaceNetwork:
                     node_lookup=network.nodes,
                     way_type=way_type,
                     corridor_type=corridor_type,
+                    priority_corridor=bool(priority_corridor),
                     speed_mps=speed_mps,
                     direction="forward",
                     geofencing_buffer=geofencing_buffer,
@@ -1312,24 +1320,20 @@ class AirspaceNetwork:
 
         - explicit canonical ``way_type``: taken as authored
         - unknown ``way_type`` value: one warning, treated as ``corridor``
-        - absent ``way_type``: derived SILENTLY (legacy files must not warn)
-          from a present ``corridor_type`` label — ``vertiport_interface``
-          maps to ``vertiport_terminal``, anything else to ``corridor`` —
-          and defaults to ``corridor`` when neither tag is present.
+        - absent ``way_type``: ``corridor``
+
+        There is deliberately no derivation from ``corridor_type``. That label
+        is free-form authoring metadata and must not decide the structural
+        class; every shipped network authors ``way_type`` explicitly.
         """
         raw_way_type = str(tags.get("way_type") or "").strip()
-        if raw_way_type:
-            if raw_way_type in CANONICAL_WAY_TYPES:
-                return raw_way_type
+        if raw_way_type and raw_way_type not in CANONICAL_WAY_TYPES:
             print(
                 f"Warning: OSM {element} has unknown way_type {raw_way_type!r}; "
                 "treated as 'corridor'"
             )
             return "corridor"
-        corridor_type = str(tags.get("corridor_type") or "").strip()
-        if corridor_type == "vertiport_interface":
-            return "vertiport_terminal"
-        return "corridor"
+        return raw_way_type or "corridor"
 
     @staticmethod
     def _warn_ignored_network_tags(tags, *, element, element_kind):

@@ -173,9 +173,9 @@ segments get derived `__sN` IDs); run Enrich (or the one-time
 stable authored IDs for every segment. JSON and custom-XML network load/save
 interfaces are not part of the maintained runtime contract.
 
-Network tags carry stable properties such as `corridor_type`, waypoint altitude,
-`nominal_speed`, `vehicle_access`, `geofencing_buffer`, and vertiport
-`pad_count`. Following/headway/queue rules, reservation buffers,
+Network tags carry stable properties such as `way_type`, waypoint altitude,
+`nominal_speed`, `vehicle_access`, `geofencing_buffer`, `priority_corridor`,
+and vertiport `pad_count`. Following/headway/queue rules, reservation buffers,
 sequencing, node timing, and contingency thresholds live in the independent
 XML operation-strategy file. OSM policy tags and legacy runtime-geometry flags are rejected.
 Use `scripts/migrate_legacy_network.py` once to convert an older map and extract

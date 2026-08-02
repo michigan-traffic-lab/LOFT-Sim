@@ -781,9 +781,11 @@ def test_sample_demo_1_strategy_preserves_spacing_without_dead_access_rule() -> 
     bind_operation_strategy(network, strategy)
 
     for corridor in network.corridors.values():
-        if corridor.corridor_type == "priority":
+        # Class defaults bind by the canonical structural way_type, never by
+        # the free-form corridor_type label.
+        if corridor.way_type == "corridor":
             assert (corridor.min_headway, corridor.queue_gap) == (150.0, 150.0)
-        elif corridor.corridor_type == "vertiport_interface":
+        elif corridor.way_type == "vertiport_terminal":
             assert (corridor.min_headway, corridor.queue_gap) == (90.0, 90.0)
         assert corridor.reservation_buffer == 45.0
     vertiports = [

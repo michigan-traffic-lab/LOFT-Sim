@@ -51,6 +51,16 @@
 - **The smoothing corridor filter is keyed on `way_type`.** `corridor_types`
   is renamed `way_types` and matches the canonical STRUCTURAL class. A
   free-form `corridor_type` label must never decide geometry.
+- **`corridor_type` is now a free-form label that drives nothing at all.** The
+  last value-branching readers are gone: `is_priority_corridor` reads a new
+  explicit boolean way tag `priority_corridor`, and operation-strategy
+  `class_defaults` match a corridor by `way_type`. The load-time derivation of
+  `way_type` from `corridor_type` is deleted — every shipped network now
+  authors `way_type` and `priority_corridor` explicitly, with identical
+  behaviour, and `scripts/migrate_legacy_network.py` writes both for legacy
+  files that only implied them. `corridor_type` is now only parsed, stored,
+  and written back out unchanged; the ingestion gate still lists it, but as a
+  presence test so a legacy way carrying nothing else is not silently dropped.
 
 - **Every configuration value is an XML attribute.** One rule now holds across
   every input document (the SUMO principle): nesting GROUPS, attributes carry
@@ -107,11 +117,11 @@
   (`guidance.priority_corridor_speed_mps`, `arterial_corridor_speed_mps`,
   `access_corridor_speed_mps`, `vertiport_interface_override_speed_mps`) are
   DELETED. A corridor without an authored `nominal_speed` has exactly ONE
-  fallback: `vehicle.cruise_speed`. `corridor_type` survives as an optional
-  semantic label with two remaining consumers: operation-strategy
-  `class_defaults` matching and `is_priority_corridor` (the network-smoothing
-  filter is re-keyed on `way_type` by the entry at the top of this section).
-  The two remaining incidental readers are now gone
+  fallback: `vehicle.cruise_speed`. `corridor_type` survived this step as an
+  optional semantic label with three consumers (operation-strategy
+  `class_defaults` matching, `is_priority_corridor`, and the network-smoothing
+  `corridor_types` filter); all three are removed by the entries at the top of
+  this section. The two remaining incidental readers are now gone
   as well: the ACI read model no longer carries a `corridor_type` field on a
   corridor snapshot, and the VisPy viewer no longer picks a corridor colour
   from the label — every corridor renders in the altitude-layer colour that

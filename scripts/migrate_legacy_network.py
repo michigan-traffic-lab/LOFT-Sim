@@ -79,6 +79,9 @@ class MigrationReport:
     identity_tags_renamed: list[tuple[str, str, str]] = field(default_factory=list)
     semantic_ids_generated: list[tuple[str, str, str]] = field(default_factory=list)
     ways_split: list[tuple[str, str, int]] = field(default_factory=list)
+    way_classifications_authored: list[tuple[str, str, str]] = field(
+        default_factory=list
+    )
     _id_rewrites_by_kind: dict[str, dict[str, str]] = field(
         default_factory=lambda: {"node": {}, "way": {}, "relation": {}},
         repr=False,
@@ -103,6 +106,7 @@ class MigrationReport:
                 self.identity_tags_renamed,
                 self.semantic_ids_generated,
                 self.ways_split,
+                self.way_classifications_authored,
                 self.unmapped_strategy_tags,
             )
         )
@@ -130,7 +134,50 @@ def _set_tag(element: ET.Element, key: str, value: str) -> None:
 
 
 def _is_corridor_way(way: ET.Element) -> bool:
-    return bool(str(_tags(way).get("corridor_type") or "").strip())
+    tags = _tags(way)
+    return bool(
+        str(tags.get("corridor_type") or "").strip()
+        or str(tags.get("way_type") or "").strip()
+    )
+
+
+def _materialize_way_classification(
+    root: ET.Element,
+    report: MigrationReport,
+) -> None:
+    """Write the structural class and priority flag legacy files only implied.
+
+    Legacy networks encoded both in the ``corridor_type`` label:
+    ``vertiport_interface`` meant a terminal way, and ``priority`` meant a
+    priority corridor. The runtime no longer reads a label to decide either —
+    a free-form label must not drive behaviour — so the one-time migration is
+    where that meaning gets written down explicitly. ``corridor_type`` itself
+    is left untouched: it survives as an inert authoring label.
+    """
+
+    for way in root.findall("way"):
+        tags = _tags(way)
+        if not _is_corridor_way(way):
+            continue
+        token = _element_token(way)
+        corridor_type = str(tags.get("corridor_type") or "").strip().lower()
+        if not str(tags.get("way_type") or "").strip():
+            way_type = (
+                "vertiport_terminal"
+                if corridor_type == "vertiport_interface"
+                else "corridor"
+            )
+            _set_tag(way, "way_type", way_type)
+            report.way_classifications_authored.append(
+                (token, "way_type", way_type)
+            )
+        if corridor_type == "priority" and not str(
+            tags.get("priority_corridor") or ""
+        ).strip():
+            _set_tag(way, "priority_corridor", "true")
+            report.way_classifications_authored.append(
+                (token, "priority_corridor", "true")
+            )
 
 
 def _index_document_elements(root: ET.Element) -> None:
@@ -1241,6 +1288,10 @@ def migrate_tree(
             _rename_static_value_aliases(element, report)
             _drop_retired_tags(element, report)
 
+    # The structural class and the priority flag are authored explicitly from
+    # here on; the legacy label that implied them stops meaning anything.
+    _materialize_way_classification(root, report)
+
     # Establish stable domain identities before any strategy extraction or
     # topology rewrite.  Legacy raw-derived values are migration inputs, not
     # canonical semantic IDs.
@@ -1993,6 +2044,10 @@ def _print_report(report: MigrationReport, *, dry_run: bool) -> None:
     print(f"{prefix}semantic IDs generated/replaced: {len(report.semantic_ids_generated)}")
     for token, source, generated in report.semantic_ids_generated:
         print(f"  ID {token}: {source} -> {generated}")
+    print(
+        f"{prefix}way classifications authored explicitly: "
+        f"{len(report.way_classifications_authored)}"
+    )
     print(f"{prefix}corridors split at topology boundaries: {len(report.ways_split)}")
     for token, base_id, segment_count in report.ways_split:
         print(f"  SPLIT {token} ({base_id}) -> {segment_count} independent corridors")
