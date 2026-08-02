@@ -28,9 +28,33 @@ to diverge:
 3. **Never** re-baseline `tests/golden/default_600s.json` to make this scenario
    pass. A fingerprint mismatch means the frozen behaviour moved, which is the
    thing this artifact exists to detect.
-4. The golden fingerprint's `config` field records the path this scenario lived
-   at when the baseline was captured (`example/scenarios/default/...`). It is
-   frozen provenance metadata, not a lookup key.
+4. The golden fingerprint's `config` field is provenance metadata, not a lookup
+   key. It used to record `example/scenarios/default/config/simulation_config.xml`
+   -- the path this scenario lived at when the baseline was captured -- and was
+   deliberately left stale so that splitting the paper artifact out of
+   `default/` would not rewrite a published golden file. Byte-identity has
+   since served its purpose (it proved the smoothing and `corridor_type` work
+   was behaviour-preserving), so the string was corrected to
+   `example/scenarios/paper_case_study/config/simulation_config.xml`. **Only
+   that one metadata field changed; every behavioural value in
+   `tests/golden/default_600s.json` is untouched.**
+
+## `config/additional.xml` is present but NOT loaded
+
+`config/simulation_config.xml` carries no `additional_file` attribute, so
+`config/additional.xml` has never been read by the golden run or by
+`experiments/run_ops_mode_comparison.py`. Its `network_smoothing
+enabled="true"` block therefore never applied: the published runs flew the
+corridors exactly as authored, unsmoothed. The same is true of
+`config/sim_config_default.xml` and `config/sim_config_baseline.xml`; only
+`config/sim_config_preflight.xml` loads it.
+
+The file is kept unchanged as a faithful copy of what shipped with the paper.
+Do **not** wire it up -- doing so would enable smoothing and move both the
+published numbers and the frozen fingerprint. The loader now warns whenever a
+recognised optional config file sits unreferenced next to a simulation config,
+so this scenario emits that warning on every load. That warning is expected
+here and is the documentation of a real defect, not something to silence.
 
 ## Layout
 

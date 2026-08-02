@@ -1,5 +1,5 @@
 {
-  "config": "example/scenarios/default/config/simulation_config.xml",
+  "config": "example/scenarios/paper_case_study/config/simulation_config.xml",
   "duration_s": 600.0,
   "seed": 4242,
   "requested": 34,

@@ -37,15 +37,22 @@ def _config_path(scenario: str) -> str:
 # scenario folder -> (golden file, ``config`` provenance string)
 #
 # The provenance string is the ``config`` field written into the fingerprint.
-# For ``paper_case_study`` it records the path the scenario lived at when the
-# baseline was captured -- it is metadata, not a lookup key, and it is frozen
-# precisely so that splitting the paper artifact out of ``default`` did not
-# rewrite a published golden file. The two strings coincide for exactly that
-# historical reason.
+# It is metadata, not a lookup key: each entry names the config the scenario
+# is actually run from.
+#
+# ``default_600s.json`` used to carry ``example/scenarios/default/...`` for the
+# ``paper_case_study`` case -- the path the scenario lived at when the baseline
+# was captured. It was left stale on purpose so that splitting the paper
+# artifact out of ``default`` would not rewrite a published golden file. That
+# byte-identity has served its purpose (it proved the smoothing and
+# ``corridor_type`` work was behaviour-preserving), and misleading text in a
+# reproduction artifact is worse than a documented metadata edit, so the string
+# now names the config that actually runs. Only that one field changed in the
+# golden file; every behavioural value is untouched.
 GOLDEN_CASES = {
     "paper_case_study": (
         "default_600s.json",
-        "example/scenarios/default/config/simulation_config.xml",
+        "example/scenarios/paper_case_study/config/simulation_config.xml",
     ),
     "default": (
         "defaults_showcase_600s.json",
