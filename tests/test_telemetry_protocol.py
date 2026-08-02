@@ -1,8 +1,6 @@
 import json
 import struct
-import tempfile
 import unittest
-from pathlib import Path
 
 from loft.telemetry.protocol import (
     DRONE_RECORD_STRUCT,
@@ -10,7 +8,7 @@ from loft.telemetry.protocol import (
     TELEMETRY_DRONE_RECORD_BYTES,
     TELEMETRY_HEADER_BYTES,
     TelemetryCodec,
-    projection_from_network_file,
+    projection_from_network,
 )
 
 
@@ -115,24 +113,25 @@ class TelemetryProtocolTest(unittest.TestCase):
 
         self.assertEqual(record[1], 0)
 
-    def test_reads_osm_projection_metadata(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            path = Path(tmpdir) / "network.osm"
-            path.write_text(
-                """<?xml version="1.0" encoding="utf-8"?>
-<osm version="0.6">
-  <bounds minlat="42.0" minlon="-83.0" maxlat="43.0" maxlon="-82.0" />
-</osm>
-""",
-                encoding="utf-8",
-            )
+    def test_projection_metadata_comes_from_the_loaded_network(self):
+        network = _Object(
+            projection=_Object(
+                min_lat=42.0,
+                min_lon=-83.0,
+                m_per_deg_lat=111_320.0,
+                m_per_deg_lon=82_000.0,
+            ),
+        )
 
-            projection = projection_from_network_file(str(path))
+        projection = projection_from_network(network)
 
         self.assertEqual(projection["originLat"], 42.0)
         self.assertEqual(projection["originLon"], -83.0)
         self.assertEqual(projection["metersPerDegreeLat"], 111_320.0)
-        self.assertGreater(projection["metersPerDegreeLon"], 0)
+        self.assertEqual(projection["metersPerDegreeLon"], 82_000.0)
+
+    def test_projection_is_none_for_a_network_without_one(self):
+        self.assertIsNone(projection_from_network(_Object(projection=None)))
 
 
 if __name__ == "__main__":

@@ -214,12 +214,17 @@ def test_headless_config_only_run_completes():
     assert "Complete" in result.stdout
 
 
+class _FakeSimWithNetwork:
+    def __init__(self):
+        self.network = object()
+
+
 class _FakeUISession:
     def __init__(self):
         self.time = 0.0
         self.time_step = 0.2
         self.total_duration = 0.4
-        self.sim = object()
+        self.sim = _FakeSimWithNetwork()
         self.closed = False
 
     def step(self):
@@ -297,9 +302,9 @@ def test_web_ui_entry_uses_canonical_config(monkeypatch, tmp_path):
         "config_file": SMOKE_CONFIG,
         "visualization_backend": "none",
     }
-    assert observed["web_runtime"]["network_file"].endswith(
-        "airspace_network_enriched.osm"
-    )
+    # The webui is fed the session's own network object — the single source of
+    # the served corridor geometry — never a file path to re-load.
+    assert observed["web_runtime"]["network"] is session.sim.network
     assert observed["started"] and observed["stopped"]
     assert observed["delta_t"] == pytest.approx(0.2)
     assert observed["sim"] is session.sim

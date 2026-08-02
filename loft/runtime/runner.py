@@ -330,7 +330,7 @@ def start_simulation_session(
 
         web_runtime = WebUIRuntime(
             ui_dir=resolve_web_ui_dir(),
-            network_file=resolved_network_file,
+            network=network,
             background_osm_file=resolved_background_file,
             host="127.0.0.1",
             port=8888,

@@ -282,7 +282,6 @@ def _run_command(argv: list[str], *, prog: str) -> int:
         if visualization_backend == "web":
             from loft.telemetry.fetch import WebUIError, resolve_web_ui_dir
 
-            network_file = resolve_path(cfg["input"]["network_file"], base_dir=config_base_dir)
             background_osm_file = (
                 cfg["input"].get("background_osm_file")
                 or cfg["input"].get("map_file")
@@ -301,11 +300,8 @@ def _run_command(argv: list[str], *, prog: str) -> int:
             webui_runtime = WebUIRuntime.from_args(
                 args,
                 ui_dir=ui_dir,
-                network_file=network_file,
-                background_osm_file=background_osm_file,
-                # The session's own network: its (possibly smoothed) corridor
-                # geometry is what the drones fly, so it is what /configs serves.
                 network=session.sim.network,
+                background_osm_file=background_osm_file,
             )
             webui_runtime.start()
 

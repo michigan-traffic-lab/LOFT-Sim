@@ -2,10 +2,8 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import struct
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Any
 
@@ -253,33 +251,15 @@ class TelemetryCodec:
         return json.dumps(payload, separators=(",", ":"))
 
 
-def projection_from_network_file(path: str | None) -> dict[str, float] | None:
-    if not path or os.path.splitext(path)[1].lower() != ".osm" or not os.path.exists(path):
+def projection_from_network(network) -> dict[str, float] | None:
+    projection = getattr(network, "projection", None)
+    if projection is None:
         return None
-
-    root = ET.parse(path).getroot()
-    bounds = root.find("bounds")
-    if bounds is not None:
-        min_lat = float(bounds.get("minlat", "0.0"))
-        min_lon = float(bounds.get("minlon", "0.0"))
-        max_lat = float(bounds.get("maxlat", "0.0"))
-        max_lon = float(bounds.get("maxlon", "0.0"))
-    else:
-        lats = [float(node.get("lat", "0.0")) for node in root.findall("node")]
-        lons = [float(node.get("lon", "0.0")) for node in root.findall("node")]
-        if not lats or not lons:
-            return None
-        min_lat = min(lats)
-        min_lon = min(lons)
-        max_lat = max(lats)
-        max_lon = max(lons)
-
-    mid_lat = (min_lat + max_lat) / 2.0
     return {
-        "originLat": min_lat,
-        "originLon": min_lon,
-        "metersPerDegreeLat": METERS_PER_DEGREE_LAT,
-        "metersPerDegreeLon": METERS_PER_DEGREE_LAT * max(math.cos(math.radians(mid_lat)), 1e-6),
+        "originLat": float(projection.min_lat),
+        "originLon": float(projection.min_lon),
+        "metersPerDegreeLat": float(projection.m_per_deg_lat),
+        "metersPerDegreeLon": float(projection.m_per_deg_lon),
     }
 
 

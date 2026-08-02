@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Callable
 
 from .network_export import smoothed_network_osm
-from .protocol import TelemetryCodec, projection_from_network_file
+from .protocol import TelemetryCodec, projection_from_network
 from .server import TelemetryServer
 
 
@@ -46,16 +46,17 @@ class WebUIRuntime:
         self,
         *,
         ui_dir: Path,
-        network_file: str | None,
+        network,
         background_osm_file: str | None = None,
-        network=None,
         host: str,
         port: int,
         ws_path: str,
         open_browser: bool,
     ):
-        projection = projection_from_network_file(network_file)
-        raw_corridor_osm = _read_text(network_file)
+        """*network* is the live simulation's (possibly smoothed) network; it
+        carries both its projection and its source document path, so it is the
+        single source of everything the UI renders."""
+        raw_corridor_osm = _read_text(getattr(network, "source_file", None))
         smoothed_corridor_osm = _smoothed_corridor_osm(network, raw_corridor_osm)
         if smoothed_corridor_osm is not None:
             # The UI is variant-blind, so this log line is the only place an
@@ -66,7 +67,7 @@ class WebUIRuntime:
             port=port,
             ui_dir=ui_dir,
             ws_path=ws_path,
-            codec=TelemetryCodec(projection=projection),
+            codec=TelemetryCodec(projection=projection_from_network(network)),
             # corridorOsm is simply what the drones fly: the smoothed variant
             # when network smoothing changed any corridor, the authored file
             # otherwise. The UI renders whichever arrives.
@@ -81,15 +82,13 @@ class WebUIRuntime:
         args,
         *,
         ui_dir: Path,
-        network_file: str | None,
+        network,
         background_osm_file: str | None = None,
-        network=None,
     ) -> "WebUIRuntime":
         return cls(
             ui_dir=ui_dir,
-            network_file=network_file,
-            background_osm_file=background_osm_file,
             network=network,
+            background_osm_file=background_osm_file,
             host=args.webui_host,
             port=args.webui_port,
             ws_path=args.ws_path,

@@ -101,6 +101,24 @@ def test_unsmoothed_network_serializes_to_none(tmp_path):
     assert smoothed_network_osm(network, _NETWORK_OSM) is None
 
 
+def test_network_carries_source_file_and_matching_projection(tmp_path):
+    """The webui derives everything from the network object alone: the source
+    document path for the raw text, and a codec projection equal to the
+    loader's own (here, the fixture's authored bounds)."""
+    from loft.telemetry.protocol import projection_from_network
+
+    path = tmp_path / "network.osm"
+    path.write_text(_NETWORK_OSM, encoding="utf-8")
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    assert network.source_file == str(path)
+    projection = projection_from_network(network)
+    assert projection["originLat"] == 42.0
+    assert projection["originLon"] == -83.0
+    assert projection["metersPerDegreeLat"] == 111_320.0
+    assert projection["metersPerDegreeLon"] == pytest.approx(111_320.0 * 0.7428, rel=1e-3)
+
+
 def test_two_point_way_keeps_authored_refs(tmp_path):
     network = _smoothed_network(tmp_path, _NETWORK_OSM)
 

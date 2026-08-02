@@ -113,6 +113,9 @@ class AirspaceNetwork:
         # load_osm; used to place externally referenced positions (e.g. CNS
         # infrastructure sites) in the same frame as node coordinates.
         self.projection = None
+        # Path of the source OSM document. Set by load_osm; lets consumers
+        # (e.g. the web UI telemetry server) recover the authored text.
+        self.source_file = None
         # Semantic ids (node_id / corridor_id / route_id) share ONE uniqueness
         # namespace: a value may identify at most one element of any kind.
         self._element_id_kinds = {}
@@ -742,6 +745,7 @@ class AirspaceNetwork:
         map_bounds = projection.map_bounds()
         network = cls()
         network.projection = projection
+        network.source_file = str(filepath)
         # Register nodes in OSM document order, NOT set-iteration order:
         # element registration order propagates into node/vertiport listings
         # and OD-pair ordering, and set iteration over string ids varies with

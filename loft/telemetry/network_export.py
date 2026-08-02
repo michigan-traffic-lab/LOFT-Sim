@@ -4,32 +4,38 @@ The web UI renders corridors from the OSM text served by ``/configs`` and is
 deliberately variant-blind.  When network smoothing is enabled the drones fly
 each corridor's smoothed ``path_points``, not the authored polylines, so the
 webui serves the output of :func:`smoothed_network_osm` *as* the network
-document: a densified variant of the authored file in which every smoothed
-corridor way's ``<nd>`` chain is rebuilt from the exact points the simulation
-flies.  With smoothing disabled it returns ``None`` and the authored file is
-served unchanged.
+document.  With smoothing disabled it returns ``None`` and the authored file
+is served unchanged.
 
-The transform is surgical: authored nodes, tags, relations, and unsmoothed
-ways are preserved, endpoints keep their original node ids (smoothing forces
-corridor endpoints, so they are exact), and synthetic interior nodes carry
-canonical ``node_id`` and ``altitude`` tags.  The output therefore remains a
-schema-valid network file that reloads with the same corridor geometry —
-which is exactly what the round-trip test asserts.
+The transform edits the authored text rather than regenerating it.  For each
+smoothed corridor, its authored node chain appears as one contiguous run of
+``<nd>`` refs inside exactly one way — the way carrying its ``corridor_id``
+(or, for a loader auto-split segment, its parent's) — and that run is spliced
+with synthetic nodes sampled from the exact geometry the simulation flies.
+Corridor endpoints are forced by the smoothing itself, so the run's first and
+last refs survive verbatim.  Beyond the splices, the only changes are the
+appended synthetic ``<node>`` elements and an explicit ``<bounds>`` element
+when the document has none; every other node, tag, way, and relation passes
+through untouched.  The output therefore remains a schema-valid network file
+that reloads with the same corridor geometry — which is exactly what the
+round-trip test asserts.
 """
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from typing import TYPE_CHECKING
 
-from loft.core.osm_schema import (
-    AIRSPACE_WAY_GATE_TAGS,
-    SEMANTIC_ID_TAGS,
-    is_legacy_raw_derived_semantic_id,
-)
+from loft.core.osm_schema import SEMANTIC_ID_TAGS, is_legacy_raw_derived_semantic_id
 
 if TYPE_CHECKING:
     from loft.core.network import AirspaceNetwork
+
+# The loader derives `{parent}__s{n}` corridor ids when it auto-splits a way at
+# interior boundary nodes (AirspaceNetwork._derive_segment_corridor_ids), so
+# stripping the suffix recovers the way's authored corridor_id.
+_SPLIT_SEGMENT_SUFFIX = re.compile(r"__s\d+$")
 
 
 def smoothed_network_osm(network: "AirspaceNetwork", raw_osm_text: str) -> str | None:
@@ -45,70 +51,68 @@ def smoothed_network_osm(network: "AirspaceNetwork", raw_osm_text: str) -> str |
     Returns:
         The rewritten OSM document, or ``None`` when no corridor's geometry
         differs from its authored polyline (smoothing disabled, or filtered
-        to nothing) so callers can omit the smoothed variant entirely.
+        to nothing) so callers can serve the authored file unchanged.
 
     Raises:
-        ValueError: If the document and network disagree (a corridor chain
-            cannot be tiled onto its way) or a synthetic node id would
-            collide with an authored semantic id.
+        ValueError: If the document and network disagree (a smoothed
+            corridor's node chain cannot be found in its way) or a synthetic
+            node id would collide with an authored semantic id.
     """
     projection = getattr(network, "projection", None)
     if projection is None:
         return None
-    if not any(_is_smoothed(corridor) for corridor in network.corridors.values()):
+    smoothed = [c for c in network.corridors.values() if _is_smoothed(c)]
+    if not smoothed:
         return None
 
     root = ET.fromstring(raw_osm_text)
-    corridors_by_start = _index_corridors_by_start_node(network)
-    node_id_by_ref, original_nodes = _read_document_nodes(root)
-    taken_ids = _collect_semantic_ids(root)
+    original_nodes = root.findall("node")
+    ref_by_node_id = {
+        _tags(node)["node_id"]: str(node.get("id"))
+        for node in original_nodes
+        if "node_id" in _tags(node)
+    }
+    way_by_corridor_id = {
+        _tags(way)["corridor_id"]: way
+        for way in root.findall("way")
+        if "corridor_id" in _tags(way)
+    }
+    taken_ids = _semantic_ids(root)
 
     synthetic_nodes: list[tuple[str, float, float, float]] = []
-    changed = False
-
-    for way_elem in root.findall("way"):
-        way_tags = _tags(way_elem)
-        if not any(gate_tag in way_tags for gate_tag in AIRSPACE_WAY_GATE_TAGS):
+    for corridor in smoothed:
+        label = f"smoothed corridor {corridor.corridor_id!r}"
+        if any(item.get("kind") != "node" for item in corridor.route_points):
+            # Coordinate route points cannot have come from an OSM way, so
+            # this corridor is not part of the document.
             continue
 
-        refs = [str(nd.get("ref") or "") for nd in way_elem.findall("nd")]
-        chain = tuple(node_id_by_ref.get(ref, "") for ref in refs)
-        way_label = f"way corridor_id={way_tags.get('corridor_id')!r}"
-        if "" in chain:
-            raise ValueError(f"OSM {way_label} references a node with no node_id tag")
-
-        segments = _tile_way_chain(chain, corridors_by_start)
-        if segments is None:
+        chain = [str(item["node_id"]) for item in corridor.route_points]
+        way_elem = way_by_corridor_id.get(corridor.corridor_id) or way_by_corridor_id.get(
+            _SPLIT_SEGMENT_SUFFIX.sub("", corridor.corridor_id)
+        )
+        if way_elem is None or any(node_id not in ref_by_node_id for node_id in chain):
             raise ValueError(
-                f"OSM {way_label} does not tile onto the network's corridor chains; "
+                f"{label} is not present in the document; "
                 "the document and the network object disagree"
             )
-        if not any(_is_smoothed(corridor) for _, _, corridor in segments):
-            continue
 
-        new_refs: list[str] = []
-        for start, end, corridor in segments:
-            if _is_smoothed(corridor):
-                slice_refs = [refs[start]]
-                for index, (x, y, z) in enumerate(corridor.path_points[1:-1], start=1):
-                    synthetic_id = f"{corridor.corridor_id}_sm{index}"
-                    if synthetic_id in taken_ids or is_legacy_raw_derived_semantic_id(synthetic_id):
-                        raise ValueError(
-                            f"Synthetic node id {synthetic_id!r} collides with an "
-                            "authored semantic id; rename the conflicting element"
-                        )
-                    taken_ids.add(synthetic_id)
-                    synthetic_nodes.append((synthetic_id, x, y, z))
-                    slice_refs.append(synthetic_id)
-                slice_refs.append(refs[end])
-            else:
-                slice_refs = refs[start : end + 1]
-            new_refs.extend(slice_refs if not new_refs else slice_refs[1:])
+        densified = [ref_by_node_id[chain[0]]]
+        for index, (x, y, z) in enumerate(corridor.path_points[1:-1], start=1):
+            synthetic_id = f"{corridor.corridor_id}_sm{index}"
+            if synthetic_id in taken_ids or is_legacy_raw_derived_semantic_id(synthetic_id):
+                raise ValueError(
+                    f"Synthetic node id {synthetic_id!r} collides with an "
+                    "authored semantic id; rename the conflicting element"
+                )
+            taken_ids.add(synthetic_id)
+            synthetic_nodes.append((synthetic_id, x, y, z))
+            densified.append(synthetic_id)
+        densified.append(ref_by_node_id[chain[-1]])
 
-        _replace_nd_refs(way_elem, new_refs)
-        changed = True
+        _splice_way_refs(way_elem, [ref_by_node_id[nid] for nid in chain], densified, label)
 
-    if not changed:
+    if not synthetic_nodes:
         return None
 
     _append_synthetic_nodes(root, synthetic_nodes, projection)
@@ -122,72 +126,6 @@ def _is_smoothed(corridor) -> bool:
     return list(corridor.path_points) != list(corridor.raw_waypoints)
 
 
-def _index_corridors_by_start_node(network) -> dict[str, list[tuple[tuple[str, ...], object]]]:
-    """Index corridors by start node id, longest node chain first.
-
-    Only pure node chains participate: a corridor holding coordinate route
-    points cannot have come from an OSM way, so it can never tile one.
-    """
-    index: dict[str, list[tuple[tuple[str, ...], object]]] = {}
-    for corridor in network.corridors.values():
-        if any(item.get("kind") != "node" for item in corridor.route_points):
-            continue
-        chain = tuple(str(item["node_id"]) for item in corridor.route_points)
-        if len(chain) < 2:
-            continue
-        index.setdefault(chain[0], []).append((chain, corridor))
-    for candidates in index.values():
-        candidates.sort(key=lambda entry: len(entry[0]), reverse=True)
-    return index
-
-
-def _tile_way_chain(
-    chain: tuple[str, ...],
-    corridors_by_start: dict[str, list[tuple[tuple[str, ...], object]]],
-    start: int = 0,
-) -> list[tuple[int, int, object]] | None:
-    """Partition a way's node-id chain into consecutive corridor segments.
-
-    Adjacent segments share their boundary node (the loader splits ways in
-    place), so each corridor covering ``chain[i..j]`` is followed by one
-    starting at ``j``.  Backtracks on ambiguity; returns None if no tiling
-    covers the whole chain.
-    """
-    if start == len(chain) - 1:
-        return []
-    for candidate_chain, corridor in corridors_by_start.get(chain[start], ()):
-        end = start + len(candidate_chain) - 1
-        if end >= len(chain) or chain[start : end + 1] != candidate_chain:
-            continue
-        rest = _tile_way_chain(chain, corridors_by_start, end)
-        if rest is not None:
-            return [(start, end, corridor), *rest]
-    return None
-
-
-def _read_document_nodes(root) -> tuple[dict[str, str], list[ET.Element]]:
-    """Map raw node element ids to semantic node_id tags; keep the elements."""
-    node_id_by_ref: dict[str, str] = {}
-    original_nodes = root.findall("node")
-    for node_elem in original_nodes:
-        raw_id = str(node_elem.get("id") or "")
-        node_id = _tags(node_elem).get("node_id", "")
-        if raw_id and node_id:
-            node_id_by_ref[raw_id] = node_id
-    return node_id_by_ref, original_nodes
-
-
-def _collect_semantic_ids(root) -> set[str]:
-    """Every authored semantic id in the document, across all id kinds."""
-    taken: set[str] = set()
-    for tag_elem in root.iter("tag"):
-        if str(tag_elem.get("k") or "") in SEMANTIC_ID_TAGS:
-            value = str(tag_elem.get("v") or "").strip()
-            if value:
-                taken.add(value)
-    return taken
-
-
 def _tags(element) -> dict[str, str]:
     return {
         str(tag.get("k") or ""): str(tag.get("v") or "")
@@ -195,15 +133,43 @@ def _tags(element) -> dict[str, str]:
     }
 
 
-def _replace_nd_refs(way_elem, refs: list[str]) -> None:
-    """Swap a way's nd children for *refs*, keeping their position among tags."""
-    children = list(way_elem)
-    first_nd_index = next(
-        index for index, child in enumerate(children) if child.tag == "nd"
+def _semantic_ids(root) -> set[str]:
+    """Every authored semantic id in the document, across all id kinds."""
+    return {
+        value
+        for tag_elem in root.iter("tag")
+        if str(tag_elem.get("k") or "") in SEMANTIC_ID_TAGS
+        and (value := str(tag_elem.get("v") or "").strip())
+    }
+
+
+def _splice_way_refs(way_elem, authored: list[str], densified: list[str], label: str) -> None:
+    """Replace the contiguous run *authored* in the way's nd refs with *densified*.
+
+    The nd elements keep their position among the way's tag children.  Raises
+    when the run is absent — the document then disagrees with the network.
+    """
+    nd_elems = way_elem.findall("nd")
+    refs = [str(nd.get("ref") or "") for nd in nd_elems]
+    start = next(
+        (
+            index
+            for index in range(len(refs) - len(authored) + 1)
+            if refs[index : index + len(authored)] == authored
+        ),
+        None,
     )
-    for nd_elem in way_elem.findall("nd"):
+    if start is None:
+        raise ValueError(
+            f"{label}: authored node run not found in its way; "
+            "the document and the network object disagree"
+        )
+
+    new_refs = [*refs[:start], *densified, *refs[start + len(authored):]]
+    first_nd_index = list(way_elem).index(nd_elems[0])
+    for nd_elem in nd_elems:
         way_elem.remove(nd_elem)
-    for offset, ref in enumerate(refs):
+    for offset, ref in enumerate(new_refs):
         way_elem.insert(first_nd_index + offset, ET.Element("nd", {"ref": ref}))
 
 
@@ -213,10 +179,9 @@ def _append_synthetic_nodes(root, synthetic_nodes, projection) -> None:
     ``str(float)`` prints the shortest representation that round-trips
     exactly, so a reload recovers bit-identical lat/lon inputs.
     """
-    children = list(root)
     insert_at = max(
-        (index for index, child in enumerate(children) if child.tag == "node"),
-        default=len(children) - 1,
+        (index for index, child in enumerate(root) if child.tag == "node"),
+        default=len(list(root)) - 1,
     ) + 1
     for offset, (synthetic_id, x, y, z) in enumerate(synthetic_nodes):
         lat = projection.min_lat + y / projection.m_per_deg_lat
