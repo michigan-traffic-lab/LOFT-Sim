@@ -12,7 +12,7 @@ a runtime controller. It does not replace the configured environment model.
 | Information | Python method |
 | --- | --- |
 | Effective runtime environment state | `aci.environment.getSnapshot()` |
-| Conditions at a 3D location and time | `aci.environment.getSample(x, y, z, time_s=None, vicinity_density_veh_per_km=0.0)` |
+| Conditions at a 3D location and time | `aci.environment.getSample(x, y, z, time=None, vicinity_density_veh_per_km=0.0)` |
 
 Samples may include wind, air density, temperature, navigation quality, and
 communication quality, depending on the active environment model.

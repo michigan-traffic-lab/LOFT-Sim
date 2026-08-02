@@ -177,24 +177,24 @@ class _RequestDomain:
         origin: str,
         destination: str,
         *,
-        requested_departure_time_s: float | None = None,
+        requested_departure_time: float | None = None,
         vehicle_type: str | None = None,
         service_class: str = "",
         priority_class: str = "regular",
         priority_rank: int = 0,
-        max_delay_s: float = 0.0,
+        max_delay: float = 0.0,
         route: Sequence[str] | None = None,
     ) -> dict:
         return self._api._command(
             "request_submit",
             origin=origin,
             destination=destination,
-            requested_departure_time_s=requested_departure_time_s,
+            requested_departure_time=requested_departure_time,
             vehicle_type=vehicle_type,
             service_class=service_class,
             priority_class=priority_class,
             priority_rank=priority_rank,
-            max_delay_s=max_delay_s,
+            max_delay=max_delay,
             route=_route_ids(route),
             source="aci",
         )
@@ -203,14 +203,14 @@ class _RequestDomain:
         self,
         requestID: str,
         *,
-        scheduled_departure_time_s: float | None = None,
+        scheduled_departure_time: float | None = None,
         route: Sequence[str] | None = None,
         reason: str = "aci",
     ) -> dict:
         return self._set_override(
             requestID,
             "confirm",
-            departure_time=scheduled_departure_time_s,
+            departure_time=scheduled_departure_time,
             route=_route_ids(route),
             reason=reason,
         )
@@ -219,30 +219,30 @@ class _RequestDomain:
         self,
         requestID: str,
         *,
-        until_s: float | None = None,
+        until: float | None = None,
         reason: str = "aci",
     ) -> dict:
-        return self._set_override(requestID, "hold", until=until_s, reason=reason)
+        return self._set_override(requestID, "hold", until=until, reason=reason)
 
     def delay(
         self,
         requestID: str,
         *,
-        delay_s: float | None = None,
-        scheduled_departure_time_s: float | None = None,
+        delay: float | None = None,
+        scheduled_departure_time: float | None = None,
         reason: str = "aci",
     ) -> dict:
-        if delay_s is None and scheduled_departure_time_s is None:
-            raise ACIException("delay requires delay_s or scheduled_departure_time_s")
-        if delay_s is not None and scheduled_departure_time_s is not None:
+        if delay is None and scheduled_departure_time is None:
+            raise ACIException("delay requires delay or scheduled_departure_time")
+        if delay is not None and scheduled_departure_time is not None:
             raise ACIException(
-                "delay accepts either delay_s or scheduled_departure_time_s, not both"
+                "delay accepts either delay or scheduled_departure_time, not both"
             )
         return self._set_override(
             requestID,
             "delay",
-            delay=delay_s,
-            departure_time=scheduled_departure_time_s,
+            delay=delay,
+            departure_time=scheduled_departure_time,
             reason=reason,
         )
 
@@ -300,7 +300,7 @@ class _VehicleDomain:
         return tuple(map(float, self._field(vehicleID, "velocity")))
 
     def getSpeed(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "speed_mps"))
+        return _as_float(self._field(vehicleID, "speed"))
 
     def getVerticalSpeed(self, vehicleID: str) -> float:
         return _as_float(self._field(vehicleID, "vertical_speed"))
@@ -416,15 +416,15 @@ class _VehicleDomain:
     def resume(self, vehicleID: str) -> dict:
         return self._api._command("vehicle_resume", vehicleID)
 
-    def setTargetSpeed(self, vehicleID: str, speed_mps: float) -> dict:
-        return self._api._command("vehicle_set_target_speed", vehicleID, speed_mps=speed_mps)
+    def setTargetSpeed(self, vehicleID: str, speed: float) -> dict:
+        return self._api._command("vehicle_set_target_speed", vehicleID, speed=speed)
 
-    def slowDown(self, vehicleID: str, speed_mps: float, duration_s: float) -> dict:
+    def slowDown(self, vehicleID: str, speed: float, duration: float) -> dict:
         return self._api._command(
             "vehicle_slow_down",
             vehicleID,
-            speed_mps=speed_mps,
-            duration_s=duration_s,
+            speed=speed,
+            duration=duration,
         )
 
     def clearTargetSpeed(self, vehicleID: str) -> dict:
@@ -446,8 +446,8 @@ class _VehicleDomain:
     def divert(self, vehicleID: str, vertiportID: str) -> dict:
         return self._api._command("vehicle_divert", vehicleID, vertiport_id=vertiportID)
 
-    def setTargetHeadway(self, vehicleID: str, headway_m: float) -> dict:
-        return self._api._command("vehicle_set_target_headway", vehicleID, headway_m=headway_m)
+    def setTargetHeadway(self, vehicleID: str, headway: float) -> dict:
+        return self._api._command("vehicle_set_target_headway", vehicleID, headway=headway)
 
     def clearTargetHeadway(self, vehicleID: str) -> dict:
         return self._api._command("vehicle_clear_target_headway", vehicleID)
@@ -470,7 +470,7 @@ class _CorridorDomain:
         return self._api._element_snapshot("corridor", corridorID)
 
     def getLength(self, corridorID: str) -> float:
-        return _as_float(self._field(corridorID, "length_m"))
+        return _as_float(self._field(corridorID, "length"))
 
     def getShape3D(self, corridorID: str) -> list[tuple[float, float, float]]:
         return [tuple(map(float, point)) for point in self._field(corridorID, "shape_3d")]
@@ -539,8 +539,8 @@ class _CorridorDomain:
     def getControlSource(self, corridorID: str) -> str:
         return str(self._field(corridorID, "control_source"))
 
-    def close(self, corridorID: str, *, duration_s: float | None = None, reason: str = "aci") -> dict:
-        return self._api._command("corridor_close", corridorID, duration_s=duration_s, reason=reason)
+    def close(self, corridorID: str, *, duration: float | None = None, reason: str = "aci") -> dict:
+        return self._api._command("corridor_close", corridorID, duration=duration, reason=reason)
 
     def open(self, corridorID: str, *, reason: str = "aci") -> dict:
         return self._api._command("corridor_open", corridorID, reason=reason)
@@ -548,8 +548,8 @@ class _CorridorDomain:
     def clearClosureOverride(self, corridorID: str) -> dict:
         return self._api._command("corridor_clear_closure_override", corridorID)
 
-    def setSpeedRestriction(self, corridorID: str, speed_mps: float) -> dict:
-        return self._api._command("corridor_set_speed_restriction", corridorID, speed_mps=speed_mps)
+    def setSpeedRestriction(self, corridorID: str, speed: float) -> dict:
+        return self._api._command("corridor_set_speed_restriction", corridorID, speed=speed)
 
     def clearSpeedRestriction(self, corridorID: str) -> dict:
         return self._api._command("corridor_clear_speed_restriction", corridorID)
@@ -639,8 +639,8 @@ class _JunctionDomain:
     def getControlSource(self, junctionID: str) -> str:
         return str(self._field(junctionID, "control_source"))
 
-    def close(self, junctionID: str, *, duration_s: float | None = None, reason: str = "aci") -> dict:
-        return self._api._command("junction_close", junctionID, duration_s=duration_s, reason=reason)
+    def close(self, junctionID: str, *, duration: float | None = None, reason: str = "aci") -> dict:
+        return self._api._command("junction_close", junctionID, duration=duration, reason=reason)
 
     def open(self, junctionID: str, *, reason: str = "aci") -> dict:
         return self._api._command("junction_open", junctionID, reason=reason)
@@ -729,8 +729,8 @@ class _VertiportDomain:
     def getControlSource(self, vertiportID: str) -> str:
         return str(self._field(vertiportID, "control_source"))
 
-    def close(self, vertiportID: str, *, duration_s: float | None = None, reason: str = "aci") -> dict:
-        return self._api._command("vertiport_close", vertiportID, duration_s=duration_s, reason=reason)
+    def close(self, vertiportID: str, *, duration: float | None = None, reason: str = "aci") -> dict:
+        return self._api._command("vertiport_close", vertiportID, duration=duration, reason=reason)
 
     def open(self, vertiportID: str, *, reason: str = "aci") -> dict:
         return self._api._command("vertiport_open", vertiportID, reason=reason)
@@ -770,7 +770,7 @@ class _EnvironmentDomain:
         y: float,
         z: float,
         *,
-        time_s: float | None = None,
+        time: float | None = None,
         vicinity_density_veh_per_km: float = 0.0,
     ) -> dict:
         return self._api._require_mapping(
@@ -779,7 +779,7 @@ class _EnvironmentDomain:
                 x,
                 y,
                 z,
-                time_s=time_s,
+                time=time,
                 vicinity_density_veh_per_km=vicinity_density_veh_per_km,
             ),
             "environment sample",

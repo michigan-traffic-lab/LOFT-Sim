@@ -33,7 +33,7 @@ try:
             if priority["rank"] > 0:
                 aci.request.confirm(request_id)
             else:
-                aci.request.delay(request_id, scheduled_departure_time_s=now + 30)
+                aci.request.delay(request_id, scheduled_departure_time=now + 30)
 
         aci.simulationStep()
 finally:

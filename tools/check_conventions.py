@@ -116,6 +116,13 @@ def _is_frozen(path: str) -> bool:
 # exempted ``loft/runtime/snapshots.py`` on the grounds that its dicts are API
 # responses rather than result files; that exemption was overruled -- a public
 # API's field names need more consistency, not less.
+#
+# RULE 8 is the same rule applied to ACI METHOD ARGUMENTS. A later round
+# exempted those too, on the grounds that an argument is read at the call site
+# with no surrounding document to consult. That exemption was overruled as
+# well: it made ``hold(requestID, until_s=30)`` produce a decision record whose
+# field is ``until``, so one quantity had two spellings depending on which side
+# of the call you stood on. One rule everywhere.
 
 _SI_SUFFIXES = {
     "s", "m", "mps", "mps2", "deg", "rad", "radps", "j", "kg", "hz", "w",
@@ -190,18 +197,8 @@ _FIELD_NAME_MODULES = {
 }
 
 # Dict keys inside these modules that are NOT field names: they are Python
-# attribute names, internal bookkeeping, or the ACI *command* argument
-# vocabulary. Each entry records why.
+# attribute names or internal bookkeeping. Each entry records why.
 _FIELD_NAME_KEY_EXEMPTIONS = {
-    # ACI method arguments keep their unit suffix on purpose: an argument is
-    # read at the call site with no surrounding document to consult, while a
-    # field is read from a document that names its own units. Documented in
-    # doc/aci.md, "Method Conventions".
-    "requested_departure_time_s",
-    "max_delay_s",
-    "current_time_s",
-    "duration_s",
-    "speed_mps",
     # Internal scheduler reservation records, echoed by name into
     # ``_vertiport_reservations`` only after renaming.
     "start_s",
@@ -253,6 +250,73 @@ def _retired_container_lines(tree: ast.AST) -> set[int]:
     return spans
 
 
+# The two halves of the ACI surface (rule 8). ``aci_api.py`` is the public
+# Python API a controller scripts against; the ``AirspaceSimulation`` methods
+# named for an ACI domain are the simulator-side command/query contract that
+# API forwards to, and tests drive them directly. Deliberately NOT in scope:
+# the simulator's constructor, its private helpers, and every other module's
+# functions -- those are Python plumbing, and the unit rule was agreed about
+# names that appear in a document or in the public interface.
+_ACI_API_MODULE = os.path.join("loft", "integration", "aci_api.py")
+_ACI_CONTRACT_MODULE = os.path.join("loft", "runtime", "simulation.py")
+_ACI_CONTRACT_CLASS = "AirspaceSimulation"
+_ACI_DOMAIN_PREFIXES = (
+    "simulation_", "request_", "vehicle_", "corridor_", "junction_",
+    "vertiport_", "environment_",
+)
+
+
+def _declared_parameters(node: ast.AST):
+    """Yield every declared parameter of *node* except ``self``."""
+    args = node.args
+    for arg in (
+        list(args.posonlyargs) + list(args.args) + list(args.kwonlyargs)
+        + [a for a in (args.vararg, args.kwarg) if a]
+    ):
+        if arg.arg == "self":
+            continue
+        yield arg
+
+
+def _aci_argument_violations(path: str, node: ast.AST) -> list[Violation]:
+    """Rule-8 violations declared by one ACI method definition."""
+    found: list[Violation] = []
+    for arg in _declared_parameters(node):
+        offender = _unit_suffix_violation(arg.arg)
+        if offender:
+            found.append(Violation(
+                path, arg.lineno, "RULE-8",
+                f"ACI method {node.name}() takes the argument {arg.arg!r}, "
+                f"which carries the unit suffix '_{offender}'; an ACI argument "
+                "follows the same rule as the field it produces -- drop the "
+                "suffix, or spell a non-SI unit out in full",
+            ))
+    return found
+
+
+def _aci_method_definitions():
+    """Yield (path, FunctionDef) for every method on the ACI surface."""
+    api_path = os.path.join(REPO_ROOT, _ACI_API_MODULE)
+    if os.path.exists(api_path):
+        tree = ast.parse(_read(api_path), api_path)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                yield api_path, node
+
+    contract_path = os.path.join(REPO_ROOT, _ACI_CONTRACT_MODULE)
+    if not os.path.exists(contract_path):
+        return
+    tree = ast.parse(_read(contract_path), contract_path)
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.ClassDef) and node.name == _ACI_CONTRACT_CLASS):
+            continue
+        for stmt in node.body:
+            if not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if stmt.name.startswith(_ACI_DOMAIN_PREFIXES):
+                yield contract_path, stmt
+
+
 def _dict_key_nodes(tree: ast.AST):
     for node in ast.walk(tree):
         if isinstance(node, ast.Dict):
@@ -301,7 +365,11 @@ def check_units(violations: list[Violation]) -> None:
                         f"suffix '_{offender}'",
                     ))
 
-    # (c) XML attribute names in every document we author.
+    # (c) ACI method parameter names (rule 8).
+    for path, node in _aci_method_definitions():
+        violations.extend(_aci_argument_violations(path, node))
+
+    # (d) XML attribute names in every document we author.
     for path in _authored_xml_files():
         for line, attr in _xml_attribute_names(path):
             offender = _unit_suffix_violation(attr)
@@ -312,7 +380,7 @@ def check_units(violations: list[Violation]) -> None:
                     f"'_{offender}'",
                 ))
 
-    # (d) OSM tag keys in the networks we author.
+    # (e) OSM tag keys in the networks we author.
     for path in _authored_osm_files():
         for line, tag in _osm_tag_keys(path):
             offender = _unit_suffix_violation(tag)
@@ -842,7 +910,7 @@ def _osm_tag_keys(path: str):
 # ---------------------------------------------------------------------------
 
 CHECKS = (
-    ("RULE-1/7 implicit SI units", check_units),
+    ("RULE-1/7/8 implicit SI units", check_units),
     ("RULE-2 CNS abbreviations", check_cns_abbreviations),
     ("RULE-3 deleted legacy fields", check_deleted_fields),
     ("RULE-4 corridor_type drives nothing", check_corridor_type),

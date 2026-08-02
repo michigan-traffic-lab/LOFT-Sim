@@ -33,7 +33,7 @@ is not exposed as an ACI domain.
 
 | Command | Python method |
 | --- | --- |
-| Set an ACI closed override | `aci.junction.close(junctionID, duration_s=None, reason="aci")` |
+| Set an ACI closed override | `aci.junction.close(junctionID, duration=None, reason="aci")` |
 | Set an ACI open override | `aci.junction.open(junctionID, reason="aci")` |
 | Return to baseline closure state | `aci.junction.clearClosureOverride(junctionID)` |
 | Override the local tactical rule | `aci.junction.setTacticalRule(junctionID, rule)` |
@@ -42,7 +42,7 @@ is not exposed as an ACI domain.
 As with corridors, `open()` creates an explicit open override;
 `clearClosureOverride()` restores the current baseline.
 
-`duration_s=None` keeps a closure override active until it is cleared; a
+`duration=None` keeps a closure override active until it is cleared; a
 finite positive duration expires automatically. Tactical `rule` is either
 `fcfs` or `uncontrolled`. The uncontrolled baseline removes ordinary FCFS
 sequencing but retains the non-bypassable hard node-conflict guard.
@@ -51,6 +51,6 @@ The property-source map has separate `closure` and `tactical_rule` entries, so
 a tactical-rule override never makes an internal closure appear to come from
 ACI.
 
-Successful commands return `ok`, `action`, `target_id`, and `time_s` together
+Successful commands return `ok`, `action`, `target_id`, and `time` together
 with command-specific values. Invalid commands raise `ACIException` without a
 partial state change.

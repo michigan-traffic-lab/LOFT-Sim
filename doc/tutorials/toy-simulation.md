@@ -17,7 +17,7 @@ try:
     result = aci.request.submit(
         origin="VERTIPORT_A",
         destination="VERTIPORT_B",
-        requested_departure_time_s=aci.simulation.getTime() + 1,
+        requested_departure_time=aci.simulation.getTime() + 1,
     )
     request_id = result["request_id"]
     aci.request.confirm(request_id)

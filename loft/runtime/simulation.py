@@ -882,10 +882,10 @@ class AirspaceSimulation:
         vehicle.last_control_update_time = None
         return self._aci_result("vehicle_resume", vehicle_id)
 
-    def vehicle_set_target_speed(self, vehicle_id, *, speed_mps) -> dict:
+    def vehicle_set_target_speed(self, vehicle_id, *, speed) -> dict:
         vehicle = self._require_vehicle(vehicle_id)
         speed = _finite_float(
-            speed_mps, "Vehicle target speed", minimum=0.0
+            speed, "Vehicle target speed", minimum=0.0
         )
         vehicle.set_manual_speed_command(speed)
         vehicle.last_control_update_time = None
@@ -895,16 +895,16 @@ class AirspaceSimulation:
             speed=speed,
         )
 
-    def vehicle_slow_down(self, vehicle_id, *, speed_mps, duration_s) -> dict:
+    def vehicle_slow_down(self, vehicle_id, *, speed, duration) -> dict:
         vehicle = self._require_vehicle(vehicle_id)
         duration = _finite_float(
-            duration_s,
+            duration,
             "Vehicle slow-down duration",
             minimum=0.0,
             inclusive=False,
         )
         target_speed = _finite_float(
-            speed_mps, "Vehicle target speed", minimum=0.0
+            speed, "Vehicle target speed", minimum=0.0
         )
         state = vehicle.dynamics.true_state
         start_speed = max(
@@ -938,10 +938,10 @@ class AirspaceSimulation:
         vehicle.last_control_update_time = None
         return self._aci_result("vehicle_clear_target_speed", vehicle_id)
 
-    def vehicle_set_target_headway(self, vehicle_id, *, headway_m) -> dict:
+    def vehicle_set_target_headway(self, vehicle_id, *, headway) -> dict:
         vehicle = self._require_vehicle(vehicle_id)
         vehicle.aci_target_headway_m = _finite_float(
-            headway_m, "Vehicle target headway", minimum=0.0
+            headway, "Vehicle target headway", minimum=0.0
         )
         return self._aci_result(
             "vehicle_set_target_headway",
@@ -1106,10 +1106,10 @@ class AirspaceSimulation:
     def vertiport_get_snapshot(self, vertiport_id) -> dict:
         return build_node_snapshot(self, self._require_vertiport(vertiport_id))
 
-    def corridor_close(self, corridor_id, *, duration_s=None, reason="aci") -> dict:
+    def corridor_close(self, corridor_id, *, duration=None, reason="aci") -> dict:
         corridor = self._require_corridor(corridor_id)
         return self._set_closure_override(
-            "corridor", corridor, True, duration_s=duration_s, reason=reason
+            "corridor", corridor, True, duration=duration, reason=reason
         )
 
     def corridor_open(self, corridor_id, *, reason="aci") -> dict:
@@ -1120,9 +1120,9 @@ class AirspaceSimulation:
     def corridor_clear_closure_override(self, corridor_id) -> dict:
         return self._clear_closure_override("corridor", self._require_corridor(corridor_id))
 
-    def junction_close(self, junction_id, *, duration_s=None, reason="aci") -> dict:
+    def junction_close(self, junction_id, *, duration=None, reason="aci") -> dict:
         return self._set_closure_override(
-            "junction", self._require_junction(junction_id), True, duration_s=duration_s, reason=reason
+            "junction", self._require_junction(junction_id), True, duration=duration, reason=reason
         )
 
     def junction_open(self, junction_id, *, reason="aci") -> dict:
@@ -1133,12 +1133,12 @@ class AirspaceSimulation:
     def junction_clear_closure_override(self, junction_id) -> dict:
         return self._clear_closure_override("junction", self._require_junction(junction_id))
 
-    def vertiport_close(self, vertiport_id, *, duration_s=None, reason="aci") -> dict:
+    def vertiport_close(self, vertiport_id, *, duration=None, reason="aci") -> dict:
         return self._set_closure_override(
             "vertiport",
             self._require_vertiport(vertiport_id),
             True,
-            duration_s=duration_s,
+            duration=duration,
             reason=reason,
         )
 
@@ -1150,10 +1150,10 @@ class AirspaceSimulation:
     def vertiport_clear_closure_override(self, vertiport_id) -> dict:
         return self._clear_closure_override("vertiport", self._require_vertiport(vertiport_id))
 
-    def corridor_set_speed_restriction(self, corridor_id, *, speed_mps) -> dict:
+    def corridor_set_speed_restriction(self, corridor_id, *, speed) -> dict:
         corridor = self._require_corridor(corridor_id)
         speed = _finite_float(
-            speed_mps,
+            speed,
             "Corridor speed restriction",
             minimum=0.0,
             inclusive=False,
@@ -1285,7 +1285,7 @@ class AirspaceSimulation:
         y,
         z,
         *,
-        time_s=None,
+        time=None,
         vicinity_density_veh_per_km=0.0,
     ) -> dict:
         sample_x = _finite_float(x, "Environment sample x")
@@ -1293,8 +1293,8 @@ class AirspaceSimulation:
         sample_z = _finite_float(z, "Environment sample z")
         sample_time = (
             self.time
-            if time_s is None
-            else _finite_float(time_s, "Environment sample time")
+            if time is None
+            else _finite_float(time, "Environment sample time")
         )
         density = _finite_float(
             vicinity_density_veh_per_km,
@@ -1445,15 +1445,15 @@ class AirspaceSimulation:
         element,
         closed,
         *,
-        duration_s=None,
+        duration=None,
         reason="aci",
     ) -> dict:
-        duration = None
+        effective_duration = None
         if closed:
-            duration = (
+            effective_duration = (
                 max(0.0, self.simulation_end_s - self.time)
-                if duration_s is None
-                else _finite_float(duration_s, "Closure duration", minimum=0.0)
+                if duration is None
+                else _finite_float(duration, "Closure duration", minimum=0.0)
             )
         self._remember_baseline(domain, element, "closed_until_s")
         self._remember_baseline(domain, element, "closure_reason")
@@ -1461,10 +1461,10 @@ class AirspaceSimulation:
         entry["closure_state"] = "closed" if closed else "open"
         entry["closure_reason"] = str(reason or "aci")
         if closed:
-            until_s = self.time + duration
+            until_s = self.time + effective_duration
             entry["closed_until"] = until_s
             self.netops.element_manager.close_element(
-                element, self.time, duration, entry["closure_reason"]
+                element, self.time, effective_duration, entry["closure_reason"]
             )
         else:
             entry["closed_until"] = None
@@ -1641,12 +1641,12 @@ class AirspaceSimulation:
         *,
         origin,
         destination,
-        requested_departure_time_s=None,
+        requested_departure_time=None,
         vehicle_type=None,
         priority_class="regular",
         priority_rank=0,
         service_class="",
-        max_delay_s=0.0,
+        max_delay=0.0,
         route=None,
         route_id="",
         request_id="",
@@ -1688,9 +1688,9 @@ class AirspaceSimulation:
                     )
         requested_departure = (
             float(self.time)
-            if requested_departure_time_s in {None, ""}
+            if requested_departure_time in {None, ""}
             else _finite_float(
-                requested_departure_time_s,
+                requested_departure_time,
                 "Requested departure time",
             )
         )
@@ -1703,7 +1703,7 @@ class AirspaceSimulation:
                 "Requested departure time cannot be earlier than the current simulation time."
             )
         priority = _positive_integer(priority_rank, "Priority rank") if priority_rank else 0
-        maximum_delay = _finite_float(max_delay_s or 0.0, "Maximum delay", minimum=0.0)
+        maximum_delay = _finite_float(max_delay or 0.0, "Maximum delay", minimum=0.0)
         record = self.request_ledger.create(
             request_id=str(request_id or ""),
             origin_node=start_node,

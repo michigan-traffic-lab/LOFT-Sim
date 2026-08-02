@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **No ACI name carries an SI unit suffix any more — fields OR arguments.**
+  This is a BREAKING change to the public Python API with no compatibility
+  aliases. 46 read-model field names lost their suffix first (`position_m` ->
+  `position`, `speed_mps` -> `speed`, `eta_s` -> `eta`, `closed_until_s` ->
+  `closed_until`, `energy_consumed_j` -> `energy_consumed`, ...), and 26 method
+  parameters have now followed across 21 signatures:
+  `slowDown(vehicleID, speed_mps, duration_s)` -> `slowDown(vehicleID, speed,
+  duration)`, `hold(requestID, until_s=...)` -> `hold(requestID, until=...)`,
+  `submit(requested_departure_time_s=..., max_delay_s=...)` ->
+  `submit(requested_departure_time=..., max_delay=...)`,
+  `delay(delay_s=...)` -> `delay(delay=...)`,
+  `confirm(scheduled_departure_time_s=...)` ->
+  `confirm(scheduled_departure_time=...)`,
+  `setTargetSpeed(speed_mps)` -> `setTargetSpeed(speed)`,
+  `setTargetHeadway(headway_m)` -> `setTargetHeadway(headway)`,
+  `setSpeedRestriction(speed_mps)` -> `setSpeedRestriction(speed)`,
+  `close(duration_s=...)` -> `close(duration=...)` on corridor/junction/
+  vertiport, and `getSample(..., time_s=...)` -> `getSample(..., time=...)`.
+  The argument you pass and the field you read back now share one spelling.
+  Every ACI value is in SI base units; a name spells its unit out in full only
+  when the quantity is NOT SI (`capacity_veh_per_hour`,
+  `vicinity_density_veh_per_km`). `tools/check_conventions.py` enforces both
+  halves. Two accessors that had been left reading the pre-rename fields,
+  `aci.vehicle.getSpeed()` and `aci.corridor.getLength()`, are fixed.
 - **The paper reproduction artifact is split from the defaults showcase.**
   `example/scenarios/default` carried two contradictory jobs: reproduce the
   published numbers bit-exactly and demonstrate the recommended defaults.

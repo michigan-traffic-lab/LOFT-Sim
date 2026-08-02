@@ -27,7 +27,7 @@ def main() -> None:
             print(
                 "Vehicle "
                 f"{vehicle['id']}: request={vehicle['request_id']}, "
-                f"state={vehicle['state']}, speed={vehicle['speed_mps']:.2f} m/s, "
+                f"state={vehicle['state']}, speed={vehicle['speed']:.2f} m/s, "
                 f"corridor={vehicle['current_corridor_id']}"
             )
     finally:

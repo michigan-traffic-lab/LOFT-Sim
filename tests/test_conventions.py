@@ -101,6 +101,73 @@ def test_unit_detector_accepts_conforming_names(name):
     assert check_conventions._unit_suffix_violation(name) is None
 
 
+def test_aci_argument_suffix_is_detected():
+    """RULE-8: a reintroduced unit suffix on an ACI argument must fail.
+
+    The exemption this replaces let ``hold(requestID, until_s=30)`` write a
+    decision record whose field was ``until``. Nothing but a check stops that
+    from coming back one signature at a time.
+    """
+    import ast
+
+    source = (
+        "class _RequestDomain:\n"
+        "    def hold(self, requestID, *, until_s=None, reason='aci'):\n"
+        "        return self._set_override(requestID, 'hold', until=until_s)\n"
+    )
+    node = ast.parse(source).body[0].body[0]
+    found = check_conventions._aci_argument_violations("aci_api.py", node)
+    assert [(v.rule, "until_s" in v.message) for v in found] == [("RULE-8", True)]
+
+    clean = (
+        "class _VehicleDomain:\n"
+        "    def slowDown(self, vehicleID, speed, duration):\n"
+        "        return None\n"
+    )
+    clean_node = ast.parse(clean).body[0].body[0]
+    assert check_conventions._aci_argument_violations("aci_api.py", clean_node) == []
+
+    # Non-SI units stay spelled out in full, on arguments as on fields.
+    spelled = (
+        "class _CorridorDomain:\n"
+        "    def setCapacity(self, corridorID, capacity_veh_per_hour):\n"
+        "        return None\n"
+    )
+    spelled_node = ast.parse(spelled).body[0].body[0]
+    assert check_conventions._aci_argument_violations("aci_api.py", spelled_node) == []
+
+
+def test_aci_surface_enumeration_covers_both_halves():
+    """A detector that enumerates nothing would pass rule 8 vacuously.
+
+    Both halves must be in scope: the public Python API in ``aci_api.py`` and
+    the ``AirspaceSimulation`` command/query contract it forwards to, which the
+    core-runtime tests drive directly.
+    """
+    definitions = list(check_conventions._aci_method_definitions())
+    by_name = {node.name for _, node in definitions}
+    for public_method in ("submit", "hold", "delay", "slowDown", "setTargetHeadway"):
+        assert public_method in by_name, public_method
+    for contract_method in (
+        "request_submit",
+        "vehicle_slow_down",
+        "corridor_close",
+        "environment_get_sample",
+    ):
+        assert contract_method in by_name, contract_method
+
+    modules = {os.path.basename(path) for path, _ in definitions}
+    assert modules == {"aci_api.py", "simulation.py"}
+
+    # The simulator constructor is deliberately out of scope: it is Python
+    # plumbing, not the ACI surface.
+    assert "__init__" not in {
+        node.name
+        for path, node in definitions
+        if os.path.basename(path) == "simulation.py"
+    }
+
+
 def test_corridor_type_value_branch_is_detected(tmp_path):
     """RULE-4: comparing corridor_type to a literal must fail."""
     import ast

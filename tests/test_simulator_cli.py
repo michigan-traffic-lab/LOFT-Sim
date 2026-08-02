@@ -445,7 +445,7 @@ def test_aci_typed_runtime_overrides_have_effective_state_and_clear_semantics():
         "aci.corridor.setTacticalRule(corridor_id, 'constant_speed'); "
         "assert aci.corridor.getTacticalRule(corridor_id) == 'constant_speed'; "
         "aci.corridor.clearTacticalRule(corridor_id); "
-        "aci.corridor.close(corridor_id, duration_s=1.0, reason='test'); "
+        "aci.corridor.close(corridor_id, duration=1.0, reason='test'); "
         "assert aci.corridor.getClosure(corridor_id)['closed']; "
         "aci.corridor.open(corridor_id); "
         "assert not aci.corridor.getClosure(corridor_id)['closed']; "

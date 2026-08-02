@@ -35,7 +35,7 @@ zones. A `vertiport_interface` corridor is not required.
 
 | Command | Python method |
 | --- | --- |
-| Set an ACI closed override | `aci.vertiport.close(vertiportID, duration_s=None, reason="aci")` |
+| Set an ACI closed override | `aci.vertiport.close(vertiportID, duration=None, reason="aci")` |
 | Set an ACI open override | `aci.vertiport.open(vertiportID, reason="aci")` |
 | Return to baseline closure state | `aci.vertiport.clearClosureOverride(vertiportID)` |
 | Override pad capacity | `aci.vertiport.setPadCapacity(vertiportID, capacity)` |
@@ -46,7 +46,7 @@ zones. A `vertiport_interface` corridor is not required.
 `open()` is an explicit ACI open override. Clearing the closure override
 restores the internal/XML state, which may still be closed.
 
-`duration_s=None` keeps a closure override active until it is cleared; a
+`duration=None` keeps a closure override active until it is cleared; a
 finite positive duration expires automatically. Pad capacity must be a
 positive integer. Tactical `rule` is one of `newell`, `idm`, or
 `constant_speed` and applies inside automatically derived terminal zones;
@@ -56,6 +56,6 @@ resource admission and hard safety constraints remain active for every rule.
 independently. For example, an ACI pad-capacity override does not relabel the
 closure or terminal tactical rule.
 
-Successful commands return `ok`, `action`, `target_id`, and `time_s` together
+Successful commands return `ok`, `action`, `target_id`, and `time` together
 with command-specific values. Invalid commands raise `ACIException` without a
 partial state change.

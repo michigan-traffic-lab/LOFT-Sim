@@ -49,6 +49,6 @@ for request_id in aci.request.getPendingIDList():
     else:
         aci.request.delay(
             request_id,
-            scheduled_departure_time_s=aci.simulation.getTime() + 30,
+            scheduled_departure_time=aci.simulation.getTime() + 30,
         )
 ```

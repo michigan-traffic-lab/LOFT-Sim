@@ -37,7 +37,7 @@ class _FakeSimulation:
             "flight_phase": "cruise",
             "position": [1.0, 2.0, 3.0],
             "velocity": [4.0, 0.0, 0.5],
-            "speed_mps": 4.0,
+            "speed": 4.0,
             "vertical_speed": 0.5,
             "acceleration": 0.1,
             "heading": 0.0,
@@ -81,14 +81,14 @@ class _FakeSimulation:
 
     def get_snapshot(self):
         return {
-            "time_s": self.time,
+            "time": self.time,
             "vehicles": [dict(self._vehicle)],
             "corridors": [
                 {
                     "id": "C1",
                     "start_node": "V-A",
                     "end_node": "V-B",
-                    "length_m": 100.0,
+                    "length": 100.0,
                     "shape_3d": [[0, 0, 0], [100, 0, 10]],
                     "active_vehicles": ["V1"],
                     "occupancy": 1,
@@ -302,8 +302,8 @@ def test_request_domain_merges_demand_queries_and_decision_commands(api):
 
     assert api.request.submit("V-A", "V-B")["ok"]
     assert api.request.confirm("R1")["ok"]
-    assert api.request.hold("R1", until_s=30.0)["ok"]
-    assert api.request.delay("R1", delay_s=10.0)["ok"]
+    assert api.request.hold("R1", until=30.0)["ok"]
+    assert api.request.delay("R1", delay=10.0)["ok"]
     assert api.request.decline("R1")["ok"]
     assert api.request.cancel("R1")["ok"]
     assert api.request.clearDecisionOverride("R1")["ok"]
@@ -323,8 +323,8 @@ def test_request_domain_merges_demand_queries_and_decision_commands(api):
 def test_public_command_validation_uses_aci_exception(api):
     with pytest.raises(ACIException, match="delay requires"):
         api.request.delay("R1")
-    with pytest.raises(ACIException, match="either delay_s"):
-        api.request.delay("R1", delay_s=1.0, scheduled_departure_time_s=2.0)
+    with pytest.raises(ACIException, match="either delay"):
+        api.request.delay("R1", delay=1.0, scheduled_departure_time=2.0)
     with pytest.raises(ACIException, match="at least one environment parameter"):
         api.environment.setOverride()
 
@@ -441,3 +441,42 @@ def test_missing_core_contract_raises_instead_of_fabricating_data():
     api.sim = object()
     with pytest.raises(ACIException, match="vehicle_get_ids"):
         api.vehicle.getIDList()
+
+
+def test_every_read_accessor_names_a_field_the_read_model_actually_emits():
+    """The stub above cannot catch a lookup that drifted from the real builders.
+
+    ``getSpeed()`` read ``speed_mps`` and ``getLength()`` read ``length_m`` for
+    a full release after the read model renamed both, and every test passed:
+    the fake simulation had drifted in lockstep. This compares the accessors
+    against the real snapshot builders instead.
+    """
+    import ast
+    import inspect
+
+    from loft.runtime import request_ledger, snapshots
+
+    api_source = inspect.getsource(
+        importlib.import_module("loft.integration.aci_api")
+    )
+    looked_up = {
+        argument.value
+        for node in ast.walk(ast.parse(api_source))
+        if isinstance(node, ast.Call)
+        and (getattr(node.func, "attr", None) or getattr(node.func, "id", None))
+        in {"_field", "_required_field"}
+        for argument in node.args
+        if isinstance(argument, ast.Constant) and isinstance(argument.value, str)
+    }
+    emitted = {
+        key.value
+        for module in (snapshots, request_ledger)
+        for node in ast.walk(ast.parse(inspect.getsource(module)))
+        if isinstance(node, ast.Dict)
+        for key in node.keys
+        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+    }
+    assert not (looked_up - emitted), (
+        "ACI accessors look up snapshot fields the read model does not emit: "
+        + ", ".join(sorted(looked_up - emitted))
+    )

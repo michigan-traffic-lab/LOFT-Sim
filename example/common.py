@@ -66,7 +66,7 @@ def print_metrics(label: str) -> None:
 
 def submit_example_request(
     *,
-    departure_time_s: float | None = None,
+    departure_time: float | None = None,
     priority_class: str = "example",
     priority_rank: int = 0,
     vehicle_type: str | None = None,
@@ -76,7 +76,7 @@ def submit_example_request(
     result = aci.request.submit(
         origin,
         destination,
-        requested_departure_time_s=departure_time_s,
+        requested_departure_time=departure_time,
         priority_class=priority_class,
         priority_rank=priority_rank,
         vehicle_type=vehicle_type,
