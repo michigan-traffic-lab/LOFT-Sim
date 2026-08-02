@@ -8,6 +8,7 @@ import math
 from loft.config import settings
 from loft.config.operation_strategy import TACTICAL_RULE_RESOLUTION
 from loft.core.infrastructure import NodeType
+from loft.safety.saturation import saturation_registry
 
 
 def build_simulation_snapshot(sim) -> dict:
@@ -18,9 +19,9 @@ def build_simulation_snapshot(sim) -> dict:
     nodes = [build_node_snapshot(sim, node) for node in sim.network.nodes.values()]
     netops = getattr(sim, "netops", None)
     return {
-        "time_s": float(sim.time),
-        "begin_time_s": float(getattr(sim, "simulation_begin_s", 0.0)),
-        "end_time_s": float(getattr(sim, "simulation_end_s", 0.0)),
+        "time": float(sim.time),
+        "begin_time": float(getattr(sim, "simulation_begin_s", 0.0)),
+        "end_time": float(getattr(sim, "simulation_end_s", 0.0)),
         "statistics": collect_simulation_metrics(sim),
         "resolved_configuration": deepcopy(getattr(sim, "resolved_configuration", {})),
         "requests": (
@@ -30,6 +31,10 @@ def build_simulation_snapshot(sim) -> dict:
         "corridors": corridors,
         "nodes": nodes,
         "element_states": deepcopy(netops.element_states) if netops is not None else {},
+        # Every configured quantity that a floor, ceiling, fallback, overflow
+        # bin or integer quantization silently altered during this run,
+        # aggregated by channel.  Empty means nothing saturated.
+        "saturation": saturation_registry().records(),
         "decision_history": (
             [deepcopy(dict(vars(decision))) for decision in netops.policy_manager.decision_log]
             if netops is not None
@@ -103,38 +108,38 @@ def build_vehicle_snapshot(sim, vehicle) -> dict:
         "vehicle_type": str(getattr(vehicle, "vehicle_type", "")),
         "state": str(getattr(vehicle, "state", "")),
         "flight_phase": str(getattr(vehicle, "_actual_flight_phase", "cruise")),
-        "position_m": [float(state.x), float(state.y), float(state.z)],
-        "velocity_mps": [float(state.vx), float(state.vy), float(state.vz)],
-        "speed_mps": float(getattr(state, "speed", 0.0)),
-        "vertical_speed_mps": float(getattr(state, "vz", 0.0)),
-        "acceleration_mps2": float(getattr(state, "accel", 0.0)),
-        "heading_rad": float(getattr(state, "heading", 0.0)),
+        "position": [float(state.x), float(state.y), float(state.z)],
+        "velocity": [float(state.vx), float(state.vy), float(state.vz)],
+        "speed": float(getattr(state, "speed", 0.0)),
+        "vertical_speed": float(getattr(state, "vz", 0.0)),
+        "acceleration": float(getattr(state, "accel", 0.0)),
+        "heading": float(getattr(state, "heading", 0.0)),
         "current_corridor_id": str(getattr(corridor, "corridor_id", "")),
         "next_corridor_id": str(getattr(next_corridor, "corridor_id", "")),
-        "distance_on_element_m": float(getattr(state, "dist_on_path", 0.0)),
+        "distance_on_element": float(getattr(state, "dist_on_path", 0.0)),
         "route": [str(c.corridor_id) for c in route],
         "route_index": route_index,
         "route_valid": _route_is_valid(route),
         "route_id": str(getattr(vehicle, "route_id", "")),
         "origin": _public_node_id(vehicle.start_node),
         "destination": _public_node_id(vehicle.end_node),
-        "remaining_distance_m": remaining_distance,
-        "requested_departure_time_s": requested_departure,
-        "actual_departure_time_s": actual_departure,
-        "departure_delay_s": departure_delay,
-        "eta_s": float(sim.time) + remaining_distance / speed_for_eta,
+        "remaining_distance": remaining_distance,
+        "requested_departure_time": requested_departure,
+        "actual_departure_time": actual_departure,
+        "departure_delay": departure_delay,
+        "eta": float(sim.time) + remaining_distance / speed_for_eta,
         "leader_id": str(getattr(leader, "drone_id", "")),
         "follower_id": str(getattr(follower, "drone_id", "")),
-        "time_headway_s": (
+        "time_headway": (
             leader_gap / max(float(getattr(state, "along_path_speed", 0.0)), 0.1)
             if leader_gap is not None
             else None
         ),
-        "space_headway_m": leader_gap,
-        "allowed_speed_mps": allowed_speed,
-        "target_speed_mps": target_speed,
-        "requested_target_speed_mps": requested_target_speed,
-        "baseline_speed_mps": baseline_speed,
+        "space_headway": leader_gap,
+        "allowed_speed": allowed_speed,
+        "target_speed": target_speed,
+        "requested_target_speed": requested_target_speed,
+        "baseline_speed": baseline_speed,
         "control_source": _vehicle_control_source(sim, vehicle),
         "aci_hold_active": bool(getattr(vehicle, "aci_hold_active", False)),
         "aci_hold_reason": str(getattr(vehicle, "aci_hold_reason", "")),
@@ -143,10 +148,10 @@ def build_vehicle_snapshot(sim, vehicle) -> dict:
         "is_tactical_hold": bool(getattr(vehicle, "is_tactical_hold", False)),
         "hold_reason": _effective_hold_reason(vehicle),
         "stopped": bool(float(getattr(state, "speed", 0.0)) < 0.1),
-        "waiting_time_s": float(getattr(vehicle, "total_waiting_time_s", 0.0)),
-        "energy_consumed_j": float(getattr(vehicle, "energy_consumed", 0.0)),
+        "waiting_time": float(getattr(vehicle, "total_waiting_time_s", 0.0)),
+        "energy_consumed": float(getattr(vehicle, "energy_consumed", 0.0)),
         "soc": float(getattr(vehicle, "soc", 0.0)),
-        "current_power_w": float(getattr(vehicle, "current_power", 0.0)),
+        "current_power": float(getattr(vehicle, "current_power", 0.0)),
         "priority_class": str(getattr(vehicle, "priority_class", "")),
         "priority_rank": int(getattr(vehicle, "priority_rank", 0)),
     }
@@ -188,7 +193,7 @@ def build_corridor_snapshot(sim, corridor) -> dict:
             else ("internal" if closed or closure_reason else "default")
         ),
         "speed_limit": (
-            "aci" if "speed_limit_mps" in override else "network_representation"
+            "aci" if "speed_limit" in override else "network_representation"
         ),
         "capacity": capacity_source,
         "tactical_rule": tactical_rule_source,
@@ -203,12 +208,12 @@ def build_corridor_snapshot(sim, corridor) -> dict:
         # parameter and drives no behavior, so it is not part of the read
         # model: an ACI client that branched on it would be branching on
         # nothing.
-        "length_m": float(getattr(corridor, "length", 0.0)),
-        "path_points_m": [
+        "length": float(getattr(corridor, "length", 0.0)),
+        "path_points": [
             [float(point[0]), float(point[1]), float(point[2])]
             for point in getattr(corridor, "path_points", [])
         ],
-        "shape_3d_m": [
+        "shape_3d": [
             [float(point[0]), float(point[1]), float(point[2])]
             for point in getattr(corridor, "path_points", [])
         ],
@@ -216,13 +221,13 @@ def build_corridor_snapshot(sim, corridor) -> dict:
         "occupancy": int(monitored.get("occupancy", len(active))),
         "density_veh_per_km": float(monitored.get("density_per_km", len(active) / length_km)),
         "flow_veh_per_hour": float(monitored.get("entry_flow_per_hour", 0.0)),
-        "speed_limit_mps": speed,
+        "speed_limit": speed,
         "speed_limit_source": control_sources["speed_limit"],
         "effective_restriction": deepcopy(override),
         "capacity_veh_per_hour": capacity,
         "capacity_source": control_sources["capacity"],
         "closed": closed,
-        "closed_until_s": float(getattr(corridor, "closed_until_s", 0.0)),
+        "closed_until": float(getattr(corridor, "closed_until_s", 0.0)),
         "closure_reason": closure_reason,
         "closure_source": control_sources["closure"],
         "tactical_rule": tactical_rule,
@@ -272,11 +277,11 @@ def build_node_snapshot(sim, node) -> dict:
         "id": _public_node_id(node),
         "element_kind": element_kind,
         "node_type": getattr(node.node_type, "name", str(node.node_type)).lower(),
-        "position_m": [float(node.x), float(node.y), float(node.z)],
+        "position": [float(node.x), float(node.y), float(node.z)],
         "incoming_corridor_ids": [str(c.corridor_id) for c in incoming],
         "outgoing_corridor_ids": [str(c.corridor_id) for c in outgoing],
         "closed": closed,
-        "closed_until_s": float(getattr(node, "closed_until_s", 0.0)),
+        "closed_until": float(getattr(node, "closed_until_s", 0.0)),
         "closure_reason": closure_reason,
         "closure_source": control_sources["closure"],
         "tactical_rule": tactical_rule,
@@ -348,10 +353,10 @@ def _vertiport_reservations(sim, node) -> list[dict]:
                     "vehicle_id": vehicle_id,
                     "resource_id": resource_id,
                     "role": str(reservation.get("terminal_role", "") or ""),
-                    "start_s": float(reservation.get("start_s", 0.0)),
-                    "end_s": float(reservation.get("end_s", 0.0)),
-                    "protected_start_s": float(reservation.get("protected_start_s", 0.0)),
-                    "protected_end_s": float(reservation.get("protected_end_s", 0.0)),
+                    "start": float(reservation.get("start_s", 0.0)),
+                    "end": float(reservation.get("end_s", 0.0)),
+                    "protected_start": float(reservation.get("protected_start_s", 0.0)),
+                    "protected_end": float(reservation.get("protected_end_s", 0.0)),
                 }
             )
     return rows
@@ -366,8 +371,8 @@ def _terminal_zones(sim, node) -> list[dict]:
                     {
                         "corridor_id": str(corridor.corridor_id),
                         "role": str(getattr(zone, "role", "")),
-                        "start_distance_m": float(getattr(zone, "start_dist", 0.0)),
-                        "end_distance_m": float(getattr(zone, "end_dist", 0.0)),
+                        "start_distance": float(getattr(zone, "start_dist", 0.0)),
+                        "end_distance": float(getattr(zone, "end_dist", 0.0)),
                     }
                 )
     return zones

@@ -123,10 +123,10 @@ class _RequestDomain:
         return str(self._field(requestID, "destination"))
 
     def getRequestedDepartureTime(self, requestID: str) -> float:
-        return _as_float(self._field(requestID, "requested_departure_time_s"))
+        return _as_float(self._field(requestID, "requested_departure_time"))
 
     def getScheduledDepartureTime(self, requestID: str) -> float | None:
-        return _as_optional_float(self._field(requestID, "scheduled_departure_time_s"))
+        return _as_optional_float(self._field(requestID, "scheduled_departure_time"))
 
     def getVehicleType(self, requestID: str) -> str:
         return str(self._field(requestID, "vehicle_type"))
@@ -210,7 +210,7 @@ class _RequestDomain:
         return self._set_override(
             requestID,
             "confirm",
-            departure_time_s=scheduled_departure_time_s,
+            departure_time=scheduled_departure_time_s,
             route=_route_ids(route),
             reason=reason,
         )
@@ -222,7 +222,7 @@ class _RequestDomain:
         until_s: float | None = None,
         reason: str = "aci",
     ) -> dict:
-        return self._set_override(requestID, "hold", until_s=until_s, reason=reason)
+        return self._set_override(requestID, "hold", until=until_s, reason=reason)
 
     def delay(
         self,
@@ -241,8 +241,8 @@ class _RequestDomain:
         return self._set_override(
             requestID,
             "delay",
-            delay_s=delay_s,
-            departure_time_s=scheduled_departure_time_s,
+            delay=delay_s,
+            departure_time=scheduled_departure_time_s,
             reason=reason,
         )
 
@@ -294,22 +294,22 @@ class _VehicleDomain:
         return str(self._field(vehicleID, "flight_phase"))
 
     def getPosition3D(self, vehicleID: str) -> tuple[float, float, float]:
-        return tuple(map(float, self._field(vehicleID, "position_m")))
+        return tuple(map(float, self._field(vehicleID, "position")))
 
     def getVelocity(self, vehicleID: str) -> tuple[float, float, float]:
-        return tuple(map(float, self._field(vehicleID, "velocity_mps")))
+        return tuple(map(float, self._field(vehicleID, "velocity")))
 
     def getSpeed(self, vehicleID: str) -> float:
         return _as_float(self._field(vehicleID, "speed_mps"))
 
     def getVerticalSpeed(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "vertical_speed_mps"))
+        return _as_float(self._field(vehicleID, "vertical_speed"))
 
     def getAcceleration(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "acceleration_mps2"))
+        return _as_float(self._field(vehicleID, "acceleration"))
 
     def getHeading(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "heading_rad"))
+        return _as_float(self._field(vehicleID, "heading"))
 
     def getCurrentCorridorID(self, vehicleID: str) -> str:
         return str(self._field(vehicleID, "current_corridor_id"))
@@ -318,7 +318,7 @@ class _VehicleDomain:
         return str(self._field(vehicleID, "next_corridor_id"))
 
     def getDistanceOnElement(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "distance_on_element_m"))
+        return _as_float(self._field(vehicleID, "distance_on_element"))
 
     def getRoute(self, vehicleID: str) -> list[str]:
         return list(self._field(vehicleID, "route"))
@@ -336,19 +336,19 @@ class _VehicleDomain:
         return str(self._field(vehicleID, "destination"))
 
     def getRemainingDistance(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "remaining_distance_m"))
+        return _as_float(self._field(vehicleID, "remaining_distance"))
 
     def getRequestedDepartureTime(self, vehicleID: str) -> float | None:
-        return _as_optional_float(self._field(vehicleID, "requested_departure_time_s"))
+        return _as_optional_float(self._field(vehicleID, "requested_departure_time"))
 
     def getActualDepartureTime(self, vehicleID: str) -> float | None:
-        return _as_optional_float(self._field(vehicleID, "actual_departure_time_s"))
+        return _as_optional_float(self._field(vehicleID, "actual_departure_time"))
 
     def getDepartureDelay(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "departure_delay_s"))
+        return _as_float(self._field(vehicleID, "departure_delay"))
 
     def getETA(self, vehicleID: str) -> float | None:
-        return _as_optional_float(self._field(vehicleID, "eta_s"))
+        return _as_optional_float(self._field(vehicleID, "eta"))
 
     def getLeaderID(self, vehicleID: str) -> str:
         return str(self._field(vehicleID, "leader_id") or "")
@@ -357,24 +357,24 @@ class _VehicleDomain:
         return str(self._field(vehicleID, "follower_id") or "")
 
     def getTimeHeadway(self, vehicleID: str) -> float | None:
-        return _as_optional_float(self._field(vehicleID, "time_headway_s"))
+        return _as_optional_float(self._field(vehicleID, "time_headway"))
 
     def getSpaceHeadway(self, vehicleID: str) -> float | None:
-        return _as_optional_float(self._field(vehicleID, "space_headway_m"))
+        return _as_optional_float(self._field(vehicleID, "space_headway"))
 
     def getAllowedSpeed(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "allowed_speed_mps"))
+        return _as_float(self._field(vehicleID, "allowed_speed"))
 
     def getTargetSpeed(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "target_speed_mps"))
+        return _as_float(self._field(vehicleID, "target_speed"))
 
     def getRequestedTargetSpeed(self, vehicleID: str) -> float | None:
         """Return the raw ACI target, before tactical and safety constraints."""
 
-        return _as_optional_float(self._field(vehicleID, "requested_target_speed_mps"))
+        return _as_optional_float(self._field(vehicleID, "requested_target_speed"))
 
     def getBaselineSpeed(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "baseline_speed_mps"))
+        return _as_float(self._field(vehicleID, "baseline_speed"))
 
     def getControlSource(self, vehicleID: str) -> str:
         return str(self._field(vehicleID, "control_source"))
@@ -399,16 +399,16 @@ class _VehicleDomain:
         return bool(self._field(vehicleID, "stopped"))
 
     def getWaitingTime(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "waiting_time_s"))
+        return _as_float(self._field(vehicleID, "waiting_time"))
 
     def getEnergyConsumption(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "energy_consumed_j"))
+        return _as_float(self._field(vehicleID, "energy_consumed"))
 
     def getSOC(self, vehicleID: str) -> float:
         return _as_float(self._field(vehicleID, "soc"))
 
     def getPower(self, vehicleID: str) -> float:
-        return _as_float(self._field(vehicleID, "current_power_w"))
+        return _as_float(self._field(vehicleID, "current_power"))
 
     def hold(self, vehicleID: str, *, reason: str = "aci") -> dict:
         return self._api._command("vehicle_hold", vehicleID, reason=reason)
@@ -473,7 +473,7 @@ class _CorridorDomain:
         return _as_float(self._field(corridorID, "length_m"))
 
     def getShape3D(self, corridorID: str) -> list[tuple[float, float, float]]:
-        return [tuple(map(float, point)) for point in self._field(corridorID, "shape_3d_m")]
+        return [tuple(map(float, point)) for point in self._field(corridorID, "shape_3d")]
 
     def getFromElementID(self, corridorID: str) -> str:
         return str(self._field(corridorID, "start_node"))
@@ -494,7 +494,7 @@ class _CorridorDomain:
         return _as_float(self._field(corridorID, "flow_veh_per_hour"))
 
     def getSpeedLimit(self, corridorID: str) -> float | None:
-        return _as_optional_float(self._field(corridorID, "speed_limit_mps"))
+        return _as_optional_float(self._field(corridorID, "speed_limit"))
 
     def getSpeedLimitSource(self, corridorID: str) -> str:
         return str(self._field(corridorID, "speed_limit_source"))
@@ -512,7 +512,7 @@ class _CorridorDomain:
         row = self.getSnapshot(corridorID)
         return {
             "closed": bool(_required_field(row, "closed", subject=f"corridor {corridorID!r}")),
-            "closed_until_s": _required_field(row, "closed_until_s", subject=f"corridor {corridorID!r}"),
+            "closed_until": _required_field(row, "closed_until", subject=f"corridor {corridorID!r}"),
             "reason": _required_field(row, "closure_reason", subject=f"corridor {corridorID!r}"),
             "source": str(
                 _required_field(row, "closure_source", subject=f"corridor {corridorID!r}")
@@ -591,7 +591,7 @@ class _JunctionDomain:
         return str(self._field(junctionID, "node_type"))
 
     def getPosition3D(self, junctionID: str) -> tuple[float, float, float]:
-        return tuple(map(float, self._field(junctionID, "position_m")))
+        return tuple(map(float, self._field(junctionID, "position")))
 
     def getIncomingCorridorIDs(self, junctionID: str) -> list[str]:
         return list(self._field(junctionID, "incoming_corridor_ids"))
@@ -612,7 +612,7 @@ class _JunctionDomain:
         row = self.getSnapshot(junctionID)
         return {
             "closed": bool(_required_field(row, "closed", subject=f"junction {junctionID!r}")),
-            "closed_until_s": _required_field(row, "closed_until_s", subject=f"junction {junctionID!r}"),
+            "closed_until": _required_field(row, "closed_until", subject=f"junction {junctionID!r}"),
             "reason": _required_field(row, "closure_reason", subject=f"junction {junctionID!r}"),
             "source": str(
                 _required_field(row, "closure_source", subject=f"junction {junctionID!r}")
@@ -672,7 +672,7 @@ class _VertiportDomain:
         return self._api._element_snapshot("vertiport", vertiportID)
 
     def getPosition3D(self, vertiportID: str) -> tuple[float, float, float]:
-        return tuple(map(float, self._field(vertiportID, "position_m")))
+        return tuple(map(float, self._field(vertiportID, "position")))
 
     def getPadCapacity(self, vertiportID: str) -> int:
         return int(self._field(vertiportID, "pad_capacity"))
@@ -702,7 +702,7 @@ class _VertiportDomain:
         row = self.getSnapshot(vertiportID)
         return {
             "closed": bool(_required_field(row, "closed", subject=f"vertiport {vertiportID!r}")),
-            "closed_until_s": _required_field(row, "closed_until_s", subject=f"vertiport {vertiportID!r}"),
+            "closed_until": _required_field(row, "closed_until", subject=f"vertiport {vertiportID!r}"),
             "reason": _required_field(row, "closure_reason", subject=f"vertiport {vertiportID!r}"),
             "source": str(
                 _required_field(row, "closure_source", subject=f"vertiport {vertiportID!r}")

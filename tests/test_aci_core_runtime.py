@@ -227,9 +227,9 @@ def test_request_override_precedence_clear_and_cancel_ownership(runtime):
 
     sim.request_set_override(request_id, "hold", reason="manual review")
     assert sim.request_get_snapshot(request_id)["state"] == "HELD"
-    sim.request_set_override(request_id, "delay", delay_s=10.0)
+    sim.request_set_override(request_id, "delay", delay=10.0)
     assert sim.request_get_snapshot(request_id)["state"] == "DELAYED"
-    assert sim.request_get_snapshot(request_id)["scheduled_departure_time_s"] == 10.0
+    assert sim.request_get_snapshot(request_id)["scheduled_departure_time"] == 10.0
     sim.request_set_override(request_id, "decline", reason="operator")
     assert sim.request_get_snapshot(request_id)["effective_decision"]["action"] == "decline"
     sim.request_set_override(request_id, "confirm")
@@ -260,7 +260,7 @@ def test_request_override_precedence_clear_and_cancel_ownership(runtime):
         {
             "start_node": nodes["A"],
             "end_node": nodes["B"],
-            "requested_departure_time_s": 0.0,
+            "requested_departure_time": 0.0,
             "path_corridors": list(corridors.values()),
             "source": "demand",
         },
@@ -274,8 +274,8 @@ def test_request_override_precedence_clear_and_cancel_ownership(runtime):
     assert sim.request_get_snapshot("DEMAND-1")["effective_decision"] == {
         "action": "decline",
         "source": "internal:test",
-        "time_s": 0.0,
-        "scheduled_departure_time_s": 0.0,
+        "time": 0.0,
+        "scheduled_departure_time": 0.0,
     }
     with pytest.raises(ValueError, match="only valid for requests submitted through ACI"):
         sim.request_cancel("DEMAND-1")
@@ -395,7 +395,7 @@ def test_dcb_respects_future_aci_schedule_and_releases_exactly_once(action):
         sim.request_set_override(
             request_id,
             action,
-            departure_time_s=1.0,
+            departure_time=1.0,
         )
 
         assert sim.dcb_controller._accepted == []
@@ -432,7 +432,7 @@ def test_dcb_finite_aci_hold_expires_back_to_current_internal_underlay():
             corridors,
             release_time_s=0.4,
         )
-        sim.request_set_override(request_id, "hold", until_s=0.6)
+        sim.request_set_override(request_id, "hold", until=0.6)
         assert sim.dcb_controller._ledger[ledger_key] == []
 
         sim.step(0.4)
@@ -542,27 +542,27 @@ def test_runtime_horizon_and_typed_request_values_are_strict(runtime):
         sim.request_set_override(
             request_id,
             "confirm",
-            departure_time_s=100.0,
+            departure_time=100.0,
         )
     with pytest.raises(ValueError, match="before the simulation end"):
-        sim.request_set_override(request_id, "delay", delay_s=20.0)
+        sim.request_set_override(request_id, "delay", delay=20.0)
     with pytest.raises(ValueError, match="exactly one"):
         sim.request_set_override(
             request_id,
             "delay",
-            delay_s=1.0,
-            departure_time_s=95.0,
+            delay=1.0,
+            departure_time=95.0,
         )
     with pytest.raises(ValueError, match="later than"):
         sim.request_set_override(
             request_id,
             "delay",
-            departure_time_s=80.0,
+            departure_time=80.0,
         )
     with pytest.raises(ValueError, match="greater than"):
-        sim.request_set_override(request_id, "delay", delay_s=0.0)
+        sim.request_set_override(request_id, "delay", delay=0.0)
     with pytest.raises(ValueError, match="later than"):
-        sim.request_set_override(request_id, "hold", until_s=0.0)
+        sim.request_set_override(request_id, "hold", until=0.0)
 
     with pytest.raises(ValueError, match="greater than"):
         sim.step(0.0)
@@ -608,9 +608,9 @@ def test_request_vehicle_identity_and_vehicle_commands_remain_safety_constrained
     # below internal terminal/node constraints and the physical envelope.
     sim.vehicle_set_target_speed(vehicle_id, speed_mps=999.0)
     requested = sim.vehicle_get_snapshot(vehicle_id)
-    assert requested["requested_target_speed_mps"] == pytest.approx(999.0)
-    assert requested["target_speed_mps"] <= requested["allowed_speed_mps"]
-    assert requested["target_speed_mps"] < 999.0
+    assert requested["requested_target_speed"] == pytest.approx(999.0)
+    assert requested["target_speed"] <= requested["allowed_speed"]
+    assert requested["target_speed"] < 999.0
     vehicle.last_control_update_time = None
     sim.step(0.2)
     assert (
@@ -625,7 +625,7 @@ def test_request_vehicle_identity_and_vehicle_commands_remain_safety_constrained
     assert immediate_hold["aci_hold_reason"] == "ACI test hold"
     assert immediate_hold["effective_hold_active"]
     assert immediate_hold["effective_hold_reason"] == "ACI test hold"
-    assert immediate_hold["target_speed_mps"] == pytest.approx(0.0)
+    assert immediate_hold["target_speed"] == pytest.approx(0.0)
     vehicle.last_control_update_time = None
     sim.step(0.2)
     held = sim.vehicle_get_snapshot(vehicle_id)
@@ -683,26 +683,26 @@ def test_vehicle_slow_down_is_linear_temporary_and_safety_constrained(runtime):
     state.along_path_speed = 8.0
     started_at = sim.time
     result = sim.vehicle_slow_down(vehicle_id, speed_mps=2.0, duration_s=4.0)
-    assert result["start_speed_mps"] == pytest.approx(8.0)
-    assert result["until_s"] == pytest.approx(started_at + 4.0)
+    assert result["start_speed"] == pytest.approx(8.0)
+    assert result["until"] == pytest.approx(started_at + 4.0)
     assert vehicle.current_manual_speed_command(started_at) == pytest.approx(8.0)
     assert vehicle.current_manual_speed_command(started_at + 1.0) == pytest.approx(6.5)
     assert vehicle.current_manual_speed_command(started_at + 2.0) == pytest.approx(5.0)
 
     initial = sim.vehicle_get_snapshot(vehicle_id)
-    assert initial["requested_target_speed_mps"] == pytest.approx(2.0)
-    assert initial["target_speed_mps"] == pytest.approx(
-        min(8.0, initial["allowed_speed_mps"])
+    assert initial["requested_target_speed"] == pytest.approx(2.0)
+    assert initial["target_speed"] == pytest.approx(
+        min(8.0, initial["allowed_speed"])
     )
 
     sim.step(1.0)
     transitioned = sim.vehicle_get_snapshot(vehicle_id)
-    assert transitioned["target_speed_mps"] <= 6.5 + 1e-9
-    assert transitioned["target_speed_mps"] <= transitioned["allowed_speed_mps"] + 1e-9
+    assert transitioned["target_speed"] <= 6.5 + 1e-9
+    assert transitioned["target_speed"] <= transitioned["allowed_speed"] + 1e-9
 
     sim.step(3.0)
     expired = sim.vehicle_get_snapshot(vehicle_id)
-    assert expired["requested_target_speed_mps"] is None
+    assert expired["requested_target_speed"] is None
     assert vehicle.manual_speed_command is None
     assert vehicle.manual_speed_until_s is None
     assert vehicle.manual_speed_transition_start_s is None
@@ -788,9 +788,9 @@ def test_corridor_overlays_clear_back_to_the_captured_baseline(runtime):
     baseline = sim.corridor_get_snapshot("C2")
 
     sim.corridor_set_speed_restriction("C2", speed_mps=6.0)
-    assert sim.corridor_get_snapshot("C2")["speed_limit_mps"] == 6.0
+    assert sim.corridor_get_snapshot("C2")["speed_limit"] == 6.0
     sim.corridor_clear_speed_restriction("C2")
-    assert sim.corridor_get_snapshot("C2")["speed_limit_mps"] == baseline["speed_limit_mps"]
+    assert sim.corridor_get_snapshot("C2")["speed_limit"] == baseline["speed_limit"]
 
     sim.corridor_set_capacity("C2", capacity_veh_per_hour=123.0)
     assert sim.corridor_get_snapshot("C2")["capacity_veh_per_hour"] == 123.0
@@ -840,7 +840,7 @@ def test_corridor_overlays_clear_back_to_the_captured_baseline(runtime):
     assert not sim.corridor_get_snapshot("C2")["closed"]
     sim.corridor_clear_closure_override("C2")
     current_internal = sim.corridor_get_snapshot("C2")
-    assert current_internal["closed_until_s"] == pytest.approx(50.0)
+    assert current_internal["closed_until"] == pytest.approx(50.0)
     assert current_internal["closure_reason"] == "new internal contingency"
 
 
@@ -906,7 +906,7 @@ def test_single_element_snapshots_resolved_config_and_waypoint_taxonomy(runtime)
     junction = sim.junction_get_snapshot("J")
     vertiport = sim.vertiport_get_snapshot("A")
     assert corridor["id"] == "C1"
-    assert corridor["shape_3d_m"][0] == [0.0, 0.0, 0.0]
+    assert corridor["shape_3d"][0] == [0.0, 0.0, 0.0]
     assert junction["id"] == "J" and junction["element_kind"] == "junction"
     assert vertiport["id"] == "A" and vertiport["element_kind"] == "vertiport"
 
@@ -1000,7 +1000,7 @@ def test_vertiport_snapshot_exposes_request_linked_reservations_when_present(run
         {
             "start_node": nodes["A"],
             "end_node": nodes["B"],
-            "requested_departure_time_s": 10.0,
+            "requested_departure_time": 10.0,
             "path_corridors": list(corridors.values()),
             "source": "demand",
         },
@@ -1011,6 +1011,8 @@ def test_vertiport_snapshot_exposes_request_linked_reservations_when_present(run
         SimpleNamespace(
             request_id=record.request_id,
             reservations=[
+                # Internal scheduler reservation shape (still unit-suffixed);
+                # the ACI read model below is the renamed public form.
                 {
                     "resource": "vertiport:A:pads",
                     "terminal_role": "departure",
@@ -1030,10 +1032,10 @@ def test_vertiport_snapshot_exposes_request_linked_reservations_when_present(run
             "vehicle_id": "",
             "resource_id": "vertiport:A:pads",
             "role": "departure",
-            "start_s": 8.0,
-            "end_s": 12.0,
-            "protected_start_s": 7.0,
-            "protected_end_s": 13.0,
+            "start": 8.0,
+            "end": 12.0,
+            "protected_start": 7.0,
+            "protected_end": 13.0,
         }
     ]
     assert any(

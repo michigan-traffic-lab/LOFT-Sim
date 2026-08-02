@@ -145,7 +145,7 @@ def test_rolling_4d_overrides_and_commits_update_records_in_place(
         # Replacing hold with delay keeps Q4D1 outside the internal optimizer;
         # it is released exactly once by the ACI override at the requested time.
         sim.request_clear_override("Q4D1")
-        sim.request_set_override("Q4D1", "delay", departure_time_s=2.0)
+        sim.request_set_override("Q4D1", "delay", departure_time=2.0)
         while sim.time < 3.2:
             sim.step(0.2)
 
@@ -299,8 +299,8 @@ def test_capacity_meter_preserves_due_event_departure_time(network):
         request_id = sim.request_get_ids()[0]
         snapshot = sim.request_get_snapshot(request_id)
         pending = sim.capacity_departure_controller.pending[0]
-        assert snapshot["requested_departure_time_s"] == pytest.approx(0.25)
-        assert snapshot["scheduled_departure_time_s"] == pytest.approx(0.25)
+        assert snapshot["requested_departure_time"] == pytest.approx(0.25)
+        assert snapshot["scheduled_departure_time"] == pytest.approx(0.25)
         assert pending.desired_departure_time_s == pytest.approx(0.25)
     finally:
         sim.close()

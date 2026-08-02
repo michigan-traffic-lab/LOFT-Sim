@@ -71,13 +71,13 @@ class RequestRecord:
             "state": self.status,
             "origin": self.origin_id,
             "destination": self.destination_id,
-            "requested_departure_time_s": float(self.requested_departure_time_s),
-            "scheduled_departure_time_s": float(self.scheduled_departure_time_s),
+            "requested_departure_time": float(self.requested_departure_time_s),
+            "scheduled_departure_time": float(self.scheduled_departure_time_s),
             "vehicle_type": self.vehicle_type,
             "priority_class": self.priority_class,
             "priority_rank": int(self.priority_rank),
             "service_class": self.service_class,
-            "max_delay_s": float(self.max_delay_s),
+            "max_delay": float(self.max_delay_s),
             "route": list(self.route),
             "route_id": self.route_id,
             "demand_id": self.demand_id,
@@ -86,8 +86,8 @@ class RequestRecord:
             "effective_decision": self.effective_decision,
             "decision_history": deepcopy(self.decision_history),
             "vehicle_id": self.vehicle_id,
-            "created_time_s": float(self.created_time_s),
-            "updated_time_s": float(self.updated_time_s),
+            "created_time": float(self.created_time_s),
+            "updated_time": float(self.updated_time_s),
         }
 
     def apply_route_override(self, path_corridors) -> None:
@@ -247,7 +247,7 @@ class RequestLedger:
                 default_action,
                 current_time_s=current_time_s,
                 source=default_source,
-                scheduled_departure_time_s=scheduled,
+                scheduled_departure_time=scheduled,
             )
         return record
 
@@ -308,16 +308,16 @@ class RequestLedger:
             raise ValueError(f"Unsupported request decision: {action}")
         if normalized == "delay":
             record.capture_schedule_override()
-            if parameters.get("departure_time_s") not in {None, ""}:
-                scheduled = float(parameters["departure_time_s"])
+            if parameters.get("departure_time") not in {None, ""}:
+                scheduled = float(parameters["departure_time"])
             else:
                 scheduled = max(float(current_time_s), record.scheduled_departure_time_s) + max(
-                    0.0, float(parameters.get("delay_s", 0.0) or 0.0)
+                    0.0, float(parameters.get("delay", 0.0) or 0.0)
                 )
-            parameters["scheduled_departure_time_s"] = scheduled
-        elif normalized == "confirm" and parameters.get("departure_time_s") not in {None, ""}:
+            parameters["scheduled_departure_time"] = scheduled
+        elif normalized == "confirm" and parameters.get("departure_time") not in {None, ""}:
             record.capture_schedule_override()
-            parameters["scheduled_departure_time_s"] = float(parameters["departure_time_s"])
+            parameters["scheduled_departure_time"] = float(parameters["departure_time"])
         decision = _decision(normalized, source, current_time_s, parameters)
         record.decision_override = decision
         record.decision_history.append({"kind": "override", **deepcopy(decision)})
@@ -340,7 +340,7 @@ class RequestLedger:
             {
                 "kind": "override_cleared",
                 "source": "aci",
-                "time_s": float(current_time_s),
+                "time": float(current_time_s),
                 "previous": previous,
             }
         )
@@ -361,7 +361,7 @@ class RequestLedger:
                 ready.append(record)
                 continue
             if action == "hold":
-                until_s = decision.get("until_s")
+                until_s = decision.get("until")
                 if until_s in {None, ""} or float(current_time_s) < float(until_s):
                     continue
                 # A finite hold expires back to the default decision.
@@ -372,7 +372,7 @@ class RequestLedger:
                     {
                         "kind": "override_expired",
                         "source": "aci",
-                        "time_s": float(current_time_s),
+                        "time": float(current_time_s),
                         "previous": decision,
                     }
                 )
@@ -384,7 +384,7 @@ class RequestLedger:
             if action not in {"confirm", "delay"}:
                 continue
             departure = float(
-                decision.get("scheduled_departure_time_s", record.scheduled_departure_time_s)
+                decision.get("scheduled_departure_time", record.scheduled_departure_time_s)
             )
             if departure <= float(current_time_s) + 1e-9:
                 ready.append(record)
@@ -408,7 +408,7 @@ class RequestLedger:
                 "kind": "transition",
                 "action": "release",
                 "source": "simulation",
-                "time_s": float(current_time_s),
+                "time": float(current_time_s),
                 "vehicle_id": str(vehicle_id),
             }
         )
@@ -457,12 +457,12 @@ class RequestLedger:
             record.status = "HELD"
         elif action == "delay":
             record.scheduled_departure_time_s = float(
-                decision.get("scheduled_departure_time_s", record.scheduled_departure_time_s)
+                decision.get("scheduled_departure_time", record.scheduled_departure_time_s)
             )
             record.status = "DELAYED"
         elif action == "confirm":
-            if decision.get("scheduled_departure_time_s") not in {None, ""}:
-                record.scheduled_departure_time_s = float(decision["scheduled_departure_time_s"])
+            if decision.get("scheduled_departure_time") not in {None, ""}:
+                record.scheduled_departure_time_s = float(decision["scheduled_departure_time"])
             record.status = "CONFIRMED"
         elif action == "decline":
             record.status = "DECLINED"
@@ -477,7 +477,7 @@ def _decision(action: str, source: str, time_s: float, parameters: dict) -> dict
     decision = {
         "action": normalized,
         "source": str(source or "internal"),
-        "time_s": float(time_s),
+        "time": float(time_s),
     }
     decision.update({key: value for key, value in parameters.items() if value is not None})
     return decision
