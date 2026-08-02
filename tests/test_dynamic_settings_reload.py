@@ -104,7 +104,7 @@ def test_second_activation_refreshes_already_imported_network_and_drone_modules(
 
 def test_runtime_settings_expose_only_the_canonical_nested_view():
     assert settings.active.vehicle.cruise_speed > 0.0
-    assert settings.active.uncertainty.communication.update_rate > 0.0
+    assert settings.active.uncertainty.comm.update_rate > 0.0
     for legacy_name in (
         "DRONE_SPEED",
         "VEHICLE_TYPE",

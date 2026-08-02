@@ -39,13 +39,13 @@ def test_cns_degraded_case_runs_headless_with_active_cns_channels():
 
         # The uncertainty section of the case reached the active settings.
         assert settings.active.uncertainty.enabled
-        assert settings.active.uncertainty.navigation.position_error_std == 6.0
-        assert settings.active.uncertainty.communication.latency_mean == 2.5
-        assert settings.active.uncertainty.communication.packet_loss_prob == 0.2
+        assert settings.active.uncertainty.nav.position_error_std == 6.0
+        assert settings.active.uncertainty.comm.latency_mean == 2.5
+        assert settings.active.uncertainty.comm.packet_loss_prob == 0.2
 
         # Surveillance service is constructed, enabled, and covers the
         # configured corridors.
-        service = sim.surveillance_service
+        service = sim.surv_service
         assert service.enabled
         assert service.coverage_corridor_ids == {
             "corridor_001",

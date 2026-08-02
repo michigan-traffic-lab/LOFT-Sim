@@ -143,9 +143,9 @@ def test_rtk_single_base_nav_model_uses_best_site_and_link_quality():
     assert best["position_error_std"] < 0.20
 
 
-def test_remote_id_surveillance_uses_distance_sigmoid_for_point_metrics():
+def test_remote_id_surv_uses_distance_sigmoid_for_point_metrics():
     tags = {
-        "surveillance_model": "remote_id_network_receiver",
+        "surv_model": "remote_id_network_receiver",
         "coverage_radius": "5000",
         "remote_id_d50": "1000",
         "remote_id_transition": "250",
@@ -159,8 +159,8 @@ def test_remote_id_surveillance_uses_distance_sigmoid_for_point_metrics():
         "source_position_error_std": "5.0",
         "source_altitude_error_std": "10.0",
     }
-    near = infra.surveillance_point_metrics((100.0, 0.0), [((0.0, 0.0), tags)])
-    far = infra.surveillance_point_metrics((2500.0, 0.0), [((0.0, 0.0), tags)])
+    near = infra.surv_point_metrics((100.0, 0.0), [((0.0, 0.0), tags)])
+    far = infra.surv_point_metrics((2500.0, 0.0), [((0.0, 0.0), tags)])
 
     assert near["reception_quality"] > far["reception_quality"]
     assert near["detection_probability"] > far["detection_probability"]
@@ -292,7 +292,7 @@ def test_infrastructure_osm_carries_position_and_parameters_on_one_node():
     assert set(by_id) == {"site_26271", "site_26272", "site_26273"}
     assert by_id["site_26271"]["dimension"] == "comm"
     assert by_id["site_26272"]["dimension"] == "nav"
-    assert by_id["site_26273"]["dimension"] == "surveillance"
+    assert by_id["site_26273"]["dimension"] == "surv"
     # Position comes from the node's own lat/lon, projected into the loaded
     # network's frame; parameters are that same node's tags.
     assert by_id["site_26271"]["xy"] == pytest.approx(
@@ -308,12 +308,12 @@ def test_infrastructure_osm_carries_position_and_parameters_on_one_node():
     assert document["corridor_overrides"] == {}
     derived = infra.derive_support_settings(document, network)
     assert derived["enabled"] is True
-    assert derived["navigation"]["position_error_std"] > 0.0
-    assert 0.0 < derived["communication"]["packet_loss_prob"] < 1.0
-    assert "surveillance" in derived
+    assert derived["nav"]["position_error_std"] > 0.0
+    assert 0.0 < derived["comm"]["packet_loss_prob"] < 1.0
+    assert "surv" in derived
 
     support = infra.derive_infrastructure_support(document, network)
-    assert support["facilities"] == {"comm": 1, "nav": 1, "surveillance": 1}
+    assert support["facilities"] == {"comm": 1, "nav": 1, "surv": 1}
 
 
 def test_no_infrastructure_file_derives_nothing():
@@ -345,9 +345,9 @@ def test_additional_config_no_longer_parses_site_sections():
     from loft.config.loader import load_additional_config
 
     cfg = load_additional_config(FIXTURE_ADDITIONAL)
-    assert "communication_sites" not in cfg
-    assert "navigation_sites" not in cfg
-    assert "surveillance_sites" not in cfg
+    assert "comm_sites" not in cfg
+    assert "nav_sites" not in cfg
+    assert "surv_sites" not in cfg
     assert cfg["network_smoothing"]["method"] == "catmull_rom"
 
 
@@ -359,7 +359,7 @@ def test_infrastructure_ways_and_foreign_nodes_are_ignored_with_warnings(tmp_pat
         "<osm version='0.6' generator='test'>"
         "<bounds minlat='42.357' minlon='-71.1005' maxlat='42.3645' maxlon='-71.087' />"
         "<node id='-1' lat='42.3600' lon='-71.0940'>"
-        "<tag k='node_id' v='nav1' /><tag k='node_type' v='navigation_site' />"
+        "<tag k='node_id' v='nav1' /><tag k='node_type' v='nav_site' />"
         "<tag k='nav_model' v='radius_decay' /><tag k='coverage_radius' v='800' />"
         "</node>"
         "<node id='-2' lat='42.3601' lon='-71.0941'>"
@@ -408,7 +408,7 @@ def test_unknown_site_tag_is_ignored(tmp_path):
             -71.09132001578,
             {
                 "node_id": "site_26272",
-                "node_type": "navigation_site",
+                "node_type": "nav_site",
                 "nav_model": "radius_decay",
                 "coverage_radius": "100000",
                 "max_quality": "0.9",
@@ -420,7 +420,7 @@ def test_unknown_site_tag_is_ignored(tmp_path):
     document = infra.load_infrastructure_sites(path, network)
     derived = infra.derive_support_settings(document, network)
     assert derived["enabled"] is True
-    assert derived["navigation"]["position_error_std"] > 0.0
+    assert derived["nav"]["position_error_std"] > 0.0
 
 
 def test_retired_infrastructure_support_file_key_is_rejected(tmp_path):
@@ -485,8 +485,8 @@ def _example_sites_document(network):
                 "max_quality": "0.85",
                 "min_quality": "0.25",
             }),
-            _site(centroid, "surveillance", {
-                "surveillance_model": "radius_decay",
+            _site(centroid, "surv", {
+                "surv_model": "radius_decay",
                 "coverage_radius": radius,
                 "core_radius": "150",
                 "max_quality": "0.85",
@@ -504,35 +504,35 @@ def test_derive_support_settings_on_example_network():
 
     assert derived["enabled"] is True
 
-    navigation = derived["navigation"]
-    assert 0.0 < navigation["position_error_std"] < 20.0
-    assert 0.0 < navigation["velocity_error_std"] < 5.0
-    assert 0.0 < navigation["altitude_error_std"] < 30.0
+    nav_block = derived["nav"]
+    assert 0.0 < nav_block["position_error_std"] < 20.0
+    assert 0.0 < nav_block["velocity_error_std"] < 5.0
+    assert 0.0 < nav_block["altitude_error_std"] < 30.0
 
-    communication = derived["communication"]
-    assert communication["latency_mean"] > 0.0
-    assert communication["latency_std"] > 0.0
-    assert 0.0 < communication["packet_loss_prob"] < 1.0
-    assert communication["update_rate"] > 0.0
+    comm_block = derived["comm"]
+    assert comm_block["latency_mean"] > 0.0
+    assert comm_block["latency_std"] > 0.0
+    assert 0.0 < comm_block["packet_loss_prob"] < 1.0
+    assert comm_block["update_rate"] > 0.0
 
-    surveillance = derived["surveillance"]
-    assert surveillance["enabled"] is True
+    surv_block = derived["surv"]
+    assert surv_block["enabled"] is True
     covered = {
         token.strip()
-        for token in surveillance["coverage_corridor_ids"].split(",")
+        for token in surv_block["coverage_corridor_ids"].split(",")
         if token.strip()
     }
     assert covered
     assert covered <= set(network.corridors)
-    assert 0.1 <= surveillance["detection_probability"] <= 0.995
-    assert surveillance["update_rate"] > 0.0
+    assert 0.1 <= surv_block["detection_probability"] <= 0.995
+    assert surv_block["update_rate"] > 0.0
 
     # The aggregate view carries the editor's base-quality summary values.
     support = infra.derive_infrastructure_support(sites_doc, network)
     assert 0.2 <= support["base_nav_quality"] <= 0.99
     assert 0.2 <= support["base_comm_quality"] <= 0.99
     assert "base_comm_sinr_db" in support
-    assert support["facilities"] == {"comm": 1, "nav": 1, "surveillance": 1}
+    assert support["facilities"] == {"comm": 1, "nav": 1, "surv": 1}
 
 
 def test_sites_without_reachable_corridors_derive_nothing():
@@ -556,32 +556,32 @@ def test_sites_without_reachable_corridors_derive_nothing():
 def test_merge_derived_uncertainty_prefers_explicit_keys():
     base = {
         "enabled": False,
-        "navigation": {
+        "nav": {
             "position_error_std": 6.0,
             "velocity_error_std": 0.5,
             "altitude_error_std": 3.0,
         },
-        "communication": {"latency_mean": 1.0, "packet_loss_prob": 0.05},
+        "comm": {"latency_mean": 1.0, "packet_loss_prob": 0.05},
     }
     derived = {
         "enabled": True,
-        "navigation": {
+        "nav": {
             "position_error_std": 1.1,
             "velocity_error_std": 0.2,
             "altitude_error_std": 1.5,
         },
-        "communication": {"latency_mean": 0.3, "packet_loss_prob": 0.01},
+        "comm": {"latency_mean": 0.3, "packet_loss_prob": 0.01},
     }
-    explicit = {"navigation.position_error_std", "communication.latency_mean"}
+    explicit = {"nav.position_error_std", "comm.latency_mean"}
     effective = infra.merge_derived_uncertainty(base, derived, explicit)
 
     # Explicit keys keep the user's values.
-    assert effective["navigation"]["position_error_std"] == 6.0
-    assert effective["communication"]["latency_mean"] == 1.0
+    assert effective["nav"]["position_error_std"] == 6.0
+    assert effective["comm"]["latency_mean"] == 1.0
     # Unset keys take the derived values.
     assert effective["enabled"] is True
-    assert effective["navigation"]["velocity_error_std"] == 0.2
-    assert effective["communication"]["packet_loss_prob"] == 0.01
+    assert effective["nav"]["velocity_error_std"] == 0.2
+    assert effective["comm"]["packet_loss_prob"] == 0.01
     # The input config is not mutated.
     assert base["enabled"] is False
 
@@ -593,13 +593,13 @@ def test_explicit_uncertainty_paths_reads_only_user_keys(tmp_path):
     config_path.write_text(
         "<simulation_config><uncertainty>"
         "<enabled>true</enabled>"
-        "<communication><latency_mean>2.5</latency_mean>"
-        "<latency_std></latency_std></communication>"
+        "<comm><latency_mean>2.5</latency_mean>"
+        "<latency_std></latency_std></comm>"
         "</uncertainty></simulation_config>",
         encoding="utf-8",
     )
     paths = explicit_uncertainty_paths(str(config_path))
-    assert paths == {"enabled", "communication.latency_mean"}
+    assert paths == {"enabled", "comm.latency_mean"}
 
 
 def _write_example_additional_xml(path, overrides=None):
@@ -660,9 +660,9 @@ def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
         "<infrastructure_file>infrastructure.osm</infrastructure_file>"
         "</input>"
         "<runtime><gui>false</gui></runtime>"
-        "<uncertainty><communication>"
+        "<uncertainty><comm>"
         "<latency_mean>9.9</latency_mean>"
-        "</communication></uncertainty>"
+        "</comm></uncertainty>"
         "</simulation_config>",
         encoding="utf-8",
     )
@@ -675,21 +675,21 @@ def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
     )
     try:
         # Explicit key survives derivation.
-        assert settings.active.uncertainty.communication.latency_mean == 9.9
+        assert settings.active.uncertainty.comm.latency_mean == 9.9
         # Unset keys were filled from the sites (defaults would be 0.05 / 5.0).
         derived = infra.derive_support_settings(sites_doc, network)
         assert (
-            settings.active.uncertainty.communication.packet_loss_prob
-            == pytest.approx(derived["communication"]["packet_loss_prob"])
+            settings.active.uncertainty.comm.packet_loss_prob
+            == pytest.approx(derived["comm"]["packet_loss_prob"])
         )
-        assert settings.active.uncertainty.navigation.position_error_std == pytest.approx(
-            derived["navigation"]["position_error_std"]
+        assert settings.active.uncertainty.nav.position_error_std == pytest.approx(
+            derived["nav"]["position_error_std"]
         )
         # The session config carries the same effective section the runtime saw.
-        assert session.config["uncertainty"]["communication"]["latency_mean"] == 9.9
+        assert session.config["uncertainty"]["comm"]["latency_mean"] == 9.9
 
         # Surveillance coverage reached the surveillance service.
-        service = session.sim.surveillance_service
+        service = session.sim.surv_service
         assert service.enabled
         assert service.coverage_corridor_ids
         assert service.coverage_corridor_ids <= set(network.corridors)

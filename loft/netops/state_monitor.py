@@ -24,7 +24,7 @@ from loft.core.infrastructure import NodeType
 _CORRIDOR_PROVENANCE = {
     "occupancy": "authoritative",
     "reported_count": "reported",
-    "mean_reported_speed_mps": "reported",
+    "mean_reported_speed": "reported",
     "density_per_km": "derived_from_authoritative",
     "entry_flow_per_hour": "derived_from_authoritative",
     "exit_flow_per_hour": "derived_from_authoritative",
@@ -113,7 +113,7 @@ class ElementStateMonitor:
                 "reported_count": len(reported),
                 # None (not 0.0) when no report is available: a missing
                 # report is not a reported stationary vehicle.
-                "mean_reported_speed_mps": (sum(speeds) / len(speeds)) if speeds else None,
+                "mean_reported_speed": (sum(speeds) / len(speeds)) if speeds else None,
                 "density_per_km": occupancy / max(corridor.length / 1000.0, 1e-6),
                 "entry_flow_per_hour": entry_count / window_hours,
                 "exit_flow_per_hour": exit_count / window_hours,

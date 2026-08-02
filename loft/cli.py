@@ -375,7 +375,7 @@ def _run_batch_from_args(args) -> int:
     print(f"  runs: {summary['run_count']}")
     print(f"  workers: {summary['workers']}")
     print(f"  output_dir: {summary['batch_output_dir']}")
-    print(f"  batch_wall_s: {summary['batch_wall_s']:.3f}")
+    print(f"  batch_wall: {summary['batch_wall']:.3f}")
     print(f"  batch_effective_fast_time_factor: {summary.get('batch_effective_fast_time_factor', 0.0):.3f}x")
     print(f"  summary: {Path(summary['batch_output_dir']) / 'summary.json'}")
     return 0

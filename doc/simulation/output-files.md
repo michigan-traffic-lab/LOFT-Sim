@@ -29,8 +29,8 @@ The `safety_metrics` separation count is a same-corridor longitudinal metric. It
 
 The same file now reports lower-tail gap, required-deceleration ratio (DRR),
 and time-to-conflict (TTC) precursors over consecutive same-corridor cruise
-pairs: `gap_p05_m`, `gap_min_m`, `drr_peak`, `drr_p95`, `ttc_min_s`, and
-`ttc_p05_s`, together with sample counts and the reference gap/deceleration
+pairs: `gap_p05`, `gap_min`, `drr_peak`, `drr_p95`, `ttc_min`, and
+`ttc_p05`, together with sample counts and the reference gap/deceleration
 constants. These are simulation-based comparative precursors, not regulatory
 separation or certification criteria.
 
@@ -78,10 +78,15 @@ output kind, and the row's `interval` is in seconds.
 </output>
 ```
 
-Column names inside a written result file keep their explicit unit suffixes
-(`time_s`, `x_m`, `speed_mps`, `energy_j`). A result file is a data product for
-external tools, so it stays self-describing; the suffix-free convention applies
-to configuration keys only.
+## Unit Convention
+
+Result-file column names follow the same rule as configuration keys: SI base
+units are implicit and carry **no** unit suffix (`time`, `x`, `speed`,
+`energy`, `power`, `altitude`, `minimum_observed_separation`). Only a value in
+a **non-SI** unit names that unit, spelled out in full — `density_per_km`,
+`entry_flow_per_hour`, `queue_pair_seconds_per_cruise_flight_hour`, and the
+batch metrics' `*_megajoules`. The per-column unit of every output is
+documented in the writer tables in `loft/output/writers.py`.
 
 ## Storage Behavior
 

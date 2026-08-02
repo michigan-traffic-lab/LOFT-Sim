@@ -93,12 +93,12 @@ def test_singleton_simulation_blocks_are_attribute_style(tmp_path):
             tmp_path,
             '<time begin="5" step="0.5" total_duration="60"/>'
             '<separation safe_headway="120" queue_gap="120"/>'
-            '<uncertainty enabled="true"><navigation position_error_std="4"/></uncertainty>',
+            '<uncertainty enabled="true"><nav position_error_std="4"/></uncertainty>',
         )
     )
     assert cfg["time"] == {"begin": 5, "step": 0.5, "end": "", "total_duration": 60}
     assert cfg["separation"]["safe_headway"] == pytest.approx(120.0)
-    assert cfg["uncertainty"]["navigation"]["position_error_std"] == pytest.approx(4.0)
+    assert cfg["uncertainty"]["nav"]["position_error_std"] == pytest.approx(4.0)
 
 
 def test_additional_singleton_block_child_elements_are_rejected(tmp_path):

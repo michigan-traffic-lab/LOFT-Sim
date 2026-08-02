@@ -29,7 +29,7 @@
   </node>
   <node id='-26272' action='modify' lat='42.36037336968' lon='-71.09132001578'>
     <tag k='node_id' v='site_26272' />
-    <tag k='node_type' v='navigation_site' />
+    <tag k='node_type' v='nav_site' />
     <tag k='nav_model' v='rtk_single_base' />
     <tag k='coverage_radius' v='500' />
     <tag k='rtk_baseline_midpoint' v='16000' />
@@ -43,8 +43,8 @@
   </node>
   <node id='-26273' action='modify' lat='42.35867437184' lon='-71.09447044818'>
     <tag k='node_id' v='site_26273' />
-    <tag k='node_type' v='surveillance_site' />
-    <tag k='surveillance_model' v='remote_id_network_receiver' />
+    <tag k='node_type' v='surv_site' />
+    <tag k='surv_model' v='remote_id_network_receiver' />
     <tag k='coverage_radius' v='500' />
     <tag k='remote_id_d50' v='1000' />
     <tag k='remote_id_transition' v='250' />

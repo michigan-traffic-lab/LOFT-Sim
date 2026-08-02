@@ -458,15 +458,10 @@ class SimVisualizer(QtWidgets.QMainWindow):
     # Colors
     # ------------------------------------------------------------------
     def _corridor_base_color(self, corridor):
-        corridor_type = getattr(corridor, "corridor_type", "")
-        if corridor_type == "priority":
-            return np.array([1.0, 0.2, 0.28, 0.96], dtype=np.float32)
-        if corridor_type == "arterial_corridor":
-            return np.array([0.05, 0.75, 1.0, 0.92], dtype=np.float32)
-        if corridor_type == "access_corridor":
-            return np.array([1.0, 0.82, 0.18, 0.92], dtype=np.float32)
-        if corridor_type == "vertiport_interface":
-            return np.array([0.22, 0.9, 0.55, 0.92], dtype=np.float32)
+        # One rule for every corridor: the altitude-layer colour. corridor_type
+        # is a free-form label with no parameters and no behavior behind it, so
+        # colouring by it made the viewer claim a distinction the model does
+        # not make.
         return np.array(layer_color_rgba(corridor.altitude, alpha=0.85), dtype=np.float32)
 
     def _drone_color_rgba(self, drone):

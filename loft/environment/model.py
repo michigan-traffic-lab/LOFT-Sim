@@ -34,7 +34,7 @@ class CorridorEnvironmentModel:
         self.base_comm_quality = max(
             0.2,
             1.0
-            - 2.0 * settings.active.uncertainty.communication.packet_loss_prob,
+            - 2.0 * settings.active.uncertainty.comm.packet_loss_prob,
         )
         # Onboard-sensing (visual / DAA) channel quality: degraded by fog / rain / snow /
         # night / glare. Driven at runtime via this knob (1.0 = clear). Independent of comm.

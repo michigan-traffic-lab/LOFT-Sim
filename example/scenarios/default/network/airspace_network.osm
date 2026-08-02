@@ -523,7 +523,7 @@
     <tag k="direction" v="forward" />
     <tag k="comm_level" v="required" />
     <tag k="nav_level" v="required" />
-    <tag k="surveillance_level" v="required" />
+    <tag k="surv_level" v="required" />
     <tag k="vehicle_access" v="hybrid" />
     <tag k="nominal_speed" v="17" />
     <tag k="geofencing_buffer" v="40" />
@@ -564,7 +564,7 @@
     <tag k="direction" v="forward" />
     <tag k="comm_level" v="required" />
     <tag k="nav_level" v="required" />
-    <tag k="surveillance_level" v="required" />
+    <tag k="surv_level" v="required" />
     <tag k="vehicle_access" v="hybrid" />
     <tag k="nominal_speed" v="17" />
     <tag k="geofencing_buffer" v="40" />

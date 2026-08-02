@@ -131,7 +131,7 @@ class Drone:
         self.state_history = collections.deque(maxlen=100)
         self.true_state_history = collections.deque(maxlen=1000)
         self.comm_update_period = 1.0 / max(
-            0.1, settings.active.uncertainty.communication.update_rate
+            0.1, settings.active.uncertainty.comm.update_rate
         )
         self.last_comm_update_time = None
 

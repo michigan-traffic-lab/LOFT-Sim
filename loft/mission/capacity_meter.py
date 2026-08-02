@@ -97,8 +97,8 @@ class CapacityLimitedDepartureController:
             "capacity_meter_released": self.released_count,
             "capacity_meter_expired": self.expired_count,
             "capacity_meter_admission_rejected": self.admission_rejected_count,
-            "capacity_meter_mean_ground_delay_s": round(mean_delay, 4),
-            "capacity_meter_max_ground_delay_s": round(self.max_observed_ground_delay_s, 4),
+            "capacity_meter_mean_ground_delay": round(mean_delay, 4),
+            "capacity_meter_max_ground_delay": round(self.max_observed_ground_delay_s, 4),
             "capacity_meter_resource_count": len(self.buckets),
         }
 

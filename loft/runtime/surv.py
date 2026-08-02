@@ -44,7 +44,7 @@ def _as_list(value, default=()):
     return [item.strip() for item in str(value).replace(";", ",").split(",") if item.strip()]
 
 
-class SurveillanceService:
+class SurvService:
     """Infrastructure-provided traffic-state tracks for covered corridors.
 
     This module is intentionally lightweight: it models coverage, update rate,
@@ -116,7 +116,7 @@ class SurveillanceService:
         state.speed = state.groundspeed
 
         return TrafficTrack(
-            source="surveillance",
+            source="surv",
             state=state,
             track_time_s=track_time_s,
             latency_s=latency_s,

@@ -9,8 +9,8 @@ it next to the airspace network — carrying one ``<node>`` per site with
 
 - ``lat``/``lon`` attributes for the position,
 - a ``node_id`` tag naming the site,
-- a ``node_type`` tag in ``comm_site`` / ``navigation_site`` /
-  ``surveillance_site`` selecting the support dimension, and
+- a ``node_type`` tag in ``comm_site`` / ``nav_site`` /
+  ``surv_site`` selecting the support dimension, and
 - every canonical device parameter as an ordinary node tag
   (``coverage_radius``, ``comm_model``, ``rtk_baseline_midpoint``, ...).
 
@@ -25,8 +25,8 @@ conditions are the ones the editor previously baked into the exported
 ``<uncertainty>`` section: navigation error stds, communication
 latency/loss/update-rate, and surveillance parameters with per-corridor
 coverage ids. The support dimension of every site derives from its section /
-``node_type`` (``comm_site`` -> comm, ``navigation_site`` -> nav,
-``surveillance_site`` -> surveillance).
+``node_type`` (``comm_site`` -> comm, ``nav_site`` -> nav,
+``surv_site`` -> surv).
 
 The site models are faithful ports of the editor implementations
 (``tools/airspace_ide.py``): radius_decay and rtk_single_base (navigation),
@@ -48,7 +48,7 @@ Support resolution is split into two channels (Stage 2):
   density, wind) still degrade the base at runtime: infrastructure sets the
   baseline, the environment degrades it.
 - **Error-std / latency parameter block — network aggregate.** The
-  ``uncertainty.navigation.*`` error stds and ``uncertainty.communication.*``
+  ``uncertainty.nav.*`` error stds and ``uncertainty.comm.*``
   latency/loss/update-rate settings consumed deep in the estimator and
   communication laws remain ONE network-wide aggregate (the editor's
   export-time averaging, reproduced by :func:`derive_support_settings`).
@@ -88,13 +88,13 @@ from copy import deepcopy
 # Tag parsing helpers (ported from the editor)
 # ---------------------------------------------------------------------------
 
-_SUPPORT_DIMENSIONS = ("comm", "nav", "surveillance")
+_SUPPORT_DIMENSIONS = ("comm", "nav", "surv")
 
 # Support dimension by infrastructure-site node_type.
 SITE_NODE_TYPE_DIMENSIONS = {
     "comm_site": "comm",
-    "navigation_site": "nav",
-    "surveillance_site": "surveillance",
+    "nav_site": "nav",
+    "surv_site": "surv",
 }
 
 # Vehicle-velocity error stds are not authorable site parameters; the models
@@ -477,7 +477,7 @@ def comm_metrics_from_cellular_c2_simplified(sinr_db: float, tags: dict | None =
 # Surveillance site models
 # ---------------------------------------------------------------------------
 
-def surveillance_remote_id_metrics(
+def surv_remote_id_metrics(
     point: tuple[float, float],
     facilities: list[tuple[tuple[float, float], dict]],
 ) -> dict | None:
@@ -527,7 +527,7 @@ def surveillance_remote_id_metrics(
     return best
 
 
-def surveillance_metrics_from_quality(quality: float) -> dict:
+def surv_metrics_from_quality(quality: float) -> dict:
     q = min(1.0, max(0.0, quality))
     return {
         "quality": q,
@@ -541,18 +541,18 @@ def surveillance_metrics_from_quality(quality: float) -> dict:
     }
 
 
-def surveillance_point_metrics(point: tuple[float, float], facilities: list[tuple[tuple[float, float], dict]]) -> dict:
+def surv_point_metrics(point: tuple[float, float], facilities: list[tuple[tuple[float, float], dict]]) -> dict:
     radius_facilities: list[tuple[tuple[float, float], dict]] = []
     remote_id_facilities: list[tuple[tuple[float, float], dict]] = []
     for facility in facilities:
-        model = _normalized_tag(facility[1], "surveillance_model", "radius_decay")
+        model = _normalized_tag(facility[1], "surv_model", "radius_decay")
         if model in {"remote_id_network_receiver", "remote_id_receiver", "network_remote_id"}:
             remote_id_facilities.append(facility)
         else:
             radius_facilities.append(facility)
     best_radius_quality = point_quality(point, radius_facilities) if radius_facilities else 0.0
-    best = surveillance_metrics_from_quality(best_radius_quality)
-    remote_id = surveillance_remote_id_metrics(point, remote_id_facilities) if remote_id_facilities else None
+    best = surv_metrics_from_quality(best_radius_quality)
+    remote_id = surv_remote_id_metrics(point, remote_id_facilities) if remote_id_facilities else None
     if remote_id is not None and (
         not radius_facilities
         or remote_id["detection_probability"] >= best["detection_probability"]
@@ -569,7 +569,7 @@ def parse_infrastructure_osm(path: str, network) -> list[dict]:
     """Read a CNS infrastructure ``.osm`` document into site records.
 
     Every ``<node>`` whose ``node_type`` tag names a support dimension
-    (``comm_site`` / ``navigation_site`` / ``surveillance_site``) is
+    (``comm_site`` / ``nav_site`` / ``surv_site``) is
     one CNS site: the element's ``lat``/``lon`` give the position and every
     other tag is a device parameter. Positions are projected into the
     simulator's network frame with the LOADED NETWORK's projection, so the two
@@ -637,7 +637,7 @@ def parse_infrastructure_osm(path: str, network) -> list[dict]:
     if non_sites:
         print(
             "Warning: infrastructure node(s) without a CNS node_type "
-            "(comm_site / navigation_site / surveillance_site) were "
+            "(comm_site / nav_site / surv_site) were "
             f"ignored: {', '.join(non_sites)}"
         )
     if unresolved:
@@ -680,7 +680,7 @@ class InfrastructureSupportField:
     """Per-position CNS support queries over a set of infrastructure sites.
 
     ``facilities`` maps each support dimension (``comm``/``nav``/
-    ``surveillance``) to a list of ``((x_m, y_m), tags)`` site records in the
+    ``surv``) to a list of ``((x_m, y_m), tags)`` site records in the
     simulator's network frame. This is the building block for per-position
     runtime support queries; the network-wide aggregation in
     :func:`derive_support_settings` is built on the same queries.
@@ -735,8 +735,8 @@ class InfrastructureSupportField:
                 return comm_metrics_from_sinr_db(sinr, ppp[0][1])
         return comm_metrics_from_quality(self.comm_quality_at(x, y))
 
-    def surveillance_metrics_at(self, x: float, y: float) -> dict:
-        return surveillance_point_metrics((float(x), float(y)), self.facilities["surveillance"])
+    def surv_metrics_at(self, x: float, y: float) -> dict:
+        return surv_point_metrics((float(x), float(y)), self.facilities["surv"])
 
     def _ppp_comm_facilities(self) -> list[tuple[tuple[float, float], dict]]:
         return [
@@ -778,7 +778,7 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
     every corridor is sampled at its waypoints and segment midpoints, the
     per-point site-model metrics are averaged per corridor and then across
     corridors. Returns the editor's aggregate structure (``base_comm_quality``,
-    ``base_nav_quality``, ``navigation``/``surveillance`` metric blocks,
+    ``base_nav_quality``, ``nav``/``surv`` metric blocks,
     per-corridor records, surveillance coverage ids) plus ``corridor_support``:
     the corridor-resolved comm/nav quality records keyed by runtime
     corridor_id, containing only corridors the sites actually cover
@@ -795,20 +795,20 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
 
     corridor_records: list[dict] = []
     corridor_support: dict[str, dict] = {}
-    quality_values = {"comm": [], "nav": [], "surveillance": []}
+    quality_values = {"comm": [], "nav": [], "surv": []}
     nav_position_errors: list[float] = []
     nav_velocity_errors: list[float] = []
     nav_altitude_errors: list[float] = []
-    surveillance_detection_values: list[float] = []
-    surveillance_update_values: list[float] = []
-    surveillance_latency_mean_values: list[float] = []
-    surveillance_latency_std_values: list[float] = []
-    surveillance_position_errors: list[float] = []
-    surveillance_velocity_errors: list[float] = []
-    surveillance_altitude_errors: list[float] = []
+    surv_detection_values: list[float] = []
+    surv_update_values: list[float] = []
+    surv_latency_mean_values: list[float] = []
+    surv_latency_std_values: list[float] = []
+    surv_position_errors: list[float] = []
+    surv_velocity_errors: list[float] = []
+    surv_altitude_errors: list[float] = []
     comm_sinr_values: list[float] = []
     comm_sinr_tags: dict | None = None
-    covered_surveillance_corridors: list[str] = []
+    covered_surv_corridors: list[str] = []
 
     node_lookup = getattr(network, "nodes", {}) or {}
     for corridor in getattr(network, "corridors", {}).values():
@@ -847,7 +847,7 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
                 nav_velocity_errors.append(avg_velocity_error)
                 nav_altitude_errors.append(avg_altitude_error)
             else:
-                point_metrics = [surveillance_point_metrics(point, facilities[dimension]) for point in samples]
+                point_metrics = [surv_point_metrics(point, facilities[dimension]) for point in samples]
                 point_qualities = [float(metrics["quality"]) for metrics in point_metrics]
                 avg_detection = sum(float(metrics["detection_probability"]) for metrics in point_metrics) / len(point_metrics)
                 avg_update = sum(float(metrics["update_rate"]) for metrics in point_metrics) / len(point_metrics)
@@ -856,20 +856,20 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
                 avg_position_error = sum(float(metrics["position_error_std"]) for metrics in point_metrics) / len(point_metrics)
                 avg_velocity_error = sum(float(metrics["velocity_error_std"]) for metrics in point_metrics) / len(point_metrics)
                 avg_altitude_error = sum(float(metrics["altitude_error_std"]) for metrics in point_metrics) / len(point_metrics)
-                record["surveillance_detection_probability_avg"] = avg_detection
-                record["surveillance_update_rate_avg"] = avg_update
-                record["surveillance_latency_mean_avg"] = avg_latency
-                record["surveillance_latency_std_avg"] = avg_latency_std
-                record["surveillance_position_error_std"] = avg_position_error
-                record["surveillance_velocity_error_std"] = avg_velocity_error
-                record["surveillance_altitude_error_std"] = avg_altitude_error
-                surveillance_detection_values.append(avg_detection)
-                surveillance_update_values.append(avg_update)
-                surveillance_latency_mean_values.append(avg_latency)
-                surveillance_latency_std_values.append(avg_latency_std)
-                surveillance_position_errors.append(avg_position_error)
-                surveillance_velocity_errors.append(avg_velocity_error)
-                surveillance_altitude_errors.append(avg_altitude_error)
+                record["surv_detection_probability_avg"] = avg_detection
+                record["surv_update_rate_avg"] = avg_update
+                record["surv_latency_mean_avg"] = avg_latency
+                record["surv_latency_std_avg"] = avg_latency_std
+                record["surv_position_error_std"] = avg_position_error
+                record["surv_velocity_error_std"] = avg_velocity_error
+                record["surv_altitude_error_std"] = avg_altitude_error
+                surv_detection_values.append(avg_detection)
+                surv_update_values.append(avg_update)
+                surv_latency_mean_values.append(avg_latency)
+                surv_latency_std_values.append(avg_latency_std)
+                surv_position_errors.append(avg_position_error)
+                surv_velocity_errors.append(avg_velocity_error)
+                surv_altitude_errors.append(avg_altitude_error)
             min_quality = min(point_qualities)
             avg_quality = sum(point_qualities) / len(point_qualities)
             record[f"{dimension}_quality_min"] = min_quality
@@ -877,11 +877,11 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
             if avg_quality > 0.0:
                 quality_values[dimension].append(avg_quality)
             if (
-                dimension == "surveillance"
-                and record.get("surveillance_detection_probability_avg", avg_quality) >= 0.50
+                dimension == "surv"
+                and record.get("surv_detection_probability_avg", avg_quality) >= 0.50
                 and record["corridor_id"]
             ):
-                covered_surveillance_corridors.append(str(record["corridor_id"]))
+                covered_surv_corridors.append(str(record["corridor_id"]))
         corridor_records.append(record)
 
         # Corridor-resolved comm/nav support (quality channel): a corridor is
@@ -930,50 +930,50 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
     if quality_values["nav"]:
         result["base_nav_quality"] = min(0.99, max(0.2, sum(quality_values["nav"]) / len(quality_values["nav"])))
         if nav_position_errors:
-            result["navigation"] = {
+            result["nav"] = {
                 "position_error_std": sum(nav_position_errors) / len(nav_position_errors),
                 "velocity_error_std": sum(nav_velocity_errors) / len(nav_velocity_errors),
                 "altitude_error_std": sum(nav_altitude_errors) / len(nav_altitude_errors),
             }
-    if quality_values["surveillance"]:
-        avg_surv = min(0.995, max(0.0, sum(quality_values["surveillance"]) / len(quality_values["surveillance"])))
+    if quality_values["surv"]:
+        avg_surv = min(0.995, max(0.0, sum(quality_values["surv"]) / len(quality_values["surv"])))
         avg_detection = (
-            sum(surveillance_detection_values) / len(surveillance_detection_values)
-            if surveillance_detection_values
+            sum(surv_detection_values) / len(surv_detection_values)
+            if surv_detection_values
             else max(0.1, avg_surv)
         )
-        result["surveillance"] = {
-            "enabled": bool(covered_surveillance_corridors),
-            "coverage_corridor_ids": ",".join(sorted(set(covered_surveillance_corridors))),
+        result["surv"] = {
+            "enabled": bool(covered_surv_corridors),
+            "coverage_corridor_ids": ",".join(sorted(set(covered_surv_corridors))),
             "detection_probability": min(0.995, max(0.1, avg_detection)),
             "position_error_std": (
-                sum(surveillance_position_errors) / len(surveillance_position_errors)
-                if surveillance_position_errors
+                sum(surv_position_errors) / len(surv_position_errors)
+                if surv_position_errors
                 else max(0.5, 3.0 / max(avg_surv, 0.2))
             ),
             "velocity_error_std": (
-                sum(surveillance_velocity_errors) / len(surveillance_velocity_errors)
-                if surveillance_velocity_errors
+                sum(surv_velocity_errors) / len(surv_velocity_errors)
+                if surv_velocity_errors
                 else max(0.15, 0.8 / max(avg_surv, 0.2))
             ),
             "altitude_error_std": (
-                sum(surveillance_altitude_errors) / len(surveillance_altitude_errors)
-                if surveillance_altitude_errors
+                sum(surv_altitude_errors) / len(surv_altitude_errors)
+                if surv_altitude_errors
                 else max(0.8, 4.0 / max(avg_surv, 0.2))
             ),
             "latency_mean": (
-                sum(surveillance_latency_mean_values) / len(surveillance_latency_mean_values)
-                if surveillance_latency_mean_values
+                sum(surv_latency_mean_values) / len(surv_latency_mean_values)
+                if surv_latency_mean_values
                 else max(0.1, 0.8 / max(avg_surv, 0.2))
             ),
             "latency_std": (
-                sum(surveillance_latency_std_values) / len(surveillance_latency_std_values)
-                if surveillance_latency_std_values
+                sum(surv_latency_std_values) / len(surv_latency_std_values)
+                if surv_latency_std_values
                 else max(0.03, 0.2 / max(avg_surv, 0.2))
             ),
             "update_rate": (
-                sum(surveillance_update_values) / len(surveillance_update_values)
-                if surveillance_update_values
+                sum(surv_update_values) / len(surv_update_values)
+                if surv_update_values
                 else (10.0 if avg_surv >= 0.75 else 5.0)
             ),
         }
@@ -993,10 +993,10 @@ def derive_support_settings(sites_document: dict, network, *, support: dict | No
     to write into ``<uncertainty>``; values are unrounded here):
 
     - ``enabled``
-    - ``navigation``: position/velocity/altitude error stds
-    - ``communication``: latency_mean, latency_std, packet_loss_prob,
+    - ``nav``: position/velocity/altitude error stds
+    - ``comm``: latency_mean, latency_std, packet_loss_prob,
       update_rate
-    - ``surveillance``: enabled, coverage_corridor_ids, update_rate,
+    - ``surv``: enabled, coverage_corridor_ids, update_rate,
       latency_mean, latency_std, detection_probability, and
       position/velocity/altitude error stds
 
@@ -1010,10 +1010,10 @@ def derive_support_settings(sites_document: dict, network, *, support: dict | No
     derived: dict = {"enabled": True}
     if "base_nav_quality" in support:
         nav_quality = max(0.2, float(support["base_nav_quality"]))
-        nav_metrics = support.get("navigation")
+        nav_metrics = support.get("nav")
         if not isinstance(nav_metrics, dict):
             nav_metrics = {}
-        derived["navigation"] = {
+        derived["nav"] = {
             "position_error_std": float(nav_metrics.get("position_error_std", max(0.5, 2.0 / nav_quality))),
             "velocity_error_std": float(nav_metrics.get("velocity_error_std", max(0.15, 0.5 / nav_quality))),
             "altitude_error_std": float(nav_metrics.get("altitude_error_std", max(0.8, 3.0 / nav_quality))),
@@ -1028,24 +1028,24 @@ def derive_support_settings(sites_document: dict, network, *, support: dict | No
             )
         else:
             comm_metrics = comm_metrics_from_quality(comm_quality)
-        derived["communication"] = {
+        derived["comm"] = {
             "latency_mean": float(comm_metrics["latency_mean"]),
             "latency_std": float(comm_metrics["latency_std"]),
             "packet_loss_prob": float(comm_metrics["packet_loss_prob"]),
             "update_rate": float(comm_metrics["update_rate"]),
         }
-    surveillance_support = support.get("surveillance")
-    if isinstance(surveillance_support, dict):
-        derived["surveillance"] = {
-            "enabled": bool(surveillance_support.get("enabled", False)),
-            "coverage_corridor_ids": str(surveillance_support.get("coverage_corridor_ids", "")),
-            "update_rate": float(surveillance_support.get("update_rate", 5.0)),
-            "latency_mean": float(surveillance_support.get("latency_mean", 0.5)),
-            "latency_std": float(surveillance_support.get("latency_std", 0.1)),
-            "detection_probability": float(surveillance_support.get("detection_probability", 0.95)),
-            "position_error_std": float(surveillance_support.get("position_error_std", 2.0)),
-            "velocity_error_std": float(surveillance_support.get("velocity_error_std", 0.5)),
-            "altitude_error_std": float(surveillance_support.get("altitude_error_std", 3.0)),
+    surv_support = support.get("surv")
+    if isinstance(surv_support, dict):
+        derived["surv"] = {
+            "enabled": bool(surv_support.get("enabled", False)),
+            "coverage_corridor_ids": str(surv_support.get("coverage_corridor_ids", "")),
+            "update_rate": float(surv_support.get("update_rate", 5.0)),
+            "latency_mean": float(surv_support.get("latency_mean", 0.5)),
+            "latency_std": float(surv_support.get("latency_std", 0.1)),
+            "detection_probability": float(surv_support.get("detection_probability", 0.95)),
+            "position_error_std": float(surv_support.get("position_error_std", 2.0)),
+            "velocity_error_std": float(surv_support.get("velocity_error_std", 0.5)),
+            "altitude_error_std": float(surv_support.get("altitude_error_std", 3.0)),
         }
     if len(derived) == 1:
         # Sites existed but produced no support on any corridor: derive nothing
@@ -1059,7 +1059,7 @@ def merge_derived_uncertainty(uncertainty_cfg: dict, derived: dict, explicit_pat
 
     ``explicit_paths`` is the set of dotted uncertainty keys the user set in
     their simulation config (e.g. ``{"enabled",
-    "navigation.position_error_std"}``); those keys always keep the user's
+    "nav.position_error_std"}``); those keys always keep the user's
     value. Derived values only fill keys the user left unset.
     """
     effective = deepcopy(uncertainty_cfg) if isinstance(uncertainty_cfg, dict) else {}

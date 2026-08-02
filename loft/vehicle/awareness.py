@@ -3,11 +3,11 @@
 Estimates the states of nearby vehicles by fusing up to three independent
 channels:
 
-(1) onboard sensing  — the ego vehicle's own DAA/visual sensor; range-limited
-    and degraded by visibility; works with NO communication.
-(2) communication    — the target broadcasts its own (lossy, latent) estimate.
-(3) surveillance     — infrastructure ground track over covered corridors;
-    robust to visibility and independent of communication.
+(1) ``onboard`` — the ego vehicle's own DAA/visual sensor; range-limited and
+    degraded by visibility; works with NO communication.
+(2) ``comm``    — the target broadcasts its own (lossy, latent) estimate.
+(3) ``surv``    — infrastructure ground track over covered corridors; robust
+    to visibility and independent of communication.
 
 They are complementary: if one degrades (comm packet loss, or onboard blinded
 by fog), the others still contribute.
@@ -24,7 +24,7 @@ import math
 import numpy as np
 
 from loft.config import settings
-from loft.runtime.surveillance import TrafficTrack
+from loft.runtime.surv import TrafficTrack
 
 
 def _fusion_constants():
@@ -72,11 +72,11 @@ class TrafficAwareness:
     # Communication channel (ego broadcast)
     # ------------------------------------------------------------------
 
-    def _communication_conditions(self, query_time):
+    def _comm_conditions(self, query_time):
         # Deterministic per (vehicle, time): every observer perceiving this
         # vehicle within the same fast-time instant sees the same broadcast
         # conditions, so compute them once per instant. Per-link randomness
-        # (packet loss, latency draws) stays in communication_track.
+        # (packet loss, latency draws) stays in comm_track.
         cache_key = float(query_time)
         if self._conditions_cache_key == cache_key:
             return self._conditions_cache
@@ -99,11 +99,11 @@ class TrafficAwareness:
         packet_loss_prob = min(0.95, max(0.0, 0.5 * (1.0 - comm_quality)))
         latency_scale = 1.0 / comm_quality
         latency_mean = (
-            settings.active.uncertainty.communication.latency_mean
+            settings.active.uncertainty.comm.latency_mean
             * latency_scale
         )
         latency_std = (
-            settings.active.uncertainty.communication.latency_std
+            settings.active.uncertainty.comm.latency_std
             * latency_scale
         )
         conditions = (packet_loss_prob, latency_mean, latency_std)
@@ -111,7 +111,7 @@ class TrafficAwareness:
         self._conditions_cache = conditions
         return conditions
 
-    def communication_track(self, query_time):
+    def comm_track(self, query_time):
         """The ego vehicle's broadcast track as received at *query_time*."""
         vehicle = self.vehicle
         if not getattr(vehicle.environment_model, "comm_available", True):
@@ -119,13 +119,13 @@ class TrafficAwareness:
         _, _, comm_pos_err, comm_vel_err = _fusion_constants()
         if not settings.active.uncertainty.enabled:
             return TrafficTrack(
-                source="communication",
+                source="comm",
                 state=vehicle.estimator.estimated_state,
                 track_time_s=float(query_time),
                 latency_s=0.0,
             )
 
-        packet_loss_prob, latency_mean, latency_std = self._communication_conditions(query_time)
+        packet_loss_prob, latency_mean, latency_std = self._comm_conditions(query_time)
 
         if np.random.random() < packet_loss_prob:
             return None
@@ -166,7 +166,7 @@ class TrafficAwareness:
             state = vehicle.estimator.estimated_state
             track_time = float(query_time) - max(0.0, float(latency))
         return TrafficTrack(
-            source="communication",
+            source="comm",
             state=state,
             track_time_s=track_time,
             latency_s=max(0.0, float(latency)),
@@ -261,20 +261,20 @@ class TrafficAwareness:
 
         target_awareness = getattr(target, "awareness", None)
         if target_awareness is not None:
-            comm_track = target_awareness.communication_track(query_time)
+            comm_track = target_awareness.comm_track(query_time)
             if comm_track is not None and in_frame(comm_track):
                 tracks.append(comm_track)
 
         provider = getattr(vehicle, "traffic_awareness_provider", None)
         if provider is not None and getattr(provider, "enabled", True):
-            surveillance_track = provider.get_track(
+            surv_track = provider.get_track(
                 observer=vehicle,
                 target=target,
                 current_corridor=current_corridor,
                 query_time=query_time,
             )
-            if surveillance_track is not None and in_frame(surveillance_track):
-                tracks.append(surveillance_track)
+            if surv_track is not None and in_frame(surv_track):
+                tracks.append(surv_track)
 
         if not tracks:
             return None

@@ -86,7 +86,7 @@ def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=No
     # model's constant baseline.
     uncertainty_cfg = cfg.get("uncertainty", {}) if isinstance(cfg, dict) else {}
     uncertainty_cfg = uncertainty_cfg if isinstance(uncertainty_cfg, dict) else {}
-    comm_cfg = uncertainty_cfg.get("communication", {})
+    comm_cfg = uncertainty_cfg.get("comm", {})
     comm_cfg = comm_cfg if isinstance(comm_cfg, dict) else {}
     try:
         configured_packet_loss = float(comm_cfg.get("packet_loss_prob", 0.05))

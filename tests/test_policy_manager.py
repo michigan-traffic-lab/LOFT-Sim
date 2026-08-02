@@ -134,7 +134,7 @@ def test_flow_counters_from_corridor_events(network):
     assert record["entry_flow_per_hour"] == pytest.approx(3 / (600.0 / 3600.0))
     assert record["exit_flow_per_hour"] == pytest.approx(1 / (600.0 / 3600.0))
     assert record["provenance"]["entry_flow_per_hour"] == "derived_from_authoritative"
-    assert record["provenance"]["mean_reported_speed_mps"] == "reported"
+    assert record["provenance"]["mean_reported_speed"] == "reported"
 
 
 def test_flow_counter_window_excludes_exact_left_boundary():

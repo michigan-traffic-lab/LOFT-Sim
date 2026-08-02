@@ -56,20 +56,20 @@ def test_slow_queue_pair_is_visible_in_all_pair_sensitivity_once(tmp_path):
     assert metrics is not None
 
     # The existing queue-filtered primary definition remains unchanged.
-    assert metrics.get("minimum_observed_separation_m") == "0.0"
+    assert metrics.get("minimum_observed_separation") == "0.0"
     assert metrics.get("separation_violation_count") == "0"
     assert metrics.get("gap_sample_count") == "0"
     assert metrics.get("drr_peak") == ""
-    assert metrics.get("ttc_min_s") == ""
+    assert metrics.get("ttc_min") == ""
 
     # The sensitivity definition exposes the same slow pair and counts one
     # violation episode across both consecutive samples.
-    assert metrics.get("all_pair_minimum_observed_separation_m") == "2.0"
+    assert metrics.get("all_pair_minimum_observed_separation") == "2.0"
     assert metrics.get("all_pair_separation_violation_count") == "1"
     assert metrics.get("all_pair_gap_sample_count") == "2"
-    assert metrics.get("all_pair_gap_min_m") == "2.0"
+    assert metrics.get("all_pair_gap_min") == "2.0"
     assert float(metrics.get("all_pair_drr_peak")) == 1.667
-    assert float(metrics.get("all_pair_ttc_min_s")) == 0.1
+    assert float(metrics.get("all_pair_ttc_min")) == 0.1
 
     # Queue exposure is sampled once (in the all-corridor pair pass), not a
     # second time in the priority-corridor separation pass.
@@ -102,16 +102,16 @@ def test_nonqueue_pair_has_matching_primary_and_sensitivity_metrics(tmp_path):
     metrics = ET.parse(output).getroot().find("metrics")
     assert metrics is not None
     assert metrics.get("queue_pair_samples") == "0"
-    assert metrics.get("minimum_observed_separation_m") == "2.0"
-    assert metrics.get("all_pair_minimum_observed_separation_m") == "2.0"
+    assert metrics.get("minimum_observed_separation") == "2.0"
+    assert metrics.get("all_pair_minimum_observed_separation") == "2.0"
     assert metrics.get("separation_violation_count") == "1"
     assert metrics.get("all_pair_separation_violation_count") == "1"
-    assert metrics.get("gap_min_m") == metrics.get("all_pair_gap_min_m") == "2.0"
+    assert metrics.get("gap_min") == metrics.get("all_pair_gap_min") == "2.0"
     assert math.isclose(
         float(metrics.get("drr_peak")),
         float(metrics.get("all_pair_drr_peak")),
     )
     assert math.isclose(
-        float(metrics.get("ttc_min_s")),
-        float(metrics.get("all_pair_ttc_min_s")),
+        float(metrics.get("ttc_min")),
+        float(metrics.get("all_pair_ttc_min")),
     )

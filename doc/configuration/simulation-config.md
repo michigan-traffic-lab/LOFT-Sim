@@ -110,7 +110,7 @@ of the group uses.
 | `dynamics.*` | Hz (`update_rate`); m/s^2 (`gravity`, `max_control_accel`); kg*m^2 (`inertia_xx`, `inertia_yy`, `inertia_zz`); m^2 (`reference_area`); s (`attitude_time_constant`); deg (`max_roll`, `max_pitch`); deg/s (`max_body_rate`); ratio (`drag_coefficient_*`, `attitude_damping_ratio`) | Reduced-order 6-DOF propagation and attitude limits |
 | `performance.*` | kg (`mass`, `payload`); J (`battery_capacity`); m/s (`min_ground_speed`, `max_climb_rate`, `max_descent_rate`); m/s^2 (`max_accel`, `max_decel`, `max_vertical_accel`); deg/s (`max_turn_rate`); s (`speed_response_time_constant`, `vertical_speed_response_time_constant`); W (`hover_power`); ratio (`max_speed_factor`, `*_power_coeff`) | Mass, battery, speed/acceleration/rate limits, and power |
 | `environment.*` | m/s (`mean_wind_x`, `mean_wind_y`, `vertical_wind_amplitude`); kg/m^3 (`base_density`); degC (`base_temperature`); m (`density_scale_height`, `vicinity_radius`); degC/m (`temperature_lapse`); Hz (`gust_frequency`); 1/m (`gust_spatial_frequency_xy`, `vertical_wind_spatial_frequency_xy`, `nav_quality_altitude_slope`); per veh/km (`nav_quality_density_penalty`, `comm_quality_density_penalty`); ratio (`gust_amplitude_ratio`, `min_nav_quality`, `comm_quality_wind_penalty`, `min_comm_quality`) | Atmosphere, wind, gust, and CNS-quality models |
-| `uncertainty.*` | m (`position_error_std`, `altitude_error_std`); m/s (`velocity_error_std`, `speed_noise_std`, `vertical_speed_noise_std`); s (`latency_mean`, `latency_std`); Hz (`update_rate`); probability (`packet_loss_prob`, `detection_probability`) | Navigation, control, communication, and surveillance noise |
+| `uncertainty.*` | m (`position_error_std`, `altitude_error_std`); m/s (`velocity_error_std`, `speed_noise_std`, `vertical_speed_noise_std`); s (`latency_mean`, `latency_std`); Hz (`update_rate`); probability (`packet_loss_prob`, `detection_probability`) | Noise sub-blocks `uncertainty.nav`, `uncertainty.control`, `uncertainty.comm`, and `uncertainty.surv` |
 | `visualization.*` | name (`color_mode`) | Viewer presentation settings |
 | `map_context.*` | m (`building_safe_buffer`, `building_path_buffer`, `default_building_height`); text (`place_name`) | Background-map/building defaults for supporting tools |
 
@@ -139,7 +139,7 @@ A CNS site is a geographic object, so its position and its parameters live on
 the same element of the same file. `infrastructure.osm` is a normal OSM
 document — JOSM opens it as another layer next to the airspace network — with
 one `<node>` per site carrying `lat`/`lon`, a `node_id` tag, a `node_type` tag
-in `comm_site` / `navigation_site` / `surveillance_site` (which
+in `comm_site` / `nav_site` / `surv_site` (which
 selects the support dimension), and every device parameter as an ordinary node
 tag:
 
@@ -158,7 +158,7 @@ tag:
   </node>
   <node id='-26272' lat='42.36037336968' lon='-71.09132001578'>
     <tag k='node_id' v='site_26272'/>
-    <tag k='node_type' v='navigation_site'/>
+    <tag k='node_type' v='nav_site'/>
     <tag k='nav_model' v='rtk_single_base'/>
     <tag k='coverage_radius' v='500'/>
     <tag k='rtk_baseline_midpoint' v='16000'/>
@@ -167,8 +167,8 @@ tag:
   </node>
   <node id='-26273' lat='42.35867437184' lon='-71.09447044818'>
     <tag k='node_id' v='site_26273'/>
-    <tag k='node_type' v='surveillance_site'/>
-    <tag k='surveillance_model' v='remote_id_network_receiver'/>
+    <tag k='node_type' v='surv_site'/>
+    <tag k='surv_model' v='remote_id_network_receiver'/>
     <tag k='coverage_radius' v='500'/>
     <tag k='remote_id_d50' v='1000'/>
     <tag k='remote_id_nominal_rate' v='2.36'/>
@@ -215,12 +215,12 @@ Support resolution is split into two channels:
   device's coverage is NOT boosted by sites elsewhere — it keeps the
   no-coverage baseline (the environment model's base qualities as configured,
   i.e. `base_nav_quality = 1.0` and `base_comm_quality` from the configured
-  `uncertainty.communication.packet_loss_prob`, before any derived aggregate).
+  `uncertainty.comm.packet_loss_prob`, before any derived aggregate).
   Environment modifiers (altitude, traffic density, wind) still degrade the
   corridor baseline at runtime: infrastructure sets the baseline, the
   environment degrades it.
 - **Error-std / latency parameter block — network aggregate.** The
-  `uncertainty.navigation.*` error stds and the `uncertainty.communication.*`
+  `uncertainty.nav.*` error stds and the `uncertainty.comm.*`
   latency/loss/update-rate settings consumed inside the estimator and the
   communication laws remain ONE network-wide aggregate (averaged across
   covered corridors, exactly as the editor's export used to write them).
@@ -306,9 +306,9 @@ kind; omit a row to disable that output entirely.
 A row without a `kind`, a duplicate `kind`, and an unknown `kind` are all hard
 errors.
 
-Output *column* names keep their explicit unit suffixes (`x_m`, `speed_mps`,
-`energy_j`): a written result file is a data product read by external tools,
-not a configuration key, so it stays self-describing. See
+Output *column* names follow the same unit convention as configuration keys:
+SI base units are implicit and carry no suffix (`x`, `speed`, `energy`), and
+only a non-SI unit is named, spelled out in full (`density_per_km`). See
 [Output Files](../../simulation/output-files/).
 
 ## Example

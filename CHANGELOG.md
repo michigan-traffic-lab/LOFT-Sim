@@ -24,16 +24,34 @@
   `estimation.update_rate_hz` -> `estimation.update_rate`,
   `performance.mass_kg` -> `performance.mass`,
   `dynamics.inertia_xx_kgm2` -> `dynamics.inertia_xx`,
-  `uncertainty.navigation.position_error_std_m` ->
-  `uncertainty.navigation.position_error_std`,
+  `uncertainty.nav.position_error_std_m` ->
+  `uncertainty.nav.position_error_std`,
   `output.*.interval_s` -> `interval`, and the CNS site tags
   `transmit_power_dbm` -> `transmit_power`, `packet_size_bits` ->
   `packet_size`, `blocklength_symbols` -> `blocklength`,
   `min_link_distance_m` -> `min_link_distance`, `base_latency_s` ->
   `base_latency`. The unit of every key is now documented in the configuration
-  tables, which gained an explicit unit column. Output COLUMN names in written
-  result files keep their suffixes (`x_m`, `speed_mps`, `energy_j`): a result
-  file is a data product for external tools, not a configuration key.
+  tables, which gained an explicit unit column.
+- **Result-file column names follow the same unit rule as configuration
+  keys.** The earlier carve-out that kept explicit suffixes in written output
+  is withdrawn: an SI base unit is implicit and carries no suffix, and only a
+  non-SI unit is named, spelled out in full. Every output writer is affected —
+  `summary`, `fcd`, `tripinfo`, `preflight_schedule`, `corridor_output`,
+  `element_output`, `safety_metrics`, and the batch `metrics.json` /
+  `summary.json`. Examples: `time_s` -> `time`, `x_m`/`y_m`/`z_m` -> `x`/`y`/`z`,
+  `speed_mps` -> `speed`, `heading_rad` -> `heading`, `accel_mps2` -> `accel`,
+  `energy_j` -> `energy`, `power_w` -> `power`, `altitude_m` -> `altitude`,
+  `route_length_m` -> `route_length`, `energy_consumed_j` -> `energy_consumed`,
+  `ground_delay_s` -> `ground_delay`, `minimum_observed_separation_m` ->
+  `minimum_observed_separation`, `ttc_p05_s` -> `ttc_p05`. Non-SI names are
+  untouched (`density_per_km`, `entry_flow_per_hour`,
+  `queue_pair_seconds_per_cruise_flight_hour`), and the batch energy metrics
+  spell their unit out: `avg_completed_trip_energy_mj` ->
+  `avg_completed_trip_energy_megajoules`. Two upstream keys that reach a file
+  header were renamed at their source rather than mapped in the writer:
+  `capacity_meter_{mean,max}_ground_delay_s` and the monitored element state's
+  `mean_reported_speed_mps`. The simulator writers have NO back-compatibility
+  for the old spellings; `experiments/` reads the new ones.
 - **`corridor_type` no longer influences any parameter.** The per-label
   nominal-speed compatibility layer and its configuration keys
   (`guidance.priority_corridor_speed_mps`, `arterial_corridor_speed_mps`,
@@ -42,7 +60,11 @@
   fallback: `vehicle.cruise_speed`. `corridor_type` survives as an optional
   semantic label with exactly three consumers: operation-strategy
   `class_defaults` matching, `is_priority_corridor`, and the network-smoothing
-  `corridor_types` filter.
+  `corridor_types` filter. The two remaining incidental readers are now gone
+  as well: the ACI read model no longer carries a `corridor_type` field on a
+  corridor snapshot, and the VisPy viewer no longer picks a corridor colour
+  from the label — every corridor renders in the altitude-layer colour that
+  used to be the fallback.
 - **Dead network reads removed.** Node and way `resource_type`, way
   `service_class` and `priority_level`, and a route relation's display `name`
   are no longer read from the network file (the derived `Node.resource_type`
@@ -51,10 +73,23 @@
   ignored like any unknown tag, and `scripts/migrate_legacy_network.py` drops
   them. The flow-level `service_class` in demand is a DIFFERENT field and is
   unchanged.
-- **Network node tag `pad_counts` renamed to `pad_count`**, and the CNS node
-  type `communication_site` renamed to `comm_site` for prefix consistency with
-  `comm_model` / `comm_protocol` / `comm_quality`. `navigation_site` and
-  `surveillance_site` are unchanged.
+- **Network node tag `pad_counts` renamed to `pad_count`.**
+- **The CNS vocabulary is abbreviated everywhere: `communication` -> `comm`,
+  `navigation` -> `nav`, `surveillance` -> `surv`.** The rule applies to every
+  identifier and every file-facing key; documentation and comment prose keep
+  the full English word where it reads as English. Config sections
+  `uncertainty.navigation` / `uncertainty.communication` /
+  `uncertainty.surveillance` become `uncertainty.nav` / `uncertainty.comm` /
+  `uncertainty.surv`. CNS site node types are `comm_site` / `nav_site` /
+  `surv_site`, and the site tag `surveillance_model` is `surv_model`
+  (`comm_model`, `comm_protocol`, and `nav_model` were already abbreviated).
+  Derived support blocks are keyed `nav` / `comm` / `surv`, the support
+  dimensions are `("comm", "nav", "surv")`, traffic-track sources are
+  `onboard` / `comm` / `surv`, `SurveillanceService` is `SurvService`, and
+  `loft/runtime/surveillance.py` is `loft/runtime/surv.py`. The dead network
+  way tag `surveillance_level` in the shipped scenarios is `surv_level`.
+  `tools/loft_contract.py` in the Airspace Editor re-exports the new
+  vocabulary.
 - **Demand flow identity is `flow_id`.** The bare `id` attribute is renamed;
   the OSM-format primitives (`id`, `lat`, `lon`, `k`, `v`, `ref`) and the
   relation's `type=route` are not ours and stay bare.

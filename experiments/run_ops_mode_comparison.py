@@ -700,7 +700,7 @@ def _write_od_demand(
             rows.append(
                 f'    <flow origin="{origin}" destination="{destination}"'
                 f' arrival_rate_per_hour="{per_pair * multiplier:.6f}"'
-                f' begin_s="{begin_s:.0f}" end_s="{end_s:.0f}"/>'
+                f' begin="{begin_s:.0f}" end="{end_s:.0f}"/>'
             )
     text = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -720,10 +720,10 @@ def _parse_tripinfo_rows(path: str) -> list[dict]:
     return [
         {
             "request_id": r.get("request_id", ""),
-            "depart_s": float(r.get("depart_s", "0")),
-            "arrive_s": float(r.get("arrive_s", "0")),
-            "waiting_time_s": float(r.get("waiting_time_s", "0")),
-            "airborne_delay_s": float(r.get("airborne_delay_s", "0")),
+            "depart_s": float(r.get("depart", "0")),
+            "arrive_s": float(r.get("arrive", "0")),
+            "waiting_time_s": float(r.get("waiting_time", "0")),
+            "airborne_delay_s": float(r.get("airborne_delay", "0")),
         }
         for r in root.findall("tripinfo")
     ]
@@ -736,11 +736,11 @@ def _parse_tripinfo(path: str) -> dict:
     rows = root.findall("tripinfo")
     if not rows:
         return {"trip_count": 0}
-    durations = [float(r.get("duration_s", "0")) for r in rows]
-    arrivals = [float(r.get("arrive_s", "0")) for r in rows]
-    waits = [float(r.get("waiting_time_s", "0")) for r in rows]
-    airborne_delays = [float(r.get("airborne_delay_s", "0")) for r in rows]
-    energies = [float(r.get("energy_consumed_j", "0")) for r in rows]
+    durations = [float(r.get("duration", "0")) for r in rows]
+    arrivals = [float(r.get("arrive", "0")) for r in rows]
+    waits = [float(r.get("waiting_time", "0")) for r in rows]
+    airborne_delays = [float(r.get("airborne_delay", "0")) for r in rows]
+    energies = [float(r.get("energy_consumed", "0")) for r in rows]
     n = len(rows)
     airborne_sorted = sorted(airborne_delays)
     movements: dict[str, int] = {}
@@ -779,19 +779,19 @@ def _parse_safety(path: str) -> dict:
 
     parsed = {
         "separation_violations": int(_f("separation_violation_count")),
-        "min_separation_m": _f("minimum_observed_separation_m", "nan"),
+        "min_separation_m": _f("minimum_observed_separation", "nan"),
         "node_conflicts": int(_f("controlled_node_conflict_count")),
         "max_queue_len": int(_f("maximum_queue_length")),
         "holding_events": int(_f("airborne_holding_event_count")),
-        "max_holding_s": _f("maximum_holding_duration_s"),
+        "max_holding_s": _f("maximum_holding_duration"),
         "geofence_violations": int(_f("geofence_violation_count")),
         "queue_pair_samples": int(_f("queue_pair_samples")),
-        "gap_p05_m": _f("gap_p05_m", ""),
-        "gap_min_m": _f("gap_min_m", ""),
+        "gap_p05_m": _f("gap_p05", ""),
+        "gap_min_m": _f("gap_min", ""),
         "drr_peak": _f("drr_peak", ""),
         "drr_p95": _f("drr_p95", ""),
-        "ttc_min_s": _f("ttc_min_s", ""),
-        "ttc_p05_s": _f("ttc_p05_s", ""),
+        "ttc_min_s": _f("ttc_min", ""),
+        "ttc_p05_s": _f("ttc_p05", ""),
     }
     # New sensitivity metrics are optional so a DCB-only replacement can use
     # the unchanged v9 writer without silently fabricating zero-valued fields.
@@ -801,13 +801,13 @@ def _parse_safety(path: str) -> dict:
         "queue_pair_seconds_per_cruise_flight_hour": (
             "queue_pair_seconds_per_cruise_flight_hour"
         ),
-        "all_pair_min_separation_m": "all_pair_minimum_observed_separation_m",
-        "all_pair_gap_p05_m": "all_pair_gap_p05_m",
-        "all_pair_gap_min_m": "all_pair_gap_min_m",
+        "all_pair_min_separation_m": "all_pair_minimum_observed_separation",
+        "all_pair_gap_p05_m": "all_pair_gap_p05",
+        "all_pair_gap_min_m": "all_pair_gap_min",
         "all_pair_drr_peak": "all_pair_drr_peak",
         "all_pair_drr_p95": "all_pair_drr_p95",
-        "all_pair_ttc_min_s": "all_pair_ttc_min_s",
-        "all_pair_ttc_p05_s": "all_pair_ttc_p05_s",
+        "all_pair_ttc_min_s": "all_pair_ttc_min",
+        "all_pair_ttc_p05_s": "all_pair_ttc_p05",
         "gap_below_10_count": "gap_below_10_count",
         "gap_below_30_count": "gap_below_30_count",
         "gap_below_50_count": "gap_below_50_count",

@@ -218,7 +218,7 @@ CANONICAL_NODE_TYPES = frozenset(
 # network file contains no infrastructure content — a stray site node left in
 # an old network file is simply a node no way references, and is ignored.
 INFRASTRUCTURE_SITE_NODE_TYPES = frozenset(
-    {"comm_site", "navigation_site", "surveillance_site"}
+    {"comm_site", "nav_site", "surv_site"}
 )
 LEGACY_NODE_TYPE_ALIASES = {
     "merge": "intersection",

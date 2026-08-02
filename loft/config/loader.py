@@ -148,7 +148,7 @@ DEFAULT_SIMULATION_CONFIG = {
     },
     "uncertainty": {
         "enabled": True,
-        "navigation": {
+        "nav": {
             "position_error_std": 2.0,
             "velocity_error_std": 0.5,
             "altitude_error_std": 3.0,
@@ -157,13 +157,13 @@ DEFAULT_SIMULATION_CONFIG = {
             "speed_noise_std": 0.2,
             "vertical_speed_noise_std": 0.1,
         },
-        "communication": {
+        "comm": {
             "latency_mean": 1.0,
             "latency_std": 0.2,
             "packet_loss_prob": 0.05,
             "update_rate": 5.0,
         },
-        "surveillance": {
+        "surv": {
             "enabled": False,
             "coverage_corridor_ids": "",
             "update_rate": 5.0,
@@ -312,7 +312,7 @@ def _xml_element_to_dict(elem):
         return _coerce_scalar(elem.text or "")
 
     # A grouping element may carry its own attribute values alongside nested
-    # sub-blocks (``<uncertainty enabled="true"><navigation .../></uncertainty>``).
+    # sub-blocks (``<uncertainty enabled="true"><nav .../></uncertainty>``).
     result = {str(key): _coerce_scalar(value) for key, value in elem.attrib.items()}
     for child in children:
         value = _xml_element_to_dict(child)
@@ -1137,7 +1137,7 @@ def explicit_uncertainty_paths(path=None, *, base_dir=None):
     in". Infrastructure-derived support conditions must only fill keys the
     user left unset, so this helper re-reads the raw file and reports which
     ``uncertainty`` leaves the user actually wrote (empty-string values count
-    as unset). Example result: ``{"enabled", "navigation.position_error_std"}``.
+    as unset). Example result: ``{"enabled", "nav.position_error_std"}``.
     """
     resolved = resolve_path(
         path or os.path.join(CONFIG_DIR, "simulation_config.xml"),

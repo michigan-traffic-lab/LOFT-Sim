@@ -108,17 +108,17 @@ class VehicleEstimator:
 
             measurement_state.x += self.bias_x + np.random.normal(
                 0,
-                settings.active.uncertainty.navigation.position_error_std
+                settings.active.uncertainty.nav.position_error_std
                 * nav_scale,
             )
             measurement_state.y += self.bias_y + np.random.normal(
                 0,
-                settings.active.uncertainty.navigation.position_error_std
+                settings.active.uncertainty.nav.position_error_std
                 * nav_scale,
             )
             measurement_state.z += self.bias_z + np.random.normal(
                 0,
-                settings.active.uncertainty.navigation.altitude_error_std
+                settings.active.uncertainty.nav.altitude_error_std
                 * nav_scale,
             )
 
@@ -128,13 +128,13 @@ class VehicleEstimator:
                 + np.random.normal(
                     0,
                     0.35
-                    * settings.active.uncertainty.navigation.velocity_error_std
+                    * settings.active.uncertainty.nav.velocity_error_std
                     * nav_scale,
                 ),
             )
             measurement_state.vertical_speed_air += np.random.normal(
                 0,
-                settings.active.uncertainty.navigation.velocity_error_std
+                settings.active.uncertainty.nav.velocity_error_std
                 * nav_scale,
             )
             measurement_state.heading = self._wrap_angle(
@@ -146,7 +146,7 @@ class VehicleEstimator:
             # a position-scale error; groundspeed/vx/vy/vz inherit a velocity-scale error.
             measurement_state.dist_on_path += np.random.normal(
                 0,
-                settings.active.uncertainty.navigation.position_error_std
+                settings.active.uncertainty.nav.position_error_std
                 * nav_scale,
             )
             measurement_state.groundspeed = max(
@@ -154,7 +154,7 @@ class VehicleEstimator:
                 measurement_state.groundspeed
                 + np.random.normal(
                     0,
-                    settings.active.uncertainty.navigation.velocity_error_std
+                    settings.active.uncertainty.nav.velocity_error_std
                     * nav_scale,
                 ),
             )
@@ -163,12 +163,12 @@ class VehicleEstimator:
                 measurement_state.along_path_speed
                 + np.random.normal(
                     0,
-                    settings.active.uncertainty.navigation.velocity_error_std
+                    settings.active.uncertainty.nav.velocity_error_std
                     * nav_scale,
                 ),
             )
             velocity_error_std = (
-                settings.active.uncertainty.navigation.velocity_error_std
+                settings.active.uncertainty.nav.velocity_error_std
             )
             measurement_state.vx += np.random.normal(0, velocity_error_std * nav_scale)
             measurement_state.vy += np.random.normal(0, velocity_error_std * nav_scale)

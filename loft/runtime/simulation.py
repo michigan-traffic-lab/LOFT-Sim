@@ -39,7 +39,7 @@ from loft.runtime.snapshots import (
 from loft.netops import NetworkOperationLayer, ThresholdClosurePolicy
 from loft.netops.dcb import DCB_STRATEGIC_MODES, DemandCapacityBalancingPolicy
 from loft.runtime.model_library import active_models, available_models
-from loft.runtime.surveillance import SurveillanceService
+from loft.runtime.surv import SurvService
 
 
 # Strategic operation-management modes.
@@ -166,8 +166,8 @@ class AirspaceSimulation:
         self.vertiports = [n for n in network.nodes.values() if n.node_type == NodeType.VERTIPORT]
         self.vertiport_od_pairs = self._routable_vertiport_pairs()
         self.environment_model = CorridorEnvironmentModel()
-        self.surveillance_service = SurveillanceService(
-            self.uncertainty_cfg.get("surveillance", {})
+        self.surv_service = SurvService(
+            self.uncertainty_cfg.get("surv", {})
             if isinstance(self.uncertainty_cfg, dict)
             else {}
         )
@@ -761,9 +761,9 @@ class AirspaceSimulation:
                     "priority_class": flight.priority_class,
                     "priority_rank": str(flight.priority_rank),
                     "route_id": getattr(flight, "route_id", ""),
-                    "desired_departure_s": str(round(flight.desired_departure_time_s, 3)),
-                    "scheduled_departure_s": str(round(flight.departure_time_s, 3)),
-                    "ground_delay_s": str(round(flight.departure_time_s - flight.desired_departure_time_s, 3)),
+                    "desired_departure": str(round(flight.desired_departure_time_s, 3)),
+                    "scheduled_departure": str(round(flight.departure_time_s, 3)),
+                    "ground_delay": str(round(flight.departure_time_s - flight.desired_departure_time_s, 3)),
                     "route": ",".join(c.corridor_id for c in flight.path_corridors),
                     "speed_profile": self._speed_profile_text(flight.speed_profile),
                 },
@@ -2201,7 +2201,7 @@ class AirspaceSimulation:
                 service_class=service_class,
                 request_id=request_id,
                 route_id=route_id,
-                traffic_awareness_provider=self.surveillance_service,
+                traffic_awareness_provider=self.surv_service,
                 tactical_cfg=self.tactical_cfg,
                 ops=self.netops.ops_interface,
             )

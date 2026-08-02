@@ -597,7 +597,7 @@
     <tag k="geofencing_buffer" v="40" />
     <tag k="comm_level" v="required" />
     <tag k="nav_level" v="required" />
-    <tag k="surveillance_level" v="required" />
+    <tag k="surv_level" v="required" />
   </way>
   <way id="-18911" action="modify" visible="true">
     <nd ref="-26806" />
@@ -641,7 +641,7 @@
     <tag k="geofencing_buffer" v="40" />
     <tag k="comm_level" v="required" />
     <tag k="nav_level" v="required" />
-    <tag k="surveillance_level" v="required" />
+    <tag k="surv_level" v="required" />
   </way>
   <way id="-18914" action="modify" visible="true">
     <nd ref="-26808" />
