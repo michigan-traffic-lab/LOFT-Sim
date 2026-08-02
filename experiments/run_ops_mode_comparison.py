@@ -120,10 +120,12 @@ STRATEGY_MODES = {
     # Batch element-centric DCB with the shared order optimizer: the 2x2
     # completion {flight-/element-centric} x {FCFS/optimized order}.
     "dcb_opt": "element_centric_dcb_opt",
-    # Spreading-only ablation: the same batch DCB engine with the order
-    # search disabled (zero iterations -> requests commit in desired-
-    # departure order) and ONLY the bounded-delay flow-spreading rule
-    # active. Isolates the heuristic's contribution from the optimizer's.
+    # The same batch DCB engine with the bounded-delay flow-spreading rule
+    # active. "Heuristic" names that spreading rule; the seeded local search
+    # over the announced request set is how the rule is solved, and it runs
+    # here with a 240-iteration budget (see ``_run_one``). For the
+    # spreading-only ablation with the order search genuinely off, pass
+    # ``optimize_iterations=0`` in the task.
     "dcb_heur": "element_centric_dcb_opt",
 }
 
@@ -449,9 +451,35 @@ def _run_one(task: dict) -> dict:
         strategic_cfg["dcb_release_step"] = 1.0
         if strategy in {"dcb_opt", "dcb_heur"}:
             # dcb_opt: same optimizer budget as the optimized-4D family for a
-            # controlled comparison of the ordering effect. dcb_heur: order
-            # search off -- FCFS commitment order, spreading rule only.
-            iterations = 150 if strategy == "dcb_opt" else 0
+            # controlled comparison of the ordering effect.
+            #
+            # dcb_heur: 240 iterations, patience 50.  "Heuristic" names the
+            # bounded-delay FLOW-SPREADING rule, not an absence of search --
+            # the local search is simply how that spreading heuristic is
+            # solved over the announced request set.  240 is the intended and
+            # published setting and reproduces
+            # ``outputs/ops_mode_comparison_paper.json``.
+            #
+            # It is written explicitly here because it used to be written as
+            # ``iterations = 0`` and reached the scheduler as 240 only through
+            # a falsey-zero fallback in ``loft/runtime/simulation.py``
+            # (``int(cfg.get("fourd_optimize_iterations", 240) or 240)``, and
+            # ``0 or 240`` is 240).  The two places expressed opposite intent
+            # and the bug was what produced the correct behaviour.  The
+            # fallback is now fixed -- an explicit 0 means zero iterations --
+            # so the budget has to be stated for real.  Effective value before
+            # and after: 240, unchanged.
+            #
+            # Pass ``optimize_iterations=0`` in a task to run the
+            # spreading-only ablation with the order search genuinely off.
+            iterations = 150 if strategy == "dcb_opt" else 240
+            # Task-level override, following the same "task keys override for
+            # variants" convention as spread_target/smoothing_weight below.
+            # ``optimize_iterations=0`` runs the spreading-only ablation with
+            # the order search off; anything else re-parameterizes the budget.
+            iteration_override = task.get("optimize_iterations")
+            if iteration_override not in {None, ""}:
+                iterations = int(iteration_override)
             strategic_cfg["fourd_optimize_iterations"] = iterations
             strategic_cfg["fourd_optimize_patience"] = 50
             # Optional flow-smoothing objective term (delay-seconds per unit
@@ -782,9 +810,32 @@ def _parse_safety(path: str) -> dict:
     if metrics is None:
         return {}
 
-    def _f(name, default="0"):
+    # Percentile columns whose accumulator ran off the end of its binned range
+    # emit ``saturated_above_<ceiling>`` instead of a fabricated bin edge (the
+    # writer used to report exactly 1001.0 m / 120.25 s / 20.05, values that
+    # read as real measurements).  Such a run has no measured value, only a
+    # lower bound, so the metric itself becomes ``None`` and a companion
+    # ``<field>_censored_above`` carries the bound.  ``saturated_metrics``
+    # names every affected column so the loss is visible in the artifact
+    # instead of showing up as a silently missing point.
+    saturated: list[str] = []
+    censored: dict[str, float] = {}
+
+    def _f(name, default="0", output_name=None):
         raw = metrics.get(name, default)
-        return float(raw) if raw not in {"", None} else None
+        if raw in {"", None}:
+            return None
+        if isinstance(raw, str) and raw.startswith("saturated_"):
+            saturated.append(f"{name}={raw}")
+            if raw.startswith("saturated_above_"):
+                try:
+                    bound = float(raw[len("saturated_above_"):])
+                except ValueError:
+                    bound = None
+                if bound is not None:
+                    censored[f"{output_name or name}_censored_above"] = bound
+            return None
+        return float(raw)
 
     parsed = {
         "separation_violations": int(_f("separation_violation_count")),
@@ -795,12 +846,12 @@ def _parse_safety(path: str) -> dict:
         "max_holding_s": _f("maximum_holding_duration"),
         "geofence_violations": int(_f("geofence_violation_count")),
         "queue_pair_samples": int(_f("queue_pair_samples")),
-        "gap_p05_m": _f("gap_p05", ""),
+        "gap_p05_m": _f("gap_p05", "", "gap_p05_m"),
         "gap_min_m": _f("gap_min", ""),
         "drr_peak": _f("drr_peak", ""),
-        "drr_p95": _f("drr_p95", ""),
+        "drr_p95": _f("drr_p95", "", "drr_p95"),
         "ttc_min_s": _f("ttc_min", ""),
-        "ttc_p05_s": _f("ttc_p05", ""),
+        "ttc_p05_s": _f("ttc_p05", "", "ttc_p05_s"),
     }
     # New sensitivity metrics are optional so a DCB-only replacement can use
     # the unchanged v9 writer without silently fabricating zero-valued fields.
@@ -831,11 +882,14 @@ def _parse_safety(path: str) -> dict:
     }
     for output_name, attribute_name in optional_float_attrs.items():
         if metrics.get(attribute_name) is not None:
-            parsed[output_name] = _f(attribute_name, "")
+            parsed[output_name] = _f(attribute_name, "", output_name)
     if metrics.get("all_pair_separation_violation_count") is not None:
         parsed["all_pair_separation_violations"] = int(
             _f("all_pair_separation_violation_count")
         )
+    if saturated:
+        parsed["saturated_metrics"] = sorted(saturated)
+        parsed.update(censored)
     return parsed
 
 

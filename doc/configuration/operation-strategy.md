@@ -167,7 +167,7 @@ General admission and scheduling (all strategic models):
 | `max_flights` | count | unset | Strategic admission cap (see below); positive integer |
 | `priority_node_ids` | list | unset | Comma-separated node `node_id` list; requests touching any of them rank as priority in scheduling |
 | `medical_priority_od_node_ids` | list | unset | Comma-separated origin/destination pair; requests matching exactly this OD rank as medical priority (takes precedence over `priority_node_ids`) |
-| `vehicle_type` | name | simulation `vehicle.type` | Vehicle profile assumed by strategic planning (`quadrotor`, `fixed_wing`, `hybrid`, or a registered custom profile) |
+| `vehicle_type` | name | simulation `vehicle.vehicle_type` | Vehicle profile assumed by strategic planning (`quadrotor`, `fixed_wing`, `hybrid`, or a registered custom profile) |
 | `regular_vehicle_type` | name | `vehicle_type` | Profile assigned to regular missions |
 | `priority_vehicle_type` | name | `hybrid` | Profile assigned to priority missions |
 
@@ -208,7 +208,7 @@ Demand-capacity balancing (`element_centric_dcb`):
 | `fourd_replan_interval` | s | `60` | Rolling planner replan interval |
 | `fourd_announce_lead` | s | `300` | How far before departure a request is announced to the rolling planner |
 | `fourd_commit_horizon` | s | `0` | Once scheduled within this horizon a departure is frozen; `0` disables freezing |
-| `fourd_optimize_iterations` | count | `240` | (`4d_volume_opt`) local-search iteration budget |
+| `fourd_optimize_iterations` | count | `240` | (`4d_volume_opt`, `element_centric_dcb_opt`) local-search iteration budget over the booking order; `0` disables the order search and books in the sequential FCFS order |
 | `fourd_optimize_patience` | count | `60` | (`4d_volume_opt`) iterations without improvement before stopping early |
 
 ## Tactical Layer

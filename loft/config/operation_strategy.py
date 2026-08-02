@@ -251,7 +251,14 @@ _STRATEGIC_NUMERIC_RULES = {
     "dcb_release_step": (0.0, False, None, False),
     "dcb_metering_interval": (0.0, False, None, False),
     "dcb_default_speed": (0.0, False, None, False),
-    "fourd_optimize_iterations": (1.0, True, None, True),
+    # 0 is a meaningful, authorable value: "order search disabled, book in the
+    # sequential FCFS order".  It used to be rejected here and silently
+    # promoted to 240 by the runtime's ``or 240`` fallback; the runtime now
+    # honours an explicit 0, so the input boundary must let it through.
+    "fourd_optimize_iterations": (0.0, True, None, True),
+    # Patience keeps its minimum of 1: the search loop clamps with
+    # ``max(1, patience)``, so a 0 here would be silently clamped rather than
+    # honoured.  Reject it instead.
     "fourd_optimize_patience": (1.0, True, None, True),
     "fourd_replan_interval": (0.0, False, None, False),
     "fourd_announce_lead": (0.0, True, None, False),

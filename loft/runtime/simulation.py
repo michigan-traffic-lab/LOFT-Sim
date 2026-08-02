@@ -113,6 +113,25 @@ def _positive_integer(value, name: str) -> int:
     return int(number)
 
 
+def _configured(cfg, key, default):
+    """Read a strategy key, distinguishing "absent" from "explicitly zero".
+
+    The historical form was ``cfg.get(key, default) or default``.  That reads
+    a configured ``0`` as falsey and silently substitutes the default, so
+    ``fourd_optimize_iterations = 0`` ("order search off") reached the
+    scheduler as 240 -- the largest budget in the sweep, and larger than the
+    150 the optimized policies are given.  A caller who asks for zero
+    iterations must get zero. Only an absent, ``None`` or blank value falls
+    back now; an explicit ``0`` reaches the scheduler as ``0``.
+    """
+    value = cfg.get(key, None)
+    if value is None:
+        return default
+    if isinstance(value, str) and not value.strip():
+        return default
+    return value
+
+
 class AirspaceSimulation:
     def __init__(
         self,
@@ -153,7 +172,7 @@ class AirspaceSimulation:
         }
         self.vehicle_type = normalize_vehicle_type(
             self.strategic_planning_cfg.get("vehicle_type")
-            or settings.active.vehicle.type
+            or settings.active.vehicle.vehicle_type
         )
         self.regular_vehicle_type = normalize_vehicle_type(
             self.strategic_planning_cfg.get("regular_vehicle_type") or self.vehicle_type
@@ -825,10 +844,10 @@ class AirspaceSimulation:
         if decision.get("action") in {"decline", "cancel"}:
             return False
         if decision.get("action") == "hold":
-            until_s = decision.get("until_s")
+            until_s = decision.get("until")
             return until_s in {None, ""} or float(until_s) < self.simulation_end_s - 1e-9
         departure_s = decision.get(
-            "scheduled_departure_time_s", record.scheduled_departure_time_s
+            "scheduled_departure_time", record.scheduled_departure_time_s
         )
         return float(departure_s) < self.simulation_end_s - 1e-9
 
@@ -873,7 +892,7 @@ class AirspaceSimulation:
         return self._aci_result(
             "vehicle_set_target_speed",
             vehicle_id,
-            speed_mps=speed,
+            speed=speed,
         )
 
     def vehicle_slow_down(self, vehicle_id, *, speed_mps, duration_s) -> dict:
@@ -908,9 +927,9 @@ class AirspaceSimulation:
         return self._aci_result(
             "vehicle_slow_down",
             vehicle_id,
-            start_speed_mps=start_speed,
-            speed_mps=target_speed,
-            until_s=vehicle.manual_speed_until_s,
+            start_speed=start_speed,
+            speed=target_speed,
+            until=vehicle.manual_speed_until_s,
         )
 
     def vehicle_clear_target_speed(self, vehicle_id) -> dict:
@@ -927,7 +946,7 @@ class AirspaceSimulation:
         return self._aci_result(
             "vehicle_set_target_headway",
             vehicle_id,
-            headway_m=vehicle.aci_target_headway_m,
+            headway=vehicle.aci_target_headway_m,
         )
 
     def vehicle_clear_target_headway(self, vehicle_id) -> dict:
@@ -1141,8 +1160,8 @@ class AirspaceSimulation:
         )
         self._remember_baseline("corridor", corridor, "speed_mps")
         self.netops.element_manager.set_corridor_speed(corridor, speed)
-        self._element_override("corridor", corridor)["speed_limit_mps"] = speed
-        return self._aci_result("corridor_set_speed_restriction", corridor_id, speed_mps=speed)
+        self._element_override("corridor", corridor)["speed_limit"] = speed
+        return self._aci_result("corridor_set_speed_restriction", corridor_id, speed=speed)
 
     def corridor_clear_speed_restriction(self, corridor_id) -> dict:
         corridor = self._require_corridor(corridor_id)
@@ -1150,7 +1169,7 @@ class AirspaceSimulation:
         if baseline is not _NO_BASELINE:
             corridor.speed_mps = None if baseline is _MISSING else baseline
             self.network.refresh_routing_weights()
-        self._element_override("corridor", corridor).pop("speed_limit_mps", None)
+        self._element_override("corridor", corridor).pop("speed_limit", None)
         return self._aci_result("corridor_clear_speed_restriction", corridor_id)
 
     def corridor_set_capacity(self, corridor_id, *, capacity_veh_per_hour) -> dict:
@@ -1399,7 +1418,7 @@ class AirspaceSimulation:
             "ok": True,
             "action": str(action),
             "target_id": str(target_id),
-            "time_s": float(self.time),
+            "time": float(self.time),
             **fields,
         }
         self.intervention_log.append(dict(result))
@@ -1443,25 +1462,25 @@ class AirspaceSimulation:
         entry["closure_reason"] = str(reason or "aci")
         if closed:
             until_s = self.time + duration
-            entry["closed_until_s"] = until_s
+            entry["closed_until"] = until_s
             self.netops.element_manager.close_element(
                 element, self.time, duration, entry["closure_reason"]
             )
         else:
-            entry["closed_until_s"] = None
+            entry["closed_until"] = None
             self.netops.element_manager.open_element(element)
         return self._aci_result(
             f"{domain}_{'close' if closed else 'open'}",
             _public_element_id(element),
             closed=bool(closed),
-            closed_until_s=entry["closed_until_s"],
+            closed_until=entry["closed_until"],
             reason=entry["closure_reason"],
         )
 
     def _clear_closure_override(self, domain, element) -> dict:
         entry = self._element_override(domain, element)
         entry.pop("closure_state", None)
-        entry.pop("closed_until_s", None)
+        entry.pop("closed_until", None)
         entry.pop("closure_reason", None)
         baseline_until = self._restore_baseline(domain, element, "closed_until_s")
         baseline_reason = self._restore_baseline(domain, element, "closure_reason")
@@ -1486,9 +1505,9 @@ class AirspaceSimulation:
                 if element is None:
                     continue
                 if domain == "corridor":
-                    if "speed_limit_mps" in entry:
+                    if "speed_limit" in entry:
                         self.netops.element_manager.set_corridor_speed(
-                            element, entry["speed_limit_mps"]
+                            element, entry["speed_limit"]
                         )
                     if "capacity" in entry and self.dcb_controller is not None:
                         self.dcb_controller.set_capacity_override(
@@ -1510,7 +1529,7 @@ class AirspaceSimulation:
                 if state == "open":
                     self.netops.element_manager.open_element(element)
                     continue
-                until_s = float(entry.get("closed_until_s", self.time))
+                until_s = float(entry.get("closed_until", self.time))
                 if self.time >= until_s - 1e-9:
                     self._clear_closure_override(domain, element)
                     continue
@@ -1810,30 +1829,30 @@ class AirspaceSimulation:
         if normalized_action not in OVERRIDE_ACTIONS:
             raise ValueError(f"Unsupported request decision: {action}")
         if normalized_action == "delay":
-            has_delay = parameters.get("delay_s") not in {None, ""}
-            has_departure = parameters.get("departure_time_s") not in {None, ""}
+            has_delay = parameters.get("delay") not in {None, ""}
+            has_departure = parameters.get("departure_time") not in {None, ""}
             if has_delay == has_departure:
                 raise ValueError(
-                    "delay requires exactly one of delay_s or scheduled_departure_time_s."
+                    "delay requires exactly one of delay or departure_time."
                 )
             if has_delay:
-                parameters["delay_s"] = _finite_float(
-                    parameters["delay_s"],
+                parameters["delay"] = _finite_float(
+                    parameters["delay"],
                     "Request delay",
                     minimum=0.0,
                     inclusive=False,
                 )
                 delayed_departure_s = (
                     max(float(self.time), float(record.scheduled_departure_time_s))
-                    + parameters["delay_s"]
+                    + parameters["delay"]
                 )
                 if delayed_departure_s >= self.simulation_end_s - 1e-9:
                     raise ValueError(
                         "Scheduled departure time must be before the simulation end time."
                     )
-        if parameters.get("departure_time_s") not in {None, ""}:
+        if parameters.get("departure_time") not in {None, ""}:
             departure_s = _finite_float(
-                parameters["departure_time_s"], "Scheduled departure time"
+                parameters["departure_time"], "Scheduled departure time"
             )
             if departure_s >= self.simulation_end_s - 1e-9:
                 raise ValueError(
@@ -1850,14 +1869,14 @@ class AirspaceSimulation:
                 raise ValueError(
                     "Scheduled departure time cannot be earlier than the current/requested time."
                 )
-            parameters["departure_time_s"] = departure_s
-        if parameters.get("until_s") not in {None, ""}:
-            until_s = _finite_float(parameters["until_s"], "Hold-until time")
+            parameters["departure_time"] = departure_s
+        if parameters.get("until") not in {None, ""}:
+            until_s = _finite_float(parameters["until"], "Hold-until time")
             if until_s >= self.simulation_end_s - 1e-9:
                 raise ValueError("Hold-until time must be before the simulation end time.")
             if until_s <= self.time + 1e-9:
                 raise ValueError("Hold-until time must be later than the current simulation time.")
-            parameters["until_s"] = until_s
+            parameters["until"] = until_s
         route = parameters.pop("route", None)
         path_corridors = None
         if route is not None:
@@ -2259,10 +2278,10 @@ class AirspaceSimulation:
         rolling = RollingHorizon4DOptScheduler(
             scheduler,
             replan_interval_s=float(cfg.get("fourd_replan_interval", 60.0) or 60.0),
-            announce_lead_s=float(cfg.get("fourd_announce_lead", 300.0) or 300.0),
+            announce_lead_s=float(_configured(cfg, "fourd_announce_lead", 300.0)),
             commit_horizon_s=float(cfg.get("fourd_commit_horizon", 0.0) or 0.0) or None,
-            optimize_iterations=int(cfg.get("fourd_optimize_iterations", 240) or 240),
-            optimize_patience=int(cfg.get("fourd_optimize_patience", 60) or 60),
+            optimize_iterations=int(_configured(cfg, "fourd_optimize_iterations", 240)),
+            optimize_patience=int(_configured(cfg, "fourd_optimize_patience", 60)),
             planning_horizon=planning_horizon,
             max_flights=max_flights,
         )
@@ -2337,8 +2356,8 @@ class AirspaceSimulation:
             simulation_begin_s=self.simulation_begin_s,
             max_flights=max_flights,
             optimize=self.strategic_model in PREFLIGHT_4D_OPT_MODES,
-            optimize_iterations=int(cfg.get("fourd_optimize_iterations", 240) or 240),
-            optimize_patience=int(cfg.get("fourd_optimize_patience", 60) or 60),
+            optimize_iterations=int(_configured(cfg, "fourd_optimize_iterations", 240)),
+            optimize_patience=int(_configured(cfg, "fourd_optimize_patience", 60)),
         )
         self.requested_count = scheduler.last_request_count
         self.planned_count = scheduler.last_scheduled_count
@@ -2415,8 +2434,8 @@ class AirspaceSimulation:
             simulation_begin_s=self.simulation_begin_s,
             max_flights=max_flights,
             optimize=True,
-            optimize_iterations=int(cfg.get("fourd_optimize_iterations", 240) or 240),
-            optimize_patience=int(cfg.get("fourd_optimize_patience", 60) or 60),
+            optimize_iterations=int(_configured(cfg, "fourd_optimize_iterations", 240)),
+            optimize_patience=int(_configured(cfg, "fourd_optimize_patience", 60)),
         )
         self.requested_count = scheduler.last_request_count
         self.planned_count = scheduler.last_scheduled_count
