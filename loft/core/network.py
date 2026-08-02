@@ -22,7 +22,15 @@ from loft.core.osm_schema import (
     parse_measurement_m,
     parse_positive_integer,
 )
-from loft.core.smoothing import CANONICAL_SMOOTHING_METHODS
+from loft.core.smoothing import (
+    APPROXIMATING_METHODS,
+    CANONICAL_PARAMETERIZATIONS,
+    CANONICAL_SMOOTHING_METHODS,
+    DEFAULT_RESOLUTION,
+    DEFAULT_TENSION,
+    interior_waypoint_deviation,
+    max_plan_curvature,
+)
 from loft.models import normalize_vehicle_type
 
 class _OsmProjection:
@@ -238,17 +246,52 @@ class AirspaceNetwork:
             return
         self.apply_network_smoothing(smoothing_cfg)
 
+    # Removed smoothing keys, each mapped to the reason and the replacement.
+    # An absolute output-point count does not scale with corridor length, so
+    # it is gone from the schema outright rather than silently ignored.
+    _REMOVED_SMOOTHING_KEYS = {
+        "num_points": (
+            "an absolute output-point count that truncated long corridors; "
+            "use resolution (target output spacing in metres)"
+        ),
+        "samples_per_segment": (
+            "a per-segment curve-sample count; use resolution (target output "
+            "spacing in metres)"
+        ),
+        "corridor_types": (
+            "corridor_type is a free-form label that drives no behaviour; use "
+            "way_types (the canonical structural class)"
+        ),
+    }
+
     def apply_network_smoothing(self, smoothing_cfg):
         method = smoothing_cfg.get("method", "catmull_rom")
         if method not in CANONICAL_SMOOTHING_METHODS:
             raise ValueError(f"Unsupported network smoothing method: {method}")
+        self._reject_removed_smoothing_keys(smoothing_cfg)
 
-        samples = int(float(smoothing_cfg.get("samples_per_segment", 12)))
-        num_points = int(float(smoothing_cfg.get("num_points", 50)))
-        tension = float(smoothing_cfg.get("tension", 0.8))
+        resolution = float(smoothing_cfg.get("resolution", DEFAULT_RESOLUTION))
+        tension = float(smoothing_cfg.get("tension", DEFAULT_TENSION))
+        parameterization = (
+            str(smoothing_cfg.get("parameterization") or "centripetal").strip()
+        )
+        if parameterization not in CANONICAL_PARAMETERIZATIONS:
+            expected = ", ".join(CANONICAL_PARAMETERIZATIONS)
+            raise ValueError(
+                f"Unsupported network smoothing parameterization: "
+                f"{parameterization} (expected one of: {expected})"
+            )
         chaikin_iterations = int(float(smoothing_cfg.get("chaikin_iterations", 2)))
         smooth_z = self._cfg_bool(smoothing_cfg.get("smooth_z"), False)
-        corridor_types = self._cfg_set(smoothing_cfg.get("corridor_types", "all"))
+        clamp_smoothed_altitude = self._cfg_bool(
+            smoothing_cfg.get("clamp_smoothed_altitude"), True
+        )
+        legacy_samples_per_segment = smoothing_cfg.get("legacy_samples_per_segment")
+        if legacy_samples_per_segment in {None, ""}:
+            legacy_samples_per_segment = None
+        else:
+            legacy_samples_per_segment = int(float(legacy_samples_per_segment))
+        way_types = self._cfg_set(smoothing_cfg.get("way_types", "all"))
         # Editor parity (tools/airspace_geometry.py `_should_smooth`): terminal
         # ways keep their authored vertical geometry by default.
         preserve_vertiport_interfaces = self._cfg_bool(
@@ -263,7 +306,7 @@ class AirspaceNetwork:
             for corridor in self.corridors.values()
             if self._corridor_is_smoothed(
                 corridor,
-                corridor_types=corridor_types,
+                way_types=way_types,
                 preserve_vertiport_interfaces=preserve_vertiport_interfaces,
             )
         ]
@@ -284,34 +327,119 @@ class AirspaceNetwork:
             corridor.apply_smoothing(
                 method=method,
                 node_lookup=self.nodes,
+                resolution=resolution,
                 smooth_z=smooth_z,
-                samples_per_segment=samples,
-                num_points=num_points,
                 chaikin_iterations=chaikin_iterations,
                 tension=tension,
+                parameterization=parameterization,
+                clamp_smoothed_altitude=clamp_smoothed_altitude,
                 weights=weights,
                 anchors=anchors,
                 start_tangent_reference=start_reference,
                 end_tangent_reference=end_reference,
+                legacy_samples_per_segment=legacy_samples_per_segment,
             )
+            self._report_smoothing_quality(corridor, method=method)
 
         self._refresh_graph_weights()
         self.recompute_airspace_zones_from_settings()
 
+    @classmethod
+    def _reject_removed_smoothing_keys(cls, smoothing_cfg):
+        """Fail loudly on smoothing keys that no longer exist.
+
+        These were removed, not renamed with a fallback: honouring them is
+        impossible and ignoring them would silently change a scenario's
+        geometry.
+        """
+        present = [key for key in cls._REMOVED_SMOOTHING_KEYS if key in smoothing_cfg]
+        if not present:
+            return
+        details = "; ".join(
+            f"{key} is {cls._REMOVED_SMOOTHING_KEYS[key]}" for key in present
+        )
+        raise ValueError(f"Removed <network_smoothing> attribute(s): {details}")
+
     @staticmethod
-    def _corridor_is_smoothed(corridor, *, corridor_types, preserve_vertiport_interfaces):
+    def _corridor_is_smoothed(corridor, *, way_types, preserve_vertiport_interfaces):
         """Whether the smoothing pass rewrites this corridor's geometry.
 
         Mirrors the Editor's preview filter so preview geometry equals flown
         geometry: terminal ways are skipped when
-        ``preserve_vertiport_interfaces`` is on, and the ``corridor_types``
-        filter selects by the optional ``corridor_type`` label.
+        ``preserve_vertiport_interfaces`` is on, and the ``way_types`` filter
+        selects by the canonical STRUCTURAL class. It is deliberately not
+        keyed on the free-form ``corridor_type`` label -- a semantic label must
+        never decide geometry.
         """
         if preserve_vertiport_interfaces and corridor.way_type == "vertiport_terminal":
             return False
-        if corridor_types and "all" not in corridor_types:
-            return str(corridor.corridor_type).lower() in corridor_types
+        if way_types and "all" not in way_types:
+            return str(corridor.way_type).lower() in way_types
         return True
+
+    @classmethod
+    def _report_smoothing_quality(cls, corridor, *, method):
+        """Report smoothing outcomes that a scenario author needs to see.
+
+        Robust, not rejecting: a corridor is never refused, but a path the
+        vehicle cannot fly, or an approximating curve that leaves the authored
+        waypoints by more than the geofence allows, is named out loud.
+        """
+        cls._warn_on_infeasible_curvature(corridor)
+        if method in APPROXIMATING_METHODS:
+            cls._warn_on_approximation_deviation(corridor, method=method)
+
+    @staticmethod
+    def _warn_on_infeasible_curvature(corridor):
+        """Warn when smoothed curvature exceeds what the vehicle can fly.
+
+        Guidance and the performance envelope answer an unflyable curve by
+        cutting the corner, so the flown path leaves the centerline the
+        geofence buffer is drawn around: the checked line stops being the
+        flown line.
+        """
+        performance = getattr(settings.active, "performance", None)
+        max_turn_rate = math.radians(
+            float(getattr(performance, "max_turn_rate", 0.0) or 0.0)
+        )
+        vehicle = getattr(settings.active, "vehicle", None)
+        speed = float(
+            getattr(corridor, "speed_mps", None)
+            or getattr(vehicle, "cruise_speed", 0.0)
+            or 0.0
+        )
+        if max_turn_rate <= 0.0 or speed <= 0.0:
+            return
+        curvature = max_plan_curvature(corridor.path_points)
+        limit = max_turn_rate / speed
+        if curvature <= limit or curvature <= 0.0:
+            return
+        print(
+            f"Warning: smoothed corridor {corridor.corridor_id!r} reaches curvature "
+            f"{curvature:.4g} 1/m (turn radius {1.0 / curvature:.1f} m); at its "
+            f"{speed:.1f} m/s nominal speed the vehicle can fly at most "
+            f"{limit:.4g} 1/m (turn radius {1.0 / limit:.1f} m) with a "
+            f"{math.degrees(max_turn_rate):.1f} deg/s turn rate"
+        )
+
+    @staticmethod
+    def _warn_on_approximation_deviation(corridor, *, method):
+        """Warn when an approximating method misses interior waypoints badly.
+
+        ``bspline`` and ``chaikin`` pin the two endpoints but treat interior
+        waypoints as control points only. A waypoint an author placed to skirt
+        an obstacle can therefore be cut by roughly a quarter of the leg
+        length.
+        """
+        deviation = interior_waypoint_deviation(corridor.raw_waypoints)
+        buffer_m = float(getattr(corridor, "geofencing_buffer", 0.0) or 0.0)
+        if buffer_m <= 0.0 or deviation <= buffer_m:
+            return
+        print(
+            f"Warning: {method} is an approximating method and leaves the interior "
+            f"waypoints of corridor {corridor.corridor_id!r} by up to "
+            f"{deviation:.1f} m, beyond its {buffer_m:.1f} m geofencing_buffer"
+        )
 
     def _endpoint_tangent_references(self, corridors):
         """Resolve the cross-corridor Catmull-Rom endpoint control points.

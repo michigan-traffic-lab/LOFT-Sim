@@ -6,19 +6,33 @@
        vehicle types exist.
        Values are XML attributes; nesting only groups. -->
 
-  <!-- method: one of catmull_rom, bspline, nurbs, chaikin (shared with the
-       Editor; historical spelling aliases are rejected).
-       tension: higher keeps the smoothed path closer to the authored
-       waypoint-to-waypoint corridor and reduces transition-area bulging.
-       preserve_vertiport_interfaces: skip way_type=vertiport_terminal ways.
-       blend_endpoint_tangents: take the Catmull-Rom endpoint tangent across a
-       shared node from the neighbouring corridor (C1 across the boundary). -->
+  <!-- FROZEN. This block reproduces the published corridor geometry and must
+       not be modernised; improvements belong in
+       example/scenarios/default/config/additional.xml.
+
+       Two attributes here exist SOLELY to reproduce published results and
+       must not be copied into a new scenario:
+
+       legacy_samples_per_segment: the removed absolute per-segment sample
+         count. Restores uniform-parameter sampling at this density and skips
+         the arc-length resample, in place of the `resolution` model.
+       parameterization="uniform": the historical knot spacing. It overshoots
+         and can cusp on unevenly spaced waypoints; `centripetal` is the
+         default everywhere else.
+
+       clamp_smoothed_altitude is deliberately NOT pinned: the new altitude
+       clamp was measured against every corridor of this network and changes
+       no output coordinate, so this scenario runs it on like everything else.
+
+       tension is pinned at the historical 0.8. Note the direction: tangents
+       scale with (1 - tension), so a HIGHER tension hugs the authored
+       polyline and RAISES peak curvature. -->
   <network_smoothing enabled="true"
                      method="catmull_rom"
-                     num_points="50"
-                     samples_per_segment="30"
+                     legacy_samples_per_segment="30"
+                     parameterization="uniform"
                      tension="0.8"
-                     corridor_types="all"
+                     way_types="all"
                      smooth_z="true"
                      preserve_vertiport_interfaces="false"
                      blend_endpoint_tangents="false" />

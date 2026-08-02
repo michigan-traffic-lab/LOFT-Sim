@@ -1,0 +1,121 @@
+{
+  "config": "example/scenarios/default/config/simulation_config.xml",
+  "duration_s": 600.0,
+  "seed": 4242,
+  "requested": 34,
+  "planned": 34,
+  "completed": 20,
+  "rejected": 0,
+  "samples": [
+    {
+      "time_s": 60.0,
+      "active": 4,
+      "completed": 0,
+      "sum_x_m": 7623.014,
+      "sum_y_m": 7095.687,
+      "sum_z_m": 146.814,
+      "sum_speed_mps": 33.856,
+      "sum_energy_j": 567033.4,
+      "waiting": 0
+    },
+    {
+      "time_s": 120.0,
+      "active": 9,
+      "completed": 0,
+      "sum_x_m": 14968.495,
+      "sum_y_m": 16132.182,
+      "sum_z_m": 608.118,
+      "sum_speed_mps": 85.613,
+      "sum_energy_j": 2447404.6,
+      "waiting": 0
+    },
+    {
+      "time_s": 180.0,
+      "active": 10,
+      "completed": 1,
+      "sum_x_m": 19409.602,
+      "sum_y_m": 18028.709,
+      "sum_z_m": 918.358,
+      "sum_speed_mps": 159.865,
+      "sum_energy_j": 6932454.7,
+      "waiting": 0
+    },
+    {
+      "time_s": 240.0,
+      "active": 10,
+      "completed": 3,
+      "sum_x_m": 23505.858,
+      "sum_y_m": 17809.055,
+      "sum_z_m": 1087.486,
+      "sum_speed_mps": 154.722,
+      "sum_energy_j": 10906241.0,
+      "waiting": 0
+    },
+    {
+      "time_s": 300.0,
+      "active": 10,
+      "completed": 6,
+      "sum_x_m": 23660.059,
+      "sum_y_m": 17315.396,
+      "sum_z_m": 1234.491,
+      "sum_speed_mps": 140.907,
+      "sum_energy_j": 14281732.7,
+      "waiting": 0
+    },
+    {
+      "time_s": 360.0,
+      "active": 10,
+      "completed": 9,
+      "sum_x_m": 19356.749,
+      "sum_y_m": 14393.215,
+      "sum_z_m": 1033.64,
+      "sum_speed_mps": 139.89,
+      "sum_energy_j": 13980877.5,
+      "waiting": 0
+    },
+    {
+      "time_s": 420.0,
+      "active": 11,
+      "completed": 11,
+      "sum_x_m": 16728.089,
+      "sum_y_m": 14531.912,
+      "sum_z_m": 1216.94,
+      "sum_speed_mps": 154.246,
+      "sum_energy_j": 14404904.6,
+      "waiting": 0
+    },
+    {
+      "time_s": 480.0,
+      "active": 13,
+      "completed": 14,
+      "sum_x_m": 20599.615,
+      "sum_y_m": 18295.934,
+      "sum_z_m": 1280.49,
+      "sum_speed_mps": 153.035,
+      "sum_energy_j": 13386998.6,
+      "waiting": 0
+    },
+    {
+      "time_s": 540.0,
+      "active": 12,
+      "completed": 17,
+      "sum_x_m": 20809.062,
+      "sum_y_m": 16987.784,
+      "sum_z_m": 1666.645,
+      "sum_speed_mps": 171.88,
+      "sum_energy_j": 13101495.6,
+      "waiting": 1
+    },
+    {
+      "time_s": 600.0,
+      "active": 14,
+      "completed": 20,
+      "sum_x_m": 27041.151,
+      "sum_y_m": 19988.967,
+      "sum_z_m": 1598.844,
+      "sum_speed_mps": 205.356,
+      "sum_energy_j": 15645430.3,
+      "waiting": 0
+    }
+  ]
+}

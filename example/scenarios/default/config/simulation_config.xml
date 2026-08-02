@@ -14,9 +14,14 @@
        buildings, roads, trees, and map extent.
        additional_file: optional post-processing / vehicle-type file.
        infrastructure_file: optional CNS infrastructure .osm layer. -->
+  <!-- additional_file is wired up here on purpose: this scenario is the
+       recommended-defaults showcase, so it runs the recommended corridor
+       smoothing. The frozen paper reproduction lives in
+       example/scenarios/paper_case_study/ and pins the old behaviour. -->
   <input network_file="../network/airspace_network_enriched.osm"
          demand_file="demand_config.xml"
          operation_strategy_file="operation_strategy.xml"
+         additional_file="additional.xml"
          background_osm_file="../network/ann_arbor_north_campus.osm" />
 
   <map_context place_name="North Campus, Ann Arbor, USA"

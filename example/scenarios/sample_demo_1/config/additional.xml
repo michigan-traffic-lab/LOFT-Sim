@@ -2,12 +2,12 @@
 <additional_config>
   <network_smoothing enabled="false"
                      method="catmull_rom"
-                     samples_per_segment="12"
-                     num_points="50"
+                     resolution="10.0"
                      chaikin_iterations="2"
-                     tension="0.8"
+                     tension="0.0"
+                     parameterization="centripetal"
                      smooth_z="false"
                      preserve_vertiport_interfaces="true"
                      blend_endpoint_tangents="false"
-                     corridor_types="all" />
+                     way_types="all" />
 </additional_config>

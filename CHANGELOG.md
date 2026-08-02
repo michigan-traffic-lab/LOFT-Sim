@@ -2,6 +2,56 @@
 
 ## Unreleased
 
+- **The paper reproduction artifact is split from the defaults showcase.**
+  `example/scenarios/default` carried two contradictory jobs: reproduce the
+  published numbers bit-exactly and demonstrate the recommended defaults.
+  `example/scenarios/paper_case_study` is a byte-for-byte copy that takes over
+  the first job; the golden run, `experiments/run_ops_mode_comparison.py`, and
+  the sub-step bit-identity fingerprint point at it, its README states the
+  freeze, and `tests/golden/default_600s.json` is unchanged. Where a fix
+  changes the math unconditionally, the fix ships with an explicit legacy pin
+  set in that scenario only. `example/scenarios/default` is now free to adopt
+  new defaults (it enables `additional_file` so it actually exercises them) and
+  has its own baseline, `tests/golden/defaults_showcase_600s.json`.
+- **Corridor smoothing resolution is one scale-free knob, `resolution`.**
+  `num_points` and `samples_per_segment` are REMOVED from the configuration
+  schema and from `smooth_path`; a document that still names them fails with
+  the replacement named. `num_points` was an ABSOLUTE output-point count, so on
+  a long corridor `bspline` stopped emitting partway through and jumped
+  straight to the corridor end (on a 3.1 km, 120-waypoint arc: 50 points, a
+  1.6 km straight-line gap, 9% length error) while `nurbs` silently
+  downsampled to a 77 m point spacing. Internal sampling density is now derived
+  from `resolution` and the local segment length, the `len(result) >=
+  num_points` truncation is deleted outright, and a request finer than the
+  20000-point ceiling is coarsened with a warning that names the corridor.
+- **Smoothed geometry is resampled by arc length.** Parameter-uniform samples
+  bunch where the curve is slow, biasing corridor length and therefore ETA and
+  the DCB capacity estimates. Output spacing is now bounded by `resolution` on
+  every method and measured along the 3-D path. NURBS hard anchors survive the
+  resample as output vertices.
+- **`catmull_rom` uses centripetal parameterization and a `tension` default of
+  `0.0`.** Uniform knot spacing overshoots and can cusp on unevenly spaced
+  waypoints, which is the normal case after an auto-split; centripetal
+  (`distance ** 0.5`) with the matching non-uniform Hermite tangents is
+  provably free of both. `parameterization="uniform"` is retained as a legacy
+  pin. `tension` scales tangents by `1 - tension`, so the previous default of
+  `0.8` put the shipped scenario on the HIGHEST-curvature, hardest-to-fly side
+  of the knob; the direction is now documented in the schema and the docs.
+- **`smooth_z` altitude is clamped to the authored vertical band.** With
+  `smooth_z=true`, each output altitude is held inside the `[min, max]` of the
+  two authored waypoints bracketing it, so a smoothed climb cannot overshoot
+  the corridor's authored floor or ceiling. Controlled by
+  `clamp_smoothed_altitude` (default true).
+- **Smoothing reports what it cannot fix.** Each smoothed corridor's maximum
+  plan-view curvature is compared against `max_turn_rate / v` at its nominal
+  speed, and `bspline` / `chaikin` — which pin endpoints but only APPROXIMATE
+  interior waypoints, by up to `0.236 * L` at a right-angle corner — report
+  their maximum interior deviation against the corridor's `geofencing_buffer`.
+  Both WARN and name the corridor and the numbers; neither ever rejects.
+- **The smoothing corridor filter is keyed on `way_type`.** `corridor_types`
+  is renamed `way_types` and matches the canonical STRUCTURAL class. A
+  free-form `corridor_type` label must never decide geometry.
+
 - **Every configuration value is an XML attribute.** One rule now holds across
   every input document (the SUMO principle): nesting GROUPS, attributes carry
   VALUES, and no element ever holds a value as element text. This was already
@@ -58,9 +108,10 @@
   `access_corridor_speed_mps`, `vertiport_interface_override_speed_mps`) are
   DELETED. A corridor without an authored `nominal_speed` has exactly ONE
   fallback: `vehicle.cruise_speed`. `corridor_type` survives as an optional
-  semantic label with exactly three consumers: operation-strategy
-  `class_defaults` matching, `is_priority_corridor`, and the network-smoothing
-  `corridor_types` filter. The two remaining incidental readers are now gone
+  semantic label with two remaining consumers: operation-strategy
+  `class_defaults` matching and `is_priority_corridor` (the network-smoothing
+  filter is re-keyed on `way_type` by the entry at the top of this section).
+  The two remaining incidental readers are now gone
   as well: the ACI read model no longer carries a `corridor_type` field on a
   corridor snapshot, and the VisPy viewer no longer picks a corridor colour
   from the label — every corridor renders in the altitude-layer colour that

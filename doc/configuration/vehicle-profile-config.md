@@ -37,28 +37,98 @@ configuration that still names them fails strict validation.
 ```xml
 <network_smoothing enabled="true"
                    method="catmull_rom"
-                   samples_per_segment="30"
-                   num_points="50"
+                   resolution="10.0"
                    chaikin_iterations="2"
-                   tension="0.8"
+                   tension="0.0"
+                   parameterization="centripetal"
                    smooth_z="true"
-                   corridor_types="all"
+                   clamp_smoothed_altitude="true"
+                   way_types="all"
                    preserve_vertiport_interfaces="true"
                    blend_endpoint_tangents="false" />
 ```
+
+Shape and resolution are separate concerns. `method`, `tension`,
+`parameterization`, `chaikin_iterations`, and the per-node NURBS
+`smoothing_weight` / `smoothing_anchor` tags choose the SHAPE of the curve.
+`resolution` alone sets how finely that curve is sampled.
 
 | Attribute | Unit | Default | Meaning |
 | --- | --- | --- | --- |
 | `enabled` | boolean | `false` | Run the smoothing pass at load time |
 | `method` | name | `catmull_rom` | One of `catmull_rom`, `bspline`, `nurbs`, `chaikin`. Historical aliases are rejected |
-| `samples_per_segment` | count | `12` | Catmull-Rom samples per authored segment |
-| `num_points` | count | `50` | Target sampling density for `bspline` and `nurbs` |
-| `chaikin_iterations` | count | `2` | Corner-cutting passes for `chaikin` |
-| `tension` | ratio | `0.8` | Catmull-Rom tension; higher keeps the curve closer to the authored polyline |
+| `resolution` | metres | `10.0` | Target spacing of the output polyline. The single resolution knob for every method |
+| `chaikin_iterations` | count | `2` | Corner-cutting passes for `chaikin`. A shape knob: it sets how much the corners are cut, not the output spacing |
+| `tension` | ratio | `0.0` | Catmull-Rom tension. Tangents scale with `1 - tension`, so a HIGHER value hugs the authored polyline and RAISES peak curvature |
+| `parameterization` | name | `centripetal` | Catmull-Rom knot spacing: `centripetal` or `uniform`. `uniform` is legacy only |
 | `smooth_z` | boolean | `false` | Smooth XYZ; otherwise smooth XY and restore altitude by source arc length |
-| `corridor_types` | list | `all` | Restrict smoothing to these `corridor_type` labels |
+| `clamp_smoothed_altitude` | boolean | `true` | With `smooth_z`, hold each altitude inside the band of its two bracketing authored waypoints |
+| `way_types` | list | `all` | Restrict smoothing to these `way_type` structural classes (`corridor`, `vertiport_terminal`) |
 | `preserve_vertiport_interfaces` | boolean | `true` | Skip ways whose `way_type` is `vertiport_terminal` |
 | `blend_endpoint_tangents` | boolean | `false` | Take the Catmull-Rom endpoint tangent across a shared node from the neighbouring corridor |
+| `legacy_samples_per_segment` | count | unset | LEGACY PIN, `catmull_rom` only. Reproduces the removed per-segment sample count and skips arc-length resampling |
+
+### Removed attributes
+
+`num_points`, `samples_per_segment`, and `corridor_types` no longer exist and
+are rejected with a message naming the replacement. They were not renamed:
+
+- `num_points` was an ABSOLUTE output-point count. Because it did not scale
+  with corridor length, `bspline` abandoned everything past the budget and
+  jumped straight to the corridor end, and `nurbs` silently downsampled. On a
+  3.1 km, 120-waypoint corridor the B-spline output had a 1.6 km gap in it.
+- `samples_per_segment` was a per-segment count, so the output spacing depended
+  on how densely the corridor happened to be authored.
+- `corridor_types` keyed a GEOMETRY decision on `corridor_type`, which is a
+  free-form label that must drive no behaviour. Use `way_types`.
+
+### `resolution`
+
+`resolution` is the target spacing in metres of the returned polyline. Internal
+curve sampling is derived from it and the local segment length, and the result
+is then resampled by ARC LENGTH, so:
+
+- output spacing is bounded by `resolution` on every method;
+- doubling a corridor's length doubles its point count instead of thinning it;
+- corridor length, ETA, and the DCB capacity estimates that depend on them stop
+  carrying the systematic bias that parameter-uniform sampling introduced.
+
+A `resolution` fine enough to push a corridor past the 20000-point ceiling is
+coarsened, and the corridor is named in a warning. It is never clamped
+silently.
+
+### Interpolating versus approximating methods
+
+`catmull_rom` passes through every authored waypoint. `nurbs` passes through
+the waypoints tagged `smoothing_anchor` and is pulled toward the others by
+`smoothing_weight`.
+
+`bspline` and `chaikin` are APPROXIMATING: they pin the two endpoints but treat
+interior waypoints as control points only. A uniform cubic B-spline misses an
+interior waypoint by `|P[i-1] + P[i+1] - 2*P[i]| / 6`, which at a right-angle
+corner with equal legs of length `L` is `0.236 * L` — 118 m on a 500 m leg,
+far outside a 40 m geofence buffer. That is fine where the waypoint is only a
+shape hint, and wrong where the author placed it to skirt an obstacle. The
+loader computes this deviation and warns, naming the corridor, whenever it
+exceeds that corridor's `geofencing_buffer`.
+
+### `tension` direction
+
+`tension = 0` gives the standard Catmull-Rom tangents. `tension = 1` zeroes
+them, degenerating the curve back onto the authored polyline. Peak curvature
+therefore RISES with tension: at `0.8` the minimum turn radius is roughly a
+fifth of what it is at `0`. Values above about `0.2` produce a path that is
+harder to fly, not smoother.
+
+### Curvature feasibility
+
+After smoothing, each corridor's maximum plan-view curvature is compared
+against `max_turn_rate / v` at the corridor's nominal speed. Exceeding it warns
+and names the corridor, the curvature, and the limit; it is never rejected. It
+matters because guidance answers an unflyable curve by cutting the corner, so
+the flown path leaves the centerline the geofence buffer is drawn around.
+
+### Editor parity
 
 `preserve_vertiport_interfaces` and `blend_endpoint_tangents` exist so the
 Editor's preview geometry equals the flown geometry. Both defaults match what

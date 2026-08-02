@@ -31,12 +31,15 @@ import os
 
 import pytest
 
+# The frozen reproduction artifact, not the recommended-defaults showcase: a
+# bit-identity fingerprint has to run against a scenario whose config and
+# geometry never change.
 CONFIG_PATH = os.path.join(
     os.path.dirname(__file__),
     "..",
     "example",
     "scenarios",
-    "default",
+    "paper_case_study",
     "config",
     "simulation_config.xml",
 )
@@ -44,7 +47,7 @@ CONFIG_PATH = os.path.join(
 MACRO_DT = 0.2
 RANDOM_SEED = 4242
 
-# Behavioral fingerprint of the default scenario at t=60 s with seed 4242:
+# Behavioral fingerprint of the frozen scenario at t=60 s with seed 4242:
 # (active, completed, sum_x, sum_y, sum_z, sum_speed) over the active fleet.
 # RECORDED WITH THE PRE-CHANGE CODE (before the sub-step local clock was
 # introduced) by running exactly the loop in _run_session below, then

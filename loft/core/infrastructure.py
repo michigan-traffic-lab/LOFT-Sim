@@ -7,7 +7,7 @@ import numpy as np
 from enum import IntEnum
 from collections import deque
 from loft.config import settings
-from loft.core.smoothing import smooth_path
+from loft.core.smoothing import DEFAULT_RESOLUTION, DEFAULT_TENSION, smooth_path
 
 try:
     from shapely.geometry import Polygon
@@ -421,10 +421,9 @@ class Corridor:
         self.end_node = end_node
         # ``way_type`` is the canonical structural classification (see
         # osm_schema.CANONICAL_WAY_TYPES); ``corridor_type`` is an OPTIONAL
-        # semantic label ("" when unset) honored by exactly three consumers:
-        # operation-strategy class-defaults matching, is_priority_corridor,
-        # and the network-smoothing ``corridor_types`` filter. It never
-        # influences any numeric parameter.
+        # semantic label ("" when unset) honored by exactly two consumers:
+        # operation-strategy class-defaults matching and is_priority_corridor.
+        # It never influences any numeric parameter.
         self.way_type = str(way_type or "corridor")
         self.corridor_type = str(corridor_type or "")
         self.speed_mps = speed_mps
@@ -669,31 +668,40 @@ class Corridor:
         *,
         method,
         node_lookup=None,
+        resolution=DEFAULT_RESOLUTION,
         smooth_z=False,
-        samples_per_segment=12,
-        num_points=50,
         chaikin_iterations=2,
-        tension=0.8,
+        tension=DEFAULT_TENSION,
+        parameterization="centripetal",
+        clamp_smoothed_altitude=True,
         weights=None,
         anchors=None,
         start_tangent_reference=None,
         end_tangent_reference=None,
+        legacy_samples_per_segment=None,
     ):
-        """Apply one canonical Editor-aligned smoothing method to the 3-D path."""
+        """Apply one canonical Editor-aligned smoothing method to the 3-D path.
+
+        ``resolution`` is the single output-spacing knob, in metres; every
+        other parameter selects the SHAPE of the curve.
+        """
         waypoints = self._route_points_to_xyz(self.route_points, node_lookup)
         self.raw_waypoints = waypoints
         smoothed = smooth_path(
             waypoints,
             method=method,
+            resolution=resolution,
             smooth_z=smooth_z,
-            samples_per_segment=samples_per_segment,
-            num_points=num_points,
             chaikin_iterations=chaikin_iterations,
             tension=tension,
+            parameterization=parameterization,
+            clamp_smoothed_altitude=clamp_smoothed_altitude,
             weights=weights,
             anchors=anchors,
             start_tangent_reference=start_tangent_reference,
             end_tangent_reference=end_tangent_reference,
+            legacy_samples_per_segment=legacy_samples_per_segment,
+            label=self.corridor_id,
         )
         smoothed_points = [
             self._coerce_xyz_point(point, label=f"Smoothed corridor path point {index}")

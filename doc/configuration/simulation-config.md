@@ -276,9 +276,14 @@ such as `B_Spline` or `B-Spline` are rejected. See
 the full attribute list, including `preserve_vertiport_interfaces` and
 `blend_endpoint_tangents`.
 
+Output spacing is set by one scale-free knob, `resolution`, in metres. The
+absolute point counts `num_points` and `samples_per_segment` no longer exist
+and are rejected with a message naming the replacement.
+
 With `smooth_z=false`, smoothing changes XY and restores altitude by original
-3D arc length. With `smooth_z=true`, it smooths XYZ. NURBS may use waypoint
-`smoothing_weight` and `smoothing_anchor` metadata.
+3D arc length. With `smooth_z=true`, it smooths XYZ and holds each altitude
+inside the band of its two bracketing authored waypoints. NURBS may use
+waypoint `smoothing_weight` and `smoothing_anchor` metadata.
 
 ## Optional Outputs
 

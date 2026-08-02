@@ -12,8 +12,7 @@ Two golden cases, with deliberately different jobs:
 ``default``
     The recommended-defaults showcase. It adopts every quality improvement, so
     its fingerprint is expected to move when a default changes -- it exists to
-    make that movement deliberate rather than accidental. Added to
-    ``GOLDEN_CASES`` once it has adopted the new defaults.
+    make that movement deliberate rather than accidental.
 
 To regenerate a golden file after an *intentional* behavior change:
 
@@ -48,8 +47,10 @@ GOLDEN_CASES = {
         "default_600s.json",
         "example/scenarios/default/config/simulation_config.xml",
     ),
-    # ``default`` joins this table once it has adopted the new smoothing
-    # defaults; its baseline is captured then, not before.
+    "default": (
+        "defaults_showcase_600s.json",
+        "example/scenarios/default/config/simulation_config.xml",
+    ),
 }
 
 RUN_DURATION_S = 600.0
