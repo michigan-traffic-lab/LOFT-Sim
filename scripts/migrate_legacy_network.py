@@ -1851,9 +1851,14 @@ def build_operation_strategy_tree(
     *,
     strategy_id: str,
 ) -> ET.ElementTree:
+    # A FRESH document is authored in the current schema: every value is an
+    # attribute and nesting only groups (see the format decision recorded in
+    # tools/check_conventions.py, RULE-6).  The other branch of the migration
+    # -- normalizing a document that already exists in the pre-attribute form
+    # -- necessarily still manipulates element text, and is exempted there.
     root = ET.Element("operation_strategy")
-    ET.SubElement(root, "strategy_id").text = strategy_id
-    ET.SubElement(root, "schema_version").text = "2.0"
+    root.set("strategy_id", strategy_id)
+    root.set("schema_version", "2.0")
     tree = ET.ElementTree(root)
     _append_unmapped_strategy_audit(tree, report)
 
@@ -1861,9 +1866,9 @@ def build_operation_strategy_tree(
     overrides_elem = ET.SubElement(tactical, "element_overrides")
     for override in report.overrides:
         element = ET.SubElement(overrides_elem, "element")
-        ET.SubElement(element, "element_id").text = override.element_id
+        element.set("element_id", override.element_id)
         for key, value in sorted(override.parameters.items()):
-            ET.SubElement(element, key).text = value
+            element.set(key, value)
     return tree
 
 

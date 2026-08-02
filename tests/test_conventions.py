@@ -1,0 +1,163 @@
+"""Run the naming/format conformance checker as part of the normal suite.
+
+The conventions in ``tools/check_conventions.py`` were agreed over many review
+rounds and were previously backed only by prose claims in commit messages.
+This test makes them machine-enforced: a regression fails here, with
+``file:line`` and the rule it broke, rather than surviving to the next audit.
+"""
+
+import os
+import subprocess
+import sys
+
+import pytest
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+
+import check_conventions  # noqa: E402
+
+
+def test_no_convention_violations():
+    violations = check_conventions.run_checks()
+    assert not violations, "\n".join(
+        ["Convention violations:"] + [str(v) for v in violations]
+    )
+
+
+def test_checker_runs_standalone_and_exits_zero():
+    """The standalone entry point is the one CI and humans invoke."""
+    result = subprocess.run(
+        [sys.executable, os.path.join(REPO_ROOT, "tools", "check_conventions.py")],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "No convention violations." in result.stdout
+
+
+# --- the checker must actually be able to fail --------------------------------
+#
+# A conformance checker that cannot detect its own rules being broken is worse
+# than none at all: it converts an unenforced convention into a false claim of
+# enforcement. Each case below feeds the detector a name/shape that violates
+# exactly one rule and asserts it is caught.
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("eta_s", "s"),
+        ("position_m", "m"),
+        ("speed_mps", "mps"),
+        ("accel_mps2", "mps2"),
+        ("heading_rad", "rad"),
+        ("energy_j", "j"),
+        ("power_w", "w"),
+        ("mass_kg", "kg"),
+        ("rate_hz", "hz"),
+        ("gain_db", "db"),
+        ("transmit_power_dbm", "dbm"),
+        ("packet_size_bits", "bits"),
+        ("blocklength_symbols", "symbols"),
+        ("inertia_kgm2", "kgm2"),
+        ("energy_mj", "mj"),
+        ("turn_rate_radps", "radps"),
+        ("bearing_deg", "deg"),
+        # An SI base unit spelled out is still an SI base unit.
+        ("hold_seconds", "seconds"),
+        ("distance_metres", "metres"),
+        # A digit-prefixed unit is still a unit.
+        ("events_below_10m", "10m"),
+    ],
+)
+def test_unit_detector_catches_si_suffixes(name, expected):
+    assert check_conventions._unit_suffix_violation(name) == expected
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # Non-SI units, spelled out in full: the required form.
+        "arrival_rate_per_hour",
+        "energy_megajoules",
+        "density_per_km",
+        "capacity_veh_per_hour",
+        # No unit at all.
+        "position",
+        "eta",
+        "closed_until",
+        "priority_rank",
+        # The recorded whitelist.
+        "queue_pair_seconds",
+        "cruise_flight_seconds",
+        "terminal_zone_pair_seconds",
+        "pad_overcapacity_seconds",
+        "separation_violation_events_below_10m",
+        "peak_active_vehicles_sampled_1hz",
+    ],
+)
+def test_unit_detector_accepts_conforming_names(name):
+    assert check_conventions._unit_suffix_violation(name) is None
+
+
+def test_corridor_type_value_branch_is_detected(tmp_path):
+    """RULE-4: comparing corridor_type to a literal must fail."""
+    import ast
+
+    source = (
+        "def pick(corridor):\n"
+        "    if corridor.corridor_type == 'priority':\n"
+        "        return 17.0\n"
+        "    return 9.0\n"
+    )
+    violations = []
+    visitor = check_conventions._CorridorTypeBranchVisitor(
+        str(tmp_path / "sample.py"), violations
+    )
+    visitor.visit(ast.parse(source))
+    assert len(violations) == 1
+    assert violations[0].rule == "RULE-4"
+
+
+def test_corridor_type_presence_test_is_allowed(tmp_path):
+    """Parse/store and the AIRSPACE_WAY_GATE_TAGS presence test are fine."""
+    import ast
+
+    source = (
+        "AIRSPACE_WAY_GATE_TAGS = ('way_type', 'corridor_id', 'corridor_type')\n"
+        "def load(tags):\n"
+        "    if not any(gate in tags for gate in AIRSPACE_WAY_GATE_TAGS):\n"
+        "        return None\n"
+        "    corridor_type = str(tags.get('corridor_type') or '').strip()\n"
+        "    return corridor_type\n"
+    )
+    violations = []
+    visitor = check_conventions._CorridorTypeBranchVisitor(
+        str(tmp_path / "sample.py"), violations
+    )
+    visitor.visit(ast.parse(source))
+    assert violations == []
+
+
+def test_deleted_field_detector_ignores_prose_but_catches_code():
+    """RULE-3: a comment explaining a removal is fine; a live reference is not."""
+    prose = (
+        '"""The historical num_points cap is gone."""\n'
+        "# num_points used to bound the output.\n"
+        "x = 1\n"
+    )
+    assert list(check_conventions._code_occurrences(prose, {"num_points"})) == []
+
+    code = "def build(num_points=50):\n    return num_points\n"
+    found = list(check_conventions._code_occurrences(code, {"num_points"}))
+    assert found, "a live reference to a deleted field must be detected"
+
+
+def test_cns_full_words_are_rejected_as_identifiers():
+    for word in ("communication", "navigation", "surveillance"):
+        assert check_conventions._CNS_RE.search(f"{word}_site")
+        assert check_conventions._CNS_RE.search(f"get_{word}")
+    # The abbreviated vocabulary is what the codebase must use.
+    for short in ("comm_site", "nav_quality", "surv_track", "pick_nav_row"):
+        assert not check_conventions._CNS_RE.search(short)

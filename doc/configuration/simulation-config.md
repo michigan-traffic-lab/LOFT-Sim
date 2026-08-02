@@ -59,7 +59,7 @@ no network-level contingency model. ACI also requires no declaration here.
 
 | Variable | Unit | Default | Meaning |
 | --- | --- | --- | --- |
-| `vehicle.type` | name | `hybrid` | Active built-in or user-defined vehicle type |
+| `vehicle.vehicle_type` | name | `hybrid` | Active built-in or user-defined vehicle type |
 | `vehicle.cruise_speed` | m/s | `17.0` | The ONE nominal-speed fallback for a corridor without `nominal_speed` |
 | `vehicle.climb_rate_threshold` | m/s | `0.5` | Vertical-speed magnitude for realized climb/descent state |
 | `vehicle.flight_mode_hysteresis` | m/s | `0.1` | Return threshold offset that prevents phase chatter |

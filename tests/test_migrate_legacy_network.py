@@ -163,11 +163,13 @@ def test_write_materializes_3d_geometry_and_extracts_strategy(tmp_path: Path) ->
     assert not (LEGACY_TAGS & set(way_tags))
 
     strategy_root = ET.parse(strategy).getroot()
+    # A freshly authored strategy document is attribute-form: every value is
+    # an attribute and nesting only groups.
     overrides = {
-        element.findtext("element_id"): {
-            child.tag: child.text
-            for child in element
-            if child.tag != "element_id"
+        element.get("element_id"): {
+            key: value
+            for key, value in element.attrib.items()
+            if key != "element_id"
         }
         for element in strategy_root.findall("./tactical/element_overrides/element")
     }
@@ -396,7 +398,7 @@ def test_migration_generates_stable_ids_and_clones_split_corridor_overrides(
 
     strategy_root = ET.parse(strategy).getroot()
     overrides = {
-        element.findtext("element_id"): element.findtext("min_headway")
+        element.get("element_id"): element.get("min_headway")
         for element in strategy_root.findall("./tactical/element_overrides/element")
     }
     assert overrides == {"corridor_001": "77", "corridor_003": "77"}

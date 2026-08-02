@@ -1,0 +1,888 @@
+#!/usr/bin/env python3
+"""Mechanical conformance checker for LOFT-Sim's naming and format conventions.
+
+Why this file exists
+====================
+A long series of review rounds settled a set of vocabulary and format rules
+(see ``E:\\Project\\loft-sim_config_audit_decisions.md``,
+``loft-sim_network_schema_decision.md``, ``loft-sim_release_note.md`` and the
+editor handover documents). Those rules were previously enforced only by
+prose claims in commit messages and review replies -- which is to say, not
+enforced at all. This checker turns every one of them into a test that fails
+loudly on regression.
+
+Every rule below records, in this file, *what* it enforces, *where the
+decision came from*, and *why each exception exists*. An exception with no
+recorded justification is a bug in this checker.
+
+Run standalone::
+
+    python tools/check_conventions.py            # human-readable report
+    python tools/check_conventions.py --quiet    # violations only
+
+Exit code is 0 with no violations, 1 otherwise. ``tests/test_conventions.py``
+runs the same entry point inside the normal test suite.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+@dataclass(frozen=True)
+class Violation:
+    path: str
+    line: int
+    rule: str
+    message: str
+
+    def __str__(self) -> str:
+        rel = os.path.relpath(self.path, REPO_ROOT).replace("\\", "/")
+        return f"{rel}:{self.line}: [{self.rule}] {self.message}"
+
+
+# ---------------------------------------------------------------------------
+# Repository scoping
+# ---------------------------------------------------------------------------
+
+# Directories that are never our authored source of truth.
+_SKIP_DIRS = {
+    ".git", ".venv", "venv", "__pycache__", "node_modules", ".pytest_cache",
+    "dist", "build", "loft_sim.egg-info", "outputs", "Archive", ".idea",
+    ".vscode", "_site", ".jekyll-cache",
+}
+
+# History files record what things used to be called. They must keep the old
+# names or they stop being history.
+_HISTORY_FILES = {"CHANGELOG.md"}
+
+# Upstream OpenStreetMap extract used as visual background context. Its tags
+# (``man_made=surveillance``, ``tower:type=communication``, ...) are authored
+# by the OSM community, not by us, and must not be rewritten.
+_UPSTREAM_OSM = {"ann_arbor_north_campus.osm"}
+
+# The frozen paper reproduction artifact. Its network geometry and config are
+# pinned so published numbers stay reproducible; see
+# ``example/scenarios/paper_case_study/README.md``.
+_FROZEN_SCENARIO = os.path.join("example", "scenarios", "paper_case_study")
+
+
+def _walk(*relative_roots: str, suffixes: tuple[str, ...]) -> list[str]:
+    out: list[str] = []
+    for relative in relative_roots:
+        root = os.path.join(REPO_ROOT, relative)
+        if os.path.isfile(root):
+            if root.endswith(suffixes):
+                out.append(root)
+            continue
+        for directory, subdirs, files in os.walk(root):
+            subdirs[:] = [d for d in subdirs if d not in _SKIP_DIRS]
+            for name in files:
+                if name.endswith(suffixes):
+                    out.append(os.path.join(directory, name))
+    return sorted(out)
+
+
+def _read(path: str) -> str:
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        return handle.read()
+
+
+def _is_frozen(path: str) -> bool:
+    return _FROZEN_SCENARIO in os.path.relpath(path, REPO_ROOT)
+
+
+# ---------------------------------------------------------------------------
+# RULE 1 / RULE 7 -- implicit SI units
+# ---------------------------------------------------------------------------
+#
+# Decision: loft-sim_config_audit_decisions.md section F.1 ("我的建议是全剥,
+# 之后我们可以在 documentation website 里面去标注它的单位") and F.2 ("我的建议
+# 是都不要加入这个单位"). SI base units are implicit everywhere -- seconds,
+# metres, m/s, m/s^2, radians, kilograms, hertz, watts, joules. A name spells
+# out a unit ONLY when the quantity is not in an SI base unit, and then it is
+# spelled out in full (``arrival_rate_per_hour``, ``energy_megajoules``,
+# ``density_per_km``), never abbreviated into a suffix.
+#
+# RULE 7 is the same rule applied to the ACI read model. An earlier round
+# exempted ``loft/runtime/snapshots.py`` on the grounds that its dicts are API
+# responses rather than result files; that exemption was overruled -- a public
+# API's field names need more consistency, not less.
+
+_SI_SUFFIXES = {
+    "s", "m", "mps", "mps2", "deg", "rad", "radps", "j", "kg", "hz", "w",
+    "db", "dbm", "bits", "symbols", "kgm2", "mj",
+}
+# The same units spelled out. Spelling out is the required form for NON-SI
+# units, so spelling out an SI BASE unit is also a violation -- otherwise the
+# rule would be trivially evadable by writing ``_seconds`` for ``_s``.
+_SI_WORDS = {
+    "second", "seconds", "meter", "meters", "metre", "metres",
+    "radian", "radians", "joule", "joules", "kilogram", "kilograms",
+    "watt", "watts", "hertz", "degree", "degrees",
+}
+
+# Deliberate exceptions, each with its recorded justification.
+_UNIT_WHITELIST = {
+    # The quantity really is pair-seconds (a count of pairs integrated over
+    # time), not a duration, and each has a ``*_samples`` sibling that counts
+    # the same pairs without integrating -- dropping "seconds" would collide
+    # the two names.
+    "queue_pair_seconds",
+    "terminal_zone_pair_seconds",
+    "pad_overcapacity_seconds",
+    # Flight-seconds: vehicle-seconds of cruise, the denominator of every
+    # "per cruise flight-hour" exposure rate. Same reasoning.
+    "cruise_flight_seconds",
+    # Composed forms of the above.
+    "queue_pair_seconds_per_cruise_flight_hour",
+    # The number 10 m and the rate 1 Hz are part of the metric's DEFINITION,
+    # not the unit of the column's value: the column counts events below a
+    # 10 m threshold / samples taken at 1 Hz, and its value is a count.
+    "separation_violation_events_below_10m",
+    "peak_active_vehicles_sampled_1hz",
+    "mean_active_vehicles_sampled_1hz",
+    "fcd_vehicle_snapshots_1hz",
+}
+
+_TRAILING_DIGITS = re.compile(r"^\d+")
+
+
+def _unit_suffix_violation(name: str) -> str | None:
+    """Return the offending unit token in *name*, or None."""
+    if name in _UNIT_WHITELIST:
+        return None
+    if "_" not in name:
+        return None
+    tail = name.rsplit("_", 1)[1]
+    # ``below_10m`` / ``sampled_1hz``: a digit-prefixed unit is still a unit.
+    stripped = _TRAILING_DIGITS.sub("", tail)
+    if stripped and stripped in _SI_SUFFIXES:
+        return tail
+    if tail in _SI_WORDS:
+        return tail
+    return None
+
+
+# Python modules whose dict-literal string keys ARE field names of a document
+# or of the public read model. Everything else in the repo may use whatever
+# internal dict keys it likes.
+_FIELD_NAME_MODULES = {
+    # Output-file columns (rule 1).
+    os.path.join("loft", "output", "writers.py"): "output column",
+    # Public ACI read model (rule 7).
+    os.path.join("loft", "runtime", "snapshots.py"): "ACI snapshot field",
+    os.path.join("loft", "runtime", "request_ledger.py"): "ACI snapshot field",
+    os.path.join("loft", "integration", "aci_api.py"): "ACI response field",
+    # Config-key vocabulary and defaults (rule 1).
+    os.path.join("loft", "config", "loader.py"): "config key",
+    os.path.join("loft", "config", "operation_strategy.py"): "config key",
+    # Network tag vocabulary (rule 1).
+    os.path.join("loft", "core", "osm_schema.py"): "OSM tag",
+}
+
+# Dict keys inside these modules that are NOT field names: they are Python
+# attribute names, internal bookkeeping, or the ACI *command* argument
+# vocabulary. Each entry records why.
+_FIELD_NAME_KEY_EXEMPTIONS = {
+    # ACI method arguments keep their unit suffix on purpose: an argument is
+    # read at the call site with no surrounding document to consult, while a
+    # field is read from a document that names its own units. Documented in
+    # doc/aci.md, "Method Conventions".
+    "requested_departure_time_s",
+    "max_delay_s",
+    "current_time_s",
+    "duration_s",
+    "speed_mps",
+    # Internal scheduler reservation records, echoed by name into
+    # ``_vertiport_reservations`` only after renaming.
+    "start_s",
+    "end_s",
+    "protected_start_s",
+    "protected_end_s",
+    "departure_time_s",
+    "desired_departure_s",
+    "arrival_time_s",
+    "scheduled_departure_time_s",
+    "release_time_s",
+    # Retired-key -> replacement maps and removed-attribute error tables:
+    # naming the dead key is the whole point (see rule 3).
+    "pad_counts",
+    "num_points",
+    "samples_per_segment",
+    "corridor_types",
+    "nominal_speed_mps",
+    "geofencing_buffer_m",
+    "coverage_radius_m",
+    "min_link_distance_m",
+    "max_interference_range_m",
+}
+
+
+# Module-level containers whose CONTENTS are, by name, the retired/legacy
+# vocabulary: a migration map, an alias table, or a removed-key error table.
+# Naming a dead spelling inside one of these is the whole point of the
+# container, so their keys are not field names and are not checked.
+_RETIRED_CONTAINER_NAME = re.compile(
+    r"(RETIRED|REMOVED|LEGACY|DEPRECATED|RENAMED|ALIAS|HISTORIC|"
+    r"_TAG_MAP|_HINTS|MIGRAT)"
+)
+
+
+def _retired_container_lines(tree: ast.AST) -> set[int]:
+    """Line numbers spanned by retired-vocabulary containers."""
+    spans: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        names = [t.id for t in targets if isinstance(t, ast.Name)]
+        if not any(_RETIRED_CONTAINER_NAME.search(name) for name in names):
+            continue
+        start = node.lineno
+        end = getattr(node, "end_lineno", start) or start
+        spans.update(range(start, end + 1))
+    return spans
+
+
+def _dict_key_nodes(tree: ast.AST):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            for key in node.keys:
+                if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                    yield key
+
+
+def check_units(violations: list[Violation]) -> None:
+    # (a) Python dict-literal keys in the field-name modules.
+    for relative, kind in sorted(_FIELD_NAME_MODULES.items()):
+        path = os.path.join(REPO_ROOT, relative)
+        if not os.path.exists(path):
+            continue
+        tree = ast.parse(_read(path), path)
+        retired_lines = _retired_container_lines(tree)
+        for key in _dict_key_nodes(tree):
+            name = key.value
+            if name in _FIELD_NAME_KEY_EXEMPTIONS or key.lineno in retired_lines:
+                continue
+            offender = _unit_suffix_violation(name)
+            if offender:
+                violations.append(Violation(
+                    path, key.lineno, "RULE-1",
+                    f"{kind} {name!r} carries the unit suffix '_{offender}'; "
+                    "SI base units are implicit -- drop it, or spell a non-SI "
+                    "unit out in full (arrival_rate_per_hour, "
+                    "energy_megajoules, density_per_km)",
+                ))
+        # (b) ACI command-result field names arrive as keyword arguments.
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            fname = getattr(func, "attr", None) or getattr(func, "id", None)
+            if fname != "_aci_result":
+                continue
+            for keyword in node.keywords:
+                if keyword.arg is None:
+                    continue
+                offender = _unit_suffix_violation(keyword.arg)
+                if offender:
+                    violations.append(Violation(
+                        path, node.lineno, "RULE-7",
+                        f"ACI response field {keyword.arg!r} carries the unit "
+                        f"suffix '_{offender}'",
+                    ))
+
+    # (c) XML attribute names in every document we author.
+    for path in _authored_xml_files():
+        for line, attr in _xml_attribute_names(path):
+            offender = _unit_suffix_violation(attr)
+            if offender:
+                violations.append(Violation(
+                    path, line, "RULE-1",
+                    f"XML attribute {attr!r} carries the unit suffix "
+                    f"'_{offender}'",
+                ))
+
+    # (d) OSM tag keys in the networks we author.
+    for path in _authored_osm_files():
+        for line, tag in _osm_tag_keys(path):
+            offender = _unit_suffix_violation(tag)
+            if offender:
+                violations.append(Violation(
+                    path, line, "RULE-1",
+                    f"OSM tag {tag!r} carries the unit suffix '_{offender}'",
+                ))
+
+
+# ---------------------------------------------------------------------------
+# RULE 2 -- CNS abbreviations
+# ---------------------------------------------------------------------------
+#
+# Decision: loft-sim_config_audit_decisions.md section F, final paragraph
+# ("communication 前缀不统一的问题，我们统一改成这种短的 COMM 形式").
+# ``communication`` / ``navigation`` / ``surveillance`` never appear as an
+# identifier, class name, config key, OSM tag or output column -- only
+# ``comm`` / ``nav`` / ``surv``. Prose in docs, comments and docstrings may
+# use the full English word; that is what prose is for.
+
+_CNS_WORDS = ("communication", "navigation", "surveillance")
+_CNS_RE = re.compile(r"(?i)(communication|navigation|surveillance)")
+
+
+def check_cns_abbreviations(violations: list[Violation]) -> None:
+    for path in _authored_python_files():
+        tree = ast.parse(_read(path), path)
+        for node in ast.walk(tree):
+            names: list[tuple[str, int]] = []
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names.append((node.name, node.lineno))
+                args = getattr(node, "args", None)
+                if args is not None:
+                    for arg in (
+                        list(args.posonlyargs) + list(args.args)
+                        + list(args.kwonlyargs)
+                        + [a for a in (args.vararg, args.kwarg) if a]
+                    ):
+                        names.append((arg.arg, arg.lineno))
+            elif isinstance(node, ast.Name):
+                names.append((node.id, node.lineno))
+            elif isinstance(node, ast.Attribute):
+                names.append((node.attr, node.lineno))
+            elif isinstance(node, ast.Dict):
+                for key in node.keys:
+                    if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                        names.append((key.value, key.lineno))
+            for name, lineno in names:
+                match = _CNS_RE.search(name)
+                if match:
+                    word = match.group(1).lower()
+                    short = {"communication": "comm", "navigation": "nav",
+                             "surveillance": "surv"}[word]
+                    violations.append(Violation(
+                        path, lineno, "RULE-2",
+                        f"identifier {name!r} spells out {word!r}; "
+                        f"use {short!r} (prose in comments and docs may use "
+                        "the full word)",
+                    ))
+
+    for path in _authored_osm_files():
+        for line, tag in _osm_tag_keys(path):
+            match = _CNS_RE.search(tag)
+            if match:
+                violations.append(Violation(
+                    path, line, "RULE-2",
+                    f"OSM tag {tag!r} spells out {match.group(1)!r}",
+                ))
+    for path in _authored_xml_files():
+        for line, attr in _xml_attribute_names(path):
+            match = _CNS_RE.search(attr)
+            if match:
+                violations.append(Violation(
+                    path, line, "RULE-2",
+                    f"XML attribute {attr!r} spells out {match.group(1)!r}",
+                ))
+
+
+# ---------------------------------------------------------------------------
+# RULE 3 -- deleted legacy fields have zero live occurrences
+# ---------------------------------------------------------------------------
+#
+# Decision: loft-sim_network_schema_decision.md ("六个删除候选") and
+# loft-sim_config_audit_decisions.md section C, which found the approved
+# deletions still alive and asked for them to be removed for real.
+#
+# A rejection path that NAMES a removed key in order to reject it, migrate it,
+# or explain its removal is allowed -- that is the opposite of the defect.
+# The shape is detected specifically, not waved through per file.
+
+_DELETED_FIELDS = {
+    # (field, scope note)
+    "object_type": "retired relation gate tag; the gate is type=route",
+    "priority_level": "retired way tag; drove nothing",
+    "resource_type": "retired node/way tag; drove nothing",
+    "comm_level": "retired way tag; the simulator never read it",
+    "nav_level": "retired way tag; the simulator never read it",
+    "surveillance_level": "retired way tag; the simulator never read it",
+    "pad_counts": "renamed to the singular pad_count",
+    "num_points": "absolute point count, replaced by the scale-free resolution",
+    "samples_per_segment": "per-segment count, replaced by resolution",
+    "corridor_types": "keyed geometry on the free-form corridor_type label",
+    "profile_file": "retired vehicle.profile_file input",
+}
+
+# ``service_class`` is DELIBERATELY NOT in the list above. The decision that
+# removed it (config_audit_decisions.md section C) scoped it to the WAY tag --
+# "``service_class`` / ``priority_level``（**走廊上的**，与 flow 的同名字段无
+# 关）". The demand flow's ``service_class`` is a different, live field that
+# the preflight scheduler and DCB both read, and section A-1 of the same
+# document treats losing it as a bug. The way-tag form is covered because it
+# can only appear as an OSM tag, which is checked below.
+_DELETED_OSM_TAGS = {"service_class", "priority_level", "resource_type",
+                     "comm_level", "nav_level", "surveillance_level",
+                     "object_type", "pad_counts"}
+
+# Files that legitimately name removed keys.
+_MIGRATION_FILES = {
+    # The migration tool's entire job is to recognise and strip dead keys.
+    os.path.join("scripts", "migrate_legacy_network.py"),
+}
+
+# Assignment targets whose contents are, by name, the retired vocabulary.
+_RETIRED_CONTAINER_RE = re.compile(
+    r"(RETIRED|REMOVED|LEGACY|DEPRECATED|RENAMED|_ALIASES)"
+)
+
+# Recorded exception: the frozen paper network still carries four inert
+# ``comm_level`` / ``nav_level`` tags. Nothing reads them, but the scenario is
+# a byte-frozen reproduction artifact (example/scenarios/paper_case_study/
+# README.md rule 1), so they are left in place and recorded here rather than
+# silently deleted. Every other shipped network has been stripped.
+_FROZEN_TAG_EXCEPTION = {"comm_level", "nav_level"}
+
+
+def _permitted_deleted_name_context(path: str, source: str, lineno: int) -> bool:
+    """True when this occurrence is a rejection/migration/explanation."""
+    relative = os.path.relpath(path, REPO_ROOT)
+    if relative in _MIGRATION_FILES:
+        return True
+    lines = source.split("\n")
+    # Scan a small window: the enclosing statement is what matters.
+    window = "\n".join(lines[max(0, lineno - 12):lineno + 2])
+    if _RETIRED_CONTAINER_RE.search(window):
+        return True
+    if re.search(r"\braise\b|Warning|warn|no longer|retired|removed|"
+                 r"migrat|rename", window, re.I):
+        return True
+    return False
+
+
+def _code_occurrences(source: str, names: set[str]):
+    """Yield (line, name) for *names* appearing in CODE, not in prose.
+
+    Comments and docstrings may explain that a field was removed -- rule 2
+    grants prose the same latitude -- so only identifiers, arguments and
+    non-docstring string literals are inspected.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef,
+                             ast.ClassDef)):
+            body = getattr(node, "body", [])
+            if body and isinstance(body[0], ast.Expr):
+                value = body[0].value
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    docstrings.add(id(value))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in names:
+            yield node.lineno, node.id
+        elif isinstance(node, ast.Attribute) and node.attr in names:
+            yield node.lineno, node.attr
+        elif isinstance(node, ast.arg) and node.arg in names:
+            yield node.lineno, node.arg
+        elif isinstance(node, ast.keyword) and node.arg in names:
+            yield node.lineno, node.arg
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in docstrings:
+                continue
+            if node.value in names:
+                yield node.lineno, node.value
+
+
+def check_deleted_fields(violations: list[Violation]) -> None:
+    names = set(_DELETED_FIELDS)
+    for path in _authored_python_files():
+        source = _read(path)
+        for lineno, name in _code_occurrences(source, names):
+            if _permitted_deleted_name_context(path, source, lineno):
+                continue
+            violations.append(Violation(
+                path, lineno, "RULE-3",
+                f"deleted field {name!r} is still referenced "
+                f"({_DELETED_FIELDS[name]})",
+            ))
+
+    for path in _authored_osm_files():
+        frozen = _is_frozen(path)
+        for line, tag in _osm_tag_keys(path):
+            if tag not in _DELETED_OSM_TAGS:
+                continue
+            if frozen and tag in _FROZEN_TAG_EXCEPTION:
+                continue
+            violations.append(Violation(
+                path, line, "RULE-3",
+                f"deleted OSM tag {tag!r} is still authored in a shipped "
+                "network",
+            ))
+
+    for path in _authored_xml_files():
+        for line, attr in _xml_attribute_names(path):
+            if attr in _DELETED_FIELDS:
+                violations.append(Violation(
+                    path, line, "RULE-3",
+                    f"deleted field {attr!r} is still authored as an XML "
+                    "attribute",
+                ))
+
+
+# ---------------------------------------------------------------------------
+# RULE 4 -- corridor_type has no value-branching reader
+# ---------------------------------------------------------------------------
+#
+# Decision: loft-sim_config_audit_decisions.md section B-1 -- corridor_type is
+# a free-form authoring label that must not bind a parameter. Parsing,
+# storing and writing it back are fine; so is its presence-only appearance in
+# ``AIRSPACE_WAY_GATE_TAGS``. Comparing it against a literal value is not.
+
+_CORRIDOR_TYPE_SOURCES = re.compile(
+    r"""corridor_type|                     # bare identifier
+        get\(\s*["']corridor_type["']|     # tags.get("corridor_type")
+        \[\s*["']corridor_type["']\s*\]    # tags["corridor_type"]
+    """,
+    re.X,
+)
+
+
+class _CorridorTypeBranchVisitor(ast.NodeVisitor):
+    def __init__(self, path: str, violations: list[Violation]) -> None:
+        self.path = path
+        self.violations = violations
+
+    @staticmethod
+    def _is_corridor_type(node: ast.AST) -> bool:
+        """True when *node* evaluates the corridor_type label."""
+        if isinstance(node, ast.Name):
+            return node.id == "corridor_type"
+        if isinstance(node, ast.Attribute):
+            return node.attr == "corridor_type"
+        if isinstance(node, ast.Subscript):
+            index = node.slice
+            return (
+                isinstance(index, ast.Constant)
+                and index.value == "corridor_type"
+            )
+        if isinstance(node, ast.Call):
+            func = node.func
+            if getattr(func, "attr", "") == "get" and node.args:
+                first = node.args[0]
+                return (
+                    isinstance(first, ast.Constant)
+                    and first.value == "corridor_type"
+                )
+            # str(...) / .strip() / .lower() wrappers around the label.
+            if node.args:
+                return _CorridorTypeBranchVisitor._is_corridor_type(node.args[0])
+            if isinstance(func, ast.Attribute):
+                return _CorridorTypeBranchVisitor._is_corridor_type(func.value)
+        return False
+
+    def visit_Compare(self, node: ast.Compare) -> None:
+        operands = [node.left, *node.comparators]
+        has_label = any(self._is_corridor_type(item) for item in operands)
+        has_literal = any(
+            isinstance(item, (ast.Constant, ast.Set, ast.List, ast.Tuple))
+            for item in operands
+        )
+        if has_label and has_literal:
+            self.violations.append(Violation(
+                self.path, node.lineno, "RULE-4",
+                "corridor_type is compared against a literal value; it is a "
+                "free-form authoring label and must drive no behaviour "
+                "(parse/store/write-back and presence tests are fine)",
+            ))
+        self.generic_visit(node)
+
+    def visit_Match(self, node: ast.Match) -> None:
+        if self._is_corridor_type(node.subject):
+            self.violations.append(Violation(
+                self.path, node.lineno, "RULE-4",
+                "corridor_type is matched against literal patterns; it must "
+                "drive no behaviour",
+            ))
+        self.generic_visit(node)
+
+
+def check_corridor_type(violations: list[Violation]) -> None:
+    for path in _authored_python_files():
+        # Recorded exception: the migration tool normalizes historical
+        # corridor_type spellings to their canonical label. That is a rename
+        # table, not a behaviour branch -- nothing downstream reads the result
+        # as a parameter, and the tool's job is precisely to recognise the old
+        # values.
+        if os.path.relpath(path, REPO_ROOT) in _MIGRATION_FILES:
+            continue
+        source = _read(path)
+        if "corridor_type" not in source:
+            continue
+        tree = ast.parse(source, path)
+        _CorridorTypeBranchVisitor(path, violations).visit(tree)
+
+
+# ---------------------------------------------------------------------------
+# RULE 5 -- uniform identity naming
+# ---------------------------------------------------------------------------
+#
+# Decision: loft-sim_network_schema_decision.md, which fixes the semantic-ID
+# vocabulary at ``node_id`` / ``corridor_id`` / ``route_id`` and the type
+# vocabulary at ``node_type`` / ``way_type``; loft-sim_release_note.md section
+# (1) confirms "每个对象只有一个语义 ID". A bare ``id`` or ``type`` in one of
+# OUR file formats or dataclasses is the drift this rule exists to catch.
+#
+# Scope, deliberately: our own file formats (authored XML documents, authored
+# OSM tags) and our own dataclasses. NOT every dict in the codebase -- the ACI
+# read model, the SUMO-analogous output writers and the OSM ``<tag k=.../>``
+# machinery all use ``id`` in a sense inherited from an external convention,
+# and rule 5 was agreed about our schema, not about those.
+
+_BARE_IDENTITY = {"id", "type"}
+
+# Recorded exceptions.
+_IDENTITY_EXEMPT_XML_TAGS = {
+    # OSM's own document grammar: <node id=...>, <way id=...>, <nd ref=...>,
+    # <member type=... ref=...>, <relation><tag k="type" v="route"/>. The gate
+    # tag ``type=route`` is upstream OSM vocabulary and is what the loader
+    # keys on; renaming it would break every OSM tool.
+    "node", "way", "relation", "member", "nd", "tag", "bounds", "osm",
+}
+
+
+def check_identity_naming(violations: list[Violation]) -> None:
+    for path in _authored_xml_files():
+        for line, element, attr in _xml_attribute_names(path, with_element=True):
+            if attr not in _BARE_IDENTITY:
+                continue
+            if element in _IDENTITY_EXEMPT_XML_TAGS:
+                continue
+            violations.append(Violation(
+                path, line, "RULE-5",
+                f"<{element}> uses the bare identity attribute {attr!r}; our "
+                "formats name identities explicitly (node_id, corridor_id, "
+                "route_id, flow_id, node_type, way_type)",
+            ))
+
+    for path in _authored_osm_files():
+        for line, tag in _osm_tag_keys(path):
+            # ``type=route`` is the upstream OSM relation gate; everything
+            # else in our tag vocabulary must be explicit.
+            if tag == "type":
+                continue
+            if tag in _BARE_IDENTITY:
+                violations.append(Violation(
+                    path, line, "RULE-5",
+                    f"OSM tag {tag!r} is a bare identity name",
+                ))
+
+    for path in _authored_python_files():
+        tree = ast.parse(_read(path), path)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            if not any(
+                (getattr(d, "id", "") == "dataclass")
+                or (getattr(d, "attr", "") == "dataclass")
+                or (getattr(getattr(d, "func", None), "id", "") == "dataclass")
+                or (getattr(getattr(d, "func", None), "attr", "") == "dataclass")
+                for d in node.decorator_list
+            ):
+                continue
+            for stmt in node.body:
+                if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+                    if stmt.target.id in _BARE_IDENTITY:
+                        violations.append(Violation(
+                            path, stmt.lineno, "RULE-5",
+                            f"dataclass {node.name} declares the bare field "
+                            f"{stmt.target.id!r}",
+                        ))
+
+
+# ---------------------------------------------------------------------------
+# RULE 6 -- no XML element text carries a value
+# ---------------------------------------------------------------------------
+#
+# Decision: loft-sim_config_audit_decisions.md section D -- every value lives
+# in an attribute and nesting is only for grouping. The shipped documents say
+# so in their own header comments ("Values are XML attributes; nesting only
+# groups"), and the loader actively rejects child-element values.
+
+def check_xml_element_text(violations: list[Violation]) -> None:
+    for path in _authored_xml_files():
+        try:
+            tree = ET.parse(path)
+        except ET.ParseError:
+            continue
+        for element in tree.iter():
+            text = (element.text or "").strip()
+            if text:
+                violations.append(Violation(
+                    path, 0, "RULE-6",
+                    f"<{element.tag}> carries the element text {text[:40]!r}; "
+                    "every value belongs in an attribute and nesting is only "
+                    "for grouping",
+                ))
+            tail = (element.tail or "").strip()
+            if tail:
+                violations.append(Violation(
+                    path, 0, "RULE-6",
+                    f"text {tail[:40]!r} follows <{element.tag}>",
+                ))
+
+    # Every XML writer we own must emit attributes only.
+    for path in _authored_python_files():
+        # Recorded exception: the legacy migration tool exists to READ and
+        # REWRITE documents authored in the pre-attribute form, so
+        # manipulating element text is intrinsic to its job. The one place it
+        # authors a FRESH current-schema document
+        # (``build_operation_strategy_tree``) emits attributes, and every
+        # document it produces is checked as XML above.
+        if os.path.relpath(path, REPO_ROOT) in _MIGRATION_FILES:
+            continue
+        source = _read(path)
+        if "ET.SubElement" not in source and "_format_element" not in source:
+            continue
+        tree = ast.parse(source, path)
+        for node in ast.walk(tree):
+            # ``element.text = <something>`` on an ElementTree element.
+            if not isinstance(node, ast.Assign):
+                continue
+            for target in node.targets:
+                if not (isinstance(target, ast.Attribute)
+                        and target.attr == "text"):
+                    continue
+                value = node.value
+                # Whitespace-only text is indentation, not a value.
+                if (isinstance(value, ast.Constant)
+                        and isinstance(value.value, str)
+                        and not value.value.strip()):
+                    continue
+                violations.append(Violation(
+                    path, node.lineno, "RULE-6",
+                    "an XML writer assigns element text; values must "
+                    "be attributes",
+                ))
+
+
+# ---------------------------------------------------------------------------
+# Source enumeration helpers
+# ---------------------------------------------------------------------------
+
+def _authored_python_files() -> list[str]:
+    return [
+        path
+        for path in _walk("loft", "scripts", "experiments", "tools",
+                          "aci.py", "run_sim.py", suffixes=(".py",))
+        if os.path.basename(path) != "check_conventions.py"
+    ]
+
+
+def _authored_xml_files() -> list[str]:
+    return [
+        path
+        for path in _walk("example", "tests/data", suffixes=(".xml",))
+        if os.path.basename(path) not in _HISTORY_FILES
+    ]
+
+
+def _authored_osm_files() -> list[str]:
+    return [
+        path
+        for path in _walk("example", "tests/data", suffixes=(".osm",))
+        if os.path.basename(path) not in _UPSTREAM_OSM
+    ]
+
+
+_XML_ATTR_RE = re.compile(r'([A-Za-z_][\w.:-]*)\s*=\s*"')
+_XML_ELEMENT_RE = re.compile(r"<\s*([A-Za-z_][\w.:-]*)")
+_OSM_TAG_RE = re.compile(r'<tag\s+k="([^"]+)"')
+
+
+def _xml_attribute_names(path: str, *, with_element: bool = False):
+    """Yield (line, attribute) or (line, element, attribute) for one document.
+
+    Regex rather than ElementTree because the checker must report a line
+    number, and ElementTree discards them.
+    """
+    element = ""
+    for lineno, line in enumerate(_read(path).split("\n"), 1):
+        stripped = line.strip()
+        if stripped.startswith("<!--") or stripped.startswith("<?"):
+            continue
+        # Strip inline comments so commented-out examples are not checked.
+        line = re.sub(r"<!--.*?-->", "", line)
+        match = _XML_ELEMENT_RE.search(line)
+        if match:
+            element = match.group(1)
+        for attr_match in _XML_ATTR_RE.finditer(line):
+            attr = attr_match.group(1)
+            if with_element:
+                yield lineno, element, attr
+            else:
+                yield lineno, attr
+
+
+def _osm_tag_keys(path: str):
+    for lineno, line in enumerate(_read(path).split("\n"), 1):
+        for match in _OSM_TAG_RE.finditer(line):
+            yield lineno, match.group(1)
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+CHECKS = (
+    ("RULE-1/7 implicit SI units", check_units),
+    ("RULE-2 CNS abbreviations", check_cns_abbreviations),
+    ("RULE-3 deleted legacy fields", check_deleted_fields),
+    ("RULE-4 corridor_type drives nothing", check_corridor_type),
+    ("RULE-5 uniform identity naming", check_identity_naming),
+    ("RULE-6 no XML element text", check_xml_element_text),
+)
+
+
+def run_checks() -> list[Violation]:
+    violations: list[Violation] = []
+    for _, check in CHECKS:
+        check(violations)
+    return sorted(violations, key=lambda v: (v.rule, v.path, v.line))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quiet", action="store_true",
+                        help="print violations only")
+    args = parser.parse_args(argv)
+
+    violations = run_checks()
+    if not args.quiet:
+        for label, _ in CHECKS:
+            rule = label.split()[0]
+            count = sum(1 for v in violations if v.rule in rule.split("/")
+                        or v.rule == rule
+                        or v.rule.replace("RULE-", "") in rule)
+            status = "PASS" if count == 0 else f"FAIL ({count})"
+            print(f"{status:12s} {label}")
+        print()
+    for violation in violations:
+        print(violation)
+    if violations:
+        print(f"\n{len(violations)} convention violation(s).")
+        return 1
+    if not args.quiet:
+        print("No convention violations.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
