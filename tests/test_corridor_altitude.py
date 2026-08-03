@@ -10,7 +10,7 @@ from loft.core.infrastructure import AirspaceUnit, Corridor, Node, NodeType
 from loft.core.network import AirspaceNetwork
 
 
-def _corridor(*altitudes, corridor_type="access_corridor"):
+def _corridor(*altitudes):
     nodes = {
         f"n{i}": Node(
             f"n{i}",
@@ -27,7 +27,6 @@ def _corridor(*altitudes, corridor_type="access_corridor"):
         nodes[f"n{len(nodes) - 1}"],
         route_points=[{"kind": "node", "node_id": key} for key in nodes],
         node_lookup=nodes,
-        corridor_type=corridor_type,
     )
 
 
@@ -35,7 +34,6 @@ def _osm(
     *,
     waypoint_tag='<tag k="altitude" v="100"/>',
     way_extra="",
-    corridor_type="access_corridor",
 ):
     return f"""<?xml version="1.0"?>
 <osm version="0.6">
@@ -48,7 +46,7 @@ def _osm(
     <tag k="node_type" v="waypoint"/>{waypoint_tag}<tag k="node_id" v="N2"/>
   </node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
-    <tag k="corridor_type" v="{corridor_type}"/><tag k="corridor_id" v="C1"/>{way_extra}
+    <tag k="corridor_id" v="C1"/>{way_extra}
   </way>
 </osm>
 """
@@ -62,10 +60,10 @@ def _route_osm(*, relation_markup, second_way_refs=('2', '3')):
   <node id="2" lat="42.001" lon="-82.999"><tag k="altitude" v="50"/><tag k="node_id" v="N2"/></node>
   <node id="3" lat="42.002" lon="-82.998"><tag k="altitude" v="100"/><tag k="node_id" v="N3"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="C1"/>
+    <tag k="corridor_id" v="C1"/>
   </way>
   <way id="11">{second_nds}
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="C2"/>
+    <tag k="corridor_id" v="C2"/>
   </way>
   {relation_markup}
 </osm>"""
@@ -142,7 +140,7 @@ def test_smoothing_rejects_endpoint_rewrite_and_preserves_existing_path(monkeypa
 
 
 def test_terminal_zone_is_derived_without_interface_corridor_type():
-    corridor = _corridor(0, 100, corridor_type="access_corridor")
+    corridor = _corridor(0, 100)
     network = AirspaceNetwork()
     network._register_node(corridor.start_node)
     network._register_node(corridor.end_node)
@@ -161,18 +159,11 @@ def test_terminal_zone_is_derived_without_interface_corridor_type():
     assert corridor.airspace_unit_at(corridor.length) == AirspaceUnit.CORRIDOR
 
 
-def test_explicit_interface_type_is_only_an_accepted_override_label():
-    ordinary = _corridor(0, 100, corridor_type="access_corridor")
-    override = _corridor(0, 100, corridor_type="vertiport_interface")
-    for corridor in (ordinary, override):
-        network = AirspaceNetwork()
-        network._register_node(corridor.start_node)
-        network._register_node(corridor.end_node)
-        network._register_corridor(corridor)
-        network.compute_airspace_zones(40.0, 25.0, 0.0, 10.0)
-    assert ordinary.departure_terminal_zone.end_dist == pytest.approx(
-        override.departure_terminal_zone.end_dist
-    )
+def test_corridor_has_no_corridor_type_attribute():
+    # The corridor_type field is retired outright: the Corridor class does
+    # not carry it, and terminal zones never depended on it.
+    corridor = _corridor(0, 100)
+    assert not hasattr(corridor, "corridor_type")
 
 
 def test_loader_warns_and_ignores_legacy_geometry_flag(tmp_path, capsys):
@@ -427,7 +418,15 @@ def test_loader_requires_route_id_instead_of_deriving_it_from_osm(tmp_path):
     ("network_text", "id_tag"),
     [
         (_osm().replace('<tag k="node_id" v="N2"/>', ""), "node_id"),
-        (_osm().replace('<tag k="corridor_id" v="C1"/>', ""), "corridor_id"),
+        # A way that forgot corridor_id is still ingested through the
+        # way_type gate tag, and then fails the semantic-id requirement.
+        (
+            _osm().replace(
+                '<tag k="corridor_id" v="C1"/>',
+                '<tag k="way_type" v="corridor"/>',
+            ),
+            "corridor_id",
+        ),
     ],
 )
 def test_loader_requires_domain_ids_for_used_network_elements(
@@ -578,7 +577,7 @@ def test_loader_auto_splits_unsplit_interior_vertiport_way(tmp_path):
   </node>
   <node id="3" lat="42.002" lon="-82.998"><tag k="altitude" v="50"/><tag k="node_id" v="N3"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="C"/>
+    <tag k="corridor_id" v="C"/>
   </way>
 </osm>""",
         encoding="utf-8",
@@ -607,10 +606,10 @@ def test_presplit_interior_vertiport_cannot_be_used_as_transit(tmp_path):
   </node>
   <node id="3" lat="42.002" lon="-82.998"><tag k="altitude" v="50"/><tag k="node_id" v="N3"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="west_leg"/>
+    <tag k="corridor_id" v="west_leg"/>
   </way>
   <way id="11"><nd ref="2"/><nd ref="3"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="east_leg"/>
+    <tag k="corridor_id" v="east_leg"/>
   </way>
 </osm>""",
         encoding="utf-8",
@@ -782,17 +781,23 @@ def test_loader_rejects_legacy_or_unknown_node_type_values(tmp_path, node_type):
         AirspaceNetwork.load_osm(path)
 
 
-@pytest.mark.parametrize("corridor_type", ["priority_corridor", "medical_corridor"])
-def test_loader_normalizes_legacy_corridor_type_values_with_warning(
+@pytest.mark.parametrize("corridor_type", ["priority_corridor", "vertiport_interface"])
+def test_loader_warns_and_ignores_retired_corridor_type_tag(
     tmp_path, capsys, corridor_type
 ):
-    path = tmp_path / "legacy_corridor_type.osm"
-    path.write_text(_osm(corridor_type=corridor_type), encoding="utf-8")
+    # corridor_type is retired outright: any value is warn-and-ignore, and
+    # Corridor no longer carries the attribute.
+    path = tmp_path / "retired_corridor_type.osm"
+    path.write_text(
+        _osm(way_extra=f'<tag k="corridor_type" v="{corridor_type}"/>'),
+        encoding="utf-8",
+    )
 
     network, _, _ = AirspaceNetwork.load_osm(path)
 
-    assert network.corridors["C1"].corridor_type == "priority"
-    assert "legacy corridor_type" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "retired network tag(s) ['corridor_type'] are ignored" in out
+    assert not hasattr(network.corridors["C1"], "corridor_type")
 
 
 def test_loader_warns_and_ignores_retired_resource_type_on_corridor(tmp_path, capsys):

@@ -35,19 +35,19 @@ _NETWORK_OSM = """<osm version="0.6">
   <node id="9" lat="42.008" lon="-82.985"><tag k="altitude" v="60"/><tag k="node_id" v="SPUR_END"/></node>
   <node id="10" lat="42.007" lon="-82.979"><tag k="altitude" v="55"/><tag k="node_id" v="G_END"/></node>
   <way id="20"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="alpha"/>
+    <tag k="corridor_id" v="alpha"/>
     <tag k="nominal_speed" v="9"/>
   </way>
   <way id="21"><nd ref="4"/><nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="beta"/>
+    <tag k="corridor_id" v="beta"/>
     <tag k="nominal_speed" v="9"/>
   </way>
   <way id="22"><nd ref="6"/><nd ref="9"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="spur"/>
+    <tag k="corridor_id" v="spur"/>
     <tag k="nominal_speed" v="9"/>
   </way>
   <way id="23"><nd ref="8"/><nd ref="10"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="gamma"/>
+    <tag k="corridor_id" v="gamma"/>
     <tag k="nominal_speed" v="9"/>
   </way>
   <relation id="30"><member type="way" ref="20"/><member type="way" ref="21"/>

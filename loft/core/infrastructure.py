@@ -82,8 +82,8 @@ class TerminalZone:
     """A route-local interval linked to a vertiport node resource.
 
     Terminal zones are derived from 3-D geometry and endpoint topology after
-    the network is loaded.  They are not corridor classes and do not require
-    an OSM ``corridor_type`` tag.
+    the network is loaded.  They are not corridor classes and require no
+    way tag of their own.
     """
 
     role: str
@@ -393,7 +393,6 @@ class Corridor:
         route_points=None,
         node_lookup=None,
         way_type="corridor",
-        corridor_type="",
         speed_mps=None,
         control_rule=None,
         min_headway=None,
@@ -410,11 +409,8 @@ class Corridor:
         self.end_node = end_node
         # ``way_type`` is the canonical structural classification (see
         # osm_schema.CANONICAL_WAY_TYPES) and is what every behavioural
-        # consumer keys on. ``corridor_type`` is a FREE-FORM AUTHORING LABEL
-        # ("" when unset): it is parsed, stored, and written back out
-        # unchanged, and drives nothing at all.
+        # consumer keys on.
         self.way_type = str(way_type or "corridor")
-        self.corridor_type = str(corridor_type or "")
         self.speed_mps = speed_mps
         # This attribute is the element-level override, not the resolved
         # model.  Leaving it unset allows tactical.defaults.corridor_model to

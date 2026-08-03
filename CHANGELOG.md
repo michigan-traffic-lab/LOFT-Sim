@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **The `corridor_type` field is retired outright.** It had already been
+  demoted to an inert free-form label (parse/store/write-back, no behaviour);
+  the owner now removed the field itself. `Corridor` no longer carries a
+  `corridor_type` attribute, the loader no longer parses the tag, the
+  ingestion gate is `way_type` / `corridor_id` presence (a way whose only tag
+  was `corridor_type` could never load anyway, since `corridor_id` was always
+  required — such ways are now silently ignored context instead of a load
+  error), and the `LEGACY_CORRIDOR_TYPE_ALIASES` value-normalization table is
+  gone. Old files carrying the tag load with the retired-tag warn-and-ignore
+  treatment. The one-time migration tool still recognises the label as LEGACY
+  INPUT — it materializes `corridor_type=vertiport_interface` as
+  `way_type=vertiport_terminal` — and then drops the tag.
+  `tools/check_conventions.py` RULE-4 changed from "corridor_type has no
+  value-branching reader" to "corridor_type does not appear at all" outside
+  CHANGELOG/history, retired-vocabulary registries, and the migration tool.
+  The shipped networks are stripped of the label (84 tags across 6 files);
+  the golden fingerprints are unchanged.
 - **The `priority_corridor` way tag is retired; the per-episode separation
   safety counters are now NETWORK-WIDE.** The owner ruled all corridors
   uniform, so the flag no longer exists: not on `Corridor` (no

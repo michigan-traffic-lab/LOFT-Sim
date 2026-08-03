@@ -63,7 +63,6 @@ def _straight_corridor(points, corridor_id="C1"):
         nodes[keys[-1]],
         route_points=[{"kind": "node", "node_id": key} for key in keys],
         node_lookup=nodes,
-        corridor_type="access_corridor",
     )
 
 

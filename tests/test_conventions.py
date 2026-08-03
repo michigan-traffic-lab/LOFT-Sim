@@ -168,43 +168,45 @@ def test_aci_surface_enumeration_covers_both_halves():
     }
 
 
-def test_corridor_type_value_branch_is_detected(tmp_path):
-    """RULE-4: comparing corridor_type to a literal must fail."""
-    import ast
-
-    source = (
-        "def pick(corridor):\n"
-        "    if corridor.corridor_type == 'priority':\n"
-        "        return 17.0\n"
-        "    return 9.0\n"
-    )
-    violations = []
-    visitor = check_conventions._CorridorTypeBranchVisitor(
-        str(tmp_path / "sample.py"), violations
-    )
-    visitor.visit(ast.parse(source))
-    assert len(violations) == 1
-    assert violations[0].rule == "RULE-4"
-
-
-def test_corridor_type_presence_test_is_allowed(tmp_path):
-    """Parse/store and the AIRSPACE_WAY_GATE_TAGS presence test are fine."""
-    import ast
-
-    source = (
-        "AIRSPACE_WAY_GATE_TAGS = ('way_type', 'corridor_id', 'corridor_type')\n"
+def test_corridor_type_any_code_occurrence_is_detected():
+    """RULE-4: corridor_type is retired; any live code occurrence fails."""
+    code = (
         "def load(tags):\n"
-        "    if not any(gate in tags for gate in AIRSPACE_WAY_GATE_TAGS):\n"
-        "        return None\n"
-        "    corridor_type = str(tags.get('corridor_type') or '').strip()\n"
-        "    return corridor_type\n"
+        "    return str(tags.get('corridor_type') or '').strip()\n"
     )
-    violations = []
-    visitor = check_conventions._CorridorTypeBranchVisitor(
-        str(tmp_path / "sample.py"), violations
+    found = list(check_conventions._code_occurrences(code, {"corridor_type"}))
+    assert found, "a live corridor_type reference must be detected"
+
+
+def test_corridor_type_prose_and_retired_registry_are_allowed():
+    """Comments/docstrings and retired-registry containers may name it."""
+    import ast
+
+    prose = (
+        '"""The corridor_type label is retired."""\n'
+        "# corridor_type used to be a free-form label.\n"
+        "x = 1\n"
     )
-    visitor.visit(ast.parse(source))
-    assert violations == []
+    assert (
+        list(check_conventions._code_occurrences(prose, {"corridor_type"}))
+        == []
+    )
+
+    registry = (
+        "RETIRED_NETWORK_TAGS_BY_KIND = {\n"
+        "    'way': ('corridor_type',),\n"
+        "}\n"
+    )
+    tree = ast.parse(registry)
+    retired_lines = check_conventions._retired_container_lines(tree)
+    hits = [
+        lineno
+        for lineno, _name in check_conventions._code_occurrences(
+            registry, {"corridor_type"}
+        )
+        if lineno not in retired_lines
+    ]
+    assert hits == []
 
 
 def test_deleted_field_detector_ignores_prose_but_catches_code():

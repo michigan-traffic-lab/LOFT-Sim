@@ -628,9 +628,8 @@ def _class_defaults_map(raw):
 
     ``name`` selects either a corridor class -- the canonical structural
     ``way_type`` (``corridor`` / ``vertiport_terminal``) -- or a node class
-    (vertiport / intersection / waypoint / diverging_point). It is deliberately
-    NOT matched against ``corridor_type``, which is a free-form authoring label
-    that drives no behaviour.
+    (vertiport / intersection / waypoint / diverging_point). Way classes are
+    matched by ``way_type`` only; no label ever selects a class.
     """
     if raw in (None, ""):
         return {}

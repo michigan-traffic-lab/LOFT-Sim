@@ -48,7 +48,6 @@ def _straight(length_m, waypoint_count=2, corridor_id="C"):
         nodes[keys[-1]],
         route_points=[{"kind": "node", "node_id": key} for key in keys],
         node_lookup=nodes,
-        corridor_type="arterial_corridor",
     )
 
 
@@ -130,7 +129,6 @@ def test_aggregates_are_unchanged_when_a_corridor_is_split_into_k_pieces(k):
                 nodes["b"],
                 route_points=[{"kind": "node", "node_id": key} for key in ("a", "b")],
                 node_lookup=nodes,
-                corridor_type="arterial_corridor",
             )
         )
     split = [
@@ -281,7 +279,6 @@ def test_a_mixed_slope_corridor_reports_its_conservative_cap():
         nodes["c"],
         route_points=[{"kind": "node", "node_id": key} for key in ("a", "b", "c")],
         node_lookup=nodes,
-        corridor_type="arterial_corridor",
     )
 
     reset_saturation()

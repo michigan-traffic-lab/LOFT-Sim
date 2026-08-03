@@ -370,7 +370,6 @@
     <nd ref="-26805" />
     <nd ref="-26796" />
     <tag k="way_type" v="corridor" />
-    <tag k="corridor_type" v="arterial_corridor" />
     <tag k="corridor_id" v="arterial_corridor_001" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="hybrid,quadrotor" />
@@ -386,7 +385,6 @@
     <nd ref="-26802" />
     <nd ref="-26803" />
     <tag k="way_type" v="corridor" />
-    <tag k="corridor_type" v="arterial_corridor" />
     <tag k="corridor_id" v="corridor_001" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="hybrid,quadrotor" />
@@ -408,7 +406,6 @@
     <nd ref="-26783" />
     <nd ref="-26784" />
     <tag k="way_type" v="corridor" />
-    <tag k="corridor_type" v="access_corridor" />
     <tag k="corridor_id" v="access_corridor_001" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -419,7 +416,6 @@
     <nd ref="-26803" />
     <nd ref="-26785" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_001" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -430,7 +426,6 @@
     <nd ref="-26785" />
     <nd ref="-26764" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_002" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -448,7 +443,6 @@
     <nd ref="-26769" />
     <nd ref="-26772" />
     <tag k="way_type" v="corridor" />
-    <tag k="corridor_type" v="arterial_corridor" />
     <tag k="corridor_id" v="arterial_corridor_002" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="hybrid,quadrotor" />
@@ -461,7 +455,6 @@
     <nd ref="-26804" />
     <nd ref="-26771" />
     <tag k="way_type" v="corridor" />
-    <tag k="corridor_type" v="arterial_corridor" />
     <tag k="corridor_id" v="corridor_002" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="hybrid,quadrotor" />
@@ -480,7 +473,6 @@
     <nd ref="-26795" />
     <nd ref="-26796" />
     <tag k="way_type" v="corridor" />
-    <tag k="corridor_type" v="access_corridor" />
     <tag k="corridor_id" v="access_corridor_002" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -491,7 +483,6 @@
     <nd ref="-26784" />
     <nd ref="-26786" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_003" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -502,7 +493,6 @@
     <nd ref="-26786" />
     <nd ref="-26787" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_004" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -518,7 +508,6 @@
     <nd ref="-27049" />
     <nd ref="-26811" />
     <tag k="way_type" v="corridor" />
-    <tag k="corridor_type" v="priority" />
     <tag k="corridor_id" v="priority_corridor_001" />
     <tag k="airspace" v="yes" />
     <tag k="comm_level" v="required" />
@@ -532,7 +521,6 @@
     <nd ref="-26806" />
     <nd ref="-26808" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_005" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -543,7 +531,6 @@
     <nd ref="-26808" />
     <nd ref="-26807" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_006" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -559,7 +546,6 @@
     <nd ref="-27173" />
     <nd ref="-26806" />
     <tag k="way_type" v="corridor" />
-    <tag k="corridor_type" v="priority" />
     <tag k="corridor_id" v="priority_corridor_002" />
     <tag k="airspace" v="yes" />
     <tag k="comm_level" v="required" />
@@ -573,7 +559,6 @@
     <nd ref="-26808" />
     <nd ref="-26797" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_007" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -584,7 +569,6 @@
     <nd ref="-26812" />
     <nd ref="-26813" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_008" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -595,7 +579,6 @@
     <nd ref="-26811" />
     <nd ref="-26812" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_009" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />
@@ -606,7 +589,6 @@
     <nd ref="-26771" />
     <nd ref="-26808" />
     <tag k="way_type" v="vertiport_terminal" />
-    <tag k="corridor_type" v="vertiport_interface" />
     <tag k="corridor_id" v="vertiport_interface_010" />
     <tag k="airspace" v="yes" />
     <tag k="vehicle_access" v="all" />

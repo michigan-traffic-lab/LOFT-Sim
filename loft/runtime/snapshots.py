@@ -204,10 +204,9 @@ def build_corridor_snapshot(sim, corridor) -> dict:
         "to": _public_node_id(corridor.end_node),
         "start_node": _public_node_id(corridor.start_node),
         "end_node": _public_node_id(corridor.end_node),
-        # corridor_type is a free-form authoring label that carries no
-        # parameter and drives no behavior, so it is not part of the read
-        # model: an ACI client that branched on it would be branching on
-        # nothing.
+        # The read model deliberately carries no corridor label field: the
+        # retired corridor_type never reached it, because an ACI client that
+        # branched on an inert label would be branching on nothing.
         "length": float(getattr(corridor, "length", 0.0)),
         "path_points": [
             [float(point[0]), float(point[1]), float(point[2])]

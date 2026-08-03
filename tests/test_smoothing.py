@@ -660,7 +660,7 @@ def test_preserve_vertiport_interfaces_off_smooths_terminal_ways(tmp_path) -> No
 
 
 def test_way_types_filter_selects_the_structural_class(tmp_path) -> None:
-    """The filter is keyed on way_type; corridor_type decides no geometry."""
+    """The filter is keyed on way_type; a label decides no geometry."""
     network, authored = _smoothed_network(
         tmp_path,
         preserve_vertiport_interfaces="false",

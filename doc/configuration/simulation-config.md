@@ -101,8 +101,8 @@ For every route that begins or ends at a vertiport, the simulator derives
 departure/arrival terminal zones from path distance, nominal travel time, and
 clearance altitude. Pad capacity, release, arrival sequencing, queues,
 reservations, preflight scheduling, and DCB consume the same vertiport
-resource/terminal-zone model. `corridor_type=vertiport_interface` is not
-required.
+resource/terminal-zone model. No special way tag is required for it; an
+explicit terminal leg is authored as `way_type=vertiport_terminal`.
 
 See [Vehicle Type Configuration](../vehicle-profile-config/) for built-in
 `quadrotor`, `fixed_wing`, and `hybrid` behavior and user-defined types.

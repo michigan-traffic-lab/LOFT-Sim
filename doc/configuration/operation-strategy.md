@@ -235,8 +235,8 @@ element:
 ### Class Defaults and Element Overrides
 
 `class_defaults` targets authored element classes. Corridor keys match the
-canonical structural `way_type` (`corridor`, `vertiport_terminal`) — never the
-free-form `corridor_type` label, which drives no behaviour. Controlled-node
+canonical structural `way_type` (`corridor`, `vertiport_terminal`); no label
+ever selects a class. Controlled-node
 keys include `intersection`, `vertiport`, `diverging_point`, and `waypoint`. `element_overrides` targets exactly one
 element by its semantic ID - an `element_id` attribute whose value is the
 element's `node_id` or `corridor_id` from the network file. The retired

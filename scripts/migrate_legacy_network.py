@@ -33,11 +33,11 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from loft.core.osm_schema import (  # noqa: E402
+    AIRSPACE_WAY_GATE_TAGS,
     CANONICAL_NODE_TYPES,
     CORRIDOR_STRATEGY_TAG_MAP as WAY_STRATEGY_TAGS,
     LEGACY_GEOMETRY_TAGS as LEGACY_GEOMETRY_FLAGS,
     RETIRED_NETWORK_TAGS_BY_KIND,
-    LEGACY_CORRIDOR_TYPE_ALIASES,
     LEGACY_NODE_TYPE_ALIASES,
     LEGACY_OBJECT_ID_TAG,
     LEGACY_STATIC_TAG_ALIASES,
@@ -148,15 +148,14 @@ def _materialize_way_classification(
 
     Legacy networks encoded the structural class in the ``corridor_type``
     label: ``vertiport_interface`` meant a terminal way. The runtime no longer
-    reads a label to decide the class — a free-form label must not drive
-    behaviour — so the one-time migration is where that meaning gets written
-    down explicitly. ``corridor_type`` itself is left untouched: it survives
-    as an inert authoring label.
+    reads a label to decide the class — a label must not drive behaviour — so
+    the one-time migration is where that meaning gets written down
+    explicitly. ``corridor_type`` itself is RETIRED: after this pass has
+    materialized its meaning, the registry-driven retired-tag pass drops the
+    label (this function must therefore run BEFORE the drop pass).
 
-    The label value ``priority`` derives nothing any more: the
-    ``priority_corridor`` flag it used to materialize is retired (corridors
-    are uniform), and the registry-driven retired-tag pass DROPS the flag
-    from old files instead.
+    The label value ``priority`` derives nothing: the ``priority_corridor``
+    flag it used to materialize is retired too (corridors are uniform).
     """
 
     for way in root.findall("way"):
@@ -273,9 +272,9 @@ def _drop_retired_tags(element: ET.Element, report: MigrationReport) -> None:
 def _rename_static_value_aliases(element: ET.Element, report: MigrationReport) -> None:
     if element.tag == "node":
         alias_specs = (("node_type", LEGACY_NODE_TYPE_ALIASES),)
-    elif element.tag == "way":
-        alias_specs = (("corridor_type", LEGACY_CORRIDOR_TYPE_ALIASES),)
     else:
+        # Way value aliases died with the corridor_type label: the retired-tag
+        # pass drops the whole tag, so there is no value left to normalize.
         return
     for key, aliases in alias_specs:
         for tag in element.findall("tag"):
@@ -569,7 +568,9 @@ def _legacy_way_geometry_mode(
                 f"{token} has invalid follow_path_altitude={explicit_follow!r}"
             )
             return None
-    elif str(tags.get("corridor_type", "")).strip().lower() == "vertiport_interface":
+    elif str(tags.get("way_type", "")).strip().lower() == "vertiport_terminal":
+        # Materialized from the retired corridor_type=vertiport_interface
+        # label before the retired-tag drop pass.
         follow_node_z = True
     else:
         follow_node_z = bool(
@@ -586,7 +587,7 @@ def _legacy_way_geometry_mode(
             return None
     else:
         nonzero = [value for value in altitudes if abs(value) > 1e-6]
-        if str(tags.get("corridor_type", "")).strip().lower() == "vertiport_interface":
+        if str(tags.get("way_type", "")).strip().lower() == "vertiport_terminal":
             level_altitude = max(nonzero) if nonzero else 0.0
         elif nonzero:
             level_altitude = nonzero[0]
@@ -848,7 +849,7 @@ def _materialize_way_splits(root: ET.Element, report: MigrationReport) -> None:
         for node in root.findall("node")
         if node.get("id") not in {None, ""}
     }
-    corridor_ways = [way for way in root.findall("way") if _tags(way).get("corridor_type")]
+    corridor_ways = [way for way in root.findall("way") if _is_corridor_way(way)]
     ref_use_counts: dict[str, int] = defaultdict(int)
     refs_by_way: dict[ET.Element, list[str]] = {}
     for way in corridor_ways:
@@ -1048,15 +1049,6 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
                         report,
                         f"{_element_token(element)} has unsupported node_type {node_type!r}",
                     )
-            if element_kind == "way":
-                corridor_type = str(element_tags.get("corridor_type") or "").strip()
-                if corridor_type in LEGACY_CORRIDOR_TYPE_ALIASES:
-                    _record_unresolved(
-                        report,
-                        f"{_element_token(element)} retains legacy corridor_type "
-                        f"{corridor_type!r}",
-                    )
-
             (
                 strategy_tags,
                 geometry_tags,
@@ -1099,7 +1091,8 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
     corridor_refs_by_way: dict[str, list[str]] = {}
     for index, way in enumerate(root.findall("way")):
         tags = _tags(way)
-        if not tags.get("corridor_type"):
+        # Mirror the strict loader's ingestion gate on the migrated output.
+        if not any(gate in tags for gate in AIRSPACE_WAY_GATE_TAGS):
             continue
         token = _element_token(way)
         nd_elements = list(way.findall("nd"))
@@ -1284,16 +1277,19 @@ def migrate_tree(
 
     _index_document_elements(root)
     report = MigrationReport()
+
+    # The structural class is authored explicitly from here on. This must run
+    # BEFORE the retired-tag drop pass: it is the last reader of the retired
+    # corridor_type label, whose vertiport_interface value it materializes as
+    # way_type=vertiport_terminal.
+    _materialize_way_classification(root, report)
+
     for element_kind in ("node", "way", "relation"):
         for element in root.findall(element_kind):
             _rename_identity_tag(element, report)
             _rename_static_aliases(element, report)
             _rename_static_value_aliases(element, report)
             _drop_retired_tags(element, report)
-
-    # The structural class and the priority flag are authored explicitly from
-    # here on; the legacy label that implied them stops meaning anything.
-    _materialize_way_classification(root, report)
 
     # Establish stable domain identities before any strategy extraction or
     # topology rewrite.  Legacy raw-derived values are migration inputs, not
@@ -1329,7 +1325,9 @@ def migrate_tree(
     _ensure_semantic_ids(root, report)
 
     loadable_corridor_ways = {
-        way for way in root.findall("way") if _tags(way).get("corridor_type")
+        way
+        for way in root.findall("way")
+        if any(gate in _tags(way) for gate in AIRSPACE_WAY_GATE_TAGS)
     }
     loadable_node_refs = {
         str(nd.get("ref") or "").strip()

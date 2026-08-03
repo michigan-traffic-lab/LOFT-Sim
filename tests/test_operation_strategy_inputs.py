@@ -507,10 +507,10 @@ _PRESPLIT_NETWORK_OSM = """\
   <node id="2" lat="42.001" lon="-82.999"><tag k="altitude" v="50"/><tag k="node_id" v="N2"/></node>
   <node id="3" lat="42.002" lon="-82.998"><tag k="altitude" v="50"/><tag k="node_id" v="N3"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="west_leg"/>
+    <tag k="corridor_id" v="west_leg"/>
   </way>
   <way id="11"><nd ref="2"/><nd ref="3"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="east_leg"/>
+    <tag k="corridor_id" v="east_leg"/>
   </way>
 </osm>
 """
@@ -660,7 +660,7 @@ def test_osm_loader_warns_and_ignores_embedded_operation_strategy_tags(
             <tag k="node_id" v="B"/>
           </node>
           <way id="10"><nd ref="1"/><nd ref="2"/>
-            <tag k="corridor_type" v="access_corridor"/>
+            
             <tag k="corridor_id" v="C1"/>
             <tag k="min_headway" v="90"/>
           </way>

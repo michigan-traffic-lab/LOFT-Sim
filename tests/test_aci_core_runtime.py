@@ -916,7 +916,7 @@ def test_single_element_snapshots_resolved_config_and_waypoint_taxonomy(runtime)
     assert waypoint["element_kind"] == "waypoint"
     assert "W" not in sim.junction_get_ids()
     assert "W" not in sim.vertiport_get_ids()
-    # corridor_type is a free-form authoring label with no parameters and no
+    # The retired corridor_type label never reached the read model, and no
     # behavior, so it is not exposed in the read model at all.
     assert all("corridor_type" not in row for row in snapshot["corridors"])
 

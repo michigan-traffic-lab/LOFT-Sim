@@ -86,17 +86,17 @@ configured distance, travel-time, and clearance-altitude conditions. This
 shared resource model does not require a separately drawn `vertiport_interface`
 corridor class.
 
-## Way Classification: `way_type`, and `corridor_type` as a Free-Form Label
+## Way Classification: `way_type`
 
-A way belongs to the airspace network iff it carries **any** of `way_type`,
-`corridor_id`, or `corridor_type`. Ways with none of these tags are silently
-ignored context (background geometry, editor infrastructure sites), exactly
-like nodes no corridor references. That is a presence test only. A way that
-carries only a `corridor_id` is a full airspace corridor — forgetting the type
-tag no longer makes a corridor silently vanish.
+A way belongs to the airspace network iff it carries **any** of `way_type` or
+`corridor_id`. Ways with neither tag are silently ignored context (background
+geometry, editor infrastructure sites), exactly like nodes no corridor
+references. That is a presence test only. A way that carries only a
+`corridor_id` is a full airspace corridor — forgetting the type tag no longer
+makes a corridor silently vanish.
 
 `way_type` is the canonical **structural** classification of an airspace way,
-and the only way classification that drives behaviour:
+and the only way classification there is:
 
 | `way_type` | Meaning |
 | --- | --- |
@@ -104,19 +104,15 @@ and the only way classification that drives behaviour:
 | `vertiport_terminal` | A corridor drawn as an explicit vertiport interface leg |
 
 An absent `way_type` defaults to `corridor` silently. An unknown value produces
-one warning and is treated as `corridor`. It is **not** derived from
-`corridor_type`: author it. `scripts/migrate_legacy_network.py` writes it for
-legacy files that only implied it.
+one warning and is treated as `corridor`. Author it;
+`scripts/migrate_legacy_network.py` writes it for legacy files that only
+implied it through the retired `corridor_type` label.
 
-`corridor_type` is a **free-form authoring label** (empty when unset). It is
-parsed, stored, and written back out unchanged, and it drives nothing:
-
-- it does not select `class_defaults` — a `<class name="...">` row matches a
-  corridor by `way_type`;
-- it does not select corridors for smoothing — the `network_smoothing`
-  `way_types` filter reads `way_type`;
-- it does not derive `way_type`;
-- it never influences any numeric parameter.
+There is no `corridor_type` tag any more. It ended its life as an inert
+free-form label that drove nothing, and a field that can never mean anything
+is not worth carrying: the loader warns and ignores it on old files, and the
+migration tool materializes its one former meaning
+(`vertiport_interface` -> `way_type=vertiport_terminal`) before dropping it.
 
 A corridor without an authored `nominal_speed` has exactly ONE fallback: the
 configured `vehicle.cruise_speed`. The former per-label nominal-speed
@@ -164,7 +160,6 @@ level has to be authored with per-waypoint altitudes.
 | `geofencing_buffer` | way | m | — | `separation.geofencing_buffer` |
 | `vehicle_access` | way | name list | — | all types |
 | `way_type` | way | name | — | `corridor` |
-| `corridor_type` | way | label | — | `""` |
 
 There is no `direction` tag: the travel direction of a corridor IS the
 authored OSM `nd` order, and reverse/bidirectional execution is not
@@ -220,11 +215,10 @@ rewrite the geometry at load time. Use the one-time
 
 ![Airspace network with altitude-encoded corridor coloring in the LOFT-Sim Airspace Network Editor]({{ '/figures/airspace-ide/altitude-coloring-current.png' | relative_url }})
 
-*Priority, arterial, access, and optional compatibility-class corridors rendered by the
-LOFT map style, with direction arrows, geofence casing, and vertiport icons.
-Corridor color is not tied to `corridor_type`: the **Altitude Coloring** overlay
-shades each corridor along its waypoint altitudes (deep blue = low, yellow =
-high) and shows a colorbar legend at the right edge.*
+*Corridors rendered by the LOFT map style, with direction arrows, geofence
+casing, and vertiport icons. The **Altitude Coloring** overlay shades each
+corridor along its waypoint altitudes (deep blue = low, yellow = high) and
+shows a colorbar legend at the right edge.*
 
 ## The Authoring Loop
 

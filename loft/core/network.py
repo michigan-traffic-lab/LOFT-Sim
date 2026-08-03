@@ -9,7 +9,6 @@ from loft.core.osm_schema import (
     AIRSPACE_WAY_GATE_TAGS,
     CANONICAL_NODE_TYPES,
     CANONICAL_WAY_TYPES,
-    LEGACY_CORRIDOR_TYPE_ALIASES,
     LEGACY_STATIC_TAG_ALIASES,
     SEMANTIC_ID_TAG_BY_KIND,
     SEMANTIC_ID_TAGS,
@@ -265,8 +264,8 @@ class AirspaceNetwork:
             "spacing in metres)"
         ),
         "corridor_types": (
-            "corridor_type is a free-form label that drives no behaviour; use "
-            "way_types (the canonical structural class)"
+            "a filter keyed on the retired corridor_type label; use way_types "
+            "(the canonical structural class)"
         ),
     }
 
@@ -392,9 +391,8 @@ class AirspaceNetwork:
         Mirrors the Editor's preview filter so preview geometry equals flown
         geometry: terminal ways are skipped when
         ``preserve_vertiport_interfaces`` is on, and the ``way_types`` filter
-        selects by the canonical STRUCTURAL class. It is deliberately not
-        keyed on the free-form ``corridor_type`` label -- a semantic label must
-        never decide geometry.
+        selects by the canonical STRUCTURAL class -- a label must never
+        decide geometry.
         """
         if preserve_vertiport_interfaces and corridor.way_type == "vertiport_terminal":
             return False
@@ -834,8 +832,8 @@ class AirspaceNetwork:
         }
 
         # Ingestion gate: a way is an airspace way iff it carries ANY of the
-        # gate tags (way_type / corridor_id / corridor_type); everything else
-        # is silently ignored context. See osm_schema.AIRSPACE_WAY_GATE_TAGS.
+        # gate tags (way_type / corridor_id); everything else is silently
+        # ignored context. See osm_schema.AIRSPACE_WAY_GATE_TAGS.
         corridor_way_refs = {}
         way_types_by_elem = {}
         used_node_ids = set()
@@ -1080,14 +1078,6 @@ class AirspaceNetwork:
             corridor_id = str(tags["corridor_id"]).strip()
             corridor_label = f"corridor {corridor_id!r}"
             way_type = way_types_by_elem[way_elem]
-            corridor_type = str(tags.get("corridor_type") or "").strip()
-            canonical_type = LEGACY_CORRIDOR_TYPE_ALIASES.get(corridor_type)
-            if canonical_type is not None:
-                print(
-                    f"Warning: corridor {corridor_id!r} uses legacy corridor_type "
-                    f"{corridor_type!r}; normalized to {canonical_type!r}"
-                )
-                corridor_type = canonical_type
             # Absent/malformed nominal_speed leaves the corridor speed unset;
             # the ONE fallback is the vehicle cruise speed, applied downstream.
             speed_mps = cls._osm_lenient_element_tag(
@@ -1136,7 +1126,6 @@ class AirspaceNetwork:
                     route_points=route_points,
                     node_lookup=network.nodes,
                     way_type=way_type,
-                    corridor_type=corridor_type,
                     speed_mps=speed_mps,
                     geofencing_buffer=geofencing_buffer,
                     vehicle_access=tags.get("vehicle_access"),
@@ -1323,9 +1312,8 @@ class AirspaceNetwork:
         - unknown ``way_type`` value: one warning, treated as ``corridor``
         - absent ``way_type``: ``corridor``
 
-        There is deliberately no derivation from ``corridor_type``. That label
-        is free-form authoring metadata and must not decide the structural
-        class; every shipped network authors ``way_type`` explicitly.
+        The structural class is authored, never derived from a label; every
+        shipped network authors ``way_type`` explicitly.
         """
         raw_way_type = str(tags.get("way_type") or "").strip()
         if raw_way_type and raw_way_type not in CANONICAL_WAY_TYPES:

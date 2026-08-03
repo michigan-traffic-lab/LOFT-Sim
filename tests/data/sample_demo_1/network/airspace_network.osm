@@ -37,7 +37,6 @@
     <nd ref='-25421' />
     <nd ref='-25418' />
     <tag k='way_type' v='vertiport_terminal' />
-    <tag k='corridor_type' v='vertiport_interface' />
   </way>
   <way id='-5872' action='modify' visible='true'>
     <nd ref='-25422' />
@@ -45,13 +44,11 @@
     <nd ref='-25450' />
     <nd ref='-25451' />
     <tag k='way_type' v='corridor' />
-    <tag k='corridor_type' v='priority' />
   </way>
   <way id='-5903' action='modify' visible='true'>
     <nd ref='-25451' />
     <nd ref='-25452' />
     <tag k='way_type' v='vertiport_terminal' />
-    <tag k='corridor_type' v='vertiport_interface' />
   </way>
   <way id='-5907' action='modify' visible='true'>
     <nd ref='-25453' />
@@ -59,18 +56,15 @@
     <nd ref='-25455' />
     <nd ref='-25421' />
     <tag k='way_type' v='corridor' />
-    <tag k='corridor_type' v='priority' />
   </way>
   <way id='-5912' action='modify' visible='true'>
     <nd ref='-25418' />
     <nd ref='-25422' />
     <tag k='way_type' v='vertiport_terminal' />
-    <tag k='corridor_type' v='vertiport_interface' />
   </way>
   <way id='-5918' action='modify' visible='true'>
     <nd ref='-25452' />
     <nd ref='-25453' />
     <tag k='way_type' v='vertiport_terminal' />
-    <tag k='corridor_type' v='vertiport_interface' />
   </way>
 </osm>

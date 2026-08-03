@@ -135,7 +135,6 @@ def _interface(pad_z, top_z, length_m=100.0):
         nodes["top"],
         route_points=[{"kind": "node", "node_id": key} for key in ("pad", "top")],
         node_lookup=nodes,
-        corridor_type="vertiport_interface",
     )
     corridor.speed_mps = 10.0
     return corridor, nodes["pad"]

@@ -116,8 +116,8 @@ altitude on the authored 3-D path.
 - **Shared resource intervals**: mission execution, preflight reservation, and
   DCB use the same terminal-zone distances and Vertiport node resource.
 - **Geometry-independent classification**: the vehicle follows the OSM node
-  sequence in 3-D. `corridor_type=vertiport_interface` is not required, does not
-  make the whole corridor terminal space, and does not control climb/descent.
+  sequence in 3-D. No way tag makes a whole corridor terminal space or
+  controls climb/descent; terminal zones are derived from geometry.
 
 #### Vertiport pad model
 

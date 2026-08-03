@@ -39,7 +39,6 @@ def _corridor(corridor_id, points, speed_mps=45.0):
         nodes[keys[-1]],
         route_points=[{"kind": "node", "node_id": key} for key in keys],
         node_lookup=nodes,
-        corridor_type="arterial_corridor",
     )
     corridor.speed_mps = speed_mps
     return corridor

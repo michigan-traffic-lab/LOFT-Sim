@@ -40,7 +40,6 @@ class _Corridor:
         self.length = 1000.0
         self.speed_mps = 10.0
         self.altitude = 500.0  # must not become an extra climb-time term
-        self.corridor_type = "access_corridor"
         self.min_headway = 50.0
         self.reservation_buffer = None
         self.control_rule = None
@@ -109,7 +108,6 @@ def test_travel_time_maps_terminal_resources_to_local_zone_intervals(terminal_co
     )
 
     # Resource timing is geometry-derived and independent of a corridor label.
-    terminal_corridor.corridor_type = "vertiport_interface"
     relabeled = estimate_element_etas(
         [terminal_corridor],
         departure_time_s=50.0,
@@ -467,7 +465,6 @@ def test_dcb_capacity_uses_climb_limited_interface_hold(terminal_corridor):
     )
 
     # The corridor type tag is irrelevant; zone-to-node linkage decides.
-    terminal_corridor.corridor_type = "vertiport_interface"
     assert vertiport_movement_hold_s(origin, network) == pytest.approx(hold_s)
 
     # The aggregate envelope averages over the node's adjacent interfaces

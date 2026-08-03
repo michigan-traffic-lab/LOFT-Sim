@@ -191,19 +191,16 @@ ALTITUDE_DECLARATION = {
 # - absent way_type  -> "corridor" (silent default)
 # - unknown way_type -> one warning, treated as "corridor"
 #
-# ``corridor_type`` is a FREE-FORM AUTHORING LABEL. It is parsed, stored, and
-# written back out unchanged, and it derives nothing -- not the way_type, not
-# a class default. scripts/migrate_legacy_network.py writes the explicit
-# way_type for legacy files that only implied it through the label.
 CANONICAL_WAY_TYPES = ("corridor", "vertiport_terminal")
 
 # Ingestion gate: a way belongs to the airspace network iff it carries ANY of
 # these tags. Ways with none of them are silently ignored context (background
 # geometry, editor infrastructure), exactly like unused nodes. This is a
-# PRESENCE test, not a value branch: corridor_type is listed only so a legacy
-# way that carries nothing else is still ingested rather than vanishing, and
-# corridor_id is listed so a way that forgot its label is not lost either.
-AIRSPACE_WAY_GATE_TAGS = ("way_type", "corridor_id", "corridor_type")
+# PRESENCE test, not a value branch. The retired corridor_type label is no
+# longer a gate tag: a loadable network always carries corridor_id on every
+# airspace way (the loader requires the semantic id), so the label gated
+# nothing that could actually load.
+AIRSPACE_WAY_GATE_TAGS = ("way_type", "corridor_id")
 
 # One-time spelling migrations for static network attributes. Runtime loading
 # accepts only the values on the right-hand side.
@@ -270,10 +267,6 @@ LEGACY_NODE_TYPE_ALIASES = {
     "diverge": "diverging_point",
     "diverging": "diverging_point",
 }
-LEGACY_CORRIDOR_TYPE_ALIASES = {
-    "priority_corridor": "priority",
-    "medical_corridor": "priority",
-}
 
 # Retired network tags: the runtime never reads them, the loader warns once
 # per ingested element and ignores them, and the one-time migration tool
@@ -289,6 +282,10 @@ LEGACY_CORRIDOR_TYPE_ALIASES = {
 # ``priority_corridor`` is retired because all corridors are uniform: no
 # runtime behaviour keys on it any more, and the safety metrics that used to
 # single out priority corridors are network-wide.
+#
+# ``corridor_type`` is retired outright. It spent its last era as an inert
+# free-form label (parse/store/write-back, no behaviour); a field that can
+# never mean anything is not worth carrying, authoring, or explaining.
 RETIRED_NETWORK_TAGS_BY_KIND = {
     "node": ("resource_type",),
     "way": (
@@ -297,6 +294,7 @@ RETIRED_NETWORK_TAGS_BY_KIND = {
         "priority_level",
         "direction",
         "priority_corridor",
+        "corridor_type",
     ),
     "relation": ("name",),
 }

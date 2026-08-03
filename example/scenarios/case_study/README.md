@@ -61,8 +61,9 @@ recorded as an exception in `tools/check_conventions.py` rather than silently
 edited out.
 
 One deliberate exception to "as authored": when a way tag was retired from the
-network vocabulary (`direction`, `priority_corridor`), the retired tags were
-stripped from this network along with every other shipped network. The
+network vocabulary (`direction`, `priority_corridor`, `corridor_type`), the
+retired tags were stripped from this network along with every other shipped
+network. The
 geometry, ids, and every live tag are untouched, and the golden fingerprint
 did not move. Note the corridor ids `priority_corridor_001` / `_002` are the
 paper's NAMES for those ways and are referenced by the operation strategy;

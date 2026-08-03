@@ -458,10 +458,9 @@ class SimVisualizer(QtWidgets.QMainWindow):
     # Colors
     # ------------------------------------------------------------------
     def _corridor_base_color(self, corridor):
-        # One rule for every corridor: the altitude-layer colour. corridor_type
-        # is a free-form label with no parameters and no behavior behind it, so
-        # colouring by it made the viewer claim a distinction the model does
-        # not make.
+        # One rule for every corridor: the altitude-layer colour. Colouring by
+        # the retired corridor_type label made the viewer claim a distinction
+        # the model does not make.
         return np.array(layer_color_rgba(corridor.altitude, alpha=0.85), dtype=np.float32)
 
     def _drone_color_rgba(self, drone):

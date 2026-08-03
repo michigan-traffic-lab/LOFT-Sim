@@ -629,96 +629,55 @@ def check_deleted_fields(violations: list[Violation]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# RULE 4 -- corridor_type has no value-branching reader
+# RULE 4 -- corridor_type does not appear at all
 # ---------------------------------------------------------------------------
 #
-# Decision: loft-sim_config_audit_decisions.md section B-1 -- corridor_type is
-# a free-form authoring label that must not bind a parameter. Parsing,
-# storing and writing it back are fine; so is its presence-only appearance in
-# ``AIRSPACE_WAY_GATE_TAGS``. Comparing it against a literal value is not.
-
-_CORRIDOR_TYPE_SOURCES = re.compile(
-    r"""corridor_type|                     # bare identifier
-        get\(\s*["']corridor_type["']|     # tags.get("corridor_type")
-        \[\s*["']corridor_type["']\s*\]    # tags["corridor_type"]
-    """,
-    re.X,
-)
-
-
-class _CorridorTypeBranchVisitor(ast.NodeVisitor):
-    def __init__(self, path: str, violations: list[Violation]) -> None:
-        self.path = path
-        self.violations = violations
-
-    @staticmethod
-    def _is_corridor_type(node: ast.AST) -> bool:
-        """True when *node* evaluates the corridor_type label."""
-        if isinstance(node, ast.Name):
-            return node.id == "corridor_type"
-        if isinstance(node, ast.Attribute):
-            return node.attr == "corridor_type"
-        if isinstance(node, ast.Subscript):
-            index = node.slice
-            return (
-                isinstance(index, ast.Constant)
-                and index.value == "corridor_type"
-            )
-        if isinstance(node, ast.Call):
-            func = node.func
-            if getattr(func, "attr", "") == "get" and node.args:
-                first = node.args[0]
-                return (
-                    isinstance(first, ast.Constant)
-                    and first.value == "corridor_type"
-                )
-            # str(...) / .strip() / .lower() wrappers around the label.
-            if node.args:
-                return _CorridorTypeBranchVisitor._is_corridor_type(node.args[0])
-            if isinstance(func, ast.Attribute):
-                return _CorridorTypeBranchVisitor._is_corridor_type(func.value)
-        return False
-
-    def visit_Compare(self, node: ast.Compare) -> None:
-        operands = [node.left, *node.comparators]
-        has_label = any(self._is_corridor_type(item) for item in operands)
-        has_literal = any(
-            isinstance(item, (ast.Constant, ast.Set, ast.List, ast.Tuple))
-            for item in operands
-        )
-        if has_label and has_literal:
-            self.violations.append(Violation(
-                self.path, node.lineno, "RULE-4",
-                "corridor_type is compared against a literal value; it is a "
-                "free-form authoring label and must drive no behaviour "
-                "(parse/store/write-back and presence tests are fine)",
-            ))
-        self.generic_visit(node)
-
-    def visit_Match(self, node: ast.Match) -> None:
-        if self._is_corridor_type(node.subject):
-            self.violations.append(Violation(
-                self.path, node.lineno, "RULE-4",
-                "corridor_type is matched against literal patterns; it must "
-                "drive no behaviour",
-            ))
-        self.generic_visit(node)
-
+# Decision history: loft-sim_config_audit_decisions.md section B-1 first
+# demoted corridor_type to an inert free-form label ("no value-branching
+# reader"); the schema-retirement batch then retired the FIELD itself. The
+# rule is therefore no longer "drives nothing" but "does not exist": the name
+# may appear only where retirements are recorded -- CHANGELOG/history files,
+# retired-vocabulary registry containers (RETIRED/REMOVED/LEGACY/... named
+# assignments), and the one-time migration tool, whose job is to recognise
+# the dead label and drop it. Comments and docstrings keep the same prose
+# latitude as rule 3: explaining a removal is not reviving it.
 
 def check_corridor_type(violations: list[Violation]) -> None:
+    name = "corridor_type"
     for path in _authored_python_files():
-        # Recorded exception: the migration tool normalizes historical
-        # corridor_type spellings to their canonical label. That is a rename
-        # table, not a behaviour branch -- nothing downstream reads the result
-        # as a parameter, and the tool's job is precisely to recognise the old
-        # values.
         if os.path.relpath(path, REPO_ROOT) in _MIGRATION_FILES:
             continue
         source = _read(path)
-        if "corridor_type" not in source:
+        if name not in source:
             continue
         tree = ast.parse(source, path)
-        _CorridorTypeBranchVisitor(path, violations).visit(tree)
+        retired_lines = _retired_container_lines(tree)
+        for lineno, _found in _code_occurrences(source, {name}):
+            if lineno in retired_lines:
+                continue
+            violations.append(Violation(
+                path, lineno, "RULE-4",
+                "corridor_type is retired and must not appear in live code; "
+                "only CHANGELOG/history, retired-vocabulary registries, and "
+                "the migration tool may name it",
+            ))
+
+    for path in _authored_osm_files():
+        for line, tag in _osm_tag_keys(path):
+            if tag == name:
+                violations.append(Violation(
+                    path, line, "RULE-4",
+                    "the retired corridor_type tag is still authored in a "
+                    "shipped network",
+                ))
+
+    for path in _authored_xml_files():
+        for line, attr in _xml_attribute_names(path):
+            if attr == name or attr == "corridor_types":
+                violations.append(Violation(
+                    path, line, "RULE-4",
+                    f"the retired {attr!r} attribute is still authored",
+                ))
 
 
 # ---------------------------------------------------------------------------
@@ -1064,7 +1023,7 @@ CHECKS = (
     ("RULE-1/7/8 implicit SI units", check_units),
     ("RULE-2 CNS abbreviations", check_cns_abbreviations),
     ("RULE-3 deleted legacy fields", check_deleted_fields),
-    ("RULE-4 corridor_type drives nothing", check_corridor_type),
+    ("RULE-4 corridor_type does not appear at all", check_corridor_type),
     ("RULE-5 uniform identity naming", check_identity_naming),
     ("RULE-6 no XML element text", check_xml_element_text),
     ("RULE-9 configured clamps report", check_configured_clamps),

@@ -41,7 +41,7 @@ def _write_network(path):
     <tag k="node_id" v="climb_waypoint"/>
   </node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
-    <tag k="corridor_type" v="access_corridor"/>
+    
     <tag k="corridor_id" v="departure_corridor"/>
   </way>
 </osm>

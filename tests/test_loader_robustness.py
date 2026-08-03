@@ -33,11 +33,11 @@ _CROSSING_OSM = """<osm version="0.6">
   <node id="4" lat="42.005" lon="-82.996"><tag k="altitude" v="50"/><tag k="node_id" v="N"/></node>
   <node id="5" lat="42.0005" lon="-82.994"><tag k="altitude" v="50"/><tag k="node_id" v="S"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="ew"/>
+    <tag k="corridor_id" v="ew"/>
     <tag k="nominal_speed" v="9"/>
   </way>
   <way id="11"><nd ref="4"/><nd ref="2"/><nd ref="5"/>
-    <tag k="corridor_type" v="arterial_corridor"/><tag k="corridor_id" v="ns"/>
+    <tag k="corridor_id" v="ns"/>
   </way>
   <relation id="20"><member type="way" ref="10"/>
     <tag k="type" v="route"/><tag k="route_id" v="R1"/>
@@ -71,7 +71,6 @@ def test_auto_split_at_shared_interior_intersection_node(tmp_path, capsys):
     # Segments inherit ALL parent way tags.
     assert network.corridors["ew"].speed_mps == pytest.approx(9.0)
     assert network.corridors["ew__s2"].speed_mps == pytest.approx(9.0)
-    assert network.corridors["ns__s2"].corridor_type == "arterial_corridor"
 
 
 def test_route_relation_expands_split_member_way_in_order(tmp_path):
@@ -110,7 +109,7 @@ def test_auto_split_at_interior_vertiport_derives_terminal_zones(tmp_path):
   </node>
   <node id="3" lat="42.008" lon="-82.99"><tag k="altitude" v="50"/><tag k="node_id" v="N3"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="C"/>
+    <tag k="corridor_id" v="C"/>
   </way>
 </osm>""",
     )
@@ -138,7 +137,7 @@ def test_class_defaults_matching_zero_elements_bind_without_error(tmp_path):
   <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
   <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="C1"/>
+    <tag k="corridor_id" v="C1"/>
   </way>
 </osm>""",
     )
@@ -175,12 +174,13 @@ def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
     assert "invalid pad_count='lots'" in out
     assert network.nodes["VP"].pad_count == 1  # built-in default
 
-    assert "legacy corridor_type 'medical_corridor'" in out
-    assert network.corridors["C1"].corridor_type == "priority"
-
-    # resource_type is retired: warn-and-ignore, and the attribute it used
-    # to populate no longer exists on Corridor.
-    assert "retired network tag(s) ['resource_type'] are ignored" in out
+    # corridor_type and resource_type are retired: warn-and-ignore in one
+    # warning, and the attributes they used to populate no longer exist.
+    assert (
+        "retired network tag(s) ['corridor_type', 'resource_type'] are ignored"
+        in out
+    )
+    assert not hasattr(network.corridors["C1"], "corridor_type")
     assert not hasattr(network.corridors["C1"], "resource_type")
 
 
@@ -195,7 +195,7 @@ def test_stray_unused_nodes_do_not_fail_the_load(tmp_path):
   <node id="91" lat="42.007" lon="-82.993"><tag k="node_type" v="merging_point"/></node>
   <node id="92" lat="42.008" lon="-82.992"><tag k="airspace" v="yes"/><tag k="altitude" v="10"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="C1"/>
+    <tag k="corridor_id" v="C1"/>
   </way>
 </osm>""",
     )
@@ -219,8 +219,8 @@ _WAY_TYPE_OSM_TEMPLATE = """<osm version="0.6">
 
 
 def test_way_with_corridor_id_but_no_type_is_ingested_as_corridor(tmp_path, capsys):
-    # The historical hazard: forgetting corridor_type made the way silently
-    # vanish. corridor_id alone now opens the ingestion gate; the way_type
+    # The historical hazard: forgetting the type tag made the way silently
+    # vanish. corridor_id alone opens the ingestion gate; the way_type
     # defaults to 'corridor' SILENTLY and no semantic label is invented.
     network, _, _ = _load(
         tmp_path,
@@ -230,7 +230,6 @@ def test_way_with_corridor_id_but_no_type_is_ingested_as_corridor(tmp_path, caps
     assert set(network.corridors) == {"C1"}
     corridor = network.corridors["C1"]
     assert corridor.way_type == "corridor"
-    assert corridor.corridor_type == ""
     assert "Warning" not in capsys.readouterr().out
 
 
@@ -262,10 +261,13 @@ def test_unknown_way_type_warns_and_is_treated_as_corridor(tmp_path, capsys):
     assert network.corridors["C1"].way_type == "corridor"
 
 
-def test_corridor_type_is_an_inert_label_and_derives_no_way_type(tmp_path, capsys):
-    # corridor_type is parsed and stored verbatim and drives nothing. In
-    # particular it no longer derives the structural way_type: a way that only
-    # carries corridor_type="vertiport_interface" is an ordinary corridor.
+def test_retired_corridor_type_neither_gates_nor_derives_anything(tmp_path, capsys):
+    # corridor_type is retired. On an ingested way it is warn-and-ignore and
+    # derives nothing: a way carrying corridor_type="vertiport_interface" is
+    # an ordinary corridor. A way whose ONLY tag is corridor_type is not an
+    # airspace way at all any more (the gate is way_type / corridor_id) --
+    # such a file could never load anyway, because the loader has always
+    # required corridor_id on every ingested way.
     network, _, _ = _load(
         tmp_path,
         """<osm version="0.6">
@@ -279,22 +281,21 @@ def test_corridor_type_is_an_inert_label_and_derives_no_way_type(tmp_path, capsy
     <tag k="corridor_type" v="vertiport_interface"/><tag k="corridor_id" v="iface"/>
   </way>
   <way id="11"><nd ref="2"/><nd ref="3"/>
-    <tag k="corridor_type" v="arterial_corridor"/><tag k="corridor_id" v="main"/>
+    <tag k="corridor_type" v="only_a_label"/>
   </way>
 </osm>""",
     )
 
-    assert "Warning" not in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "retired network tag(s) ['corridor_type'] are ignored" in out
     iface = network.corridors["iface"]
     assert iface.way_type == "corridor"
-    assert iface.corridor_type == "vertiport_interface"
-    main = network.corridors["main"]
-    assert main.way_type == "corridor"
-    assert main.corridor_type == "arterial_corridor"
-    # corridor_type never influences a parameter: with no authored
-    # nominal_speed the corridor speed stays unset and the ONE fallback (the
-    # vehicle cruise speed) applies downstream.
-    assert main.speed_mps is None
+    assert not hasattr(iface, "corridor_type")
+    # The label-only way is silently ignored context, like any non-gate way.
+    assert set(network.corridors) == {"iface"}
+    # With no authored nominal_speed the corridor speed stays unset and the
+    # ONE fallback (the vehicle cruise speed) applies downstream.
+    assert iface.speed_mps is None
 
 
 def test_priority_corridor_is_retired_warn_and_ignore(tmp_path, capsys):
@@ -318,7 +319,7 @@ def test_priority_corridor_is_retired_warn_and_ignore(tmp_path, capsys):
 
 
 def test_way_without_any_gate_tag_is_silently_ignored(tmp_path, capsys):
-    # A way with none of way_type / corridor_id / corridor_type is inert
+    # A way with neither way_type nor corridor_id is inert
     # context (background geometry, editor infrastructure), like unused nodes.
     network, _, _ = _load(
         tmp_path,
@@ -398,10 +399,10 @@ def test_parallel_corridors_are_independent_edges_and_route_by_weight(tmp_path):
   <node id="2" lat="42.01" lon="-82.99"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
   <node id="3" lat="42.05" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="detour"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="short"/>
+    <tag k="corridor_id" v="short"/>
   </way>
   <way id="11"><nd ref="1"/><nd ref="3"/><nd ref="2"/>
-    <tag k="corridor_type" v="access_corridor"/><tag k="corridor_id" v="long"/>
+    <tag k="corridor_id" v="long"/>
   </way>
 </osm>""",
     )

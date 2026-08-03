@@ -79,8 +79,8 @@ are rejected with a message naming the replacement. They were not renamed:
   3.1 km, 120-waypoint corridor the B-spline output had a 1.6 km gap in it.
 - `samples_per_segment` was a per-segment count, so the output spacing depended
   on how densely the corridor happened to be authored.
-- `corridor_types` keyed a GEOMETRY decision on `corridor_type`, which is a
-  free-form label that must drive no behaviour. Use `way_types`.
+- `corridor_types` keyed a GEOMETRY decision on the retired `corridor_type`
+  label, and a label must drive no behaviour. Use `way_types`.
 
 ### `resolution`
 
