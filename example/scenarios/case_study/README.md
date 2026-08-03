@@ -87,9 +87,11 @@ file sits unreferenced next to a simulation config, so this scenario emits that
 warning on every load. The warning is expected here and is the documentation of
 the defect, not something to silence.
 
-`config/additional.xml` also still carries `legacy_samples_per_segment="30"`, a
-smoothing reproduction pin that is only read when that file is loaded — which,
-per the above, this scenario's entry point does not do.
+`config/additional.xml` used to carry one more smoothing-era reproduction pin
+(`legacy_samples_per_segment="30"`). It was removed: the file is not loaded by
+this scenario's entry point, so the pin reproduced nothing, and bit-exact
+reproduction lives on the `archive/paper-reproduction` branch. The file itself
+stays unreferenced, exactly as the paper shipped it.
 
 ## Layout
 

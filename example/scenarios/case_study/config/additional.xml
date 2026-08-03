@@ -14,9 +14,11 @@
 
        In particular the network_smoothing enabled="true" block below has
        never been applied to the published results: those runs flew the
-       corridors exactly as authored, unsmoothed. This file is retained
-       UNCHANGED as a faithful copy of what shipped with the paper, not as an
-       active input.
+       corridors exactly as authored, unsmoothed. This file is retained so
+       the defect stays visible, not as an active input; retired/removed
+       attributes have been cleaned out of it (see the smoothing note below),
+       and the faithful as-shipped copy lives on the
+       archive/paper-reproduction branch.
 
        Do NOT "fix" this by adding additional_file="additional.xml" to
        simulation_config.xml. Loading it would enable smoothing and change
@@ -36,30 +38,25 @@
        vehicle types exist.
        Values are XML attributes; nesting only groups. -->
 
-  <!-- FROZEN. This block reproduces the published corridor geometry and must
-       not be modernised; improvements belong in
-       example/scenarios/default/config/additional.xml.
+  <!-- The smoothing block keeps the paper's authored SHAPE parameters
+       (method, uniform parameterization, tension 0.8). The reproduction pin
+       legacy_samples_per_segment="30" - a removed absolute per-segment
+       sample count that also skipped the arc-length resample - was carried
+       here for a while and is now removed: this file is not loaded by the
+       scenario's entry point (see above), so the pin reproduced nothing, and
+       bit-exact reproduction lives on the archive/paper-reproduction branch,
+       not here. Without it the default `resolution` model sets the output
+       spacing.
 
-       Two attributes here exist SOLELY to reproduce published results and
-       must not be copied into a new scenario:
-
-       legacy_samples_per_segment: the removed absolute per-segment sample
-         count. Restores uniform-parameter sampling at this density and skips
-         the arc-length resample, in place of the `resolution` model.
-       parameterization="uniform": the historical knot spacing. It overshoots
-         and can cusp on unevenly spaced waypoints; `centripetal` is the
-         default everywhere else.
-
-       clamp_smoothed_altitude is deliberately NOT pinned: the new altitude
-       clamp was measured against every corridor of this network and changes
-       no output coordinate, so this scenario runs it on like everything else.
-
-       tension is pinned at the historical 0.8. Note the direction: tangents
-       scale with (1 - tension), so a HIGHER tension hugs the authored
-       polyline and RAISES peak curvature. -->
+       Two notes on the remaining values:
+       - parameterization="uniform" is the historical knot spacing. It
+         overshoots and can cusp on unevenly spaced waypoints; `centripetal`
+         is the default everywhere else.
+       - tension is the historical 0.8. Note the direction: tangents scale
+         with (1 - tension), so a HIGHER tension hugs the authored polyline
+         and RAISES peak curvature. -->
   <network_smoothing enabled="true"
                      method="catmull_rom"
-                     legacy_samples_per_segment="30"
                      parameterization="uniform"
                      tension="0.8"
                      way_types="all"
