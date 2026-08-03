@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **The `direction` way tag is retired.** Its only legal value was `forward` —
+  a one-member enum carries no information, and the travel direction of a
+  corridor IS the authored OSM `nd` order. The tag is removed from the network
+  vocabulary, from `Corridor` (no `direction` attribute), and from the shipped
+  example networks. Old files carrying it (with any value) still load: the
+  loader now treats every tag in `RETIRED_NETWORK_TAGS_BY_KIND` as
+  known-but-retired — one warning per ingested element, value ignored — where
+  retired tags were previously ignored silently. The one-time migration tool
+  drops them, as before.
+
 - **The nine `<legacy>` reproduction pins are removed; `main` carries only the
   corrected simulator.** Each pin restored a measured defect so that
   `example/scenarios/paper_case_study` kept reproducing the published numbers

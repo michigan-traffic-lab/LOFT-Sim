@@ -267,16 +267,26 @@ def test_loader_rejects_missing_horizontal_coordinate_on_used_node(tmp_path, coo
         AirspaceNetwork.load_osm(path)
 
 
-@pytest.mark.parametrize("direction", ["reverse", "both", "bidirectional", "Forward"])
-def test_loader_rejects_non_forward_direction(tmp_path, direction):
-    path = tmp_path / "unsupported_direction.osm"
+@pytest.mark.parametrize("direction", ["forward", "reverse", "both"])
+def test_loader_warns_and_ignores_retired_direction_tag(tmp_path, capsys, direction):
+    """``direction`` is a retired way tag: warn-and-ignore, never reject.
+
+    Its only legal value was ever ``forward`` — the travel direction IS the
+    authored nd order — so the tag carries no information and was retired.
+    Old files carrying it (with any value) still load.
+    """
+    path = tmp_path / "retired_direction.osm"
     path.write_text(
         _osm(way_extra=f'<tag k="direction" v="{direction}"/>'),
         encoding="utf-8",
     )
 
-    with pytest.raises(ValueError, match="unsupported direction"):
-        AirspaceNetwork.load_osm(path)
+    network, _, _ = AirspaceNetwork.load_osm(path)
+
+    out = capsys.readouterr().out
+    assert "retired network tag(s) ['direction'] are ignored" in out
+    corridor = next(iter(network.corridors.values()))
+    assert not hasattr(corridor, "direction")
 
 
 @pytest.mark.parametrize(
@@ -785,9 +795,9 @@ def test_loader_normalizes_legacy_corridor_type_values_with_warning(
     assert "legacy corridor_type" in capsys.readouterr().out
 
 
-def test_loader_ignores_retired_resource_type_on_corridor(tmp_path, capsys):
-    # resource_type is a retired network tag: it is silently ignored on load
-    # and the attribute it used to populate no longer exists on Corridor.
+def test_loader_warns_and_ignores_retired_resource_type_on_corridor(tmp_path, capsys):
+    # resource_type is a retired network tag: warn-and-ignore on load, and
+    # the attribute it used to populate no longer exists on Corridor.
     path = tmp_path / "retired_resource_type.osm"
     path.write_text(
         _osm(way_extra='<tag k="resource_type" v="vertiport_interface"/>'),
@@ -797,7 +807,10 @@ def test_loader_ignores_retired_resource_type_on_corridor(tmp_path, capsys):
     network, _, _ = AirspaceNetwork.load_osm(path)
 
     assert not hasattr(network.corridors["C1"], "resource_type")
-    assert "Warning" not in capsys.readouterr().out
+    assert (
+        "retired network tag(s) ['resource_type'] are ignored"
+        in capsys.readouterr().out
+    )
 
 
 def test_old_generic_network_loader_is_removed():

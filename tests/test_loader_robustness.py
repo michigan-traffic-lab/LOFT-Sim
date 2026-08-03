@@ -178,9 +178,9 @@ def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
     assert "legacy corridor_type 'medical_corridor'" in out
     assert network.corridors["C1"].corridor_type == "priority"
 
-    # resource_type is retired: silently ignored, and the attribute it used
+    # resource_type is retired: warn-and-ignore, and the attribute it used
     # to populate no longer exists on Corridor.
-    assert "resource_type" not in out
+    assert "retired network tag(s) ['resource_type'] are ignored" in out
     assert not hasattr(network.corridors["C1"], "resource_type")
 
 

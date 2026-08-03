@@ -33,7 +33,6 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from loft.core.osm_schema import (  # noqa: E402
-    CANONICAL_CORRIDOR_DIRECTIONS,
     CANONICAL_NODE_TYPES,
     CORRIDOR_STRATEGY_TAG_MAP as WAY_STRATEGY_TAGS,
     LEGACY_GEOMETRY_TAGS as LEGACY_GEOMETRY_FLAGS,
@@ -1060,13 +1059,23 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
                         f"{corridor_type!r}",
                     )
 
-            strategy_tags, geometry_tags, static_alias_tags, legacy_id_target = (
-                forbidden_network_tags(
-                    _tags(element),
-                    element_kind=element_kind,
-                )
+            (
+                strategy_tags,
+                geometry_tags,
+                static_alias_tags,
+                retired_tags,
+                legacy_id_target,
+            ) = forbidden_network_tags(
+                _tags(element),
+                element_kind=element_kind,
             )
-            if strategy_tags or geometry_tags or static_alias_tags or legacy_id_target:
+            if (
+                strategy_tags
+                or geometry_tags
+                or static_alias_tags
+                or retired_tags
+                or legacy_id_target
+            ):
                 details = []
                 if strategy_tags:
                     details.append(f"operation_strategy={strategy_tags}")
@@ -1074,6 +1083,8 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
                     details.append(f"legacy_geometry={geometry_tags}")
                 if static_alias_tags:
                     details.append(f"static_aliases={static_alias_tags}")
+                if retired_tags:
+                    details.append(f"retired_tags={retired_tags}")
                 if legacy_id_target:
                     details.append(f"legacy shared-ID tag (rename to {legacy_id_target})")
                 _record_unresolved(
@@ -1126,12 +1137,6 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
         if way_id and len(refs) == len(nd_elements) and not missing_positions:
             corridor_refs_by_way[way_id] = refs
 
-        direction = str(tags.get("direction") or "").strip()
-        if direction not in CANONICAL_CORRIDOR_DIRECTIONS:
-            _record_unresolved(
-                report,
-                f"{token} has unsupported direction {direction!r}; only 'forward' is supported",
-            )
         nominal_speed = tags.get("nominal_speed")
         if nominal_speed not in {None, ""}:
             speed = parse_measurement_m(nominal_speed)

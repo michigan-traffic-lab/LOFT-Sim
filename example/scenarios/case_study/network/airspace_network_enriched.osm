@@ -434,7 +434,6 @@
     <tag k="corridor_id" v="arterial_corridor_001" />
     <tag k="name" v="arterial_corridor_001" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="30" />
     <tag k="geofencing_buffer" v="40" />
@@ -452,7 +451,6 @@
     <tag k="corridor_id" v="corridor_001" />
     <tag k="name" v="arterial_corridor_001" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="30" />
     <tag k="geofencing_buffer" v="40" />
@@ -476,7 +474,6 @@
     <tag k="corridor_id" v="access_corridor_001" />
     <tag k="name" v="access_corridor_001" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -489,7 +486,6 @@
     <tag k="corridor_id" v="vertiport_interface_001" />
     <tag k="name" v="vertiport_interface_001" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -502,7 +498,6 @@
     <tag k="corridor_id" v="vertiport_interface_002" />
     <tag k="name" v="vertiport_interface_002" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -522,7 +517,6 @@
     <tag k="corridor_id" v="arterial_corridor_002" />
     <tag k="name" v="arterial_corridor_002" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="30" />
     <tag k="geofencing_buffer" v="40" />
@@ -537,7 +531,6 @@
     <tag k="corridor_id" v="corridor_002" />
     <tag k="name" v="arterial_corridor_002" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="30" />
     <tag k="geofencing_buffer" v="40" />
@@ -558,7 +551,6 @@
     <tag k="corridor_id" v="access_corridor_002" />
     <tag k="name" v="access_corridor_002" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -571,7 +563,6 @@
     <tag k="corridor_id" v="vertiport_interface_003" />
     <tag k="name" v="vertiport_interface_003" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -584,7 +575,6 @@
     <tag k="corridor_id" v="vertiport_interface_004" />
     <tag k="name" v="vertiport_interface_004" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -603,7 +593,6 @@
     <tag k="corridor_id" v="priority_corridor_001" />
     <tag k="name" v="priority_corridor_001" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="45" />
     <tag k="geofencing_buffer" v="40" />
@@ -619,7 +608,6 @@
     <tag k="corridor_id" v="vertiport_interface_005" />
     <tag k="name" v="vertiport_interface_005" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -632,7 +620,6 @@
     <tag k="corridor_id" v="vertiport_interface_006" />
     <tag k="name" v="vertiport_interface_006" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -651,7 +638,6 @@
     <tag k="corridor_id" v="priority_corridor_002" />
     <tag k="name" v="priority_corridor_002" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="45" />
     <tag k="geofencing_buffer" v="40" />
@@ -667,7 +653,6 @@
     <tag k="corridor_id" v="vertiport_interface_007" />
     <tag k="name" v="vertiport_interface_007" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -680,7 +665,6 @@
     <tag k="corridor_id" v="vertiport_interface_008" />
     <tag k="name" v="vertiport_interface_008" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -693,7 +677,6 @@
     <tag k="corridor_id" v="vertiport_interface_009" />
     <tag k="name" v="vertiport_interface_009" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />
@@ -706,7 +689,6 @@
     <tag k="corridor_id" v="vertiport_interface_010" />
     <tag k="name" v="vertiport_interface_010" />
     <tag k="airspace" v="yes" />
-    <tag k="direction" v="forward" />
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="10" />
     <tag k="geofencing_buffer" v="40" />

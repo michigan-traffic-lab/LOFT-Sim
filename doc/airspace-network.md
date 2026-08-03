@@ -168,7 +168,11 @@ level has to be authored with per-waypoint altitudes.
 | `way_type` | way | name | — | `corridor` |
 | `priority_corridor` | way | boolean | — | `false` |
 | `corridor_type` | way | label | — | `""` |
-| `direction` | way | name | — | `forward` |
+
+There is no `direction` tag: the travel direction of a corridor IS the
+authored OSM `nd` order, and reverse/bidirectional execution is not
+implemented. The tag existed once with `forward` as its only legal value; it
+is retired, and the loader warns and ignores it on old files.
 
 ### Tag Policy
 

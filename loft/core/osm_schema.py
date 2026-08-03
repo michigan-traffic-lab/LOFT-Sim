@@ -183,10 +183,6 @@ ALTITUDE_DECLARATION = {
     "datum_description": ALTITUDE_DATUM_DESCRIPTION,
 }
 
-# Empty means the canonical default; an explicit value must match the authored
-# OSM nd order. Reverse/bidirectional execution is not implemented by the Core.
-CANONICAL_CORRIDOR_DIRECTIONS = frozenset({"", "forward"})
-
 # ``way_type`` is the canonical STRUCTURAL classification of an airspace way,
 # and the ONLY way classification any behaviour keys on: the smoothing filter,
 # operation-strategy class defaults, and terminal-zone handling all read it.
@@ -280,14 +276,19 @@ LEGACY_CORRIDOR_TYPE_ALIASES = {
     "medical_corridor": "priority",
 }
 
-# Retired network tags: the runtime never reads them, and the one-time
-# migration tool DROPS them. Corridor resources are always canonical
-# ``corridor`` resources and node resources derive from node_type; way
-# service/priority labels had no runtime meaning; a route relation's display
-# ``name`` was write-only.
+# Retired network tags: the runtime never reads them, the loader warns once
+# per ingested element and ignores them, and the one-time migration tool
+# DROPS them. Corridor resources are always canonical ``corridor`` resources
+# and node resources derive from node_type; way service/priority labels had
+# no runtime meaning; a route relation's display ``name`` was write-only.
+#
+# ``direction`` is retired because its only legal value was ``forward``: a
+# one-member enum carries no information -- the travel direction IS the
+# authored OSM nd order, and reverse/bidirectional execution is not
+# implemented by the Core.
 RETIRED_NETWORK_TAGS_BY_KIND = {
     "node": ("resource_type",),
-    "way": ("resource_type", "service_class", "priority_level"),
+    "way": ("resource_type", "service_class", "priority_level", "direction"),
     "relation": ("name",),
 }
 
@@ -296,13 +297,13 @@ def forbidden_network_tags(
     tags: dict[str, str],
     *,
     element_kind: str,
-) -> tuple[list[str], list[str], list[str], str | None]:
-    """Return strategy, geometry, static-alias, and identity tags known to be non-network input.
+) -> tuple[list[str], list[str], list[str], list[str], str | None]:
+    """Return strategy, geometry, static-alias, retired, and identity tags known to be non-network input.
 
     The runtime loader IGNORES these tags with one warning per ingested
     element (their values are never honored); the one-time migration tool
-    uses the same registry to rename/relocate them so a migrated network is
-    warning-free. The fourth item is the per-kind rename target for a legacy
+    uses the same registry to rename/relocate/drop them so a migrated network
+    is warning-free. The fifth item is the per-kind rename target for a legacy
     ``object_id`` tag (``node_id`` / ``corridor_id`` / ``route_id``), or
     ``None`` when the element carries no ``object_id`` tag.
     """
@@ -312,9 +313,18 @@ def forbidden_network_tags(
     if element_kind == "way":
         geometry_tags |= set(tags) & WAY_ALTITUDE_TAGS
     static_alias_tags = sorted(set(tags) & set(LEGACY_STATIC_TAG_ALIASES))
+    retired_tags = sorted(
+        set(tags) & set(RETIRED_NETWORK_TAGS_BY_KIND.get(element_kind, ()))
+    )
     legacy_id_target = (
         SEMANTIC_ID_TAG_BY_KIND.get(element_kind, "node_id")
         if LEGACY_OBJECT_ID_TAG in tags
         else None
     )
-    return strategy_tags, sorted(geometry_tags), static_alias_tags, legacy_id_target
+    return (
+        strategy_tags,
+        sorted(geometry_tags),
+        static_alias_tags,
+        retired_tags,
+        legacy_id_target,
+    )

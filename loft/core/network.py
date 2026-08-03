@@ -7,7 +7,6 @@ from loft.config import settings
 from loft.core.infrastructure import AirspaceUnit, Building, Corridor, Node, NodeType, TerminalZone
 from loft.core.osm_schema import (
     AIRSPACE_WAY_GATE_TAGS,
-    CANONICAL_CORRIDOR_DIRECTIONS,
     CANONICAL_NODE_TYPES,
     CANONICAL_WAY_TYPES,
     LEGACY_CORRIDOR_TYPE_ALIASES,
@@ -875,12 +874,6 @@ class AirspaceNetwork:
                     f"OSM {label} references missing node(s) at waypoint position(s) "
                     + ", ".join(str(position) for position in missing_positions)
                 )
-            direction = str(tags.get("direction") or "").strip()
-            if direction not in CANONICAL_CORRIDOR_DIRECTIONS:
-                raise ValueError(
-                    f"OSM {label} has unsupported direction {direction!r}; "
-                    "only 'forward' (the authored nd order) is supported"
-                )
             corridor_way_refs[way_elem] = refs
             used_node_ids.update(refs)
 
@@ -1153,7 +1146,6 @@ class AirspaceNetwork:
                     corridor_type=corridor_type,
                     priority_corridor=bool(priority_corridor),
                     speed_mps=speed_mps,
-                    direction="forward",
                     geofencing_buffer=geofencing_buffer,
                     vehicle_access=tags.get("vehicle_access"),
                 )
@@ -1357,21 +1349,27 @@ class AirspaceNetwork:
         """Warn once per element about known-but-ignored tags.
 
         These tag spellings are registered non-network input (strategy rules,
-        retired geometry flags, legacy static aliases, the retired shared-ID
-        tag). Their values are IGNORED — never honored — and loading
-        continues; scripts/migrate_legacy_network.py renames/relocates them.
-        Genuinely unknown tags are silently ignored without any warning.
+        retired geometry flags, legacy static aliases, retired network tags,
+        the retired shared-ID tag). Their values are IGNORED — never honored —
+        and loading continues; scripts/migrate_legacy_network.py
+        renames/relocates/drops them. Genuinely unknown tags are silently
+        ignored without any warning.
         """
-        strategy_tags, geometry_tags, static_alias_tags, legacy_id_target = (
-            forbidden_network_tags(
-                tags,
-                element_kind=element_kind,
-            )
+        (
+            strategy_tags,
+            geometry_tags,
+            static_alias_tags,
+            retired_tags,
+            legacy_id_target,
+        ) = forbidden_network_tags(
+            tags,
+            element_kind=element_kind,
         )
         if (
             not strategy_tags
             and not geometry_tags
             and not static_alias_tags
+            and not retired_tags
             and legacy_id_target is None
         ):
             return
@@ -1401,6 +1399,11 @@ class AirspaceNetwork:
             details.append(
                 f"legacy static tag alias(es) are ignored; the canonical "
                 f"spelling is {renames}"
+            )
+        if retired_tags:
+            details.append(
+                f"retired network tag(s) {retired_tags} are ignored; the "
+                "runtime never reads them"
             )
         if legacy_id_target is not None:
             details.append(

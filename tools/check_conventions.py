@@ -485,6 +485,21 @@ _DELETED_FIELDS = {
     "samples_per_segment": "per-segment count, replaced by resolution",
     "corridor_types": "keyed geometry on the free-form corridor_type label",
     "profile_file": "retired vehicle.profile_file input",
+    "direction": (
+        "retired way tag; its only legal value was 'forward', and the travel "
+        "direction IS the authored OSM nd order"
+    ),
+}
+
+# Recorded exceptions for deleted-field NAMES that legitimately appear in code
+# because an external API happens to use the same word. Keyed by
+# (relative path, name); each entry records why the occurrence is not the
+# retired vocabulary.
+_DELETED_FIELD_CODE_EXCEPTIONS = {
+    # plotly's Cone trace takes a ``direction`` kwarg ('+z'); that is the
+    # upstream plotting API, not the retired corridor way tag.
+    (os.path.join("loft", "ui", "visualization.py"), "direction"):
+        "plotly Cone API keyword argument, not the retired way tag",
 }
 
 # ``service_class`` is DELIBERATELY NOT in the list above. The decision that
@@ -496,7 +511,7 @@ _DELETED_FIELDS = {
 # can only appear as an OSM tag, which is checked below.
 _DELETED_OSM_TAGS = {"service_class", "priority_level", "resource_type",
                      "comm_level", "nav_level", "surveillance_level",
-                     "object_type", "pad_counts"}
+                     "object_type", "pad_counts", "direction"}
 
 # Files that legitimately name removed keys.
 _MIGRATION_FILES = {
@@ -573,7 +588,10 @@ def check_deleted_fields(violations: list[Violation]) -> None:
     names = set(_DELETED_FIELDS)
     for path in _authored_python_files():
         source = _read(path)
+        relative = os.path.relpath(path, REPO_ROOT)
         for lineno, name in _code_occurrences(source, names):
+            if (relative, name) in _DELETED_FIELD_CODE_EXCEPTIONS:
+                continue
             if _permitted_deleted_name_context(path, source, lineno):
                 continue
             violations.append(Violation(

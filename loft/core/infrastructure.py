@@ -396,7 +396,6 @@ class Corridor:
         corridor_type="",
         priority_corridor=False,
         speed_mps=None,
-        direction="forward",
         control_rule=None,
         min_headway=None,
         queue_gap=None,
@@ -420,7 +419,6 @@ class Corridor:
         # Priority is authored explicitly, never derived from a label.
         self.priority_corridor = bool(priority_corridor)
         self.speed_mps = speed_mps
-        self.direction = direction or "forward"
         # This attribute is the element-level override, not the resolved
         # model.  Leaving it unset allows tactical.defaults.corridor_model to
         # select IDM/constant-speed instead of being masked by a fake Newell

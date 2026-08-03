@@ -69,7 +69,6 @@
     <tag k="way_type" v="vertiport_terminal" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="vertiport_interface" />
-    <tag k="direction" v="forward" />
     <tag k="geofencing_buffer" v="40" />
     <tag k="nominal_speed" v="9" />
     <tag k="corridor_id" v="corridor_001" />
@@ -84,7 +83,6 @@
     <tag k="priority_corridor" v="true" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="priority" />
-    <tag k="direction" v="forward" />
     <tag k="geofencing_buffer" v="40" />
     <tag k="nominal_speed" v="17" />
     <tag k="corridor_id" v="corridor_002" />
@@ -97,7 +95,6 @@
     <tag k="way_type" v="vertiport_terminal" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="vertiport_interface" />
-    <tag k="direction" v="forward" />
     <tag k="geofencing_buffer" v="40" />
     <tag k="nominal_speed" v="9" />
     <tag k="corridor_id" v="corridor_003" />
@@ -112,7 +109,6 @@
     <tag k="priority_corridor" v="true" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="priority" />
-    <tag k="direction" v="forward" />
     <tag k="geofencing_buffer" v="40" />
     <tag k="nominal_speed" v="17" />
     <tag k="corridor_id" v="corridor_004" />
@@ -125,7 +121,6 @@
     <tag k="way_type" v="vertiport_terminal" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="vertiport_interface" />
-    <tag k="direction" v="forward" />
     <tag k="geofencing_buffer" v="40" />
     <tag k="nominal_speed" v="9" />
     <tag k="corridor_id" v="corridor_005" />
@@ -137,7 +132,6 @@
     <tag k="way_type" v="vertiport_terminal" />
     <tag k="airspace" v="yes" />
     <tag k="corridor_type" v="vertiport_interface" />
-    <tag k="direction" v="forward" />
     <tag k="geofencing_buffer" v="40" />
     <tag k="nominal_speed" v="9" />
     <tag k="corridor_id" v="corridor_006" />
