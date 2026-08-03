@@ -6,12 +6,13 @@ improves, this scenario adopts it. It mirrors the Airspace Editor workspace
 layout so network and simulation inputs live together instead of being split
 between top-level `configs/` and `map/output/` directories.
 
-It is deliberately NOT the paper reproduction artifact. That is
-`example/scenarios/paper_case_study/`, which is frozen so published numbers
-stay reproducible; improvements never go there. Both scenarios carry a golden
-fingerprint under `tests/golden/`. This one's fingerprint
-(`defaults_showcase_600s.json`) is expected to move when a default changes
-intentionally — it exists so the move is deliberate rather than accidental.
+It is deliberately NOT the paper's case study. That is
+`example/scenarios/case_study/`, which keeps the paper's network, demand and
+operation strategy and therefore does not adopt every recommended default. Both
+scenarios carry a golden fingerprint under `tests/golden/`, and both are
+expected to move when a default or a behaviour changes intentionally — they
+exist so the move is deliberate rather than accidental. This one's fingerprint
+is `defaults_showcase_600s.json`.
 
 ```text
 example/scenarios/default/

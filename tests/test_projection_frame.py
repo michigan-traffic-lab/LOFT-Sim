@@ -5,7 +5,7 @@ from whatever the user has panned to, and widening it is an editing action, not
 a physical one. Anchoring the projection's ORIGIN to it made it physical --
 every node moved in the simulation frame, and the wind and gust fields are
 functions of absolute ``x`` and ``y``, so the whole fleet flew through a
-different phase of the gust field. Measured on the frozen paper scenario,
+different phase of the gust field. Measured on the case-study scenario,
 translating only the origin (538 m east, 492 m north, every relative distance
 identical) changed completed flights from 20 to 19 and energy by +8.0 %. The
 ``sample_demo_1`` fixture under ``tests/data`` is a real editor export that
@@ -33,7 +33,7 @@ SHIPPED_NETWORKS = [
     os.path.join(REPO_ROOT, relative, "network", "airspace_network_enriched.osm")
     for relative in (
         "example/scenarios/default",
-        "example/scenarios/paper_case_study",
+        "example/scenarios/case_study",
         "tests/data/sample_demo_1",
     )
 ]

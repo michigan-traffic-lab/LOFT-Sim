@@ -17,13 +17,11 @@ class RouteSpeedProfilePlanner:
         sample_spacing_m: float = 10.0,
         planned_accel_mps2: float = 2.0,
         planned_decel_mps2: float = 2.0,
-        node_turn_radius_m: float = 15.0,
         curvature_window_m: float = 25.0,
     ):
         self.sample_spacing_m = max(1.0, float(sample_spacing_m))
         self.planned_accel_mps2 = max(0.1, float(planned_accel_mps2))
         self.planned_decel_mps2 = max(0.1, float(planned_decel_mps2))
-        self.node_turn_radius_m = max(1.0, float(node_turn_radius_m))
         self.curvature_window_m = max(5.0, float(curvature_window_m))
 
     def plan(self, path_corridors: list, vehicle_type: str) -> list[dict]:
@@ -191,8 +189,6 @@ class RouteSpeedProfilePlanner:
         (``smoothing.max_plan_curvature``) by 1.96x to 3.02x -- on a corridor
         whose loader warning already named the correct 53.5 m radius.
         """
-        if settings.active.legacy.half_window_curvature:
-            return angle / (2.0 * self.curvature_window_m)
         return angle / self.curvature_window_m
 
     def _turn_boundary_caps(self, path_corridors, caps, max_turn_rate) -> list[float]:
@@ -215,21 +211,14 @@ class RouteSpeedProfilePlanner:
         old constant at ``theta = L / 15``.
         """
         turn_caps = [float("inf")] * (len(path_corridors) + 1)
-        legacy_turn_speed = max_turn_rate * self.node_turn_radius_m
         for idx in range(1, len(path_corridors)):
             prev_tangent = self._corridor_tangent(path_corridors[idx - 1], at_end=True)
             next_tangent = self._corridor_tangent(path_corridors[idx], at_end=False)
             angle = self._angle_between(prev_tangent, next_tangent)
-            if settings.active.legacy.binary_node_turn_cap:
-                if angle <= math.radians(15.0):
-                    continue
-            elif angle <= 1e-6:
+            if angle <= 1e-6:
                 continue
-            if settings.active.legacy.fixed_node_turn_radius:
-                turn_speed = legacy_turn_speed
-            else:
-                radius = self.NODE_TURN_ARC_M / max(angle, 1e-6)
-                turn_speed = max_turn_rate * radius
+            radius = self.NODE_TURN_ARC_M / max(angle, 1e-6)
+            turn_speed = max_turn_rate * radius
             turn_caps[idx] = min(caps[idx - 1], caps[idx], turn_speed)
         return turn_caps
 

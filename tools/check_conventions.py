@@ -69,10 +69,10 @@ _HISTORY_FILES = {"CHANGELOG.md"}
 # by the OSM community, not by us, and must not be rewritten.
 _UPSTREAM_OSM = {"ann_arbor_north_campus.osm"}
 
-# The frozen paper reproduction artifact. Its network geometry and config are
-# pinned so published numbers stay reproducible; see
-# ``example/scenarios/paper_case_study/README.md``.
-_FROZEN_SCENARIO = os.path.join("example", "scenarios", "paper_case_study")
+# The paper's case-study scenario. Its network file is kept as the paper
+# authored it rather than being rewritten, so it is the one place a retired but
+# inert tag is tolerated; see ``example/scenarios/case_study/README.md``.
+_AS_AUTHORED_SCENARIO = os.path.join("example", "scenarios", "case_study")
 
 
 def _walk(*relative_roots: str, suffixes: tuple[str, ...]) -> list[str]:
@@ -96,8 +96,8 @@ def _read(path: str) -> str:
         return handle.read()
 
 
-def _is_frozen(path: str) -> bool:
-    return _FROZEN_SCENARIO in os.path.relpath(path, REPO_ROOT)
+def _is_as_authored(path: str) -> bool:
+    return _AS_AUTHORED_SCENARIO in os.path.relpath(path, REPO_ROOT)
 
 
 # ---------------------------------------------------------------------------
@@ -509,12 +509,12 @@ _RETIRED_CONTAINER_RE = re.compile(
     r"(RETIRED|REMOVED|LEGACY|DEPRECATED|RENAMED|_ALIASES)"
 )
 
-# Recorded exception: the frozen paper network still carries four inert
-# ``comm_level`` / ``nav_level`` tags. Nothing reads them, but the scenario is
-# a byte-frozen reproduction artifact (example/scenarios/paper_case_study/
-# README.md rule 1), so they are left in place and recorded here rather than
-# silently deleted. Every other shipped network has been stripped.
-_FROZEN_TAG_EXCEPTION = {"comm_level", "nav_level"}
+# Recorded exception: the paper's case-study network still carries four inert
+# ``comm_level`` / ``nav_level`` tags. Nothing reads them, and the network is
+# kept as the paper authored it (example/scenarios/case_study/README.md), so
+# they are left in place and recorded here rather than silently deleted. Every
+# other shipped network has been stripped.
+_AS_AUTHORED_TAG_EXCEPTION = {"comm_level", "nav_level"}
 
 
 def _permitted_deleted_name_context(path: str, source: str, lineno: int) -> bool:
@@ -583,11 +583,11 @@ def check_deleted_fields(violations: list[Violation]) -> None:
             ))
 
     for path in _authored_osm_files():
-        frozen = _is_frozen(path)
+        as_authored = _is_as_authored(path)
         for line, tag in _osm_tag_keys(path):
             if tag not in _DELETED_OSM_TAGS:
                 continue
-            if frozen and tag in _FROZEN_TAG_EXCEPTION:
+            if as_authored and tag in _AS_AUTHORED_TAG_EXCEPTION:
                 continue
             violations.append(Violation(
                 path, line, "RULE-3",

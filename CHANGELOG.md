@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- **The nine `<legacy>` reproduction pins are removed; `main` carries only the
+  corrected simulator.** Each pin restored a measured defect so that
+  `example/scenarios/paper_case_study` kept reproducing the published numbers
+  bit-for-bit — verified: a 160-run sweep of the paper's Table V came out
+  160/160 bit-identical to the archived artifact. Carrying known-wrong code on
+  `main` to preserve that is the wrong trade, so the reproduction point is
+  preserved as a branch instead: **`archive/paper-reproduction`**, frozen at the
+  last commit that has the pins. Every branch site now has one path, the
+  `legacy` section is gone from the configuration schema and the generated XSD,
+  and a config that still carries a `<legacy>` element is rejected with a
+  message naming that branch. `settings.active.legacy` no longer exists.
+  Along with it went the plumbing that existed only to select between the two
+  paths: `is_due`'s `on_macro_clock` parameter and
+  `RouteSpeedProfilePlanner(node_turn_radius_m=...)`.
+- **`example/scenarios/paper_case_study` is renamed to
+  `example/scenarios/case_study`,** because the old name promised something it
+  no longer delivers. The scenario *definition* is still the paper's — network,
+  demand, operation strategy, unchanged — but it runs the corrected simulator,
+  so its numbers are not the published ones and are not expected to be. Its
+  README says so plainly and points at `archive/paper-reproduction`. Neither
+  golden is frozen any more: `tests/golden/default_600s.json` is renamed to
+  `tests/golden/case_study_600s.json` (the old name was the path the scenario
+  lived at years ago) and both goldens are expected to move when a behaviour
+  changes on purpose. Same for the hardcoded fingerprint in
+  `tests/test_update_intervals.py`, which claimed bit-identity with pre-sub-step
+  -clock code that now lives only on the archive branch.
+  - `tests/golden/case_study_600s.json`: completed flights **20 -> 14** over
+    600 s, and total energy at t=600 s 10,866,347 J -> 13,979,391 J. Caused by
+    the nine pin removals (20 -> 14 and 10,866,347 -> 13,973,357 J), plus a
+    further +0.04 % of energy from the gust-field anchoring below.
+  - `tests/golden/defaults_showcase_600s.json`: completed flights unchanged at
+    **19**; energy at t=600 s 13,475,890 J -> 13,520,945 J (+0.33 %). Caused
+    **entirely** by the gust-field anchoring — this scenario never set a pin, so
+    removing them is provably a no-op for it (verified fingerprint-identical).
 - **CI now executes every example script and every runnable documentation
   code block against the real simulator.** Nothing ran them, and two bugs
   shipped through the gap: `aci.vehicle.getSpeed()` read `speed_mps` and

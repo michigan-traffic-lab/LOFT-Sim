@@ -156,9 +156,9 @@ def test_shipped_gap_thresholds_stay_far_below_the_ceiling():
 
 # --- 1c: an optional config that is present but never referenced -------------
 
-def test_paper_case_study_additional_file_is_reported_as_unreferenced():
+def test_case_study_additional_file_is_reported_as_unreferenced():
     config = os.path.join(
-        REPO_ROOT, "example", "scenarios", "paper_case_study", "config",
+        REPO_ROOT, "example", "scenarios", "case_study", "config",
         "simulation_config.xml",
     )
     findings = unreferenced_optional_config_files(config)
@@ -181,7 +181,7 @@ def test_loading_an_unreferenced_scenario_warns_and_names_both_paths():
     from loft.config.loader import load_simulation_config
 
     config = os.path.join(
-        REPO_ROOT, "example", "scenarios", "paper_case_study", "config",
+        REPO_ROOT, "example", "scenarios", "case_study", "config",
         "simulation_config.xml",
     )
     with warnings.catch_warnings(record=True) as caught:

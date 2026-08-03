@@ -7,7 +7,7 @@
 | Scenario | Status | Use it for |
 | --- | --- | --- |
 | [`scenarios/default/`](scenarios/default/README.md) | Evolving | The recommended-defaults showcase. Copy this one when you start your own. |
-| [`scenarios/paper_case_study/`](scenarios/paper_case_study/README.md) | **Frozen** | Reproducing the published results. It deliberately pins retired behaviour, so its settings are not a recommendation and it must not be edited. |
+| [`scenarios/case_study/`](scenarios/case_study/README.md) | Evolving | The paper's case study: its network, demand and operation strategy, run by the corrected simulator. Its numbers therefore differ from the published ones — for those, use the `archive/paper-reproduction` branch. |
 
 Both are fingerprinted by `tests/golden/`. They share one viewer background
 map, [`basemap/`](basemap/README.md), which is display data and not a

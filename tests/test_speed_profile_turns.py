@@ -126,36 +126,6 @@ def test_turn_cap_tracks_the_vehicle_turn_rate():
 
 
 # ---------------------------------------------------------------------------
-# The reproduction pin still restores the old rule exactly
-# ---------------------------------------------------------------------------
-
-
-def _with_legacy(**pins):
-    """Activate a settings tree with the named legacy pins set."""
-    from copy import deepcopy
-
-    from loft.config import settings
-    from loft.config.settings import SettingsNode
-
-    tree = settings.active.as_dict()
-    tree = deepcopy(tree)
-    tree["legacy"].update(pins)
-    settings.active._replace(SettingsNode(tree))
-
-
-def test_legacy_pins_restore_the_global_radius_and_the_binary_cliff():
-    planner = RouteSpeedProfilePlanner()
-    _with_legacy(fixed_node_turn_radius=True, binary_node_turn_cap=True)
-
-    # Below the cliff: no cap at all.
-    assert _turn_cap(planner, 14.9) == float("inf")
-    # Above it: one angle-independent value, omega * 15 m.
-    expected = math.radians(20.0) * 15.0
-    for angle in (15.1, 41.1, 90.0, 104.0):
-        assert _turn_cap(planner, angle) == pytest.approx(expected, rel=1e-12)
-
-
-# ---------------------------------------------------------------------------
 # Corridor curvature: the inter-chord angle is kappa * w, not kappa * 2w
 # ---------------------------------------------------------------------------
 #
@@ -189,18 +159,6 @@ def test_curvature_cap_is_omega_times_the_true_arc_radius(radius_m):
         f"a {radius_m:g} m arc is capped at {cap:.3f} m/s where omega * R is "
         f"{max_turn_rate * radius_m:.3f} m/s"
     )
-
-
-def test_the_curvature_pin_still_doubles_the_feasible_speed():
-    """The measured signature of the defect, kept reproducible."""
-    planner = RouteSpeedProfilePlanner()
-    max_turn_rate = math.radians(14.0)
-    corridor = _circular_arc(60.0, 120.0)
-
-    correct = planner._curvature_speed_cap(corridor, max_turn_rate)
-    _with_legacy(half_window_curvature=True)
-    pinned = planner._curvature_speed_cap(corridor, max_turn_rate)
-    assert pinned == pytest.approx(2.0 * correct, rel=1e-9)
 
 
 def test_planned_curvature_agrees_with_the_projects_own_menger_curvature():

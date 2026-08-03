@@ -185,47 +185,6 @@ DEFAULT_SIMULATION_CONFIG = {
             "altitude_error_std": 3.0,
         },
     },
-    # Reproduction-only compatibility pins.  Every key here restores a
-    # measured defect so that a frozen scenario keeps reproducing the numbers
-    # it was published with.  All of them default to False, and the ONLY
-    # config in the tree that sets any of them is
-    # example/scenarios/paper_case_study/config/simulation_config.xml, which
-    # documents each one it sets.  A new scenario must never set one: the
-    # point of a pin is that the defect stays fixed everywhere else.
-    "legacy": {
-        # Corridor tangent from a forward-only 1 m lookahead that degenerates
-        # to due-East at the corridor end (loft/core/corridor_frame.py).
-        "forward_only_corridor_tangent": False,
-        # The held estimate keeps the previous corridor's along-track frame
-        # until the next estimator refresh (loft/estimation/estimator.py).
-        "stale_corridor_frame_estimate": False,
-        # The tactic layer receives the dynamics sub-step as its ``dt`` while
-        # the command it returns is held for the whole control period
-        # (loft/core/agent.py).
-        "tactic_dt_is_dynamics_substep": False,
-        # Planned curvature computed as ``angle / (2 * window)`` -- half the
-        # true curvature, so every corridor is planned at twice the
-        # turn-feasible speed (loft/mission/speed_profile.py).
-        "half_window_curvature": False,
-        # One global node turn radius for every vehicle type instead of the
-        # profile's own ``v / omega`` (loft/mission/speed_profile.py).
-        "fixed_node_turn_radius": False,
-        # Node turn cap as a binary cliff at 15 deg instead of a cap
-        # continuous in the turn angle (loft/mission/speed_profile.py).
-        "binary_node_turn_cap": False,
-        # Estimation/control/comm rate gates compared float-exactly against an
-        # accumulated clock, which halves every cadence whose period equals
-        # the macro step (loft/core/cadence.py).
-        "float_exact_rate_gates": False,
-        # Complementary-filter blend weights applied per SAMPLE, so the
-        # filter's response depended on estimation.update_rate
-        # (loft/estimation/estimator.py).
-        "per_sample_filter_gains": False,
-        # The simulation frame anchored to the <bounds> DISPLAY extent, so
-        # editing the drawn map area translated the whole network and shifted
-        # the gust field's phase (loft/core/projection.py).
-        "bounds_anchored_projection": False,
-    },
     "visualization": {
         "color_mode": "flight_state",
     },
@@ -306,7 +265,21 @@ _RETIRED_SIMULATION_KEYS = {
     "ctrl_vertical_speed_noise_std", "comm_latency_mean", "comm_latency_std",
     "comm_packet_loss_prob", "comm_update_rate", "vis_cat", "last_resort",
     "strategic_planning", "tactical", "contingency",
+    # The nine reproduction pins. Each restored a measured defect so that the
+    # published case study kept reproducing the numbers it was printed with.
+    # They are gone from this branch: only the corrected path exists now, so
+    # there is nothing left for a pin to select. See _ARCHIVE_BRANCH_HINT.
+    "legacy",
 }
+
+#: The branch that still carries the nine ``<legacy>`` reproduction pins, named
+#: in the rejection message so a config that sets one has somewhere to go.
+_ARCHIVE_BRANCH_HINT = (
+    "The <legacy> reproduction pins are removed: this simulator has only the "
+    "corrected behaviour, so no configuration can select the old one. To "
+    "reproduce the numbers published in the paper, check out the branch "
+    "'archive/paper-reproduction', which is frozen with the pins in place."
+)
 _RETIRED_SIMULATION_NESTED_KEYS = {
     ("input", "operating_policy_file"),
     ("vehicle", "waiting_speed_threshold_mps"),
@@ -1126,6 +1099,8 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
                     hints.append("Rename it to input.operation_strategy_file and migrate the file to schema v2.")
                 if any(key in retired for key in ("strategic_planning", "tactical", "contingency")):
                     hints.append("Operation layers belong in the optional operation_strategy.xml input.")
+                if "legacy" in retired:
+                    hints.append(_ARCHIVE_BRANCH_HINT)
                 migration_hint = (" " + " ".join(hints)) if hints else ""
                 raise ValueError(
                     "Retired simulation configuration key(s): "
@@ -1152,10 +1127,10 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
 # A file with one of these names sitting in a scenario's config directory
 # while the simulation config declares no matching ``input`` attribute has
 # almost certainly been authored and then silently forgotten. That is exactly
-# how ``example/scenarios/paper_case_study/config/additional.xml`` -- a fully
+# how ``example/scenarios/case_study/config/additional.xml`` -- a fully
 # populated file including ``network_smoothing enabled="true"`` -- went unread
-# by that scenario for its entire published life: no error, no warning, and a
-# simulation that behaved as if the file did not exist.
+# by that scenario for the whole life of the published case study: no error, no
+# warning, and a simulation that behaved as if the file did not exist.
 #
 # Writing the key explicitly as an empty string (``additional_file=""``) is an
 # explicit "present but deliberately not loaded" and silences the warning.

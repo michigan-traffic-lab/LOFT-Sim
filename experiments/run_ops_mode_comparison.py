@@ -84,7 +84,7 @@ DEFAULT_CONFIG = os.path.join(
     REPO_ROOT,
     "example",
     "scenarios",
-    "paper_case_study",
+    "case_study",
     "config",
     "simulation_config.xml",
 )

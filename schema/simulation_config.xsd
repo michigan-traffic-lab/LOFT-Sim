@@ -284,17 +284,6 @@
     <xs:attribute name="network_file" type="xs:string" use="optional"/>
     <xs:attribute name="operation_strategy_file" type="xs:string" use="optional"/>
   </xs:complexType>
-  <xs:complexType name="legacySection">
-    <xs:attribute name="binary_node_turn_cap" type="loftBoolean" use="optional"/>
-    <xs:attribute name="bounds_anchored_projection" type="loftBoolean" use="optional"/>
-    <xs:attribute name="fixed_node_turn_radius" type="loftBoolean" use="optional"/>
-    <xs:attribute name="float_exact_rate_gates" type="loftBoolean" use="optional"/>
-    <xs:attribute name="forward_only_corridor_tangent" type="loftBoolean" use="optional"/>
-    <xs:attribute name="half_window_curvature" type="loftBoolean" use="optional"/>
-    <xs:attribute name="per_sample_filter_gains" type="loftBoolean" use="optional"/>
-    <xs:attribute name="stale_corridor_frame_estimate" type="loftBoolean" use="optional"/>
-    <xs:attribute name="tactic_dt_is_dynamics_substep" type="loftBoolean" use="optional"/>
-  </xs:complexType>
   <xs:complexType name="map_contextSection">
     <xs:attribute name="building_path_buffer" type="loftNumber" use="optional"/>
     <xs:attribute name="building_safe_buffer" type="loftNumber" use="optional"/>
@@ -400,7 +389,6 @@
         <xs:element name="estimation" type="estimationSection" minOccurs="0"/>
         <xs:element name="guidance" type="guidanceSection" minOccurs="0"/>
         <xs:element name="input" type="inputSection" minOccurs="0"/>
-        <xs:element name="legacy" type="legacySection" minOccurs="0"/>
         <xs:element name="map_context" type="map_contextSection" minOccurs="0"/>
         <xs:element name="output" type="outputSection" minOccurs="0"/>
         <xs:element name="performance" type="performanceSection" minOccurs="0"/>

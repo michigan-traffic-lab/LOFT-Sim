@@ -293,7 +293,7 @@ def test_a_mixed_slope_corridor_reports_its_conservative_cap():
     assert "speed_profile.corridor_vertical_fraction" in channels
 
 
-@pytest.mark.parametrize("scenario", ["default", "paper_case_study"])
+@pytest.mark.parametrize("scenario", ["default", "case_study"])
 def test_no_shipped_corridor_mixes_segment_slopes(scenario):
     """Which is why the corridor-wide cap is exactly right on shipped data."""
     from loft.core.network import AirspaceNetwork

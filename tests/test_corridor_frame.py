@@ -125,7 +125,7 @@ def _shipped_network(scenario: str):
     return network
 
 
-@pytest.mark.parametrize("scenario", ["default", "paper_case_study"])
+@pytest.mark.parametrize("scenario", ["default", "case_study"])
 def test_dynamics_and_guidance_derive_the_same_frame(scenario):
     """The tracked tangent and the commanded tangent must be one quantity."""
     from loft.dynamics.corridor_six_dof import CorridorSixDofDynamics
@@ -155,7 +155,7 @@ def test_dynamics_and_guidance_derive_the_same_frame(scenario):
     assert checked > 50, f"{scenario}: too few samples to be meaningful"
 
 
-@pytest.mark.parametrize("scenario", ["default", "paper_case_study"])
+@pytest.mark.parametrize("scenario", ["default", "case_study"])
 def test_no_shipped_corridor_reports_a_fabricated_tangent(scenario):
     """The ``(1, 0, 0)`` fallback must be unreachable on real geometry."""
     for corridor in _shipped_network(scenario).corridors.values():

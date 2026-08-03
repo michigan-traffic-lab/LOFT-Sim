@@ -147,3 +147,75 @@ def test_generated_config_writes_output_rows_not_nested_blocks(tmp_path):
     # Disabled kinds are simply absent.
     assert root.find("output/summary") is None
     assert load_simulation_config(str(path))["output"]["summary"]["path"] == "out/summary.xml"
+
+
+# ---------------------------------------------------------------------------
+# The <legacy> reproduction pins are gone, and say where they went
+# ---------------------------------------------------------------------------
+#
+# Nine boolean pins used to live in a <legacy> block. Each restored a measured
+# defect so that the published case study kept reproducing the numbers it was
+# printed with, while the defect stayed corrected everywhere else. This branch
+# carries only the corrected code, so there is nothing left for a pin to
+# select -- and a config that still sets one must not be quietly accepted and
+# ignored, because that would silently run corrected physics under a name that
+# promises the old one.
+
+
+LEGACY_PIN_NAMES = (
+    "forward_only_corridor_tangent",
+    "stale_corridor_frame_estimate",
+    "tactic_dt_is_dynamics_substep",
+    "half_window_curvature",
+    "fixed_node_turn_radius",
+    "binary_node_turn_cap",
+    "float_exact_rate_gates",
+    "per_sample_filter_gains",
+    "bounds_anchored_projection",
+)
+
+
+def test_the_legacy_section_is_not_in_the_configuration_schema():
+    assert "legacy" not in DEFAULT_SIMULATION_CONFIG
+    flattened = repr(DEFAULT_SIMULATION_CONFIG)
+    for name in LEGACY_PIN_NAMES:
+        assert name not in flattened, f"{name} survives in the config schema"
+
+
+@pytest.mark.parametrize("pin", LEGACY_PIN_NAMES)
+def test_a_legacy_pin_is_rejected_and_names_the_archive_branch(tmp_path, pin):
+    cfg = _config(tmp_path, f'<legacy {pin}="true"/>', name=f"legacy_{pin}.xml")
+    with pytest.raises(ValueError) as excinfo:
+        load_simulation_config(cfg)
+    message = str(excinfo.value)
+    assert "legacy" in message
+    assert "archive/paper-reproduction" in message, (
+        "the rejection must point at the branch that still reproduces the "
+        f"published numbers; got: {message}"
+    )
+
+
+def test_an_empty_legacy_element_is_rejected_too(tmp_path):
+    """Not just a set pin: the element itself is retired vocabulary."""
+    with pytest.raises(ValueError, match="archive/paper-reproduction"):
+        load_simulation_config(_config(tmp_path, "<legacy/>", name="bare.xml"))
+
+
+def test_no_shipped_configuration_carries_a_legacy_element():
+    import os
+
+    repo_root = os.path.join(os.path.dirname(__file__), "..")
+    offenders = []
+    for directory, subdirs, files in os.walk(repo_root):
+        subdirs[:] = [
+            d for d in subdirs
+            if d not in {".git", ".venv", "__pycache__", ".pytest_cache", "dist"}
+        ]
+        for name in files:
+            if not name.endswith(".xml"):
+                continue
+            path = os.path.join(directory, name)
+            with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                if "<legacy" in handle.read():
+                    offenders.append(os.path.relpath(path, repo_root))
+    assert not offenders, f"configs still carry a <legacy> element: {offenders}"

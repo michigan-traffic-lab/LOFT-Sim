@@ -242,7 +242,7 @@ deleted automatically.
 |-- example/
 |   |-- basemap/                   # shared viewer background map (not a sim input)
 |   |-- cases/                     # single-feature case configs
-|   `-- scenarios/                 # exactly two: default (evolving), paper_case_study (frozen)
+|   `-- scenarios/                 # exactly two: default (defaults showcase), case_study (the paper's scenario)
 |-- schema/                        # generated XSDs for every config file type
 |-- experiments/                   # paper case-study pipeline (see its README)
 |-- doc/                           # Documentation Website source

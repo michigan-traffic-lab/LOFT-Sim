@@ -4,15 +4,19 @@ Runs an example scenario headless with a fixed seed and compares a behavioral
 fingerprint (sampled fleet aggregates + final counters) against a stored golden
 file. Any unintended behavior change shows up as a fingerprint mismatch.
 
-Two golden cases, with deliberately different jobs:
+Two golden cases, on the two shipped scenarios:
 
-``paper_case_study``
-    The frozen reproduction artifact behind the published results. Its config
-    and geometry never change, and its fingerprint must NEVER be re-baselined.
+``case_study``
+    The paper's case-study scenario -- its network, demand and operation
+    strategy -- run by the corrected simulator.
 ``default``
-    The recommended-defaults showcase. It adopts every quality improvement, so
-    its fingerprint is expected to move when a default changes -- it exists to
-    make that movement deliberate rather than accidental.
+    The recommended-defaults showcase.
+
+Neither fingerprint is frozen. Both are expected to move when a default or a
+behaviour changes; they exist to make the movement deliberate rather than
+accidental, and a commit that moves one says which change moved it. (The
+reproduction of the *published* numbers lives on the ``archive/paper-reproduction``
+branch, not here.)
 
 To regenerate a golden file after an *intentional* behavior change:
 
@@ -39,20 +43,10 @@ def _config_path(scenario: str) -> str:
 # The provenance string is the ``config`` field written into the fingerprint.
 # It is metadata, not a lookup key: each entry names the config the scenario
 # is actually run from.
-#
-# ``default_600s.json`` used to carry ``example/scenarios/default/...`` for the
-# ``paper_case_study`` case -- the path the scenario lived at when the baseline
-# was captured. It was left stale on purpose so that splitting the paper
-# artifact out of ``default`` would not rewrite a published golden file. That
-# byte-identity has served its purpose (it proved the smoothing and
-# ``corridor_type`` work was behaviour-preserving), and misleading text in a
-# reproduction artifact is worse than a documented metadata edit, so the string
-# now names the config that actually runs. Only that one field changed in the
-# golden file; every behavioural value is untouched.
 GOLDEN_CASES = {
-    "paper_case_study": (
-        "default_600s.json",
-        "example/scenarios/paper_case_study/config/simulation_config.xml",
+    "case_study": (
+        "case_study_600s.json",
+        "example/scenarios/case_study/config/simulation_config.xml",
     ),
     "default": (
         "defaults_showcase_600s.json",
@@ -217,10 +211,11 @@ def test_golden_run(scenario):
         f"on {platform.system()} {platform.machine()} "
         f"(python {platform.python_version()}).\n\n"
         f"{_describe_divergence(fingerprint, golden)}\n\n"
-        "For 'default' a difference is expected after an intentional default "
-        "change: regenerate with LOFT_UPDATE_GOLDEN=1. For 'paper_case_study' "
-        "it is NEVER expected -- the published results moved, so fix the cause "
-        "instead of re-baselining. If this passes on one operating system and "
+        "A difference is expected after an intentional default or behaviour "
+        "change: regenerate with LOFT_UPDATE_GOLDEN=1 and say in the commit "
+        "message which change moved which number. A difference you cannot "
+        "explain is a regression -- find the cause before re-baselining. "
+        "If this passes on one operating system and "
         "fails on another, the fingerprints are the determinism guarantee and "
         "the divergence is the bug: neither re-baselining nor skipping the "
         "platform is an acceptable fix."

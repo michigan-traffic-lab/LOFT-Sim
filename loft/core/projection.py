@@ -12,27 +12,20 @@ Both implementations anchored the frame at ``<bounds>``' south-west corner and
 took the reference latitude from the bounds midpoint. ``<bounds>`` is a DISPLAY
 extent -- how much map to draw -- and an editor writes it from whatever the
 user has panned to. Anchoring the frame to it makes an editing action a
-physical one: widening the drawn area translates every node in the simulation
-frame, and because the wind and gust fields are functions of absolute ``x`` and
-``y``, the whole fleet then flies through a different phase of the gust field.
-Measured on the frozen paper scenario, translating ONLY the origin (538 m east,
-492 m north, with every relative distance identical) changed completed flights
-from 20 to 19 and total energy by +8.0 %.
+physical one: widening the drawn area translated every node in the simulation
+frame. Measured on the case-study scenario, translating ONLY the origin (538 m
+east, 492 m north, with every relative distance identical) changed completed
+flights from 20 to 19 and total energy by +8.0 %.
 
 The frame is therefore anchored to the network's own geometry -- the extent of
 its nodes -- which is a property of the airspace and not of the view.
 ``<bounds>`` keeps its real job: it is projected into this frame like any other
 coordinate pair and reported as the drawing extent.
-
-``legacy.bounds_anchored_projection`` restores the old anchoring for the frozen
-reproduction scenario; see that scenario's ``simulation_config.xml``.
 """
 
 from __future__ import annotations
 
 import math
-
-from loft.config import settings
 
 #: Metres per degree of latitude in the local flat-earth approximation.
 METERS_PER_DEGREE_LAT = 111_320.0
@@ -74,11 +67,7 @@ class OsmProjection:
             raise ValueError("OSM file has no <bounds> and no node coordinates.")
 
         display = bounds_extent or node_extent
-        if settings.active.legacy.bounds_anchored_projection:
-            # Reproduction pin: the frame follows the display extent.
-            anchor = bounds_extent or node_extent
-        else:
-            anchor = node_extent or bounds_extent
+        anchor = node_extent or bounds_extent
 
         min_lat, min_lon, max_lat, max_lon = anchor
         return cls(

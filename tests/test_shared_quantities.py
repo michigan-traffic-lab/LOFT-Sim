@@ -195,7 +195,7 @@ def test_pad_climb_uses_the_same_datum_as_the_terminal_zone_derivation():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("scenario", ["default", "paper_case_study"])
+@pytest.mark.parametrize("scenario", ["default", "case_study"])
 def test_agent_and_intersection_tactic_agree_on_the_stop_line(scenario):
     from loft.core.agent import Drone
     from loft.core.network import AirspaceNetwork

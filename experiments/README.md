@@ -5,10 +5,14 @@ LOFT-Sim paper ("Case Study: Trajectory-Based versus Aggregate-Based
 Operation Management"): four policy implementations — 4-D reservation
 (FCFS / optimized booking) and demand-capacity balancing (FCFS /
 heuristic release with flow spreading) — compared on the Ann Arbor
-corridor network in `example/scenarios/paper_case_study/`, the frozen
-reproduction artifact. Do not repoint this pipeline at
-`example/scenarios/default/`: that scenario tracks the recommended
-defaults and moves whenever the defaults improve.
+corridor network in `example/scenarios/case_study/`.
+
+The scenario definition is the paper's, but the simulator underneath it has
+since been corrected in nine places, so **the numbers this pipeline produces
+are not the published ones**. To reproduce those, use the
+`archive/paper-reproduction` branch. Do not repoint this pipeline at
+`example/scenarios/default/` either: that scenario is a different network and
+demand.
 
 Requires the `experiments` extra for plotting:
 

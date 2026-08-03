@@ -373,7 +373,7 @@ Copy-Item -Recurse -Force `
 ```
 
 Give it a name of your own. `example/scenarios/` ships exactly two maintained
-scenarios — `default` and `paper_case_study` (see
+scenarios — `default` and `case_study` (see
 [Scenarios](#scenarios-shipped-with-the-simulator) below) — and neither is a
 copy target.
 
@@ -441,7 +441,7 @@ you find under `example/` is a case config or a script, not a scenario.
 | Scenario | Status | Use it for |
 | --- | --- | --- |
 | `example/scenarios/default/` | Evolving | The recommended-defaults showcase. Start here, copy it, change it. It tracks current best-practice settings, so its numbers move when the defaults move. |
-| `example/scenarios/paper_case_study/` | **Frozen** | Reproducing the published results. It pins retired behaviour through `<legacy>` flags and its `additional.xml` smoothing values on purpose. Do not treat its settings as a recommendation, and do not edit it to fix anything. |
+| `example/scenarios/case_study/` | Evolving | The paper's case study — its network, demand and operation strategy — run by the corrected simulator, so its numbers differ from the published ones. To reproduce those, use the `archive/paper-reproduction` branch. |
 
 Both are fingerprinted by `tests/golden/`, so an unintended change to either
 fails the test suite.

@@ -12,7 +12,7 @@ writes ``dist_on_path = corridor.length`` exactly, so the forward window has
 zero extent and a due-North corridor silently reported a due-East tangent.  The
 guidance normal rotates with it, which turned a small lateral error into a
 several-hundred-metre one and produced a 191.6 m/s airspeed command -- six times
-the vehicle envelope -- on the frozen paper scenario.
+the vehicle envelope -- on the case-study scenario.
 
 Two fixes, both in this one helper so neither path can drift from the other:
 
@@ -20,17 +20,11 @@ Two fixes, both in this one helper so neither path can drift from the other:
   the same baseline and never has zero extent while the corridor has length;
 * ``(1, 0, 0)`` is returned only for a corridor with no extent at all, where no
   direction exists to report.
-
-``legacy.forward_only_corridor_tangent`` restores the old forward-only window
-for the frozen reproduction scenario; see that scenario's
-``simulation_config.xml``.
 """
 
 from __future__ import annotations
 
 import math
-
-from loft.config import settings
 
 #: Baseline of the finite-difference window used to estimate the tangent.
 #: A corridor shorter than this uses its whole length instead.
@@ -60,14 +54,8 @@ def corridor_tangent(
     if span <= 0.0:
         return _DEGENERATE_TANGENT
 
-    if settings.active.legacy.forward_only_corridor_tangent:
-        # Reproduction pin: the historical forward-only window, which has zero
-        # extent at the corridor end and falls through to the fallback there.
-        d_end = min(length, d0 + float(lookahead_m))
-        d_start = d0
-    else:
-        d_end = min(length, d0 + span)
-        d_start = d_end - span
+    d_end = min(length, d0 + span)
+    d_start = d_end - span
 
     p0 = corridor.get_coords(d_start)
     p1 = corridor.get_coords(d_end)

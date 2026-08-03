@@ -53,13 +53,12 @@ class VehicleEstimator:
     def _filter_gains(self, dt: float):
         """Blend weights for an interval of *dt* seconds.
 
-        ``legacy.per_sample_filter_gains`` restores the historical per-sample
-        weights for the frozen reproduction scenario; see that scenario's
-        ``simulation_config.xml``.
+        The weights are ``1 - exp(-dt / tau)``, so the filter's response is a
+        property of the configured time constants and not of
+        ``estimation.update_rate``. The historical per-SAMPLE constants
+        (0.45 / 0.35 / 0.30) smoothed over 0.74 s at 5 Hz and 3.7 s at 1 Hz
+        from the same configuration.
         """
-        if settings.active.legacy.per_sample_filter_gains:
-            # The historical constants, reproduced exactly.
-            return 0.45, 0.35, 0.3
         estimation = settings.active.estimation
         step = max(0.0, float(dt))
         return tuple(
@@ -85,8 +84,8 @@ class VehicleEstimator:
         only runs when a refresh is due.  The estimator is rate-limited, so
         between refreshes the agent keeps consuming a held estimate -- and the
         corridor advance happens inside the dynamics sub-step loop, which runs
-        four times per refresh at shipped defaults.  Measured over the frozen
-        600 s paper run, 196 guidance frames were computed against a held
+        four times per refresh at shipped defaults.  Measured over a 600 s
+        case-study run, 196 guidance frames were computed against a held
         estimate still carrying the previous corridor's along-track distance
         (worst: 928.1 m on a 547.9 m corridor while the truth was 0.00 m).
         That is what drove the corridor frame off the end of the corridor and
@@ -109,17 +108,13 @@ class VehicleEstimator:
         force_refresh: bool = False,
     ) -> VehicleState:
         # ``force_refresh`` lets a caller that owns its own due schedule (the
-        # agent's sub-macro-step estimation cadence) bypass the internal
-        # macro-clock rate gate, which is float-exact and would otherwise
-        # spuriously reject a due refresh by ~1e-16 s of accumulation error.
-        # Callers that do not pass it get the legacy gating bit-for-bit.
-        # The agent forces the refresh whenever this cadence runs on the
-        # sub-step clock, so this internal gate is always the macro-clock one.
+        # agent's sub-macro-step estimation cadence) bypass this internal rate
+        # gate, which reads the macro clock and so cannot see a sub-step due
+        # time at all.
         should_refresh = force_refresh or is_due(
             self.last_update_time,
             current_time,
             self.update_period,
-            on_macro_clock=True,
         )
 
         if not should_refresh:

@@ -18,11 +18,10 @@ Three properties are pinned:
    0.2 s macro step, four evaluations occur per macro step, their timestamps
    advancing by the 0.05 s sub-interval.
 3. Slower-than-macro rates fire on schedule: 2.5 Hz estimation refreshes
-   every other macro step, at macro-boundary times. (The legacy float-exact
-   macro-clock comparison occasionally slipped an extra macro step on float
-   accumulation error — 0.6 s gaps at a 0.4 s period; the due-time schedule
-   removes that while the DEFAULT period-equals-macro-step path stays on the
-   legacy comparison bit-for-bit.)
+   every other macro step, at macro-boundary times. (The float-exact
+   macro-clock comparison this replaced occasionally slipped an extra macro
+   step on accumulation error — 0.6 s gaps at a 0.4 s period. Both clocks now
+   go through ``loft.core.cadence.is_due``, which carries a tolerance.)
 """
 
 import collections
@@ -31,15 +30,15 @@ import os
 
 import pytest
 
-# The frozen reproduction artifact, not the recommended-defaults showcase: a
-# bit-identity fingerprint has to run against a scenario whose config and
-# geometry never change.
+# The case-study scenario. It is the study-scale network with the most
+# junctions and holds, so it exercises the most gating decisions per second of
+# simulated time.
 CONFIG_PATH = os.path.join(
     os.path.dirname(__file__),
     "..",
     "example",
     "scenarios",
-    "paper_case_study",
+    "case_study",
     "config",
     "simulation_config.xml",
 )
@@ -47,20 +46,30 @@ CONFIG_PATH = os.path.join(
 MACRO_DT = 0.2
 RANDOM_SEED = 4242
 
-# Behavioral fingerprint of the frozen scenario at t=60 s with seed 4242:
-# (active, completed, sum_x, sum_y, sum_z, sum_speed) over the active fleet.
-# RECORDED WITH THE PRE-CHANGE CODE (before the sub-step local clock was
-# introduced) by running exactly the loop in _run_session below, then
-# hardcoded here. The post-change code must reproduce it bit-for-bit: with
-# default rates every estimator/controller gating decision, call argument,
-# and np.random draw must be unchanged. Exact float equality is intentional.
+# Behavioral fingerprint of the case-study scenario at t=60 s with seed 4242:
+# (active, completed, sum_x, sum_y, sum_z, sum_speed) over the active fleet,
+# produced by running exactly the loop in _run_session below.
+#
+# What it guards, and what it does NOT. The sub-step clock must not perturb a
+# run whose cadences all equal the macro step: with default rates, every
+# gating decision, call argument and np.random draw has to come out the same
+# as it would with the macro-clock gate alone. This tuple is the witness for
+# that, at exact float equality, and it is the reason property 1 above is
+# testable at all.
+#
+# It is NOT a claim about any older code. The value it originally carried was
+# recorded before the sub-step clock existed, on a scenario that pinned nine
+# now-removed reproduction pins; both of those are gone, so the tuple was
+# re-recorded against the corrected simulator. Like the goldens in
+# tests/golden/, it moves when a behaviour changes on purpose -- and a
+# movement nobody can explain is a regression, not a re-baselining exercise.
 DEFAULT_FINGERPRINT = (
     3,                    # active drones at 60 s
     0,                    # completed
-    5121.782109979006,    # sum x [m]
-    4940.389165706308,    # sum y [m]
-    82.57432317650145,    # sum z [m]
-    14.40145061659927,    # sum speed [m/s]
+    3515.934159774867,    # sum x [m]
+    3468.0664519098877,   # sum y [m]
+    82.91784524977855,    # sum z [m]
+    15.890171618891397,   # sum speed [m/s]
 )
 
 
@@ -173,7 +182,7 @@ def test_default_rates_macro_step_quantization_and_fingerprint(monkeypatch):
 
     sim = _run_session(CONFIG_PATH, 60.0)
 
-    # --- bit-identity fingerprint (recorded pre-change, see header) ---------
+    # --- default-rate invariance fingerprint (see header) -------------------
     fleet = list(sim.drones)
     fingerprint = (
         len(fleet),
@@ -184,9 +193,11 @@ def test_default_rates_macro_step_quantization_and_fingerprint(monkeypatch):
         float(sum(d.speed for d in fleet)),
     )
     assert fingerprint == DEFAULT_FINGERPRINT, (
-        "Default-configuration run is no longer bit-identical to the "
-        "pre-change behavior. The sub-step clock must not alter default-rate "
-        f"runs. got={fingerprint!r}"
+        "Default-configuration run moved. With every cadence equal to the "
+        "macro step the sub-step clock must not change a single gating "
+        "decision or np.random draw, so this is either that invariance "
+        "breaking or a deliberate behaviour change that has to be recorded "
+        f"here on purpose. got={fingerprint!r}"
     )
 
     # --- estimator only ever sees macro-boundary times ----------------------
@@ -320,11 +331,11 @@ def test_slow_estimation_rate_fires_every_other_macro_step(tmp_path, monkeypatch
 # repeated ``self.time += dt``, whose delta is 0.19999999999999996 for long
 # stretches. A cadence whose period equals the macro step therefore had its
 # due update rejected roughly every other step and silently ran at HALF the
-# configured rate: measured over 300 s of the frozen scenario, 4436 of 5773
+# configured rate: measured over 300 s of the case-study scenario, 4436 of 5773
 # communication appends were 0.4 s apart with ``uncertainty.comm.update_rate``
 # configured at 5.0 Hz, and estimation and control slipped identically.
-# ``9acfac0`` fixed the shape for the sub-step clock and left the macro clock
-# alone; ``loft/core/cadence.is_due`` is now the single gate for both.
+# ``9acfac0`` fixed the shape for the sub-step clock only;
+# ``loft/core/cadence.is_due`` is now the single gate for both.
 
 SHOWCASE_CONFIG_PATH = os.path.join(
     os.path.dirname(__file__), "..", "example", "scenarios", "default",

@@ -1021,7 +1021,6 @@ class Drone:
             self.last_comm_update_time,
             comm_time,
             self.comm_update_period,
-            on_macro_clock=not self._comm_on_subgrid,
         )
         if comm_due:
             self.state_history.append((comm_time, estimated_state.copy()))
@@ -1046,7 +1045,6 @@ class Drone:
             self.last_control_update_time,
             control_time,
             self.control_update_period,
-            on_macro_clock=not self._ctl_on_subgrid,
         )
         control_due = (
             control_rate_due
@@ -1363,12 +1361,11 @@ class Drone:
             # alone. The tactic layer is handed the interval its command will
             # be HELD for -- the control period -- because a following model
             # returns ``v + a * dt`` and the command it produces is reused by
-            # every dynamics sub-step until the next control update.
-            command_hold_dt = (
-                sub_dt
-                if settings.active.legacy.tactic_dt_is_dynamics_substep
-                else self.control_update_period
-            )
+            # every dynamics sub-step until the next control update. Handing it
+            # ``sub_dt`` made every car-following speed increment realize a
+            # quarter of the interval it was integrated over at shipped
+            # defaults (0.05 s sub-step, 0.2 s control period).
+            command_hold_dt = self.control_update_period
             # Local clock within this macro step. On the first sub-step
             # elapsed_dt == 0.0, so t_local equals current_time EXACTLY and
             # boundary-due updates fire before the first dynamics sub-step,
@@ -1480,13 +1477,12 @@ class Drone:
                 self.dynamics.true_state.y = ny
                 self.dynamics.true_state.z = nz
                 self.dynamics.true_state.corridor_id = next_corridor.corridor_id
-                if not settings.active.legacy.stale_corridor_frame_estimate:
-                    # ``dist_on_path`` is frame-local to the corridor, so the
-                    # held estimate is invalid the moment the index advances.
-                    # The estimator only re-anchors on a refresh, which is up
-                    # to a full estimation period away; re-anchor here, at the
-                    # mutator, so no sub-step consumes the old frame.
-                    self.estimator.reanchor_corridor(next_corridor.corridor_id, 0.0)
+                # ``dist_on_path`` is frame-local to the corridor, so the held
+                # estimate is invalid the moment the index advances. The
+                # estimator only re-anchors on a refresh, which is up to a full
+                # estimation period away; re-anchor here, at the mutator, so no
+                # sub-step consumes the old frame.
+                self.estimator.reanchor_corridor(next_corridor.corridor_id, 0.0)
                 self.intersection_tactic.on_corridor_advance()
                 self.last_motion_target = None
 
