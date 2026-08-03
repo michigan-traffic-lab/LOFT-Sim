@@ -9,8 +9,7 @@
     <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
     <!-- A class name is a corridor way_type (corridor / vertiport_terminal)
          or a node class (vertiport / intersection / waypoint /
-         diverging_point). It is NOT matched against corridor_type, which is a
-         free-form authoring label that drives no behaviour. -->
+         diverging_point). No label ever selects a class. -->
     <class_defaults>
       <class name="corridor" control_rule="newell" min_headway="50" queue_gap="50" reservation_buffer="45" />
       <class name="intersection" sequencing_rule="fcfs" node_occupancy_time="2" node_window="10"

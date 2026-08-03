@@ -68,14 +68,14 @@ when it is not the base unit (`*_capacity_per_hour`).
     <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
 
     <class_defaults>
-      <class name="arterial_corridor" control_rule="newell"
+      <class name="corridor" control_rule="newell"
              min_headway="50" queue_gap="50" reservation_buffer="45" />
       <class name="intersection" sequencing_rule="fcfs"
              node_occupancy_time="2" node_window="10" />
     </class_defaults>
 
     <element_overrides>
-      <element element_id="priority_corridor_001" min_headway="80" />
+      <element element_id="corridor_001" min_headway="80" />
     </element_overrides>
   </tactical>
 
@@ -252,7 +252,7 @@ keyed by `element_id`.
 ```xml
 <tactical>
   <class_defaults>
-    <class name="access_corridor" min_headway="60" />
+    <class name="corridor" min_headway="60" />
   </class_defaults>
   <element_overrides>
     <element element_id="hospital_merge" sequencing_rule="fcfs" />

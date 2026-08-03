@@ -6,7 +6,7 @@ permalink: /aci/vertiport-domain/
 
 The vertiport domain exposes terminal resources: pads, departure release,
 arrival sequencing, queues, reservations, and automatically derived terminal
-zones. A `vertiport_interface` corridor is not required.
+zones. No special corridor tag is required.
 
 ## Retrieve Information
 

@@ -32,8 +32,8 @@ permalink: /aci/corridor-retrieval/
 | Aggregate source (`mixed` when they differ) | `aci.corridor.getControlSource(corridorID)` |
 
 The 3D shape is the flight path used by vehicle execution. Vertical motion is
-derived from this geometry; it is not inferred from a special
-`vertiport_interface` corridor type.
+derived from this geometry; it is not inferred from any special
+corridor tag.
 
 `getControlSources()` returns separate entries for `closure`, `speed_limit`,
 `capacity`, and `tactical_rule`. Changing one property through ACI does not

@@ -106,8 +106,8 @@ so the online and batch variants can never diverge in capacity semantics.
 | Controlled junction | `fcfs` | Stop-line queueing and first-come, first-served protected-zone access |
 | Controlled junction | `uncontrolled` | No operational sequencing rule; hard safety constraints still apply |
 
-Terminal-path following is derived from route endpoints and 3D geometry. A
-special `vertiport_interface` corridor label is not required.
+Terminal-path following is derived from route endpoints and 3D geometry;
+no special corridor tag is required.
 
 ## Contingency Models
 

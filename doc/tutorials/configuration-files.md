@@ -46,10 +46,10 @@ The operation strategy uses the V2 hierarchy:
   <tactical>
     <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
     <class_defaults>
-      <class name="arterial_corridor" min_headway="50" />
+      <class name="corridor" min_headway="50" />
     </class_defaults>
     <element_overrides>
-      <element element_id="priority_corridor_001" min_headway="80" />
+      <element element_id="corridor_001" min_headway="80" />
     </element_overrides>
   </tactical>
 </operation_strategy>

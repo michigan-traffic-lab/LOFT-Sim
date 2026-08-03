@@ -94,7 +94,7 @@
        rather than in the infrastructure .osm layer.
 
   <corridor_overrides>
-    <corridor corridor_id="priority_corridor_001" comm_quality="0.9" nav_quality="0.85" />
+    <corridor corridor_id="corridor_001" comm_quality="0.9" nav_quality="0.85" />
   </corridor_overrides>
   -->
 </additional>
