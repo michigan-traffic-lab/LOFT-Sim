@@ -54,8 +54,15 @@ viz = [
 experiments = [
     "matplotlib>=3.8",
 ]
+# Everything CI installs: the test runner, plus the XSD validator that
+# tools/generate_xsd.py uses to check every shipped config against its schema.
+# xmlschema is pure Python, so it needs no libxml2 toolchain.
+dev = [
+    "pytest>=8.0",
+    "xmlschema>=3.0",
+]
 all = [
-    "loft-sim[viz,experiments]",
+    "loft-sim[viz,experiments,dev]",
 ]
 
 [project.urls]

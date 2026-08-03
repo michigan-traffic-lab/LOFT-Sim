@@ -28,8 +28,10 @@ and no network-level contingency model.
 
 ## 2. Submit or Observe Requests
 
-Demand-file requests and requests submitted through ACI share one domain:
+Demand-file requests and requests submitted through ACI share one domain.
+Each step below continues the same session started above.
 
+<!-- loft-example: continue -->
 ```python
 vertiport_ids = aci.vertiport.getIDList()
 origin, destination = vertiport_ids[:2]
@@ -56,7 +58,17 @@ observable while the effective strategic decision is resolved.
 
 ## 3. Override a Strategic Decision
 
+`should_accept` below stands in for your policy. Anything that reads the
+request and returns a bool will do; this one meters everything the internal
+model was not already going to confirm.
+
+<!-- loft-example: continue -->
 ```python
+def should_accept(request_id, default_decision):
+    """Your policy. Replace it; the loop below is what matters."""
+    return default_decision.get("action") == "confirm"
+
+
 for pending_id in aci.request.getPendingIDList():
     default = aci.request.getDefaultDecision(pending_id)
     if should_accept(pending_id, default):
@@ -79,6 +91,7 @@ internal result.
 
 ## 4. Apply Element or Vehicle Overrides
 
+<!-- loft-example: continue -->
 ```python
 corridor_id = aci.corridor.getIDList()[0]
 aci.corridor.close(corridor_id, duration=60, reason="weather")
@@ -95,6 +108,7 @@ logic.
 
 ## 5. Step and Close
 
+<!-- loft-example: continue -->
 ```python
 try:
     for _ in range(500):

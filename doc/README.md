@@ -48,14 +48,63 @@ generation.
 | `../example/02_request_override_strategy.py` | Toy runtime traffic manager that overrides request decisions | Request priority, confirm/delay/decline, decision provenance |
 | `../example/03_runtime_control_strategy.py` | Runtime intervention example for corridors, vehicles, and environment | Typed overrides, clearing to baseline, live element state |
 
-Recommended smoke checks after changing ACI examples:
+## Executable Documentation
+
+CI runs every example script and every runnable ```` ```python ```` block on
+this site against the real simulator, so a page that references an API which
+no longer exists fails the build. Reproduce a CI failure locally with the same
+command CI uses:
 
 ```bash
-python -m compileall example
-python example/01_basic_live_state.py
-python example/02_request_override_strategy.py
-python example/03_runtime_control_strategy.py
+python tools/run_doc_examples.py            # everything
+python tools/run_doc_examples.py --list     # what runs, and why anything does not
+python tools/run_doc_examples.py --docs     # documentation blocks only
+python tools/run_doc_examples.py --scripts  # example scripts only
+python tools/run_doc_examples.py -k toy     # one unit, by substring
 ```
+
+The same units are reported one-per-test by `tests/test_doc_examples.py`, so
+`python -m pytest tests/test_doc_examples.py` works too.
+
+### What runs
+
+- Every `.py` under `example/` that has an `if __name__ == "__main__":` entry
+  point. Helper modules such as `example/common.py` have none and are imported
+  by the scripts anyway.
+- Every ```` ```python ```` block in `README.md` and in every `.md` file under
+  `doc/` and `example/`. Blocks in other languages are never executed:
+  ```` ```bash ````, ```` ```xml ```` and ```` ```text ```` blocks are
+  illustrative by nature and have no runner.
+
+### Marking a block
+
+Executable is the default — that is what makes drift fail. Two directives,
+written as an HTML comment on the line immediately before the opening fence,
+change it:
+
+```text
+<!-- loft-example: skip - reason the block cannot run standalone -->
+<!-- loft-example: continue -->
+```
+
+`skip` excludes the block, and **the reason is mandatory**: without that rule
+the directive becomes a way to silence a real failure. Use it for fragments
+that are deliberately incomplete — a control-loop body, a single call shown
+in isolation.
+
+`continue` appends the block to the previous executable block in the same
+file. A tutorial that develops one script across several fences then runs as
+the single script the reader is meant to end up with, instead of needing every
+fence to repeat the imports.
+
+### One deliberate difference from the page
+
+Documentation legitimately writes `aci.start(config_file=...)` without
+`gui=False`, because a reader following the page interactively wants the
+viewer. `tools/_loft_example_harness.py` forces those sessions headless so CI
+does not download the web-UI bundle, bind a port and open a browser. It
+changes how the snippet is displayed, never which API it calls — a renamed
+key or a removed method still raises.
 
 When updating ACI behavior, keep the example scripts, `../README.md`, and the
 website pages for [ACI Runtime Control](simulation/aci-runtime-control.md) and

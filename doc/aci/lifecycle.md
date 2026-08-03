@@ -48,6 +48,7 @@ normal studies.
 
 Command-list startup is also supported:
 
+<!-- loft-example: skip - one call in isolation; the complete session is the first block on this page -->
 ```python
 aci.start([
     "loft",

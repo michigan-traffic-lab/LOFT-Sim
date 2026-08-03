@@ -8,10 +8,11 @@ permalink: /aci/request-state/
 
 ## Submit Demand
 
+<!-- loft-example: skip - one call in isolation, assumes an open session -->
 ```python
 result = aci.request.submit(
-    origin="VERTIPORT_A",
-    destination="VERTIPORT_B",
+    origin="M-Air",
+    destination="Michigan Medicine",
     requested_departure_time=aci.simulation.getTime() + 60,
     vehicle_type="hybrid",
     service_class="passenger",
@@ -23,8 +24,8 @@ result = aci.request.submit(
 request_id = result["request_id"]
 ```
 
-Replace the example IDs with values from `aci.vertiport.getIDList()` for the
-loaded scenario.
+`M-Air` and `Michigan Medicine` are vertiports of the bundled `default`
+scenario. For any other network, take IDs from `aci.vertiport.getIDList()`.
 
 `submit(...)` adds one demand request to the same ledger used by file-based
 demand and never creates a vehicle immediately. The new request becomes

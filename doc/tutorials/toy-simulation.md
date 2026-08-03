@@ -15,8 +15,8 @@ import aci
 aci.start(config_file="example/scenarios/default/config/simulation_config.xml", gui=False)
 try:
     result = aci.request.submit(
-        origin="VERTIPORT_A",
-        destination="VERTIPORT_B",
+        origin="M-Air",
+        destination="Michigan Medicine",
         requested_departure_time=aci.simulation.getTime() + 1,
     )
     request_id = result["request_id"]
@@ -30,8 +30,9 @@ finally:
     aci.close()
 ```
 
-Replace the example origin and destination with IDs returned by
-`aci.vertiport.getIDList()` for the loaded network.
+`M-Air` and `Michigan Medicine` are vertiports of the bundled `default`
+scenario. For any other network, take the origin and destination from
+`aci.vertiport.getIDList()`.
 
 ACI needs no special simulation mode. The optional operation-strategy XML
 continues to define the internal baseline, and ACI decisions override it at

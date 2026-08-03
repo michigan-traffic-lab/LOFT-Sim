@@ -41,6 +41,10 @@ directly.
 
 ## Minimal Example
 
+This is the body of a control loop, not a whole program; it assumes a session
+started as shown in [Session lifecycle](../lifecycle/).
+
+<!-- loft-example: skip - control-loop body, assumes an open session -->
 ```python
 for request_id in aci.request.getPendingIDList():
     priority = aci.request.getPriority(request_id)
