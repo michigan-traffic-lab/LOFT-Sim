@@ -45,7 +45,6 @@
     <nd ref='-25450' />
     <nd ref='-25451' />
     <tag k='way_type' v='corridor' />
-    <tag k='priority_corridor' v='true' />
     <tag k='corridor_type' v='priority' />
   </way>
   <way id='-5903' action='modify' visible='true'>
@@ -60,7 +59,6 @@
     <nd ref='-25455' />
     <nd ref='-25421' />
     <tag k='way_type' v='corridor' />
-    <tag k='priority_corridor' v='true' />
     <tag k='corridor_type' v='priority' />
   </way>
   <way id='-5912' action='modify' visible='true'>

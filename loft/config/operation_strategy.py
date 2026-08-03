@@ -568,8 +568,8 @@ def bind_operation_strategy(network, strategy) -> dict:
                     f"operation-strategy tactical class '{class_key}' must be an object"
                 )
             # A class default that matches no element in this network is
-            # fully legal (e.g. a shared strategy naming priority corridors
-            # applied to a network without any): it simply binds to zero
+            # fully legal (e.g. a shared strategy naming vertiport_terminal
+            # ways applied to a network without any): it simply binds to zero
             # elements, with no error and no warning.
             applied_classes += _apply_class_defaults(network, str(class_key), params)
 

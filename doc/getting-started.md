@@ -226,7 +226,7 @@ topology.
 | Object | Important fields to review |
 | --- | --- |
 | Nodes | `node_id`, `node_type`, `altitude` (m), `pad_count` (count) |
-| Corridors | `corridor_id`, `way_type`, `priority_corridor`, `corridor_type` (inert label), `nominal_speed` (m/s), `geofencing_buffer` (m), `vehicle_access` |
+| Corridors | `corridor_id`, `way_type`, `corridor_type` (inert label), `nominal_speed` (m/s), `geofencing_buffer` (m), `vehicle_access` |
 
 Use readable `node_id` / `route_id` values for vertiports and routes because demand files
 and simulation outputs refer to these semantic IDs. Review the completed

@@ -515,8 +515,9 @@ class _BinnedSamples:
 # Risk-precursor constants: soft reference separation and comfortable
 # deceleration for the required-deceleration ratio (DRR) and time-to-conflict
 # (TTC) precursors, computed over consecutive same-corridor cruise pairs on
-# ALL corridors (the per-episode violation counters keep their original
-# priority-corridor scope).
+# ALL corridors. The per-episode separation violation counters share that
+# network-wide scope: corridors are uniform, and the retired
+# priority_corridor flag that used to scope them is gone.
 RISK_D_REF_M = 10.0
 RISK_A_COMFORT_MPS2 = 3.0
 # Below this 3-D along-path speed a consecutive pair is airborne-queue stacking
@@ -741,14 +742,11 @@ class SafetyMetricsWriter:
             # following loss. Restricting to cruise isolates genuine en-route following.
             if getattr(state, "flight_mode", "") != "cruise":
                 continue
-            # Count separation only on PRIORITY corridors (the long en-route segment). Vertiport
-            # interface / access / arterial transitions and merge points introduce dist_on_path
-            # resets and short-corridor bunching that are not genuine en-route following loss.
-            corridors = getattr(drone, "path_corridors", [])
-            idx = int(getattr(drone, "current_corridor_idx", -1))
-            corridor_obj = corridors[idx] if 0 <= idx < len(corridors) else None
-            if corridor_obj is None or not getattr(corridor_obj, "is_priority_corridor", False):
-                continue
+            # Count separation on EVERY corridor: corridors are uniform, and
+            # the retired priority_corridor flag no longer scopes this metric.
+            # The cruise-only filter above still excludes the vertiport
+            # stacking artifacts; dist_on_path resets at corridor boundaries
+            # are handled by grouping pairs per corridor below.
             if state.corridor_id:
                 drones_by_corridor.setdefault(state.corridor_id, []).append(
                     (
@@ -766,8 +764,8 @@ class SafetyMetricsWriter:
             for idx in range(len(drones) - 1):
                 first_dist, first_speed, first = drones[idx]
                 second_dist, second_speed, _ = drones[idx + 1]
-                # Raw sensitivity: include slow/queued cruise pairs, while
-                # retaining the primary metric's priority-corridor scope.
+                # Raw sensitivity: include slow/queued cruise pairs, with
+                # the primary metric's network-wide cruise scope.
                 self._all_pair_min_observed_separation_m = min(
                     self._all_pair_min_observed_separation_m,
                     second_dist - first_dist,
@@ -944,7 +942,7 @@ class SafetyMetricsWriter:
             "minimum_observed_separation": round(min_sep, 3),
             "separation_violation_count": self._separation_violation_count,
             # Sensitivity view: queue-speed exclusion disabled, with the same
-            # priority-corridor/cruise scope as the two primary fields above.
+            # network-wide cruise scope as the two primary fields above.
             "all_pair_minimum_observed_separation": round(all_pair_min_sep, 3),
             "all_pair_separation_violation_count": (
                 self._all_pair_separation_violation_count

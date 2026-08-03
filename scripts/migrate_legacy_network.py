@@ -144,14 +144,19 @@ def _materialize_way_classification(
     root: ET.Element,
     report: MigrationReport,
 ) -> None:
-    """Write the structural class and priority flag legacy files only implied.
+    """Write the structural class legacy files only implied.
 
-    Legacy networks encoded both in the ``corridor_type`` label:
-    ``vertiport_interface`` meant a terminal way, and ``priority`` meant a
-    priority corridor. The runtime no longer reads a label to decide either —
-    a free-form label must not drive behaviour — so the one-time migration is
-    where that meaning gets written down explicitly. ``corridor_type`` itself
-    is left untouched: it survives as an inert authoring label.
+    Legacy networks encoded the structural class in the ``corridor_type``
+    label: ``vertiport_interface`` meant a terminal way. The runtime no longer
+    reads a label to decide the class — a free-form label must not drive
+    behaviour — so the one-time migration is where that meaning gets written
+    down explicitly. ``corridor_type`` itself is left untouched: it survives
+    as an inert authoring label.
+
+    The label value ``priority`` derives nothing any more: the
+    ``priority_corridor`` flag it used to materialize is retired (corridors
+    are uniform), and the registry-driven retired-tag pass DROPS the flag
+    from old files instead.
     """
 
     for way in root.findall("way"):
@@ -169,13 +174,6 @@ def _materialize_way_classification(
             _set_tag(way, "way_type", way_type)
             report.way_classifications_authored.append(
                 (token, "way_type", way_type)
-            )
-        if corridor_type == "priority" and not str(
-            tags.get("priority_corridor") or ""
-        ).strip():
-            _set_tag(way, "priority_corridor", "true")
-            report.way_classifications_authored.append(
-                (token, "priority_corridor", "true")
             )
 
 

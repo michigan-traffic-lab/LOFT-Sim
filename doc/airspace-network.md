@@ -113,8 +113,6 @@ parsed, stored, and written back out unchanged, and it drives nothing:
 
 - it does not select `class_defaults` — a `<class name="...">` row matches a
   corridor by `way_type`;
-- it does not make a corridor a priority corridor — author the explicit
-  boolean `priority_corridor` way tag;
 - it does not select corridors for smoothing — the `network_smoothing`
   `way_types` filter reads `way_type`;
 - it does not derive `way_type`;
@@ -166,13 +164,17 @@ level has to be authored with per-waypoint altitudes.
 | `geofencing_buffer` | way | m | — | `separation.geofencing_buffer` |
 | `vehicle_access` | way | name list | — | all types |
 | `way_type` | way | name | — | `corridor` |
-| `priority_corridor` | way | boolean | — | `false` |
 | `corridor_type` | way | label | — | `""` |
 
 There is no `direction` tag: the travel direction of a corridor IS the
 authored OSM `nd` order, and reverse/bidirectional execution is not
 implemented. The tag existed once with `forward` as its only legal value; it
 is retired, and the loader warns and ignores it on old files.
+
+There is no `priority_corridor` tag either: corridors are uniform. The flag
+used to scope the per-episode separation-violation safety counters to the
+corridors carrying it; those counters are now network-wide. Old files carrying
+the tag load with the same warn-and-ignore treatment.
 
 ### Tag Policy
 

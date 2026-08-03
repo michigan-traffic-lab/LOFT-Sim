@@ -193,9 +193,8 @@ ALTITUDE_DECLARATION = {
 #
 # ``corridor_type`` is a FREE-FORM AUTHORING LABEL. It is parsed, stored, and
 # written back out unchanged, and it derives nothing -- not the way_type, not
-# priority (see the explicit ``priority_corridor`` way tag), not a class
-# default. scripts/migrate_legacy_network.py writes both explicit tags for
-# legacy files that only implied them through the label.
+# a class default. scripts/migrate_legacy_network.py writes the explicit
+# way_type for legacy files that only implied it through the label.
 CANONICAL_WAY_TYPES = ("corridor", "vertiport_terminal")
 
 # Ingestion gate: a way belongs to the airspace network iff it carries ANY of
@@ -286,9 +285,19 @@ LEGACY_CORRIDOR_TYPE_ALIASES = {
 # one-member enum carries no information -- the travel direction IS the
 # authored OSM nd order, and reverse/bidirectional execution is not
 # implemented by the Core.
+#
+# ``priority_corridor`` is retired because all corridors are uniform: no
+# runtime behaviour keys on it any more, and the safety metrics that used to
+# single out priority corridors are network-wide.
 RETIRED_NETWORK_TAGS_BY_KIND = {
     "node": ("resource_type",),
-    "way": ("resource_type", "service_class", "priority_level", "direction"),
+    "way": (
+        "resource_type",
+        "service_class",
+        "priority_level",
+        "direction",
+        "priority_corridor",
+    ),
     "relation": ("name",),
 }
 

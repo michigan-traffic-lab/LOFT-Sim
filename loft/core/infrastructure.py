@@ -394,7 +394,6 @@ class Corridor:
         node_lookup=None,
         way_type="corridor",
         corridor_type="",
-        priority_corridor=False,
         speed_mps=None,
         control_rule=None,
         min_headway=None,
@@ -416,8 +415,6 @@ class Corridor:
         # unchanged, and drives nothing at all.
         self.way_type = str(way_type or "corridor")
         self.corridor_type = str(corridor_type or "")
-        # Priority is authored explicitly, never derived from a label.
-        self.priority_corridor = bool(priority_corridor)
         self.speed_mps = speed_mps
         # This attribute is the element-level override, not the resolved
         # model.  Leaving it unset allows tactical.defaults.corridor_model to
@@ -450,16 +447,6 @@ class Corridor:
         )
         self.raw_waypoints = self._route_points_to_xyz(self.route_points, node_lookup)
         self._set_geometry_from_xyz_waypoints(self.raw_waypoints)
-
-    @property
-    def is_priority_corridor(self) -> bool:
-        """Whether the author declared this corridor a priority corridor.
-
-        Reads the explicit ``priority_corridor`` attribute. It used to be
-        inferred from ``corridor_type == "priority"``, which made a free-form
-        label decide which corridors the safety metrics single out.
-        """
-        return self.priority_corridor
 
     def _normalize_route_points(self, route_points, waypoints):
         if route_points is not None and waypoints is not None:

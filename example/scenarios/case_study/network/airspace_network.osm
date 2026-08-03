@@ -518,7 +518,6 @@
     <nd ref="-27049" />
     <nd ref="-26811" />
     <tag k="way_type" v="corridor" />
-    <tag k="priority_corridor" v="true" />
     <tag k="corridor_type" v="priority" />
     <tag k="corridor_id" v="priority_corridor_001" />
     <tag k="airspace" v="yes" />
@@ -560,7 +559,6 @@
     <nd ref="-27173" />
     <nd ref="-26806" />
     <tag k="way_type" v="corridor" />
-    <tag k="priority_corridor" v="true" />
     <tag k="corridor_type" v="priority" />
     <tag k="corridor_id" v="priority_corridor_002" />
     <tag k="airspace" v="yes" />

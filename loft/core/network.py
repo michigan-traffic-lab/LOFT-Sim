@@ -1088,13 +1088,6 @@ class AirspaceNetwork:
                     f"{corridor_type!r}; normalized to {canonical_type!r}"
                 )
                 corridor_type = canonical_type
-            priority_corridor = cls._osm_lenient_element_tag(
-                cls._osm_optional_bool,
-                tags,
-                "priority_corridor",
-                element_label=corridor_label,
-                default_note="the default priority_corridor=false",
-            )
             # Absent/malformed nominal_speed leaves the corridor speed unset;
             # the ONE fallback is the vehicle cruise speed, applied downstream.
             speed_mps = cls._osm_lenient_element_tag(
@@ -1144,7 +1137,6 @@ class AirspaceNetwork:
                     node_lookup=network.nodes,
                     way_type=way_type,
                     corridor_type=corridor_type,
-                    priority_corridor=bool(priority_corridor),
                     speed_mps=speed_mps,
                     geofencing_buffer=geofencing_buffer,
                     vehicle_access=tags.get("vehicle_access"),

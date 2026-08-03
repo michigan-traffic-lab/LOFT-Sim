@@ -295,27 +295,26 @@ def test_corridor_type_is_an_inert_label_and_derives_no_way_type(tmp_path, capsy
     # nominal_speed the corridor speed stays unset and the ONE fallback (the
     # vehicle cruise speed) applies downstream.
     assert main.speed_mps is None
-    assert main.is_priority_corridor is False
 
 
-def test_priority_is_authored_explicitly_not_derived_from_a_label(tmp_path):
-    labelled, _, _ = _load(
-        tmp_path,
-        _WAY_TYPE_OSM_TEMPLATE.format(
-            way_tags='<tag k="corridor_id" v="C1"/>'
-            '<tag k="corridor_type" v="priority"/>'
-        ),
-    )
-    assert labelled.corridors["C1"].is_priority_corridor is False
+def test_priority_corridor_is_retired_warn_and_ignore(tmp_path, capsys):
+    """priority_corridor is retired: corridors are uniform.
 
-    authored, _, _ = _load(
+    An old file carrying the flag still loads — one warning, value ignored —
+    and Corridor no longer has the attribute at all.
+    """
+    network, _, _ = _load(
         tmp_path,
         _WAY_TYPE_OSM_TEMPLATE.format(
             way_tags='<tag k="corridor_id" v="C1"/>'
             '<tag k="priority_corridor" v="true"/>'
         ),
     )
-    assert authored.corridors["C1"].is_priority_corridor is True
+    out = capsys.readouterr().out
+    assert "retired network tag(s) ['priority_corridor'] are ignored" in out
+    corridor = network.corridors["C1"]
+    assert not hasattr(corridor, "priority_corridor")
+    assert not hasattr(corridor, "is_priority_corridor")
 
 
 def test_way_without_any_gate_tag_is_silently_ignored(tmp_path, capsys):

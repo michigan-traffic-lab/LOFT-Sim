@@ -37,7 +37,6 @@ def _sim(drones, time_s: float = 0.2):
 
 def test_slow_queue_pair_is_visible_in_all_pair_sensitivity_once(tmp_path):
     corridor = SimpleNamespace(
-        is_priority_corridor=True,
         geofencing_buffer=None,
     )
     sim = _sim([
@@ -87,7 +86,6 @@ def test_slow_queue_pair_is_visible_in_all_pair_sensitivity_once(tmp_path):
 
 def test_nonqueue_pair_has_matching_primary_and_sensitivity_metrics(tmp_path):
     corridor = SimpleNamespace(
-        is_priority_corridor=True,
         geofencing_buffer=None,
     )
     sim = _sim([

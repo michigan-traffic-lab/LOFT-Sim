@@ -489,6 +489,10 @@ _DELETED_FIELDS = {
         "retired way tag; its only legal value was 'forward', and the travel "
         "direction IS the authored OSM nd order"
     ),
+    "priority_corridor": (
+        "retired way tag; corridors are uniform, and the safety counters it "
+        "used to scope are network-wide"
+    ),
 }
 
 # Recorded exceptions for deleted-field NAMES that legitimately appear in code
@@ -511,7 +515,8 @@ _DELETED_FIELD_CODE_EXCEPTIONS = {
 # can only appear as an OSM tag, which is checked below.
 _DELETED_OSM_TAGS = {"service_class", "priority_level", "resource_type",
                      "comm_level", "nav_level", "surveillance_level",
-                     "object_type", "pad_counts", "direction"}
+                     "object_type", "pad_counts", "direction",
+                     "priority_corridor"}
 
 # Files that legitimately name removed keys.
 _MIGRATION_FILES = {

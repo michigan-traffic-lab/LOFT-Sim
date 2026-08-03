@@ -32,8 +32,8 @@ Capacity envelopes (per element, flights/hour):
   ``3600 / node_window``.
 - ``x<scale>`` (e.g. ``x0.3``): the ``auto`` CORRIDOR capacities scaled by a
   common factor — the calibration sweep that respects corridor heterogeneity
-  (a priority corridor keeps being worth more than an access corridor at
-  every setting). Controlled-node windows and vertiport pads are physical
+  (a fast wide-headway arterial keeps being worth more than a short access
+  corridor at every setting). Controlled-node windows and vertiport pads are physical
   attributes and are never scaled. Preferred over a uniform number, which
   forces the strongest element down to the weakest element's rate.
 - ``svc<scale>`` (e.g. ``svc0.6``): SERVICE-SIDE margin sweep — scales
@@ -459,7 +459,7 @@ class DemandCapacityBalancingPolicy:
         # Insert once, then inspect only the consecutive groups that contain
         # the candidate.  This is O(n + quota); constructing a fresh slice for
         # every offset made the old check O(quota**2), which is noticeable for
-        # high-capacity priority corridors during a one-second release search.
+        # high-capacity corridors during a one-second release search.
         merged = list(entries)
         index = bisect_left(merged, t)
         merged.insert(index, t)

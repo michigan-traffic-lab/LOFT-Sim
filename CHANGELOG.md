@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **The `priority_corridor` way tag is retired; the per-episode separation
+  safety counters are now NETWORK-WIDE.** The owner ruled all corridors
+  uniform, so the flag no longer exists: not on `Corridor` (no
+  `priority_corridor` attribute, no `is_priority_corridor` property), not in
+  the loader, not in the shipped networks. The load-bearing consequence is in
+  `safety_metrics`: `minimum_observed_separation` /
+  `separation_violation_count` (and their `all_pair_*` sensitivity twins) were
+  measured only on corridors carrying `priority_corridor=true`; they now
+  measure every corridor (still cruise-only, still queue-filtered). On the
+  case-study scenario (600 s, seed 4242, threshold 90 m) that moves
+  `minimum_observed_separation` 177.407 -> 50.538 m,
+  `separation_violation_count` 0 -> 6, `all_pair_minimum_observed_separation`
+  177.407 -> 1.047 m, and `all_pair_separation_violation_count` 0 -> 7. The
+  golden fingerprints do NOT move: they record demand/motion aggregates and
+  the safety writer is a passive observer. Old files carrying the tag load
+  with the retired-tag warn-and-ignore treatment, and the migration tool
+  drops it (it no longer derives it from `corridor_type=priority` either).
 - **The `direction` way tag is retired.** Its only legal value was `forward` —
   a one-member enum carries no information, and the travel direction of a
   corridor IS the authored OSM `nd` order. The tag is removed from the network
