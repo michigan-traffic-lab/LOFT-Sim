@@ -202,7 +202,9 @@ class IntersectionTactic(AirspaceUnitTactic):
     # Main interface
     # ------------------------------------------------------------------
 
-    def compute_speed_intent(self, dt, drone, estimated_state, context, current_time) -> TacticDecision:
+    def compute_speed_intent(
+        self, command_hold_dt, drone, estimated_state, context, current_time
+    ) -> TacticDecision:
         """Manage FCFS access and return a stop-line speed constraint.
 
         The stop line is placed at the boundary of the corridor's intersection

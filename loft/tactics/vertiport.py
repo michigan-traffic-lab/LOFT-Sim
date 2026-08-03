@@ -21,7 +21,9 @@ class VertiportTactic(AirspaceUnitTactic):
     def __init__(self, model: str | None = None):
         self.model = model or settings.active.tactical.vertiport_model
 
-    def compute_speed_intent(self, dt, drone, estimated_state, context, current_time) -> TacticDecision:
+    def compute_speed_intent(
+        self, command_hold_dt, drone, estimated_state, context, current_time
+    ) -> TacticDecision:
         current_corridor = context["corridor"]
         intent = context["intent"]
         # Local operating rules delivered by the network operation layer;
@@ -66,12 +68,12 @@ class VertiportTactic(AirspaceUnitTactic):
             )
             if model == "idm":
                 along_speed_ref = self._idm_speed_ref(
-                    dt, estimated_state, base_speed, leader_state, leader_gap,
+                    command_hold_dt, estimated_state, base_speed, leader_state, leader_gap,
                     params=getattr(drone, "tactical_cfg", None),
                 )
             else:
                 along_speed_ref = self._newell_speed_ref(
-                    dt, estimated_state, base_speed, leader_state, queue_gap
+                    command_hold_dt, estimated_state, base_speed, leader_state, queue_gap
                 )
 
         hold_reason = ""
@@ -84,7 +86,7 @@ class VertiportTactic(AirspaceUnitTactic):
                 hold_reason = "leader queue spacing"
 
         along_speed_ref, hard_gap = self._hard_separation_speed_cap(
-            dt, drone, current_corridor, along_speed_ref
+            command_hold_dt, drone, current_corridor, along_speed_ref
         )
         if hard_gap < settings.active.separation.safe_headway and along_speed_ref <= 0.1:
             hold_reason = hold_reason or "hard separation floor"

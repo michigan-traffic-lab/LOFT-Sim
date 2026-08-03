@@ -23,6 +23,18 @@ class AirspaceUnitTactic(ABC):
 
     Helper methods for leader detection and Newell car-following are provided
     here because they are shared across multiple concrete tactic types.
+
+    Interval convention
+    -------------------
+    Every method here takes ``command_hold_dt``: the interval the command it
+    returns will actually be HELD for, which is the agent's
+    ``control_update_period``. It is deliberately not the dynamics integration
+    sub-step. A following model returns a speed *reference* of the form
+    ``v + a * dt``, so handing it the 0.05 s sub-step while the command is
+    reused for the whole 0.2 s control period realizes a quarter of the
+    configured acceleration per control interval and makes the closed-loop
+    transient depend on ``dynamics.update_rate`` -- a knob that must change
+    integration accuracy and nothing else.
     """
 
     # ------------------------------------------------------------------
@@ -105,7 +117,7 @@ class AirspaceUnitTactic(ABC):
 
     @staticmethod
     def _hard_separation_speed_cap(
-        dt,
+        command_hold_dt,
         drone,
         current_corridor,
         requested_speed,
@@ -160,10 +172,10 @@ class AirspaceUnitTactic(ABC):
         else:
             # Recover an already-eroded margin within one control interval,
             # without commanding reverse motion.
-            safe_speed = max(0.0, leader_speed + margin / max(float(dt), 1e-3))
+            safe_speed = max(0.0, leader_speed + margin / max(float(command_hold_dt), 1e-3))
         return min(requested, safe_speed), leader_gap
 
-    def _newell_speed_ref(self, dt, est_state, base_speed, leader_state, queue_gap=None):
+    def _newell_speed_ref(self, command_hold_dt, est_state, base_speed, leader_state, queue_gap=None):
         """Newell-style car-following speed reference (m/s).
 
         Returns *base_speed* when there is no leader.
@@ -175,7 +187,7 @@ class AirspaceUnitTactic(ABC):
             if queue_gap is None
             else queue_gap
         )
-        desired_progress = est_state.dist_on_path + base_speed * dt
+        desired_progress = est_state.dist_on_path + base_speed * command_hold_dt
         delayed_leader_progress = (
             leader_state.dist_on_path
             - float(
@@ -188,9 +200,15 @@ class AirspaceUnitTactic(ABC):
             - queue_gap
         )
         desired_dist = min(desired_progress, delayed_leader_progress)
-        return max(0.0, min(base_speed, (desired_dist - est_state.dist_on_path) / max(dt, 1e-6)))
+        return max(
+            0.0,
+            min(
+                base_speed,
+                (desired_dist - est_state.dist_on_path) / max(command_hold_dt, 1e-6),
+            ),
+        )
 
-    def _idm_speed_ref(self, dt, est_state, base_speed, leader_state, gap_m, min_gap=None, params=None):
+    def _idm_speed_ref(self, command_hold_dt, est_state, base_speed, leader_state, gap_m, min_gap=None, params=None):
         """Intelligent Driver Model speed reference for corridor following.
 
         ``params`` optionally carries merged tactical config overrides
@@ -269,7 +287,7 @@ class AirspaceUnitTactic(ABC):
             - (v / desired_speed) ** delta
             - (desired_gap / net_gap) ** 2
         )
-        return max(0.0, min(desired_speed, v + acceleration * max(dt, 1e-6)))
+        return max(0.0, min(desired_speed, v + acceleration * max(command_hold_dt, 1e-6)))
 
     @staticmethod
     def _select_following_model(default_model: str, control_rule: str | None = None) -> str:
@@ -308,13 +326,18 @@ class AirspaceUnitTactic(ABC):
     # ------------------------------------------------------------------
 
     @abstractmethod
-    def compute_speed_intent(self, dt, drone, estimated_state, context, current_time) -> TacticDecision:
-        """Compute the desired longitudinal speed reference for this time step.
+    def compute_speed_intent(
+        self, command_hold_dt, drone, estimated_state, context, current_time
+    ) -> TacticDecision:
+        """Compute the desired longitudinal speed reference for this command.
 
         Parameters
         ----------
-        dt:
-            Simulation time step (s).
+        command_hold_dt:
+            The interval this command will be HELD for (s) -- the agent's
+            ``control_update_period``, not the dynamics integration sub-step.
+            A following model integrates over it, so it must be the interval
+            it actually governs.
         drone:
             The vehicle being controlled.
         estimated_state:

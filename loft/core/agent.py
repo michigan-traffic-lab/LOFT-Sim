@@ -919,7 +919,12 @@ class Drone:
             self.departure_node_reserved = False
 
     def _prepare_motion(
-        self, current_corridor, corridor_len, control_dt, current_time, t_local=None
+        self,
+        current_corridor,
+        corridor_len,
+        command_hold_dt,
+        current_time,
+        t_local=None,
     ):
         # ``current_time`` is the macro-step clock (frozen across the dynamics
         # sub-steps of one macro step, exactly as before). ``t_local`` is the
@@ -1074,12 +1079,12 @@ class Drone:
                 context["active_airspace_unit"],
             )
             primary_decision = primary_tactic.compute_speed_intent(
-                control_dt, self, estimated_state, context, control_time
+                command_hold_dt, self, estimated_state, context, control_time
             )
 
             # 2. Intersection tactic (FCFS access + stop-line decel, always applied).
             intersection_decision = self.intersection_tactic.compute_speed_intent(
-                control_dt, self, estimated_state, context, control_time
+                command_hold_dt, self, estimated_state, context, control_time
             )
 
             # 3. Vertiport pad capacity at the derived arrival terminal zone.
@@ -1341,6 +1346,16 @@ class Drone:
             current_corridor = self.path_corridors[self.current_corridor_idx]
             corridor_len = current_corridor.length
             sub_dt = min(remaining_dt, self.dynamics_update_period)
+            # ``sub_dt`` is the INTEGRATOR's step and belongs to the dynamics
+            # alone. The tactic layer is handed the interval its command will
+            # be HELD for -- the control period -- because a following model
+            # returns ``v + a * dt`` and the command it produces is reused by
+            # every dynamics sub-step until the next control update.
+            command_hold_dt = (
+                sub_dt
+                if settings.active.legacy.tactic_dt_is_dynamics_substep
+                else self.control_update_period
+            )
             # Local clock within this macro step. On the first sub-step
             # elapsed_dt == 0.0, so t_local equals current_time EXACTLY and
             # boundary-due updates fire before the first dynamics sub-step,
@@ -1349,7 +1364,7 @@ class Drone:
             motion_target, feasible_motion, env_sample = self._prepare_motion(
                 current_corridor,
                 corridor_len,
-                sub_dt,
+                command_hold_dt,
                 current_time,
                 t_local,
             )
