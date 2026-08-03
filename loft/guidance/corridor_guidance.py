@@ -13,6 +13,7 @@ import math
 import numpy as np
 
 from loft.config import settings
+from loft.core.corridor_frame import corridor_tangent
 from loft.models import MotionTarget, TacticDecision
 
 
@@ -40,15 +41,10 @@ class CorridorGuidanceModel:
     def _corridor_frame(self, corridor, dist_on_path: float):
         """Return *(p0, tangent, normal, z_ref, tangent_z)* at *dist_on_path*."""
         d0 = min(max(0.0, dist_on_path), corridor.length)
-        d1 = min(corridor.length, d0 + 1.0)
         p0 = corridor.get_coords(d0)
-        p1 = corridor.get_coords(d1)
-        tangent_3d = np.array([p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], dtype=float)
-        norm = np.linalg.norm(tangent_3d)
-        if norm < 1e-9:
-            tangent_3d = np.array([1.0, 0.0, 0.0], dtype=float)
-        else:
-            tangent_3d /= norm
+        # One shared derivation with the dynamics module's tangent, so the
+        # commanded frame and the tracked frame cannot disagree.
+        tangent_3d = np.array(corridor_tangent(corridor, d0), dtype=float)
 
         horizontal_tangent = tangent_3d[:2]
         horizontal_norm = np.linalg.norm(horizontal_tangent)

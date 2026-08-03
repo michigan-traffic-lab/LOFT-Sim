@@ -1452,6 +1452,13 @@ class Drone:
                 self.dynamics.true_state.y = ny
                 self.dynamics.true_state.z = nz
                 self.dynamics.true_state.corridor_id = next_corridor.corridor_id
+                if not settings.active.legacy.stale_corridor_frame_estimate:
+                    # ``dist_on_path`` is frame-local to the corridor, so the
+                    # held estimate is invalid the moment the index advances.
+                    # The estimator only re-anchors on a refresh, which is up
+                    # to a full estimation period away; re-anchor here, at the
+                    # mutator, so no sub-step consumes the old frame.
+                    self.estimator.reanchor_corridor(next_corridor.corridor_id, 0.0)
                 self.intersection_tactic.on_corridor_advance()
                 self.last_motion_target = None
 

@@ -176,6 +176,35 @@ DEFAULT_SIMULATION_CONFIG = {
             "altitude_error_std": 3.0,
         },
     },
+    # Reproduction-only compatibility pins.  Every key here restores a
+    # measured defect so that a frozen scenario keeps reproducing the numbers
+    # it was published with.  All of them default to False, and the ONLY
+    # config in the tree that sets any of them is
+    # example/scenarios/paper_case_study/config/simulation_config.xml, which
+    # documents each one it sets.  A new scenario must never set one: the
+    # point of a pin is that the defect stays fixed everywhere else.
+    "legacy": {
+        # Corridor tangent from a forward-only 1 m lookahead that degenerates
+        # to due-East at the corridor end (loft/core/corridor_frame.py).
+        "forward_only_corridor_tangent": False,
+        # The held estimate keeps the previous corridor's along-track frame
+        # until the next estimator refresh (loft/estimation/estimator.py).
+        "stale_corridor_frame_estimate": False,
+        # The tactic layer receives the dynamics sub-step as its ``dt`` while
+        # the command it returns is held for the whole control period
+        # (loft/core/agent.py).
+        "tactic_dt_is_dynamics_substep": False,
+        # Planned curvature computed as ``angle / (2 * window)`` -- half the
+        # true curvature, so every corridor is planned at twice the
+        # turn-feasible speed (loft/mission/speed_profile.py).
+        "half_window_curvature": False,
+        # One global node turn radius for every vehicle type instead of the
+        # profile's own ``v / omega`` (loft/mission/speed_profile.py).
+        "fixed_node_turn_radius": False,
+        # Node turn cap as a binary cliff at 15 deg instead of a cap
+        # continuous in the turn angle (loft/mission/speed_profile.py).
+        "binary_node_turn_cap": False,
+    },
     "visualization": {
         "color_mode": "flight_state",
     },

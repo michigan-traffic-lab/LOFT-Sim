@@ -44,6 +44,33 @@ class VehicleEstimator:
     def _wrap_angle(self, angle):
         return np.arctan2(np.sin(angle), np.cos(angle))
 
+    def reanchor_corridor(self, corridor_id, dist_on_path: float) -> None:
+        """Move the HELD estimate into a new corridor's along-track frame.
+
+        ``dist_on_path`` is frame-local to the active corridor, so a corridor
+        change invalidates the held value outright: 136 m along the corridor
+        just left is not 136 m along the corridor just entered, and on a
+        shorter corridor it is not even on the corridor.
+
+        :meth:`estimate` already re-anchors across a corridor change, but it
+        only runs when a refresh is due.  The estimator is rate-limited, so
+        between refreshes the agent keeps consuming a held estimate -- and the
+        corridor advance happens inside the dynamics sub-step loop, which runs
+        four times per refresh at shipped defaults.  Measured over the frozen
+        600 s paper run, 196 guidance frames were computed against a held
+        estimate still carrying the previous corridor's along-track distance
+        (worst: 928.1 m on a 547.9 m corridor while the truth was 0.00 m).
+        That is what drove the corridor frame off the end of the corridor and
+        produced a 191.6 m/s airspeed command.
+
+        The agent owns the corridor index, so the agent is the mutator that
+        must call this -- the same "invalidate where the input changes" rule
+        the element-capacity envelope follows.
+        """
+        state = self.estimated_state
+        state.corridor_id = corridor_id
+        state.dist_on_path = float(dist_on_path)
+
     def estimate(
         self,
         true_state: VehicleState,

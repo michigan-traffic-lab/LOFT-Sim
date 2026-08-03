@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from loft.config import settings
+from loft.core.corridor_frame import corridor_tangent
 from loft.models import EnvironmentSample, FeasibleMotion, VehicleState, get_vehicle_profile, normalize_vehicle_type
 
 
@@ -75,17 +76,9 @@ class CorridorSixDofDynamics:
     # previous numpy formulation so results stay bit-identical.
 
     def _corridor_tangent(self, current_corridor, dist_on_path):
-        d0 = min(max(0.0, dist_on_path), current_corridor.length)
-        d1 = min(current_corridor.length, d0 + 1.0)
-        p0 = current_corridor.get_coords(d0)
-        p1 = current_corridor.get_coords(d1)
-        tx = p1[0] - p0[0]
-        ty = p1[1] - p0[1]
-        tz = p1[2] - p0[2]
-        norm = math.sqrt(tx * tx + ty * ty + tz * tz)
-        if norm < 1e-9:
-            return (1.0, 0.0, 0.0)
-        return (tx / norm, ty / norm, tz / norm)
+        # One shared derivation with the guidance model's corridor frame, so
+        # the tracked tangent and the commanded tangent cannot disagree.
+        return corridor_tangent(current_corridor, dist_on_path)
 
     def _clip_ground_accel(self, ax, ay, az, vx, vy, vz, feasible_motion):
         """Clip the 3D ground-velocity acceleration vector to the profile envelope."""

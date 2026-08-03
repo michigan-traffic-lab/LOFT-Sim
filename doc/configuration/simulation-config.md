@@ -111,6 +111,7 @@ of the group uses.
 | `performance.*` | kg (`mass`, `payload`); J (`battery_capacity`); m/s (`min_ground_speed`, `max_climb_rate`, `max_descent_rate`); m/s^2 (`max_accel`, `max_decel`, `max_vertical_accel`); deg/s (`max_turn_rate`); s (`speed_response_time_constant`, `vertical_speed_response_time_constant`); W (`hover_power`); ratio (`max_speed_factor`, `*_power_coeff`) | Mass, battery, speed/acceleration/rate limits, and power |
 | `environment.*` | m/s (`mean_wind_x`, `mean_wind_y`, `vertical_wind_amplitude`); kg/m^3 (`base_density`); degC (`base_temperature`); m (`density_scale_height`, `vicinity_radius`); degC/m (`temperature_lapse`); Hz (`gust_frequency`); 1/m (`gust_spatial_frequency_xy`, `vertical_wind_spatial_frequency_xy`, `nav_quality_altitude_slope`); per veh/km (`nav_quality_density_penalty`, `comm_quality_density_penalty`); ratio (`gust_amplitude_ratio`, `min_nav_quality`, `comm_quality_wind_penalty`, `min_comm_quality`) | Atmosphere, wind, gust, and CNS-quality models |
 | `uncertainty.*` | m (`position_error_std`, `altitude_error_std`); m/s (`velocity_error_std`, `speed_noise_std`, `vertical_speed_noise_std`); s (`latency_mean`, `latency_std`); Hz (`update_rate`); probability (`packet_loss_prob`, `detection_probability`) | Noise sub-blocks `uncertainty.nav`, `uncertainty.control`, `uncertainty.comm`, and `uncertainty.surv` |
+| `legacy.*` | boolean | Reproduction pins for frozen scenarios; see [The `legacy` Block](#the-legacy-block--reproduction-pins) |
 | `visualization.*` | name (`color_mode`) | Viewer presentation settings |
 | `map_context.*` | m (`building_safe_buffer`, `building_path_buffer`, `default_building_height`); text (`place_name`) | Background-map/building defaults for supporting tools |
 
@@ -124,6 +125,28 @@ The current simulation schema is strict: unknown sections and keys are errors.
 Legacy flat aliases and old `strategic_planning`, `tactical`, or `contingency`
 sections in `simulation_config.xml` must be migrated to the appropriate demand
 or operation-strategy file.
+
+## The `legacy` Block — Reproduction Pins
+
+`<legacy>` is not a tuning section. Every key in it restores a *corrected
+defect* so that an already-published scenario keeps reproducing the numbers it
+was published with. All keys are boolean and all default to `false`.
+
+Do not set one in a new scenario. A pin exists to keep one frozen artifact
+reproducible while the defect stays fixed everywhere else; setting it anywhere
+new re-introduces a known-wrong behavior. In this repository the only config
+that sets any of them is
+`example/scenarios/paper_case_study/config/simulation_config.xml`, which
+documents each pin next to the block.
+
+| Key | Restores |
+| --- | --- |
+| `forward_only_corridor_tangent` | Corridor tangent from a forward-only 1 m lookahead, which has zero extent at the corridor end and falls back to a due-East direction |
+| `stale_corridor_frame_estimate` | A held state estimate that keeps the previous corridor's along-track frame until the estimator's next refresh |
+| `tactic_dt_is_dynamics_substep` | The tactic layer receiving the dynamics sub-step as its `dt` while the command it returns is held for the whole control period |
+| `half_window_curvature` | Planned curvature computed as `angle / (2 * window)`, half the true value, so corridors plan at twice the turn-feasible speed |
+| `fixed_node_turn_radius` | One global 15 m node turn radius for every vehicle type instead of the profile's own `v / omega` |
+| `binary_node_turn_cap` | The node turn cap as a binary cliff at 15 deg instead of a cap continuous in the turn angle |
 
 ## Optional Infrastructure Support
 
