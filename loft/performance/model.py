@@ -69,15 +69,44 @@ class VehiclePerformanceModel:
                 settings.active.performance.min_ground_speed,
             )
         )
-        self.max_airspeed = (
-            float(
-                perf.get(
-                    "max_speed_factor",
-                    settings.active.performance.max_speed_factor,
+        # A vehicle-dependent quantity is read from the vehicle. ``max_airspeed``
+        # is an absolute profile key; ``max_speed_factor * cruise_speed`` is the
+        # fallback for a profile that does not state one, and it is a RATIO of a
+        # scenario knob, so lowering the scenario's cruise speed used to drag
+        # the ceiling below the profile's own stall floor: at cruise_speed 5.0
+        # the fixed_wing profile got max_airspeed 10.0 against min_airspeed
+        # 12.0, and the reference filter then returned 10.0 for every request,
+        # permanently below stall. The envelope is checked at construction so
+        # that configuration is rejected instead of flown.
+        declared_max = perf.get("max_airspeed", None)
+        if declared_max in {None, ""}:
+            self.max_airspeed = (
+                float(
+                    perf.get(
+                        "max_speed_factor",
+                        settings.active.performance.max_speed_factor,
+                    )
+                )
+                * settings.active.vehicle.cruise_speed
+            )
+        else:
+            self.max_airspeed = float(declared_max)
+        if self.max_airspeed < self.min_airspeed:
+            raise ValueError(
+                f"vehicle type {self.vehicle_type!r} has an inverted airspeed "
+                f"envelope: max_airspeed {self.max_airspeed:g} m/s is below "
+                f"min_airspeed {self.min_airspeed:g} m/s. "
+                + (
+                    "max_airspeed is declared on the profile."
+                    if declared_max not in {None, ""}
+                    else "max_airspeed is derived as max_speed_factor "
+                    f"({float(perf.get('max_speed_factor', settings.active.performance.max_speed_factor)):g}) "
+                    f"x vehicle.cruise_speed "
+                    f"({settings.active.vehicle.cruise_speed:g} m/s); raise "
+                    "cruise_speed, raise max_speed_factor, or declare an "
+                    "absolute max_airspeed on the profile."
                 )
             )
-            * settings.active.vehicle.cruise_speed
-        )
         self.max_accel = float(
             perf.get("max_accel", settings.active.performance.max_accel)
         )

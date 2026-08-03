@@ -102,7 +102,7 @@ def vertiport_movement_hold_s(node, network) -> float | None:
                 terminal_zones = [fallback_zone]
         if not terminal_zones:
             continue
-        holds.append(interface_traversal_hold_s(corridor))
+        holds.append(interface_traversal_hold_s(corridor, node))
     if not holds:
         return None
     # The aggregate pad envelope serves the mixed departure/arrival flow, so

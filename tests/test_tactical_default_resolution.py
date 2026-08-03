@@ -160,7 +160,7 @@ def test_global_uncontrolled_intersection_executes_until_local_fcfs_override():
 
     tactic = IntersectionTactic(model="uncontrolled")
     stop_line = tactic._stop_line_distance(corridor, corridor.length)
-    required = tactic._required_stop_distance(state, 1.0)
+    required = tactic._required_stop_distance(vehicle, state, 1.0)
     state.dist_on_path = stop_line - required - 25.0
     context = {
         "corridor": corridor,

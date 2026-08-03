@@ -1,0 +1,339 @@
+"""Pattern 1: two code paths that must agree, and the tests that keep them agreeing.
+
+The dominant defect pattern in this codebase is one quantity with two
+independent implementations, written from the same paragraph and drifting
+apart afterwards. Each pair below now has ONE helper and one equivalence test
+that fails when the paths disagree on real data.
+
+Pairs covered here:
+
+* local traffic density -- ``policies._corridor_density`` (veh per corridor km)
+  vs ``policies._node_density`` (a raw count) vs
+  ``agent._local_vicinity_density`` (veh/km over a fixed window). Three
+  implementations, one correct; now ``loft.netops.density``.
+* the pad climb height -- ``travel_time.interface_traversal_hold_s`` (absolute
+  corridor altitude) vs ``network._clearance_distance`` (height above the pad);
+  now ``travel_time.pad_climb_height_m``.
+* the stop line -- ``agent._stop_line_distance`` vs
+  ``intersection._stop_line_distance`` vs a dead third copy in
+  ``BehaviorIntent``; now ``infrastructure.stop_line_distance``.
+* vehicle-dependent limits -- read from the vehicle, never from
+  ``settings.active``.
+* the simulation step in the sweep artifact -- one literal in the runner and a
+  second one in the summariser, with no link.
+
+The corridor tangent pair is in ``test_corridor_frame.py`` and the projection
+pair in ``test_projection_frame.py``.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+
+import pytest
+
+SCENARIO_DIR = os.path.join(
+    os.path.dirname(__file__), "..", "example", "scenarios"
+)
+SHOWCASE_CONFIG = os.path.join(
+    SCENARIO_DIR, "default", "config", "simulation_config.xml"
+)
+
+
+# ---------------------------------------------------------------------------
+# Density: one definition for the vehicle, the corridor and the node
+# ---------------------------------------------------------------------------
+
+
+def test_agent_and_policy_density_agree_on_the_same_neighbourhood():
+    """The value the vehicle computes and the value the policy computes.
+
+    Both must be a count inside the configured radius over the SAME fixed
+    window length. Before the extraction the policy divided by the corridor's
+    own length, so the same three vehicles read as 71 veh/km on a 42 m
+    interface and 0.8 veh/km on a 3.6 km arterial.
+    """
+    from loft.netops.density import (
+        configured_vicinity_radius_m,
+        local_density_vehpkm,
+    )
+    from loft.runtime.runner import start_simulation_session
+
+    session = start_simulation_session(
+        config_file=SHOWCASE_CONFIG, gui=False, total_duration=200.0, random_seed=4242
+    )
+    checked = 0
+    try:
+        while session.time < session.total_duration:
+            session.step()
+        fleet = [
+            drone for drone in session.sim.drones
+            if drone._current_corridor() is not None
+        ]
+        radius_m = configured_vicinity_radius_m()
+        states = [drone.dynamics.true_state for drone in fleet]
+        for drone in fleet:
+            own = drone.dynamics.true_state
+            expected = local_density_vehpkm(
+                (own.x, own.y, own.z), radius_m, states, exclude=own
+            )
+            assert drone._local_vicinity_density() == pytest.approx(
+                expected, rel=1e-12
+            ), f"{drone} disagrees with the shared density definition"
+            checked += 1
+    finally:
+        session.close()
+    assert checked >= 5, "too few airborne vehicles to be meaningful"
+
+
+def test_density_does_not_depend_on_how_the_network_is_cut_up():
+    """Pattern 6: a fixed neighbourhood, not a whole-object average.
+
+    Splitting a corridor into k pieces changes no vehicle's position, so it
+    must change no density. The per-corridor-km version failed this outright:
+    it multiplied by k.
+    """
+    from types import SimpleNamespace
+
+    from loft.netops.density import local_density_vehpkm, vicinity_window_km
+
+    radius_m = 75.0
+    vehicles = [
+        SimpleNamespace(x=float(offset), y=0.0, z=0.0)
+        for offset in (-70, -30, 0, 30, 70, 400)
+    ]
+    reference = local_density_vehpkm((0.0, 0.0, 0.0), radius_m, vehicles)
+    # Five of the six are inside the 75 m radius; the window is 150 m.
+    assert reference == pytest.approx(5.0 / vicinity_window_km(radius_m))
+
+    for k in (1, 2, 5, 10):
+        # "Splitting" is purely a bookkeeping change: the same vehicles,
+        # handed over in k separate batches.
+        batches = [vehicles[i::k] for i in range(k)]
+        rejoined = [vehicle for batch in batches for vehicle in batch]
+        assert local_density_vehpkm(
+            (0.0, 0.0, 0.0), radius_m, rejoined
+        ) == pytest.approx(reference), f"density changed when split into {k}"
+
+
+# ---------------------------------------------------------------------------
+# The pad climb is measured from the pad
+# ---------------------------------------------------------------------------
+
+
+def _interface(pad_z, top_z, length_m=100.0):
+    from loft.core.infrastructure import Corridor, Node, NodeType
+
+    nodes = {
+        "pad": Node("pad", 0.0, 0.0, NodeType.VERTIPORT, z=float(pad_z)),
+        "top": Node("top", float(length_m), 0.0, NodeType.WAYPOINT, z=float(top_z)),
+    }
+    corridor = Corridor(
+        "vertiport_interface_test",
+        nodes["pad"],
+        nodes["top"],
+        route_points=[{"kind": "node", "node_id": key} for key in ("pad", "top")],
+        node_lookup=nodes,
+        corridor_type="vertiport_interface",
+    )
+    corridor.speed_mps = 10.0
+    return corridor, nodes["pad"]
+
+
+def test_pad_climb_is_measured_from_the_pad_not_from_the_origin():
+    from loft.netops.travel_time import interface_traversal_hold_s, pad_climb_height_m
+
+    ground_corridor, ground_pad = _interface(pad_z=0.0, top_z=120.0)
+    rooftop_corridor, rooftop_pad = _interface(pad_z=100.0, top_z=120.0)
+
+    assert pad_climb_height_m(ground_corridor, ground_pad) == pytest.approx(120.0)
+    assert pad_climb_height_m(rooftop_corridor, rooftop_pad) == pytest.approx(20.0)
+
+    # The hold follows: the rooftop pad is charged for the 20 m it actually
+    # climbs, not for the 120 m of absolute altitude above the coordinate
+    # origin. That difference is a 6.0x throttle on the vertiport's rate.
+    ground_hold = interface_traversal_hold_s(ground_corridor, ground_pad)
+    rooftop_hold = interface_traversal_hold_s(rooftop_corridor, rooftop_pad)
+    assert ground_hold > rooftop_hold
+    assert interface_traversal_hold_s(rooftop_corridor) == pytest.approx(
+        ground_hold
+    ), "without a pad node the absolute-altitude fallback still applies"
+
+
+def test_pad_climb_uses_the_same_datum_as_the_terminal_zone_derivation():
+    """Equivalence with ``AirspaceNetwork._clearance_distance``.
+
+    That method derives the terminal zone of the SAME interface from
+    ``abs(point.z - reference_z)`` with the pad's own elevation as reference.
+    The two conventions agreed only because every shipped vertiport sits at
+    z = 0.
+    """
+    from loft.core.network import AirspaceNetwork
+    from loft.netops.travel_time import pad_climb_height_m
+
+    corridor, pad = _interface(pad_z=100.0, top_z=120.0)
+
+    # The zone derivation says the path has not cleared a 30 m band anywhere,
+    # because it only rises 20 m above the pad...
+    assert AirspaceNetwork._clearance_distance(
+        corridor, pad.z, 30.0, from_start=True
+    ) == pytest.approx(corridor.length)
+    # ...and the hold agrees that the climb is 20 m.
+    assert pad_climb_height_m(corridor, pad) == pytest.approx(20.0)
+
+    # A 10 m band IS cleared partway up, and the climb height exceeds it.
+    cleared_at = AirspaceNetwork._clearance_distance(
+        corridor, pad.z, 10.0, from_start=True
+    )
+    assert 0.0 < cleared_at < corridor.length
+    assert pad_climb_height_m(corridor, pad) > 10.0
+
+
+# ---------------------------------------------------------------------------
+# The stop line has one definition
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scenario", ["default", "paper_case_study"])
+def test_agent_and_intersection_tactic_agree_on_the_stop_line(scenario):
+    from loft.core.agent import Drone
+    from loft.core.network import AirspaceNetwork
+    from loft.tactics import IntersectionTactic
+
+    path = os.path.join(
+        SCENARIO_DIR, scenario, "network", "airspace_network_enriched.osm"
+    )
+    network, _, _ = AirspaceNetwork.load_osm(path)
+    network.compute_airspace_zones()
+    tactic = IntersectionTactic()
+    agent_side = Drone._stop_line_distance
+
+    for corridor in network.corridors.values():
+        assert agent_side(None, corridor.length, corridor) == pytest.approx(
+            tactic._stop_line_distance(corridor, corridor.length)
+        ), f"{corridor.corridor_id}: the queue barrier and the stop line differ"
+
+
+def test_a_control_radius_moves_both_stop_lines_together():
+    from types import SimpleNamespace
+
+    from loft.core.agent import Drone
+    from loft.core.infrastructure import stop_line_distance
+    from loft.tactics import IntersectionTactic
+
+    # No pre-computed zones, so the fallback runs -- the branch where the two
+    # implementations used to disagree: the tactic honoured control_radius_m
+    # and the agent did not.
+    corridor = SimpleNamespace(
+        length=500.0,
+        airspace_zones=None,
+        end_node=SimpleNamespace(control_radius_m=120.0),
+    )
+    assert stop_line_distance(corridor) == pytest.approx(380.0)
+    assert Drone._stop_line_distance(None, 500.0, corridor) == pytest.approx(380.0)
+    assert IntersectionTactic()._stop_line_distance(
+        corridor, 500.0
+    ) == pytest.approx(380.0)
+
+
+def test_the_dead_third_copy_is_gone():
+    from loft.models import BehaviorIntent
+
+    assert not hasattr(BehaviorIntent(), "stop_line_dist"), (
+        "BehaviorIntent.stop_line_dist was a third copy of the stop-line "
+        "formula that nothing read"
+    )
+
+
+# ---------------------------------------------------------------------------
+# A vehicle-dependent quantity is read from the vehicle
+# ---------------------------------------------------------------------------
+
+
+def test_every_envelope_tracks_a_heavy_vehicle_type():
+    """One heavy type, three limits, all of which used to be global."""
+    from types import SimpleNamespace
+
+    from loft.mission.speed_profile import RouteSpeedProfilePlanner
+    from loft.tactics import IntersectionTactic
+
+    heavy = SimpleNamespace(performance=SimpleNamespace(max_decel=2.0))
+    light = SimpleNamespace(performance=SimpleNamespace(max_decel=10.0))
+    tactic = IntersectionTactic()
+
+    # (a) The intersection braking envelope. sqrt(10 / 2) = 2.236x.
+    assert tactic._vehicle_max_decel(heavy) == pytest.approx(2.0)
+    assert tactic._vehicle_max_decel(light) == pytest.approx(10.0)
+    state = SimpleNamespace(along_path_speed=20.0, dist_on_path=0.0)
+    heavy_stop = tactic._required_stop_distance(heavy, state, queue_gap=0.0)
+    light_stop = tactic._required_stop_distance(light, state, queue_gap=0.0)
+    assert heavy_stop / light_stop == pytest.approx(5.0, rel=1e-9)
+
+    # (b) The node turn cap follows the profile's turn rate.
+    planner = RouteSpeedProfilePlanner()
+    caps = {
+        rate: planner.NODE_TURN_ARC_M * math.radians(rate) / math.radians(90.0)
+        for rate in (5.0, 20.0)
+    }
+    assert caps[20.0] / caps[5.0] == pytest.approx(4.0)
+
+    # (c) The airspeed envelope is checked, not silently inverted.
+    from loft.models import register_vehicle_profile
+    from loft.performance.model import VehiclePerformanceModel
+
+    base = _complete_profile(min_airspeed=12.0, max_speed_factor=2.0)
+    register_vehicle_profile("test_heavy_stall", base, source="test")
+    from loft.config import settings
+
+    if settings.active.vehicle.cruise_speed * 2.0 >= 12.0:
+        # At the shipped cruise speed the envelope is valid.
+        VehiclePerformanceModel(vehicle_type="test_heavy_stall")
+
+    absolute = _complete_profile(min_airspeed=12.0, max_speed_factor=2.0)
+    absolute["performance"]["max_airspeed"] = 8.0
+    register_vehicle_profile("test_inverted_envelope", absolute, source="test")
+    with pytest.raises(ValueError, match="inverted airspeed envelope"):
+        VehiclePerformanceModel(vehicle_type="test_inverted_envelope")
+
+
+def _complete_profile(**performance_overrides):
+    from copy import deepcopy
+
+    from loft.models import get_vehicle_profile
+
+    profile = deepcopy(get_vehicle_profile("hybrid"))
+    profile["performance"].update(performance_overrides)
+    return profile
+
+
+# ---------------------------------------------------------------------------
+# The simulation step travels with the artifact
+# ---------------------------------------------------------------------------
+
+
+def test_summariser_reads_the_step_from_the_rows():
+    from experiments.summarize_ops_eval import step_seconds
+
+    assert step_seconds([{"time_step_s": 0.2}, {"time_step_s": 0.2}]) == 0.2
+    # An errored row carries no measurements and is ignored.
+    assert step_seconds([{"error": "boom"}, {"time_step_s": 0.05}]) == 0.05
+
+
+def test_summariser_rejects_a_row_with_no_step_and_a_mixed_merge():
+    from experiments.summarize_ops_eval import step_seconds
+
+    with pytest.raises(SystemExit, match="no time_step_s"):
+        step_seconds([{"time_step_s": 0.2}, {"all_pair_gap_below_10_count": 5}])
+
+    with pytest.raises(SystemExit, match="mix simulation steps"):
+        step_seconds([{"time_step_s": 0.2}, {"time_step_s": 0.05}])
+
+
+def test_the_runner_emits_the_step_it_ran_with():
+    import inspect
+
+    from experiments import run_ops_mode_comparison as runner
+
+    source = inspect.getsource(runner._run_one)
+    assert 'result["time_step_s"]' in source

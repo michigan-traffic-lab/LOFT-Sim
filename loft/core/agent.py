@@ -3,13 +3,17 @@ import math
 
 from loft.config import settings
 from loft.core.cadence import is_due as cadence_is_due
-from loft.core.infrastructure import AirspaceUnit
+from loft.core.infrastructure import AirspaceUnit, stop_line_distance
 from loft.dynamics import CorridorSixDofDynamics
 from loft.environment import CorridorEnvironmentModel
 from loft.estimation import VehicleEstimator
 from loft.guidance import CorridorGuidanceModel
 from loft.core.layer_palette import layer_color_name
 from loft.mission import BehaviorIntentModel, MissionPlanner
+from loft.netops.density import (
+    configured_vicinity_radius_m,
+    vicinity_window_km,
+)
 from loft.models import TacticDecision, VehicleState, normalize_vehicle_type
 from loft.performance import VehiclePerformanceModel
 from loft.safety import ContingencyLayer
@@ -425,6 +429,12 @@ class Drone:
     def _local_vicinity_density(self, current_corridor=None, query_time=None):
         """Vehicles per km within the vicinity radius around this vehicle.
 
+        One definition, shared with the contingency layer's corridor and node
+        densities: a count inside a fixed radius over a FIXED window length
+        (``loft.netops.density``). The scan below is this call site's spatial
+        index -- the active corridor plus its conflicting corridors -- and the
+        radius test, not the corridor length, decides membership.
+
         A slowly-varying aggregate: within one fast-time instant the value is
         cached, so per-sub-step and per-observer recomputation collapses to
         one neighborhood scan per vehicle per step.
@@ -440,7 +450,7 @@ class Drone:
         else:
             cache_key = None
 
-        radius_m = max(1.0, settings.active.environment.vicinity_radius)
+        radius_m = configured_vicinity_radius_m()
         radius_sq = radius_m * radius_m
         my_state = self.dynamics.true_state
         my_x = float(my_state.x)
@@ -471,8 +481,7 @@ class Drone:
                 if dx * dx + dy * dy + dz * dz <= radius_sq:
                     nearby_vehicle_count += 1
 
-        vicinity_length_km = max(2.0 * radius_m / 1000.0, 1e-6)
-        density = nearby_vehicle_count / vicinity_length_km
+        density = nearby_vehicle_count / vicinity_window_km(radius_m)
         if cache_key is not None:
             self._vicinity_density_cache_key = cache_key
             self._vicinity_density_cache = density
@@ -854,22 +863,10 @@ class Drone:
     def _stop_line_distance(self, corridor_len, corridor=None):
         """Stop-line distance for queue-barrier purposes.
 
-        Uses the intersection zone boundary when the corridor has pre-computed
-        airspace zones; otherwise falls back to ``corridor_length - STOP_LINE_OFFSET``.
+        One shared definition with the intersection tactic's braking envelope;
+        see :func:`loft.core.infrastructure.stop_line_distance`.
         """
-        if corridor is not None and getattr(corridor, "airspace_zones", None):
-            cached = getattr(corridor, "_stop_line_distance_cache", None)
-            if cached is not None:
-                return cached
-            for zone in reversed(corridor.airspace_zones):
-                if zone["unit"] == AirspaceUnit.INTERSECTION:
-                    value = max(0.0, zone["start_dist"])
-                    corridor._stop_line_distance_cache = value
-                    return value
-        return max(
-            0.0,
-            corridor_len - settings.active.separation.stop_line_offset,
-        )
+        return stop_line_distance(corridor, corridor_len)
 
     # ------------------------------------------------------------------
     # Tactic selection

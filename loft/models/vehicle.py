@@ -31,6 +31,15 @@ PERFORMANCE_PROFILE_KEYS = {
     "turn_power_coeff",
 }
 
+#: Recognised but not required. ``max_airspeed`` is the ABSOLUTE ceiling; a
+#: profile that omits it falls back to ``max_speed_factor * cruise_speed``,
+#: which is a ratio of a scenario knob and can therefore fall below the
+#: profile's own ``min_airspeed``. Declaring it is how a profile states an
+#: envelope that no scenario setting can invert.
+OPTIONAL_PERFORMANCE_PROFILE_KEYS = {
+    "max_airspeed",
+}
+
 DYNAMICS_PROFILE_KEYS = {
     "inertia_xx",
     "inertia_yy",
@@ -249,6 +258,7 @@ VEHICLE_TYPE_IDENTITY_KEY = "vehicle_type"
 VEHICLE_TYPE_RECORD_KEYS = (
     frozenset({VEHICLE_TYPE_IDENTITY_KEY, "label"})
     | PERFORMANCE_PROFILE_KEYS
+    | OPTIONAL_PERFORMANCE_PROFILE_KEYS
     | DYNAMICS_PROFILE_KEYS
 )
 
@@ -268,7 +278,7 @@ def _vehicle_type_record_blocks(record: dict, *, label: str) -> tuple[dict, dict
         key = str(key)
         if key in {VEHICLE_TYPE_IDENTITY_KEY, "label"}:
             continue
-        if key in PERFORMANCE_PROFILE_KEYS:
+        if key in PERFORMANCE_PROFILE_KEYS or key in OPTIONAL_PERFORMANCE_PROFILE_KEYS:
             target = performance
         elif key in DYNAMICS_PROFILE_KEYS:
             target = dynamics

@@ -917,3 +917,44 @@ class Corridor:
             segment = segments[lo + idx]
             best_dist = segment[6] + best_ratio * segment[7]
             return min(self.length, max(0.0, best_dist))
+
+
+def stop_line_distance(corridor, corridor_len=None) -> float:
+    """Along-track distance of the FCFS stop line on *corridor*.
+
+    One definition, shared by the vehicle agent's queue barrier and the
+    intersection tactic's braking envelope. There were two, and their
+    FALLBACKS disagreed: the tactic preferred the end node's own
+    ``control_radius_m`` while the agent always used the global
+    ``separation.stop_line_offset``, so a junction with a non-default control
+    radius put the queue barrier and the stop line in different places. A third
+    copy of the same formula was written into ``BehaviorIntent.stop_line_dist``
+    and never read at all.
+
+    When the corridor carries pre-computed airspace zones (set by
+    ``AirspaceNetwork.compute_airspace_zones()``), the stop line is the
+    boundary where the approaching intersection zone begins -- the spatial edge
+    of the control region, so the queue forms at the perimeter of the airspace
+    unit rather than at an arbitrary offset from the node. Networks that have
+    not been post-processed fall back to an offset from the corridor end.
+    """
+    if corridor is None:
+        return 0.0
+    length = float(
+        corridor.length if corridor_len is None else corridor_len
+    )
+    if getattr(corridor, "airspace_zones", None):
+        cached = getattr(corridor, "_stop_line_distance_cache", None)
+        if cached is not None:
+            return cached
+        for zone in reversed(corridor.airspace_zones):
+            if zone["unit"] == AirspaceUnit.INTERSECTION:
+                value = max(0.0, zone["start_dist"])
+                corridor._stop_line_distance_cache = value
+                return value
+    node = getattr(corridor, "end_node", None)
+    offset = (
+        getattr(node, "control_radius_m", None)
+        or settings.active.separation.stop_line_offset
+    )
+    return max(0.0, length - offset)

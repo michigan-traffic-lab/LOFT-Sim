@@ -619,6 +619,11 @@ def _run_one(task: dict) -> dict:
             result["total_ground_delay_s"] = round(sum(delays), 3)
             result["still_held"] = drain["still_held"]
             result["ground_delay_cohort_count"] = len(released_flights)
+            # The simulation step is an INPUT to any count-to-seconds
+            # conversion downstream (a sample count is proportional to 1/dt),
+            # so it travels with the row rather than being re-declared as a
+            # literal in the summariser.
+            result["time_step_s"] = float(STEP_S)
             result["strategic_compute_s"] = round(sim.strategic_compute_time_s, 6)
             # The order-search budget is a fixed constant against a search
             # space that grows with the request count, so the row states what

@@ -156,7 +156,6 @@ class BehaviorIntent:
     target_altitude_m: float = 0.0
     active_segment: str = "cruise"
     has_access: bool = False
-    stop_line_dist: float = 0.0
 
 
 @dataclass(slots=True)

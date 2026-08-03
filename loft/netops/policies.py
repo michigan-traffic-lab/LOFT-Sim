@@ -20,6 +20,10 @@ from dataclasses import dataclass, field
 
 from loft.config import settings
 from loft.core.infrastructure import NodeType
+from loft.netops.density import (
+    corridor_vicinity_density_vehpkm,
+    node_vicinity_density_vehpkm,
+)
 
 
 @dataclass
@@ -173,7 +177,7 @@ class ThresholdClosurePolicy(ContingencyPolicy):
 
         for corridor in network.corridors.values():
             x, y, z = corridor.get_coords(0.5 * corridor.length)
-            density = self._corridor_density(corridor)
+            density = corridor_vicinity_density_vehpkm(corridor)
             reasons = self._contingency_reasons(
                 environment_model.sample(x, y, z, current_time, vicinity_density_vehpkm=density)
             )
@@ -189,7 +193,7 @@ class ThresholdClosurePolicy(ContingencyPolicy):
         for node in network.nodes.values():
             if node.node_type not in {NodeType.VERTIPORT, NodeType.INTERSECTION}:
                 continue
-            density = self._node_density(node, network)
+            density = node_vicinity_density_vehpkm(node, network)
             reasons = self._contingency_reasons(
                 environment_model.sample(node.x, node.y, node.z, current_time, vicinity_density_vehpkm=density)
             )
@@ -240,16 +244,6 @@ class ThresholdClosurePolicy(ContingencyPolicy):
                 time_s=current_time,
             ))
 
-    def _corridor_density(self, corridor) -> float:
-        length_km = max(corridor.length / 1000.0, 1e-6)
-        return len(getattr(corridor, "active_drones", [])) / length_km
-
-    def _node_density(self, node, network) -> float:
-        count = 0
-        for corridor in network.corridors.values():
-            if corridor.start_node is node or corridor.end_node is node:
-                count += len(getattr(corridor, "active_drones", []))
-        return float(count)
 
 
 def _public_node_id(node) -> str:

@@ -22,7 +22,44 @@ import statistics
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPS = [("4d", "20.0"), ("4d_opt", "20.0"), ("dcb", "20.0"), ("dcb_heur", "20.0")]
-STEP_S = 0.2
+
+
+def step_seconds(rows):
+    """The simulation step the rows were produced with.
+
+    Exposure seconds are rebuilt from a SAMPLE COUNT, and a sample count is
+    proportional to ``1/dt``: re-running the sweep at dt = 0.05 turns 10.5 s of
+    real exposure into a reported 42.0 s. This used to be a second literal
+    ``STEP_S = 0.2`` sitting here with no link to the one in
+    ``run_ops_mode_comparison.py`` -- two copies of one number that agreed only
+    by inspection. The step now travels in the row and is asserted here, so a
+    merge across differing steps is rejected instead of silently averaged.
+    """
+    steps = {
+        round(float(row["time_step_s"]), 9)
+        for row in rows
+        if "error" not in row and row.get("time_step_s") not in (None, "")
+    }
+    missing = [
+        row for row in rows
+        if "error" not in row and row.get("time_step_s") in (None, "")
+    ]
+    if missing:
+        raise SystemExit(
+            f"{len(missing)} result row(s) carry no time_step_s. Exposure "
+            "seconds cannot be rebuilt from a sample count without the step "
+            "the samples were taken at; re-run the sweep with a version of "
+            "run_ops_mode_comparison.py that emits it."
+        )
+    if not steps:
+        raise SystemExit("no usable result rows")
+    if len(steps) > 1:
+        raise SystemExit(
+            "result rows mix simulation steps "
+            f"{sorted(steps)}; a sample count means a different number of "
+            "seconds at each one, so these runs cannot be summarised together."
+        )
+    return steps.pop()
 
 
 def rows_of(data, strategy, parameter, rate=None, profile="uniform", role="evaluation"):
@@ -100,6 +137,10 @@ def main():
     if bad:
         raise SystemExit("conservation identity failed; do not aggregate this artifact")
 
+    # One simulation step for the whole artifact, read from the rows.
+    step_s = step_seconds(data["results"])
+    print(f"simulation step: {step_s:g} s (read from the result rows)")
+
     print(f"\n=== held-out evaluation @ {args.rate:g} req/h, fixed T = 3600 s ===")
     table = {}
     for strategy, parameter in REPS:
@@ -153,9 +194,9 @@ def main():
         for tier in (10, 30, 50, 90):
             counts = vals(rs, f"all_pair_gap_below_{tier}_count", 0.0)
             runs_with = sum(1 for c in counts if c > 0)
-            exposure = statistics.median(counts) * STEP_S if counts else 0.0
+            exposure = statistics.median(counts) * step_s if counts else 0.0
             per_fh = (statistics.median(
-                [c * STEP_S / max(1e-9, fh) for c, fh in zip(counts, flight_hours)])
+                [c * step_s / max(1e-9, fh) for c, fh in zip(counts, flight_hours)])
                 if counts and flight_hours else 0.0)
             print(f"gap<{tier:2d} m: runs {runs_with}/{len(rs)}, "
                   f"median exposure {exposure:.1f} s/run "

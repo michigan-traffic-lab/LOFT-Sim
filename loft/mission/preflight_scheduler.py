@@ -769,7 +769,7 @@ class Preflight4DScheduler:
                 # the realistic corridor clearance time is at least the hold.
                 # Departures occupy from corridor entry; arrivals occupy the
                 # tail of the traversal, ending at the realistic landing.
-                hold_s = interface_traversal_hold_s(corridor)
+                hold_s = interface_traversal_hold_s(corridor, vertiport_node)
                 clearance_s = start_s + max(duration_s, hold_s)
                 if getattr(terminal_zone, "role", None) == "arrival":
                     occupied = (clearance_s - hold_s, clearance_s)

@@ -34,7 +34,33 @@ def terminal_resource_id(node) -> str:
     return f"vertiport:{node.node_id}:pads"
 
 
-def interface_traversal_hold_s(corridor) -> float:
+def pad_climb_height_m(corridor, node=None) -> float:
+    """How far a movement climbs above the PAD along *corridor* [m].
+
+    The one definition of "climb out of the pad", shared with
+    :meth:`loft.core.network.AirspaceNetwork._clearance_distance`, which
+    derives the same interface's terminal zone from ``abs(point.z -
+    reference_z)``. This function used to use ``corridor.altitude``, which is
+    ``max(z)`` in ABSOLUTE frame terms, so the two conventions agreed only
+    because every shipped vertiport sits at ``z = 0``. On a rooftop pad at
+    100 m under a corridor topping out at 120 m, the absolute reading charges
+    the pad for a 120 m climb instead of the 20 m actually flown -- a 6.0x
+    throttle on that vertiport's movement rate, with nothing validating that a
+    vertiport endpoint's z is the pad elevation.
+
+    Falls back to the absolute altitude only when no pad node is supplied.
+    """
+    points = getattr(corridor, "path_points", None) or ()
+    if node is None or not points:
+        return max(0.0, float(getattr(corridor, "altitude", 0.0) or 0.0))
+    reference_z = float(getattr(node, "z", 0.0) or 0.0)
+    return max(
+        (abs(float(point[2]) - reference_z) for point in points),
+        default=0.0,
+    )
+
+
+def interface_traversal_hold_s(corridor, node=None) -> float:
     """Climb-limited traversal time of a vertiport interface corridor [s].
 
     The interface climbs from the pad to the corridor's flight altitude along
@@ -45,6 +71,10 @@ def interface_traversal_hold_s(corridor) -> float:
     any departure/arrival mix. This is the single source of truth for how long
     one movement occupies the vertiport's pad resource; both strategic modes
     (4D pad reservations and the DCB pad envelope) must consume it.
+
+    *node* is the pad the movement occupies. The climb it is charged for is
+    measured from that pad, not from the coordinate origin; see
+    :func:`pad_climb_height_m`.
     """
     from loft.config import settings
 
@@ -61,8 +91,7 @@ def interface_traversal_hold_s(corridor) -> float:
     except Exception:
         climb = descent = 0.0
     vertical_rate = min(rate for rate in (climb or 4.0, descent or 3.0))
-    altitude = max(0.0, float(getattr(corridor, "altitude", 0.0) or 0.0))
-    vertical_s = altitude / max(vertical_rate, 0.1)
+    vertical_s = pad_climb_height_m(corridor, node) / max(vertical_rate, 0.1)
 
     return max(1.0, horizontal_s, vertical_s)
 

@@ -152,4 +152,5 @@ def test_intersection_eta_and_braking_use_3d_progress_speed(
     tactic._request_node_access(drone, corridor, estimate, 100.0, 0.0)
 
     assert captured == {"node": end_node, "eta": 20.0}
-    assert tactic._required_stop_distance(estimate, queue_gap=0.0) == 6.25
+    # The braking envelope is the VEHICLE's, so the vehicle is an argument.
+    assert tactic._required_stop_distance(drone, estimate, queue_gap=0.0) == 6.25

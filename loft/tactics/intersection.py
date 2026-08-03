@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from loft.config import settings
-from loft.core.infrastructure import AirspaceUnit
+from loft.core.infrastructure import AirspaceUnit, stop_line_distance
 from loft.models import TacticDecision
 
 from .base import AirspaceUnitTactic
@@ -141,36 +141,37 @@ class IntersectionTactic(AirspaceUnitTactic):
     # ------------------------------------------------------------------
 
     def _stop_line_distance(self, corridor, corridor_len: float) -> float:
-        """Return the stop-line distance along *corridor*.
+        """One shared definition with the agent's queue barrier.
 
-        When the corridor carries pre-computed airspace zones (set by
-        ``AirspaceNetwork.compute_airspace_zones()``), the stop line is
-        placed at the boundary where the *intersection* zone begins — i.e.
-        the spatial edge of the intersection's control region.  This makes
-        the FCFS queue form exactly at the perimeter of the airspace unit
-        circle rather than at an arbitrary offset from the node.
-
-        Falls back to ``corridor_length - STOP_LINE_OFFSET`` for networks
-        that have not yet been post-processed.
+        See :func:`loft.core.infrastructure.stop_line_distance`.
         """
-        if corridor is not None and getattr(corridor, "airspace_zones", None):
-            # Find the start of the approaching intersection zone (last zone
-            # whose unit is INTERSECTION, scanning from the end).
-            for zone in reversed(corridor.airspace_zones):
-                if zone["unit"] == AirspaceUnit.INTERSECTION:
-                    return max(0.0, zone["start_dist"])
-        node = getattr(corridor, "end_node", None)
-        stop_line_offset = (
-            getattr(node, "control_radius_m", None)
-            or settings.active.separation.stop_line_offset
-        )
-        return max(0.0, corridor_len - stop_line_offset)
+        return stop_line_distance(corridor, corridor_len)
 
-    def _required_stop_distance(self, estimated_state, queue_gap: float) -> float:
-        speed = self._progress_speed(estimated_state)
-        braking_distance = (speed * speed) / (
-            2.0 * max(0.1, settings.active.performance.max_decel)
+    @staticmethod
+    def _vehicle_max_decel(drone) -> float:
+        """The braking limit of THIS vehicle.
+
+        A vehicle-dependent quantity is read from the vehicle, never from
+        ``settings.active``: the global ``performance.max_decel`` is the
+        fallback default for a profile that does not state one, not the
+        envelope every vehicle brakes with. The rest of the tactic layer
+        (``base._hard_separation_speed_cap``, ``base._next_corridor_speed_cap``)
+        already reads ``drone.performance.max_decel``; the intersection
+        stop-line envelope was the one place that did not, so a heavy type with
+        a 2 m/s^2 limit planned its stop as if it could brake at the global
+        10 m/s^2 -- 2.24x short on braking distance.
+        """
+        return max(
+            0.1,
+            float(
+                getattr(getattr(drone, "performance", None), "max_decel", 0.0)
+                or settings.active.performance.max_decel
+            ),
         )
+
+    def _required_stop_distance(self, drone, estimated_state, queue_gap: float) -> float:
+        speed = self._progress_speed(estimated_state)
+        braking_distance = (speed * speed) / (2.0 * self._vehicle_max_decel(drone))
         return max(
             settings.active.separation.stop_distance,
             braking_distance + queue_gap,
@@ -190,13 +191,9 @@ class IntersectionTactic(AirspaceUnitTactic):
             ),
         )
 
-    def _stop_line_speed_ref(self, estimated_state, stop_line_dist: float) -> float:
+    def _stop_line_speed_ref(self, drone, estimated_state, stop_line_dist: float) -> float:
         dist_to_stop = max(0.0, stop_line_dist - estimated_state.dist_on_path)
-        return math.sqrt(
-            2.0
-            * max(0.1, settings.active.performance.max_decel)
-            * dist_to_stop
-        )
+        return math.sqrt(2.0 * self._vehicle_max_decel(drone) * dist_to_stop)
 
     # ------------------------------------------------------------------
     # Main interface
@@ -254,7 +251,9 @@ class IntersectionTactic(AirspaceUnitTactic):
         # Stop line = spatial boundary between corridor zone and intersection zone.
         stop_line_dist = self._stop_line_distance(current_corridor, corridor_len)
         dist_to_stop_line = stop_line_dist - estimated_state.dist_on_path
-        required_stop_dist = self._required_stop_distance(estimated_state, queue_gap)
+        required_stop_dist = self._required_stop_distance(
+            drone, estimated_state, queue_gap
+        )
 
         # FCFS registers at the authored capture point. ``uncontrolled`` has
         # no ordinary sequencing policy, but it still invokes the protected
@@ -291,7 +290,9 @@ class IntersectionTactic(AirspaceUnitTactic):
                     else "node reservation pending"
                 )
                 return TacticDecision(along_speed_ref=0.0, hold_reason=reason)
-            stop_speed = self._stop_line_speed_ref(estimated_state, stop_line_dist)
+            stop_speed = self._stop_line_speed_ref(
+                drone, estimated_state, stop_line_dist
+            )
             self.is_holding = False
             return TacticDecision(along_speed_ref=stop_speed, hold_reason="approaching stop line")
 
