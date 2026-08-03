@@ -153,3 +153,109 @@ def test_legacy_pins_restore_the_global_radius_and_the_binary_cliff():
     expected = math.radians(20.0) * 15.0
     for angle in (15.1, 41.1, 90.0, 104.0):
         assert _turn_cap(planner, angle) == pytest.approx(expected, rel=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# Corridor curvature: the inter-chord angle is kappa * w, not kappa * 2w
+# ---------------------------------------------------------------------------
+#
+# ``_curvature_speed_cap`` samples three points ``w`` apart in arc length and
+# measures the angle between the two chords. A tangent rotates by ``kappa * w``
+# over an arc of ``w``, so that angle IS ``kappa * w``. The code divided by
+# ``2 * w``, halving every curvature, so every corridor was planned at twice
+# the turn-feasible speed.
+
+
+def _circular_arc(radius_m, sweep_deg, point_count=400, speed_mps=100.0):
+    """A polyline sampling a circular arc of known radius."""
+    sweep = math.radians(sweep_deg)
+    points = []
+    for index in range(point_count + 1):
+        theta = sweep * index / point_count
+        points.append(
+            (radius_m * math.sin(theta), radius_m * (1.0 - math.cos(theta)), 100.0)
+        )
+    return _corridor("arc", points, speed_mps=speed_mps)
+
+
+@pytest.mark.parametrize("radius_m", [60.0, 150.0, 400.0])
+def test_curvature_cap_is_omega_times_the_true_arc_radius(radius_m):
+    planner = RouteSpeedProfilePlanner()
+    max_turn_rate = math.radians(14.0)
+    corridor = _circular_arc(radius_m, 120.0)
+
+    cap = planner._curvature_speed_cap(corridor, max_turn_rate)
+    assert cap == pytest.approx(max_turn_rate * radius_m, rel=0.02), (
+        f"a {radius_m:g} m arc is capped at {cap:.3f} m/s where omega * R is "
+        f"{max_turn_rate * radius_m:.3f} m/s"
+    )
+
+
+def test_the_curvature_pin_still_doubles_the_feasible_speed():
+    """The measured signature of the defect, kept reproducible."""
+    planner = RouteSpeedProfilePlanner()
+    max_turn_rate = math.radians(14.0)
+    corridor = _circular_arc(60.0, 120.0)
+
+    correct = planner._curvature_speed_cap(corridor, max_turn_rate)
+    _with_legacy(half_window_curvature=True)
+    pinned = planner._curvature_speed_cap(corridor, max_turn_rate)
+    assert pinned == pytest.approx(2.0 * correct, rel=1e-9)
+
+
+def test_planned_curvature_agrees_with_the_projects_own_menger_curvature():
+    """Pattern 1: two curvature implementations that must not disagree 2x.
+
+    ``smoothing.max_plan_curvature`` is the exact Menger curvature of the
+    smoothed polyline and is what the loader's turn-radius warning prints. The
+    speed profile's windowed finite difference is a different estimator -- it
+    averages the turn over ``2 * w`` of arc, so on a short sharp corner it
+    reads lower than a pointwise maximum -- but the two must agree in scale.
+    Measured on the shipped smoothed network they disagreed by 1.96x to 3.02x,
+    a factor of two plus estimator spread; they now agree to within 1.51x, and
+    the residual is entirely the window average.
+    """
+    import numpy as np
+
+    from loft.core.smoothing import max_plan_curvature
+    from loft.core.network import AirspaceNetwork
+
+    import os
+
+    network_path = os.path.join(
+        os.path.dirname(__file__), "..", "example", "scenarios", "default",
+        "network", "airspace_network_enriched.osm",
+    )
+    network, _, _ = AirspaceNetwork.load_osm(network_path)
+    planner = RouteSpeedProfilePlanner()
+    window = planner.curvature_window_m
+
+    ratios = []
+    for corridor in network.corridors.values():
+        if corridor.length <= 2.0 * window or len(corridor.path_points) < 4:
+            continue
+        step = max(planner.sample_spacing_m, window / 2.0)
+        best = 0.0
+        dist = window
+        while dist <= corridor.length - window:
+            p0 = np.array(corridor.get_coords(dist - window))
+            p1 = np.array(corridor.get_coords(dist))
+            p2 = np.array(corridor.get_coords(dist + window))
+            incoming, outgoing = p1[:2] - p0[:2], p2[:2] - p1[:2]
+            norms = (np.linalg.norm(incoming), np.linalg.norm(outgoing))
+            if min(norms) > 1e-6:
+                cosine = float(np.dot(incoming, outgoing) / (norms[0] * norms[1]))
+                angle = math.acos(max(-1.0, min(1.0, cosine)))
+                if angle > 1e-3:
+                    best = max(best, planner._curvature_from_chord_angle(angle))
+            dist += step
+        menger = max_plan_curvature(corridor.path_points)
+        if best > 0.0 and menger > 0.0:
+            ratios.append((corridor.corridor_id, menger / best))
+
+    assert len(ratios) >= 5, "too few curved corridors to be meaningful"
+    worst_id, worst = max(ratios, key=lambda item: item[1])
+    assert worst < 1.6, (
+        f"{worst_id}: the planner reads curvature {worst:.2f}x lower than the "
+        "project's own Menger curvature of the same geometry"
+    )

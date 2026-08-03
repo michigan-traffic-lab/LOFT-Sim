@@ -125,7 +125,7 @@ class RouteSpeedProfilePlanner:
                 cos_angle = float(np.dot(incoming, outgoing) / (in_norm * out_norm))
                 angle = math.acos(max(-1.0, min(1.0, cos_angle)))
                 if angle > 1e-3:
-                    curvature = angle / (2.0 * self.curvature_window_m)
+                    curvature = self._curvature_from_chord_angle(angle)
                     caps.append(max_turn_rate / curvature)
             dist += step
 
@@ -136,6 +136,28 @@ class RouteSpeedProfilePlanner:
     #: turn angle, so the radius follows the geometry of the actual turn
     #: instead of being one global constant for every vehicle and every bend.
     NODE_TURN_ARC_M = 30.0
+
+    def _curvature_from_chord_angle(self, angle: float) -> float:
+        """Plan-view curvature (1/m) implied by the inter-chord angle.
+
+        The two chords span ``w`` metres of arc each and meet at the sample
+        point, so their directions are the tangent directions ``w`` apart along
+        the path. A tangent rotates by ``kappa * w`` over an arc of ``w``, so
+        the angle BETWEEN the chords is ``kappa * w`` and the curvature is
+        ``angle / w``.
+
+        It was ``angle / (2 * w)``, taking the total span of the two chords for
+        the separation of their midpoints. Curvature therefore came out at half
+        its true value and every corridor was planned at twice the turn-feasible
+        speed: a synthetic 60 m-radius arc was capped at 29.32 m/s where
+        ``omega * R`` is 14.66, and on the shipped network the profile-implied
+        radii disagreed with the project's own exact Menger curvature
+        (``smoothing.max_plan_curvature``) by 1.96x to 3.02x -- on a corridor
+        whose loader warning already named the correct 53.5 m radius.
+        """
+        if settings.active.legacy.half_window_curvature:
+            return angle / (2.0 * self.curvature_window_m)
+        return angle / self.curvature_window_m
 
     def _turn_boundary_caps(self, path_corridors, caps, max_turn_rate) -> list[float]:
         """Cap the speed at each node by the turn the vehicle has to fly.
