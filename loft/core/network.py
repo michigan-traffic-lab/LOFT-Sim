@@ -31,28 +31,8 @@ from loft.core.smoothing import (
     interior_waypoint_deviation,
     max_plan_curvature,
 )
+from loft.core.projection import projection_from_osm_root
 from loft.models import normalize_vehicle_type
-
-class _OsmProjection:
-    def __init__(self, min_lat, min_lon, max_lat, max_lon):
-        self.min_lat = float(min_lat)
-        self.min_lon = float(min_lon)
-        self.max_lat = float(max_lat)
-        self.max_lon = float(max_lon)
-        lat0 = math.radians((self.min_lat + self.max_lat) / 2.0)
-        self.m_per_deg_lat = 111_320.0
-        self.m_per_deg_lon = 111_320.0 * max(math.cos(lat0), 1e-6)
-
-    def to_xy(self, lat, lon):
-        x = (float(lon) - self.min_lon) * self.m_per_deg_lon
-        y = (float(lat) - self.min_lat) * self.m_per_deg_lat
-        return x, y
-
-    def map_bounds(self):
-        width = (self.max_lon - self.min_lon) * self.m_per_deg_lon
-        height = (self.max_lat - self.min_lat) * self.m_per_deg_lat
-        return (0.0, width, 0.0, height)
-
 
 class Route:
     """A user-defined path through the network: an ordered chain of
@@ -1230,20 +1210,10 @@ class AirspaceNetwork:
 
     @classmethod
     def _projection_from_osm_root(cls, root):
-        bounds = root.find("bounds")
-        if bounds is not None:
-            return _OsmProjection(
-                bounds.get("minlat", "0.0"),
-                bounds.get("minlon", "0.0"),
-                bounds.get("maxlat", "0.0"),
-                bounds.get("maxlon", "0.0"),
-            )
-
-        lats = [float(n.get("lat", "0.0")) for n in root.findall("node")]
-        lons = [float(n.get("lon", "0.0")) for n in root.findall("node")]
-        if not lats or not lons:
-            raise ValueError("OSM file has no <bounds> and no node coordinates.")
-        return _OsmProjection(min(lats), min(lons), max(lats), max(lons))
+        # One shared projection with the telemetry registry; see
+        # loft/core/projection.py for why the frame is anchored to the
+        # network's node extent rather than to the <bounds> display extent.
+        return projection_from_osm_root(root)
 
     @staticmethod
     def _osm_tags(elem):

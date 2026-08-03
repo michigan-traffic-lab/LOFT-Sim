@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import struct
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Any
 
+from loft.core.projection import (
+    projection_from_network_file as _projection_from_network_file,
+)
 from loft.models import (
     VEHICLE_TYPE_FIXED_WING,
     VEHICLE_TYPE_HYBRID,
@@ -23,7 +24,6 @@ HEADER_STRUCT = "<IdI"
 # handle, state, vehicle_type, corridor_handle, route_handle, then 12 floats
 # (x, y, z, vx, vy, vz, yaw, pitch, roll, speed, energy, power).
 DRONE_RECORD_STRUCT = "<IHHIIffffffffffff"
-METERS_PER_DEGREE_LAT = 111_320.0
 
 STATE_CODES = {
     "IDLE": 0,
@@ -254,33 +254,15 @@ class TelemetryCodec:
 
 
 def projection_from_network_file(path: str | None) -> dict[str, float] | None:
-    if not path or os.path.splitext(path)[1].lower() != ".osm" or not os.path.exists(path):
-        return None
+    """The registry's projection payload for a network file.
 
-    root = ET.parse(path).getroot()
-    bounds = root.find("bounds")
-    if bounds is not None:
-        min_lat = float(bounds.get("minlat", "0.0"))
-        min_lon = float(bounds.get("minlon", "0.0"))
-        max_lat = float(bounds.get("maxlat", "0.0"))
-        max_lon = float(bounds.get("maxlon", "0.0"))
-    else:
-        lats = [float(node.get("lat", "0.0")) for node in root.findall("node")]
-        lons = [float(node.get("lon", "0.0")) for node in root.findall("node")]
-        if not lats or not lons:
-            return None
-        min_lat = min(lats)
-        min_lon = min(lons)
-        max_lat = max(lats)
-        max_lon = max(lons)
-
-    mid_lat = (min_lat + max_lat) / 2.0
-    return {
-        "originLat": min_lat,
-        "originLon": min_lon,
-        "metersPerDegreeLat": METERS_PER_DEGREE_LAT,
-        "metersPerDegreeLon": METERS_PER_DEGREE_LAT * max(math.cos(math.radians(mid_lat)), 1e-6),
-    }
+    Derived from the SAME projection object the simulation frame is built
+    from (``loft.core.projection``), not from a second reading of the
+    document: a viewer whose projection disagrees with the simulator's draws
+    every vehicle in the wrong place.
+    """
+    projection = _projection_from_network_file(path)
+    return None if projection is None else projection.as_payload()
 
 
 def _finite(value, default: float = 0.0) -> float:

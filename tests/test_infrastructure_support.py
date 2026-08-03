@@ -449,10 +449,7 @@ def _load_example_network():
 
 
 def _latlon_for_network_xy(network, x_m, y_m):
-    projection = network.projection
-    lat = projection.min_lat + y_m / projection.m_per_deg_lat
-    lon = projection.min_lon + x_m / projection.m_per_deg_lon
-    return lat, lon
+    return network.projection.to_latlon(x_m, y_m)
 
 
 def _site(xy, dimension, tags):

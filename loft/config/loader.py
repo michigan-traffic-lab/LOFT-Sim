@@ -208,6 +208,10 @@ DEFAULT_SIMULATION_CONFIG = {
         # accumulated clock, which halves every cadence whose period equals
         # the macro step (loft/core/cadence.py).
         "float_exact_rate_gates": False,
+        # The simulation frame anchored to the <bounds> DISPLAY extent, so
+        # editing the drawn map area translated the whole network and shifted
+        # the gust field's phase (loft/core/projection.py).
+        "bounds_anchored_projection": False,
     },
     "visualization": {
         "color_mode": "flight_state",
