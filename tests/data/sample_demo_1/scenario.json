@@ -2,7 +2,7 @@
   "created_at": "2026-06-25T14:08:19",
   "files": {
     "additional_config": "config/additional.xml",
-    "background_osm": "../default/network/ann_arbor_north_campus.osm",
+    "background_osm": "example/basemap/ann_arbor_north_campus.osm",
     "demand": "config/demand_config.xml",
     "enriched_network": "network/airspace_network_enriched.osm",
     "export_manifest": "export/package_manifest.json",

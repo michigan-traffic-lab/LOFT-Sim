@@ -736,8 +736,8 @@ def test_active_example_networks_have_explicit_3d_nodes_and_no_legacy_tags() -> 
     paths = [
         REPO_ROOT / "example/scenarios/default/network/airspace_network.osm",
         REPO_ROOT / "example/scenarios/default/network/airspace_network_enriched.osm",
-        REPO_ROOT / "example/scenarios/sample_demo_1/network/airspace_network.osm",
-        REPO_ROOT / "example/scenarios/sample_demo_1/network/airspace_network_enriched.osm",
+        REPO_ROOT / "tests/data/sample_demo_1/network/airspace_network.osm",
+        REPO_ROOT / "tests/data/sample_demo_1/network/airspace_network_enriched.osm",
     ]
 
     for path in paths:
@@ -762,10 +762,10 @@ def test_active_example_networks_have_explicit_3d_nodes_and_no_legacy_tags() -> 
 
 def test_sample_demo_1_references_the_migrated_strategy() -> None:
     config = ET.parse(
-        REPO_ROOT / "example/scenarios/sample_demo_1/config/simulation_config.xml"
+        REPO_ROOT / "tests/data/sample_demo_1/config/simulation_config.xml"
     ).getroot()
     assert config.find("./input").get("operation_strategy_file") == "operation_strategy.xml"
-    strategy = REPO_ROOT / "example/scenarios/sample_demo_1/config/operation_strategy.xml"
+    strategy = REPO_ROOT / "tests/data/sample_demo_1/config/operation_strategy.xml"
     assert strategy.is_file()
     assert ET.parse(strategy).getroot().get("schema_version") == "2.0"
 
@@ -775,7 +775,7 @@ def test_sample_demo_1_strategy_preserves_spacing_without_dead_access_rule() -> 
     from loft.core.infrastructure import NodeType
     from loft.core.network import AirspaceNetwork
 
-    scenario = REPO_ROOT / "example/scenarios/sample_demo_1"
+    scenario = REPO_ROOT / "tests/data/sample_demo_1"
     network, _, _ = AirspaceNetwork.load_osm(
         scenario / "network/airspace_network_enriched.osm"
     )

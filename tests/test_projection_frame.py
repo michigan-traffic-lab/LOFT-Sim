@@ -7,9 +7,10 @@ every node moved in the simulation frame, and the wind and gust fields are
 functions of absolute ``x`` and ``y``, so the whole fleet flew through a
 different phase of the gust field. Measured on the frozen paper scenario,
 translating only the origin (538 m east, 492 m north, every relative distance
-identical) changed completed flights from 20 to 19 and energy by +8.0 %. One of
-the three shipped scenarios, ``sample_demo_1``, carries a 59 x 75 km bounds box
-around a 2.6 x 2.1 km network.
+identical) changed completed flights from 20 to 19 and energy by +8.0 %. The
+``sample_demo_1`` fixture under ``tests/data`` is a real editor export that
+carries a 59 x 75 km bounds box around a 2.6 x 2.1 km network, which is why it
+is checked here alongside the two maintained scenarios.
 
 The frame is now anchored to the network's own node extent. ``<bounds>`` keeps
 its real job: it is projected into that frame and reported as the drawing
@@ -24,12 +25,17 @@ import re
 
 import pytest
 
-SCENARIO_DIR = os.path.join(
-    os.path.dirname(__file__), "..", "example", "scenarios"
-)
+REPO_ROOT = os.path.join(os.path.dirname(__file__), "..")
+#: The two maintained scenarios plus the ``sample_demo_1`` editor-export
+#: fixture, which is the only network in the tree with a wildly oversized
+#: ``<bounds>`` box and therefore the one that would catch a regression.
 SHIPPED_NETWORKS = [
-    os.path.join(SCENARIO_DIR, scenario, "network", "airspace_network_enriched.osm")
-    for scenario in ("default", "paper_case_study", "sample_demo_1")
+    os.path.join(REPO_ROOT, relative, "network", "airspace_network_enriched.osm")
+    for relative in (
+        "example/scenarios/default",
+        "example/scenarios/paper_case_study",
+        "tests/data/sample_demo_1",
+    )
 ]
 
 _BOUNDS_RE = re.compile(r"<bounds[^>]*/>")
