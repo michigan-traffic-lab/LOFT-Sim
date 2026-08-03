@@ -105,7 +105,7 @@ of the group uses.
 
 | Group | Units | Contents |
 | --- | --- | --- |
-| `estimation.*` | Hz (`update_rate`); m (`position_bias_std`, `altitude_bias_std`); ratio (`*_filter_gain`) | State-estimation rate, gains, and biases |
+| `estimation.*` | Hz (`update_rate`); m (`position_bias_std`, `altitude_bias_std`); s (`*_filter_time_constant`) | State-estimation rate, filter time constants, and biases. The filter blends over the elapsed interval as `alpha = 1 - exp(-dt / tau)`, so its response is a property of the filter and not of `update_rate`. The retired per-sample `*_filter_gain` keys are rejected with a conversion hint |
 | `guidance.*` | Hz (`control_update_rate`); s (`heading_time_constant`, `newell_time_shift`); ratio (`*_error_gain`) | Control rate and path tracking |
 | `dynamics.*` | Hz (`update_rate`); m/s^2 (`gravity`, `max_control_accel`); kg*m^2 (`inertia_xx`, `inertia_yy`, `inertia_zz`); m^2 (`reference_area`); s (`attitude_time_constant`); deg (`max_roll`, `max_pitch`); deg/s (`max_body_rate`); ratio (`drag_coefficient_*`, `attitude_damping_ratio`) | Reduced-order 6-DOF propagation and attitude limits |
 | `performance.*` | kg (`mass`, `payload`); J (`battery_capacity`); m/s (`min_ground_speed`, `max_climb_rate`, `max_descent_rate`); m/s^2 (`max_accel`, `max_decel`, `max_vertical_accel`); deg/s (`max_turn_rate`); s (`speed_response_time_constant`, `vertical_speed_response_time_constant`); W (`hover_power`); ratio (`max_speed_factor`, `*_power_coeff`) | Mass, battery, speed/acceleration/rate limits, and power |
@@ -147,6 +147,9 @@ documents each pin next to the block.
 | `half_window_curvature` | Planned curvature computed as `angle / (2 * window)`, half the true value, so corridors plan at twice the turn-feasible speed |
 | `fixed_node_turn_radius` | One global 15 m node turn radius for every vehicle type instead of the profile's own `v / omega` |
 | `binary_node_turn_cap` | The node turn cap as a binary cliff at 15 deg instead of a cap continuous in the turn angle |
+| `float_exact_rate_gates` | Estimation/control/comm rate gates compared float-exactly against an accumulated clock, halving every cadence whose period equals the macro step |
+| `bounds_anchored_projection` | The simulation frame anchored to the `<bounds>` display extent instead of the network's node extent |
+| `per_sample_filter_gains` | Estimator blend weights applied per sample, so the filter's response followed `estimation.update_rate` |
 
 ## Optional Infrastructure Support
 

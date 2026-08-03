@@ -77,7 +77,9 @@ def test_estimator_dead_reckons_with_3d_along_path_speed(activate_test_settings)
     activate_test_settings(
         {
             "uncertainty": {"enabled": False},
-            "estimation": {"position_filter_gain": 0.4},
+            # A time constant whose blend weight over the 1.0 s interval
+            # below is 0.4: alpha = 1 - exp(-dt / tau).
+            "estimation": {"position_filter_time_constant": 1.9576151889712174},
         }
     )
     estimator = VehicleEstimator()

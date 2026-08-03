@@ -228,3 +228,77 @@ def test_cns_full_words_are_rejected_as_identifiers():
     # The abbreviated vocabulary is what the codebase must use.
     for short in ("comm_site", "nav_quality", "surv_track", "pick_nav_row"):
         assert not check_conventions._CNS_RE.search(short)
+
+
+# ---------------------------------------------------------------------------
+# RULE 9 -- a clamp on a configured value reports
+# ---------------------------------------------------------------------------
+
+
+def _rule9(source: str, tmp_path, name="module.py"):
+    """Run only the clamp rule over one synthetic module."""
+    import ast
+
+    from tools.check_conventions import _ClampVisitor, check_configured_clamps
+
+    path = tmp_path / name
+    path.write_text(source, encoding="utf-8")
+
+    import tools.check_conventions as checker
+
+    original = checker._authored_python_files
+    checker._authored_python_files = lambda: [str(path)]
+    try:
+        found = []
+        check_configured_clamps(found)
+        return found
+    finally:
+        checker._authored_python_files = original
+
+
+def test_rule9_flags_an_unreported_clamp_on_a_configured_value(tmp_path):
+    found = _rule9(
+        "from loft.config import settings\n"
+        "def f():\n"
+        "    return max(0.2, settings.active.environment.min_nav_quality)\n",
+        tmp_path,
+    )
+    assert len(found) == 1
+    assert found[0].rule == "RULE-9"
+
+
+def test_rule9_accepts_a_reported_clamp(tmp_path):
+    found = _rule9(
+        "from loft.config import settings\n"
+        "from loft.safety.saturation import report_saturation\n"
+        "def f():\n"
+        "    value = settings.active.environment.min_nav_quality\n"
+        "    if value < 0.2:\n"
+        "        report_saturation('x', kind='floor')\n"
+        "    return max(0.2, value)\n",
+        tmp_path,
+    )
+    assert found == []
+
+
+def test_rule9_accepts_an_annotated_plausibility_guard(tmp_path):
+    found = _rule9(
+        "from loft.config import settings\n"
+        "def f():\n"
+        "    # clamp-ok: inverted into a period; zero is a domain error.\n"
+        "    return 1.0 / max(0.1, settings.active.estimation.update_rate)\n",
+        tmp_path,
+    )
+    assert found == []
+
+
+def test_rule9_ignores_an_epsilon_and_a_clamp_with_no_literal(tmp_path):
+    found = _rule9(
+        "from loft.config import settings\n"
+        "def f(other):\n"
+        "    a = max(1e-9, settings.active.environment.min_nav_quality)\n"
+        "    b = max(other, settings.active.environment.min_comm_quality)\n"
+        "    return a, b\n",
+        tmp_path,
+    )
+    assert found == []

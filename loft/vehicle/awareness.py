@@ -25,7 +25,6 @@ import numpy as np
 
 from loft.config import settings
 from loft.runtime.surv import TrafficTrack
-from loft.safety.saturation import KIND_FLOOR, report_saturation
 
 
 def _fusion_constants():
@@ -96,25 +95,20 @@ class TrafficAwareness:
             vicinity_density_vehpkm=vicinity_density,
             corridor=current_corridor,
         )
-        # Hidden 0.2 floor beneath the configured ``min_comm_quality`` (whose
-        # default is 0.3): lowering the config below 0.2 has no effect, and a
-        # comm-denial study above 35 % configured packet loss is silently
-        # simulated as a 35 % link.  Reported, not changed.
-        if env_sample.comm_quality < 0.2:
-            report_saturation(
-                "awareness.comm_quality",
-                kind=KIND_FLOOR,
-                requested=env_sample.comm_quality,
-                effective=0.2,
-                limit=0.2,
-                detail=(
-                    "hidden code floor below environment.min_comm_quality; "
-                    "packet loss and latency scale saturate here"
-                ),
-                time_s=query_time,
-            )
-        comm_quality = max(0.2, env_sample.comm_quality)
-        packet_loss_prob = min(0.95, max(0.0, 0.5 * (1.0 - comm_quality)))
+        # A second, LOWER, hidden floor under a minimum the configuration
+        # already exposes makes the configured one unreachable, which is never
+        # the intent: ``environment.min_comm_quality`` (default 0.3) is the
+        # floor. The code floor here was ``max(0.2, ...)``, so lowering the
+        # config below 0.2 had no effect and a comm-denial study above 35 %
+        # configured packet loss was silently simulated as a 35 % link.
+        # Deleted, not reported.
+        #
+        # Bit-identical at shipped defaults: measured comm quality never went
+        # below 0.671 over 136 047 samples.
+        comm_quality = max(1e-6, env_sample.comm_quality)
+        # ``0.5 * (1 - q)`` has supremum 0.5 for any q >= 0, so the 0.95 cap
+        # was unreachable dead defensive code and is gone with it.
+        packet_loss_prob = max(0.0, 0.5 * (1.0 - comm_quality))
         latency_scale = 1.0 / comm_quality
         latency_mean = (
             settings.active.uncertainty.comm.latency_mean

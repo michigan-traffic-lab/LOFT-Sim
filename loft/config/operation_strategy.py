@@ -39,7 +39,16 @@ DEFAULT_STRATEGIC_CONFIG = {
     "capacity_scope": "route_bottleneck",
     "queue_policy": "priority_fifo",
     "default_capacity_per_hour": 60.0,
-    "metering_interval": 60.0,
+    # The width of the release BURST this controller permits, in seconds; it
+    # is not an evaluation cadence. ``step()`` runs on every simulation step
+    # and has no interval gate, and the value is read in exactly two places,
+    # both burst-related: the token bucket's window and its initial fill. It
+    # was named ``metering_interval`` and documented as "interval between
+    # release evaluations", so raising it from 60 to 600 on a 60/h route took
+    # the burst cap from 1 token to 10 -- the operator asked for smoother
+    # releases and got a 10-flight burst. The name now says what the value
+    # does.
+    "burst_window": 60.0,
     "max_ground_delay": 600.0,
     "reject_after_max_delay": True,
     "initial_bucket_fill": True,
@@ -182,7 +191,7 @@ _STRATEGIC_MODULE_KEYS = {
     "queue_policy",
     "capacity_scope",
     "default_capacity_per_hour",
-    "metering_interval",
+    "burst_window",
     "max_ground_delay",
     "reject_after_max_delay",
     "initial_bucket_fill",
@@ -247,7 +256,7 @@ _STRATEGIC_NUMERIC_RULES = {
     "max_departure_delay": (0.0, True, None, False),
     "max_flights": (0.0, True, None, True),
     "default_capacity_per_hour": (0.0, True, None, False),
-    "metering_interval": (0.0, False, None, False),
+    "burst_window": (0.0, False, None, False),
     "max_ground_delay": (0.0, True, None, False),
     "dcb_bucket": (0.0, False, None, False),
     "dcb_capacity_window": (0.0, False, None, False),
@@ -374,11 +383,29 @@ def _default_operation_configs():
     )
 
 
+#: Retired operation-strategy keys and what replaced them. Naming a dead key
+#: in order to reject it is the point of this table.
+_RENAMED_STRATEGY_KEYS = {
+    "metering_interval": (
+        "burst_window -- it was never a cadence. step() runs every simulation "
+        "step with no interval gate; the value is the token bucket's window "
+        "and initial fill, so raising it permits BIGGER release bursts, not "
+        "smoother ones"
+    ),
+}
+
+
 def _reject_unknown(actual, allowed, context):
     unknown = sorted(set(actual) - set(allowed))
     if unknown:
+        renamed = [key for key in unknown if key in _RENAMED_STRATEGY_KEYS]
+        hint = "".join(
+            f" '{key}' was renamed to {_RENAMED_STRATEGY_KEYS[key]}."
+            for key in renamed
+        )
         raise ValueError(
             f"Unknown operation-strategy {context} key(s): {', '.join(unknown)}"
+            + hint
         )
 
 

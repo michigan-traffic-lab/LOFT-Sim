@@ -79,9 +79,18 @@ DEFAULT_SIMULATION_CONFIG = {
         "update_rate": 5.0,
         "position_bias_std": 0.5,
         "altitude_bias_std": 0.2,
-        "position_filter_gain": 0.45,
-        "speed_filter_gain": 0.35,
-        "heading_filter_gain": 0.3,
+        # Complementary-filter time constants, in seconds. They were
+        # per-SAMPLE blend weights, so the filter's response depended on
+        # ``update_rate``: the same configuration smoothed over 0.74 s at 5 Hz
+        # and 3.7 s at 1 Hz, and the heading estimate (the one state that is
+        # not dead-reckoned) lagged 6.7 deg at 5 Hz and 32.9 deg at 1 Hz.
+        # ``alpha = 1 - exp(-dt / tau)`` at use, which is the convention
+        # ``corridor_six_dof``'s corridor-tracking blend already follows.
+        # Defaults are the round-trip of the historical 0.45 / 0.35 / 0.30
+        # per-sample gains at the 5 Hz default rate.
+        "position_filter_time_constant": 0.3345393472588937,
+        "speed_filter_time_constant": 0.4642709646291456,
+        "heading_filter_time_constant": 0.5607346504114258,
     },
     "guidance": {
         "control_update_rate": 5.0,
@@ -208,6 +217,10 @@ DEFAULT_SIMULATION_CONFIG = {
         # accumulated clock, which halves every cadence whose period equals
         # the macro step (loft/core/cadence.py).
         "float_exact_rate_gates": False,
+        # Complementary-filter blend weights applied per SAMPLE, so the
+        # filter's response depended on estimation.update_rate
+        # (loft/estimation/estimator.py).
+        "per_sample_filter_gains": False,
         # The simulation frame anchored to the <bounds> DISPLAY extent, so
         # editing the drawn map area translated the whole network and shifted
         # the gust field's phase (loft/core/projection.py).
@@ -274,6 +287,13 @@ _RETIRED_SIMULATION_KEYS = {
 _RETIRED_SIMULATION_NESTED_KEYS = {
     ("input", "operating_policy_file"),
     ("vehicle", "waiting_speed_threshold_mps"),
+    # Per-SAMPLE complementary-filter blend weights, replaced by time
+    # constants in seconds: a weight per sample makes the filter's response
+    # depend on estimation.update_rate, which is the thing it is supposed to
+    # be independent of.
+    ("estimation", "position_filter_gain"),
+    ("estimation", "speed_filter_gain"),
+    ("estimation", "heading_filter_gain"),
     # Renamed to vehicle.vehicle_type: a bare ``type`` is the identity-naming
     # drift the schema decision removed everywhere else (node_type, way_type,
     # and additional.xml's own <vehicle vehicle_type="...">).
@@ -1070,6 +1090,14 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
                     hints.append(
                         "The old name is no longer accepted; rename it to 'contingency' "
                         "in the operation-strategy input."
+                    )
+                if any(key.endswith("_filter_gain") for key in retired):
+                    hints.append(
+                        "A per-sample filter gain is now a time constant in "
+                        "seconds: estimation.position_filter_time_constant, "
+                        "speed_filter_time_constant, "
+                        "heading_filter_time_constant. Convert with "
+                        "tau = -1 / (rate * ln(1 - gain))."
                     )
                 if "input.operating_policy_file" in retired:
                     hints.append("Rename it to input.operation_strategy_file and migrate the file to schema v2.")

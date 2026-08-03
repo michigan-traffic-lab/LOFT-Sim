@@ -78,6 +78,14 @@
          sit 538 m west and 492 m south of its node extent; moving only the
          origin changes completed flights from 20 to 19 and energy by +8.0 %.
 
+       per_sample_filter_gains
+         The estimator's complementary-filter blend weights were applied per
+         SAMPLE (0.45 / 0.35 / 0.30), so the filter's response followed
+         estimation.update_rate instead of being a property of the filter:
+         the same configuration smoothed over 0.74 s at 5 Hz and 3.7 s at
+         1 Hz, and the heading estimate lagged 6.7 deg at the shipped rate
+         and 32.9 deg at 1 Hz.
+
        half_window_curvature / fixed_node_turn_radius / binary_node_turn_cap
          Route speed planning: curvature was computed as angle / (2 * window)
          where the inter-chord angle is curvature * window, so every corridor
@@ -91,6 +99,7 @@
           tactic_dt_is_dynamics_substep="true"
           float_exact_rate_gates="true"
           bounds_anchored_projection="true"
+          per_sample_filter_gains="true"
           half_window_curvature="true"
           fixed_node_turn_radius="true"
           binary_node_turn_cap="true" />

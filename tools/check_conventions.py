@@ -842,6 +842,134 @@ def check_xml_element_text(violations: list[Violation]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# RULE 9 -- a clamp on a configured value reports
+# ---------------------------------------------------------------------------
+#
+# Decision: loft-sim_audit_verification.md, pattern 3 ("a silent clamp on a
+# configured quantity", 6 instances). Commit 3e6fe09 built the reporting
+# channel (``loft/safety/saturation.py``) and wired the first few call sites;
+# this rule is the half that stops the pattern regrowing. It converts "someone
+# must remember to report" into "CI says no".
+#
+# The rule: a ``min(`` or ``max(`` whose arguments include BOTH a literal
+# number and an expression rooted at ``settings.active.*`` is a clamp on a
+# configured value, and the enclosing statement must either call
+# ``report_saturation`` or carry an explicit waiver comment.
+#
+# Why the statement and not the function: a clamp reports where it binds, and
+# ``report_saturation`` is documented as returning None and never computing a
+# value, so it is always a sibling statement or a guard immediately above.
+# A small window around the clamp is therefore the right scope.
+#
+# Three shapes are deliberately NOT violations:
+#   * a clamp with no literal (``max(a, b)`` of two configured values) -- that
+#     is a choice between two configured things, not a hidden bound;
+#   * a clamp whose literal is a numerical guard rather than a bound
+#     (``max(1e-6, x)`` against division by zero) -- listed explicitly below;
+#   * a clamp inside this checker or inside a test.
+
+# Literals that are numerical hygiene, not a bound on the modelled quantity.
+# Anything at or below this magnitude only prevents a division by zero or a
+# domain error; it cannot change a value an operator would recognise.
+_EPSILON_LITERAL_MAX = 1e-3
+
+# The escape hatch, deliberately in-line rather than in a table here: a clamp
+# that is a plausibility guard rather than a bound on a modelled quantity
+# carries ``# clamp-ok: <reason>`` on or just above the clamp. The reason then
+# sits where a reader needs it, and it cannot go stale the way a line- or
+# symbol-keyed table in this file would. A new clamp fails CI until its author
+# either reports it or writes down why it is a guard.
+_CLAMP_WAIVER_MARKER = "clamp-ok:"
+
+_REPORT_CALL = "report_saturation"
+
+
+class _ClampVisitor(ast.NodeVisitor):
+    """Find ``min``/``max`` clamps on ``settings.active.*`` that do not report."""
+
+    def __init__(self, path: str, violations: list[Violation]) -> None:
+        self.path = path
+        self.violations = violations
+        self.function_stack: list[str] = []
+        self.reporting_lines: set[int] = set()
+
+    @staticmethod
+    def _mentions_active_settings(node: ast.AST) -> bool:
+        for child in ast.walk(node):
+            if isinstance(child, ast.Attribute) and child.attr == "active":
+                value = child.value
+                if getattr(value, "id", "") == "settings":
+                    return True
+        return False
+
+    @staticmethod
+    def _bounding_literal(node: ast.AST):
+        """A numeric literal argument that acts as a bound, or None."""
+        for arg in getattr(node, "args", []):
+            value = arg.value if isinstance(arg, ast.Constant) else None
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            if abs(float(value)) <= _EPSILON_LITERAL_MAX:
+                continue
+            return float(value)
+        return None
+
+    def visit_FunctionDef(self, node) -> None:
+        self.function_stack.append(node.name)
+        self.generic_visit(node)
+        self.function_stack.pop()
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Call(self, node: ast.Call) -> None:
+        name = getattr(node.func, "id", None)
+        if name in {"min", "max"} and len(node.args) >= 2:
+            literal = self._bounding_literal(node)
+            if literal is not None and any(
+                self._mentions_active_settings(arg) for arg in node.args
+            ):
+                self.violations.append(Violation(
+                    self.path, node.lineno, "RULE-9",
+                    f"{name}({literal:g}, ...) clamps an expression rooted at "
+                    "settings.active; a clamp on a CONFIGURED value must call "
+                    "report_saturation on the branch where it binds, be deleted "
+                    "if it shadows a minimum the configuration already exposes, "
+                    "or carry a '# clamp-ok: <reason>' comment saying why it is "
+                    "a plausibility guard and not a bound",
+                ))
+        self.generic_visit(node)
+
+
+def check_configured_clamps(violations: list[Violation]) -> None:
+    for path in _authored_python_files():
+        source = _read(path)
+        if "settings.active" not in source:
+            continue
+        tree = ast.parse(source, path)
+        found: list[Violation] = []
+        _ClampVisitor(path, found).visit(tree)
+        if not found:
+            continue
+        lines = source.split(chr(10))
+        for violation in found:
+            # The report is a sibling statement or a guard just above; scan a
+            # small window rather than the whole function.
+            start = max(0, violation.line - 12)
+            end = min(len(lines), violation.line + 8)
+            window = chr(10).join(lines[start:end])
+            if _REPORT_CALL in window:
+                continue
+            # An in-line waiver applies to the clamp it annotates: on the same
+            # line, or on one of the few lines around it (a clamp that spans
+            # several lines carries the marker at its head).
+            marker_start = max(0, violation.line - 4)
+            marker_end = min(len(lines), violation.line + 3)
+            if _CLAMP_WAIVER_MARKER in chr(10).join(lines[marker_start:marker_end]):
+                continue
+            violations.append(violation)
+
+
+# ---------------------------------------------------------------------------
 # Source enumeration helpers
 # ---------------------------------------------------------------------------
 
@@ -916,6 +1044,7 @@ CHECKS = (
     ("RULE-4 corridor_type drives nothing", check_corridor_type),
     ("RULE-5 uniform identity naming", check_identity_naming),
     ("RULE-6 no XML element text", check_xml_element_text),
+    ("RULE-9 configured clamps report", check_configured_clamps),
 )
 
 

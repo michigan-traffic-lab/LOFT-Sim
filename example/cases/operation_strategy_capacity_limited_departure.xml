@@ -5,7 +5,7 @@
                 capacity_scope="route_bottleneck"
                 queue_policy="priority_fifo"
                 default_capacity_per_hour="40.0"
-                metering_interval="60.0"
+                burst_window="60.0"
                 max_ground_delay="180.0" />
   </strategic>
 </operation_strategy>

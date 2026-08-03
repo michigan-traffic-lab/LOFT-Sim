@@ -728,6 +728,9 @@ class Preflight4DScheduler:
             plan = profile_by_corridor.get(corridor.corridor_id, {})
             duration_s = float(plan.get("duration_s", 0.0))
             if duration_s <= 0.0:
+                # clamp-ok: a divisor for a fallback duration when the profile
+                # produced none; a corridor with no positive speed has no
+                # traversal time to estimate.
                 speed_mps = max(
                     0.1,
                     float(
@@ -895,6 +898,7 @@ class Preflight4DScheduler:
         if cruise_speed <= 0.0 and duration_s > 1e-9:
             cruise_speed = float(corridor.length) / float(duration_s)
         if cruise_speed <= 0.0:
+            # clamp-ok: a divisor; see above.
             cruise_speed = max(
                 0.1,
                 float(

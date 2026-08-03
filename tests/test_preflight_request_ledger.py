@@ -283,7 +283,7 @@ def test_capacity_meter_preserves_due_event_departure_time(network):
         strategic_planning_cfg={
             "model": "capacity_limited_departure",
             "default_capacity_per_hour": 3600.0,
-            "metering_interval": 1.0,
+            "burst_window": 1.0,
         },
         total_duration_s=30.0,
     )
@@ -393,7 +393,7 @@ def test_capacity_meter_max_flights_declines_all_excess_due_requests(
             "model": "capacity_limited_departure",
             "max_flights": 1,
             "default_capacity_per_hour": 3600.0,
-            "metering_interval": 1.0,
+            "burst_window": 1.0,
         },
         total_duration_s=30.0,
     )

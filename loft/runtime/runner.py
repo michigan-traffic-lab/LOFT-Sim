@@ -61,6 +61,7 @@ def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=No
         load_infrastructure_sites,
         merge_derived_uncertainty,
     )
+    from loft.environment.model import base_comm_quality_from_packet_loss
 
     input_cfg = cfg.get("input", {}) if isinstance(cfg, dict) else {}
     input_cfg = input_cfg if isinstance(input_cfg, dict) else {}
@@ -93,7 +94,10 @@ def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=No
         configured_packet_loss = float(comm_cfg.get("packet_loss_prob", 0.05))
     except (TypeError, ValueError):
         configured_packet_loss = 0.05
-    no_coverage_comm_quality = max(0.2, 1.0 - 2.0 * configured_packet_loss)
+    # One shared definition with the environment model's own baseline.
+    no_coverage_comm_quality = base_comm_quality_from_packet_loss(
+        configured_packet_loss
+    )
     no_coverage_nav_quality = 1.0
 
     corridor_support = corridor_support_map(

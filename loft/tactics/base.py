@@ -247,6 +247,8 @@ class AirspaceUnitTactic(ABC):
             ),
         )
         desired_speed = max(0.1, float(base_speed))
+        # clamp-ok: IDM divides by sqrt(accel * decel) and by desired_speed,
+        # so a zero or negative acceleration is a domain error.
         accel = max(
             0.1,
             float(
@@ -255,6 +257,7 @@ class AirspaceUnitTactic(ABC):
                 )
             ),
         )
+        # clamp-ok: see accel above; sqrt(accel * decel) is a divisor.
         decel = max(
             0.1,
             float(
@@ -263,6 +266,8 @@ class AirspaceUnitTactic(ABC):
                 )
             ),
         )
+        # clamp-ok: a zero desired time headway removes the model's only
+        # speed-dependent spacing term rather than making it smaller.
         headway = max(
             0.1,
             float(
@@ -272,6 +277,8 @@ class AirspaceUnitTactic(ABC):
                 )
             ),
         )
+        # clamp-ok: IDM's free-flow exponent is defined for delta >= 1;
+        # below that the free term stops being monotone in speed.
         delta = max(
             1.0,
             float(params.get("idm_delta", settings.active.tactical.idm_delta)),

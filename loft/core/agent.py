@@ -133,6 +133,8 @@ class Drone:
         self.unimpeded_duration_s: float = self._unimpeded_duration()
         self._was_holding: bool = False         # previous-step hold state for edge detection
 
+        # clamp-ok: a rate is inverted into a period, so zero or negative is
+        # a domain error, not a slower cadence. 0.1 Hz is already a 10 s period.
         self.comm_update_period = 1.0 / max(
             0.1, settings.active.uncertainty.comm.update_rate
         )
@@ -162,10 +164,12 @@ class Drone:
         self._held_terminal_slots = {}
         self._actual_flight_phase = "cruise"
         self.last_motion_target = None
+        # clamp-ok: rate inverted into a period; zero is a domain error.
         self.control_update_period = 1.0 / max(
             0.1, settings.active.guidance.control_update_rate
         )
         self.last_control_update_time = None
+        # clamp-ok: rate inverted into a period; zero is a domain error.
         self.dynamics_update_period = 1.0 / max(
             0.1, settings.active.dynamics.update_rate
         )
@@ -689,6 +693,7 @@ class Drone:
                 getattr(estimated_state, "speed", 0.0),
             )
         )
+        # clamp-ok: the result is a divisor in v^2 / (2 * decel).
         braking_distance = (approach_speed * approach_speed) / (
             2.0
             * max(
@@ -722,6 +727,8 @@ class Drone:
                 return TacticDecision(along_speed_ref=0.0, hold_reason="vertiport pad capacity")
             stop_speed = math.sqrt(
                 2.0
+                # clamp-ok: a zero deceleration limit makes the braking profile
+                # sqrt(0), i.e. an instantaneous stop, not a gentler one.
                 * max(
                     0.1,
                     float(

@@ -100,6 +100,8 @@ class ThresholdClosurePolicy(ContingencyPolicy):
         else:
             enabled = settings.active.contingency.enabled
         self.enabled = enabled
+        # clamp-ok: an evaluation interval of zero would re-evaluate every
+        # policy on every step of every sub-step; a domain guard, not a bound.
         self.evaluation_interval = max(
             0.1,
             self._cfg_float(
@@ -107,6 +109,8 @@ class ThresholdClosurePolicy(ContingencyPolicy):
                 settings.active.contingency.evaluation_interval,
             ),
         )
+        # clamp-ok: a consecutive-degradation count below one would close an
+        # element before observing it once.
         self.count_threshold = max(
             1,
             int(

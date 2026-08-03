@@ -4,6 +4,40 @@ import math
 
 from loft.config import settings
 from loft.models import EnvironmentSample
+from loft.safety.saturation import KIND_FLOOR, report_saturation
+
+#: Floor on the network-wide base communication quality. It is a hidden floor
+#: on a CONFIGURED value (``uncertainty.comm.packet_loss_prob``), so it
+#: reports: above 0.40 configured loss the base quality sticks here and every
+#: higher setting realizes the same 0.35 link.
+MIN_BASE_COMM_QUALITY = 0.2
+
+
+def base_comm_quality_from_packet_loss(packet_loss_prob) -> float:
+    """No-coverage base comm quality implied by a configured packet loss.
+
+    One definition, shared with the session bootstrap's no-coverage baseline
+    (``loft.runtime.runner``) -- two copies of this expression used to sit in
+    the two files with nothing linking them.
+    """
+    loss = float(packet_loss_prob)
+    quality = 1.0 - 2.0 * loss
+    if quality < MIN_BASE_COMM_QUALITY:
+        report_saturation(
+            "environment.base_comm_quality",
+            kind=KIND_FLOOR,
+            requested=quality,
+            effective=MIN_BASE_COMM_QUALITY,
+            limit=MIN_BASE_COMM_QUALITY,
+            detail=(
+                "floor on the base comm quality implied by "
+                f"uncertainty.comm.packet_loss_prob={loss:g}; every configured "
+                "loss above 0.4 realizes the same link"
+            ),
+        )
+        return MIN_BASE_COMM_QUALITY
+    return quality
+
 
 
 class CorridorEnvironmentModel:
@@ -31,11 +65,15 @@ class CorridorEnvironmentModel:
         # ``sample()``; the values here remain the no-coverage fallback (and
         # the only baseline when no support file is configured).
         self.base_nav_quality = 1.0
-        self.base_comm_quality = max(
-            0.2,
-            1.0
-            - 2.0 * settings.active.uncertainty.comm.packet_loss_prob,
-        )
+        # ``uncertainty.comm.packet_loss_prob`` is a configured value and this
+        # is a hidden floor on it: above 0.40 configured loss the base quality
+        # sticks at 0.2 and every higher setting realizes the same 0.35 link,
+        # with the latency scale saturating at 3.333x. Unlike the floors in
+        # the estimator and the awareness channel this one does NOT duplicate a
+        # configured minimum, so it is reported rather than deleted -- a
+        # negative base quality is not a meaningful link either.
+        configured_loss = settings.active.uncertainty.comm.packet_loss_prob
+        self.base_comm_quality = base_comm_quality_from_packet_loss(configured_loss)
         # Onboard-sensing (visual / DAA) channel quality: degraded by fog / rain / snow /
         # night / glare. Driven at runtime via this knob (1.0 = clear). Independent of comm.
         self.base_visibility_quality = 1.0

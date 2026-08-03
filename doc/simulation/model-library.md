@@ -65,7 +65,7 @@ the seeded search.
 releases them when the selected route/origin/resource meter has capacity. It is
 an airspace-entry metering model, not a complete pad, charging, or passenger
 terminal model. Relevant settings include `capacity_scope`, `queue_policy`,
-`default_capacity_per_hour`, `metering_interval`,
+`default_capacity_per_hour`, `burst_window`,
 `max_ground_delay`, `max_flights`, and scope-specific capacity rate maps
 (`route_capacity_per_hour`, `origin_capacity_per_hour`,
 `destination_capacity_per_hour`, `corridor_capacity_per_hour`,

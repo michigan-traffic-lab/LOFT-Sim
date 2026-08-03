@@ -178,7 +178,7 @@ Capacity metering (`capacity_limited_departure`):
 | `capacity_scope` | name | `route_bottleneck` | `origin`, `route`, `route_bottleneck`, or `resource_path` |
 | `queue_policy` | name | `priority_fifo` | `fifo` or `priority_fifo` |
 | `default_capacity_per_hour` | 1/h | `60` | Capacity rate applied where no explicit per-scope rate is given |
-| `metering_interval` | s | `60` | Interval between release evaluations; positive |
+| `burst_window` | s | `60` | Width of the release burst permitted; the token bucket's window and initial fill. Releases are evaluated every simulation step, so this is not a cadence: raising it permits BIGGER bursts, not smoother ones |
 | `max_ground_delay` | s | `600` | Maximum time a request may wait in the meter queue |
 | `reject_after_max_delay` | boolean | `true` | Decline requests that exceed `max_ground_delay` instead of holding them forever |
 | `initial_bucket_fill` | boolean | `true` | Start capacity buckets full so the first flights release immediately |

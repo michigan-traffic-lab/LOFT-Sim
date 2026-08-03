@@ -57,6 +57,8 @@ def local_density_vehpkm(centre, radius_m, vehicles, *, exclude=None) -> float:
 
 def configured_vicinity_radius_m() -> float:
     """The neighbourhood radius every density in the simulator shares."""
+    # clamp-ok: the radius is squared as a membership test and doubled as the
+    # window divisor, so a zero radius has no neighbourhood at all.
     return max(1.0, float(settings.active.environment.vicinity_radius))
 
 

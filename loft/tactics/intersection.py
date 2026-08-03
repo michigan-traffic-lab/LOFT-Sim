@@ -118,6 +118,8 @@ class IntersectionTactic(AirspaceUnitTactic):
         if self.has_access:
             return
         dist_remaining = max(0.0, corridor_len - estimated_state.dist_on_path)
+        # clamp-ok: this is an ETA divisor for a vehicle that may currently be
+        # stopped; a floor on the divisor, not on any configured speed.
         est_speed = max(
             self._progress_speed(estimated_state),
             0.1 * settings.active.vehicle.cruise_speed,
@@ -161,6 +163,7 @@ class IntersectionTactic(AirspaceUnitTactic):
         a 2 m/s^2 limit planned its stop as if it could brake at the global
         10 m/s^2 -- 2.24x short on braking distance.
         """
+        # clamp-ok: the result is a divisor in v^2 / (2 * decel).
         return max(
             0.1,
             float(
