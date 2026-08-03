@@ -47,6 +47,8 @@ tmp*/
 # credentials) are developer-local and must never be committed here.
 # ---------------------------------------------------------------------------
 experiments/*.json
+experiments/*.jsonl
+*.jsonl
 experiments/results/
 experiments/outputs/
 _remote*.py
