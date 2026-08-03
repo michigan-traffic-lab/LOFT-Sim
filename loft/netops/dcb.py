@@ -402,9 +402,12 @@ class DemandCapacityBalancingPolicy:
             entries = list(self._ledger.get(eta.element_id, ()))
             entries.extend(prospective_entries.get(eta.element_id, ()))
             entries.sort()
-            quota, window_s = self._element_windows.get(
-                eta.element_id, self._rolling_quota(capacity_per_hour)
-            )
+            # The derived envelope has one owner (``_invalidate_envelope``),
+            # so this cannot describe a capacity that is no longer in force.
+            window = self._element_windows.get(eta.element_id)
+            if window is None:
+                window = self._rolling_quota(capacity_per_hour)
+            quota, window_s = window
             t = float(eta.entry_time_s)
             if entries and not self._window_fits(entries, t, quota, window_s):
                 return False
@@ -815,35 +818,74 @@ class DemandCapacityBalancingPolicy:
             key = terminal_resource_id(node)
             self._capacity_cache[key] = service_scale * vertiport_capacity_per_hour(node, network)
 
-        self._element_windows = {
-            element_id: self._rolling_quota(capacity)
-            for element_id, capacity in self._capacity_cache.items()
-            if math.isfinite(capacity) and capacity > 0.0
-        }
-        self._max_window_s = max(
-            (window_s for _quota, window_s in self._element_windows.values()),
-            default=self.capacity_window_s,
-        )
+        self._rebuild_element_windows()
         self._ledger.clear()
 
-    def _capacity_for(self, eta):
-        """Capacity envelope for an element, or None when unconstrained."""
+    # ------------------------------------------------------------------
+    # The capacity envelope: one owner, one derivation, one invalidation
+    # ------------------------------------------------------------------
+    #
+    # ``_capacity_cache`` (the network's analytic envelopes) and
+    # ``_aci_capacity_overrides`` (the live control overlay) are the INPUTS.
+    # ``_element_windows`` and ``_max_window_s`` are DERIVED from them and
+    # from nothing else.  Every mutator of an input must route through
+    # ``_invalidate_envelope``; nothing else may write the derived tables.
+    #
+    # Before this contract existed, ``set_capacity_override`` wrote the
+    # overlay and stopped there.  ``_capacity_for`` honoured the override but
+    # ``_fits`` read the rolling quota out of the stale ``_element_windows``,
+    # so overriding a corridor to 6/h left the window at (180 entries, 300 s)
+    # and admitted at roughly 3600/h -- a 360x overshoot, with the ACI call
+    # returning success.
+
+    def _effective_capacity(self, element_id: str):
+        """Capacity in force for *element_id*, override first, or None."""
         capacity = self._aci_capacity_overrides.get(
-            eta.element_id,
-            self._capacity_cache.get(eta.element_id),
+            str(element_id),
+            self._capacity_cache.get(str(element_id)),
         )
         if capacity is None or not math.isfinite(capacity):
             return None
         return capacity
+
+    def _rebuild_element_windows(self) -> None:
+        self._element_windows = {}
+        for element_id in set(self._capacity_cache) | set(self._aci_capacity_overrides):
+            capacity = self._effective_capacity(element_id)
+            if capacity is not None and capacity > 0.0:
+                self._element_windows[element_id] = self._rolling_quota(capacity)
+        self._refresh_max_window()
+
+    def _refresh_max_window(self) -> None:
+        self._max_window_s = max(
+            (window_s for _quota, window_s in self._element_windows.values()),
+            default=self.capacity_window_s,
+        )
+
+    def _invalidate_envelope(self, element_id: str) -> None:
+        """Recompute the derived envelope after an input capacity changed."""
+        key = str(element_id)
+        capacity = self._effective_capacity(key)
+        if capacity is None or capacity <= 0.0:
+            self._element_windows.pop(key, None)
+        else:
+            self._element_windows[key] = self._rolling_quota(capacity)
+        self._refresh_max_window()
+
+    def _capacity_for(self, eta):
+        """Capacity envelope for an element, or None when unconstrained."""
+        return self._effective_capacity(eta.element_id)
 
     def set_capacity_override(self, element_id: str, capacity_per_hour: float) -> None:
         value = float(capacity_per_hour)
         if value <= 0.0 or not math.isfinite(value):
             raise ValueError("Capacity override must be a finite positive rate.")
         self._aci_capacity_overrides[str(element_id)] = value
+        self._invalidate_envelope(element_id)
 
     def clear_capacity_override(self, element_id: str) -> None:
         self._aci_capacity_overrides.pop(str(element_id), None)
+        self._invalidate_envelope(element_id)
 
     # ------------------------------------------------------------------
     # Ledger helpers

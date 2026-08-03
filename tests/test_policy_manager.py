@@ -663,3 +663,98 @@ def test_4d_opt_mode_is_rolling_horizon_by_default(network):
     assert batch._rolling_4d is None
     assert batch.planned_count > 0  # planned before simulation start
     batch.close()
+
+
+# ---------------------------------------------------------------------------
+# The capacity envelope has one owner
+# ---------------------------------------------------------------------------
+#
+# ``_element_windows`` and ``_max_window_s`` are DERIVED from
+# ``_capacity_cache`` and ``_aci_capacity_overrides``.  ``set_capacity_override``
+# used to write only the overlay, so ``_capacity_for`` saw the new rate while
+# ``_fits`` kept enforcing the window built at ``bind_network``: an override to
+# 6/h left the window at (180 entries, 300 s) and admitted at roughly 3600/h --
+# a 360x overshoot, with the ACI call reporting success.
+
+
+def _bound_policy(network):
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
+    policy.bind_network(network)
+    return policy
+
+
+def _admitted_count_over(policy, element_id, span_s):
+    """How many entries ``_fits`` accepts for one element over *span_s*.
+
+    Entries are offered once per second, far faster than any capacity under
+    test, so the realized count is set by the envelope and not by the offer
+    rate.
+    """
+    from bisect import insort
+
+    from loft.netops.travel_time import ElementEta
+
+    ledger = policy._ledger.setdefault(element_id, [])
+    admitted = 0
+    for second in range(int(span_s)):
+        t = float(second)
+        if policy._fits([ElementEta(element_id, "corridor", t, t + 10.0)], 0.0, {}):
+            insort(ledger, t)
+            admitted += 1
+    return admitted
+
+
+@pytest.mark.parametrize("capacity_per_hour", [6.0, 60.0, 600.0, 3600.0])
+def test_capacity_override_binds_to_the_admission_window(network, capacity_per_hour):
+    from loft.netops.travel_time import ElementEta
+
+    policy = _bound_policy(network)
+    element_id = next(iter(network.corridors))
+
+    policy.set_capacity_override(element_id, capacity_per_hour)
+    eta = ElementEta(element_id, "corridor", 0.0, 10.0)
+    assert policy._capacity_for(eta) == pytest.approx(capacity_per_hour)
+
+    quota, window_s = policy._element_windows[element_id]
+    assert quota * 3600.0 / window_s == pytest.approx(capacity_per_hour), (
+        "the rolling window still describes the pre-override capacity"
+    )
+
+    span_s = 3600.0
+    admitted = _admitted_count_over(policy, element_id, span_s)
+    expected = capacity_per_hour * span_s / 3600.0
+    # A rolling window admits its quota as a burst, so the realized count over
+    # one hour is the configured rate plus at most one quota of burst.
+    assert expected <= admitted <= expected + quota, (
+        f"override to {capacity_per_hour:g}/h admitted {admitted} entries in "
+        f"{span_s:g} s; expected about {expected:g}"
+    )
+
+
+def test_clearing_a_capacity_override_restores_the_network_envelope(network):
+    policy = _bound_policy(network)
+    element_id, baseline = next(iter(sorted(policy._element_windows.items())))
+
+    policy.set_capacity_override(element_id, 6.0)
+    assert policy._element_windows[element_id] != baseline
+
+    policy.clear_capacity_override(element_id)
+    assert policy._element_windows[element_id] == baseline
+
+
+def test_max_window_tracks_the_override(network):
+    policy = _bound_policy(network)
+    element_id = next(iter(network.corridors))
+    before = policy._max_window_s
+
+    # A very low capacity stretches that element's window past every other
+    # one, so the ledger prune horizon has to follow it.
+    policy.set_capacity_override(element_id, 1.0)
+    _quota, window_s = policy._element_windows[element_id]
+    assert window_s > before
+    assert policy._max_window_s == pytest.approx(window_s)
+
+    policy.clear_capacity_override(element_id)
+    assert policy._max_window_s == pytest.approx(before)
