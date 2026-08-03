@@ -968,13 +968,29 @@ def test_session_attaches_corridor_resolved_support(tmp_path):
 
         # Vehicles flying different corridors see different comm/nav
         # qualities through the environment model's corridor baseline.
+        #
+        # Both samples are taken at the SAME position and time, so every
+        # environment modifier is identical between them and the only thing
+        # that can differ is the corridor-resolved baseline. The comm modifier
+        # is the vertical-wind penalty, which is not zero at an arbitrary
+        # position: the gust field is anchored to geography, not to the frame
+        # origin, so (0, 0) is not a zero of it. Its value is read back from
+        # the sample rather than assumed.
         env = sim.environment_model
         sample_near = env.sample(0.0, 0.0, 0.0, 0.0, corridor=near)
         sample_far = env.sample(0.0, 0.0, 0.0, 0.0, corridor=far)
-        assert sample_near.comm_quality == pytest.approx(0.98)
-        assert sample_far.comm_quality == pytest.approx(0.5)
+        assert sample_near.wind_z == pytest.approx(sample_far.wind_z)
+        wind_penalty = (
+            settings.active.environment.comm_quality_wind_penalty
+            * abs(sample_near.wind_z)
+        )
+        assert sample_near.comm_quality == pytest.approx(0.98 - wind_penalty)
+        assert sample_far.comm_quality == pytest.approx(0.5 - wind_penalty)
+        # nav_quality has no wind term, so the baseline reaches it unmodified.
         assert sample_near.nav_quality == pytest.approx(0.85)
         assert sample_far.nav_quality == pytest.approx(0.6)
+        # The two really are distinguished by the baseline, not by the field.
+        assert sample_near.comm_quality > sample_far.comm_quality + 0.4
 
         # A short headless stretch exercises the runtime consumption path
         # (agent estimation + broadcast conditions) with attachments present.

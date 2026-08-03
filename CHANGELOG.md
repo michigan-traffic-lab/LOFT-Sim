@@ -36,6 +36,24 @@
     **19**; energy at t=600 s 13,475,890 J -> 13,520,945 J (+0.33 %). Caused
     **entirely** by the gust-field anchoring — this scenario never set a pin, so
     removing them is provably a no-op for it (verified fingerprint-identical).
+- **The wind and gust fields are anchored to geography, not to the frame
+  origin.** The frame origin is derived from the network's own node extent, and
+  the fields were functions of frame-local `x` and `y`. So adding one node south
+  or west of every existing node moved the origin, renumbered every other node's
+  `(x, y)`, and changed which phase of the gust field existing flights flew
+  through — editing the network changed the physics, for nodes that did not
+  move. This is the same defect `bounds_anchored_projection` described, one
+  level down: anchoring to the node extent fixed the *display* extent without
+  fixing the shape. Every node's latitude and longitude are absolute, so the
+  fields are now read at a position anchored to a fixed geodetic reference
+  (`OsmProjection.to_geodetic_field_xy`: the equator and prime meridian, one
+  degrees-to-metres constant for both axes so no per-scenario scale can float
+  with the extent). **The gust model itself is unchanged** — the same two lines
+  of trigonometry, a different reference point. Consequence to know: because the
+  longitude axis is scaled at the anchor latitude rather than locally, a spatial
+  wavelength given in metres is a wavelength along a meridian. A test proves
+  that adding a node outside the existing extent leaves the wind at every
+  existing node's position bit-unchanged.
 - **CI now executes every example script and every runnable documentation
   code block against the real simulator.** Nothing ran them, and two bugs
   shipped through the gap: `aci.vehicle.getSpeed()` read `speed_mps` and

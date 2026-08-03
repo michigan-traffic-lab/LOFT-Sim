@@ -15,6 +15,12 @@ is checked here alongside the two maintained scenarios.
 The frame is now anchored to the network's own node extent. ``<bounds>`` keeps
 its real job: it is projected into that frame and reported as the drawing
 extent.
+
+That fixes the display extent but not the shape of the problem: the NODE extent
+floats too, so adding a node outside it still translates every other node. The
+second half of this file pins the consequence away -- the environmental fields
+are read at a geodetically anchored position, so editing the network cannot
+change the weather at a node that did not move.
 """
 
 from __future__ import annotations
@@ -134,6 +140,115 @@ def test_a_network_without_bounds_still_projects(tmp_path):
     # With no display extent authored, the network's own extent is the extent.
     assert bounds_without[0] == pytest.approx(0.0, abs=1e-9)
     assert bounds_without[2] == pytest.approx(0.0, abs=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# The environment is a function of geography, not of the frame
+# ---------------------------------------------------------------------------
+#
+# Anchoring the frame to the node extent fixes the <bounds> problem but leaves
+# a second one of exactly the same shape. The node extent FLOATS: adding one
+# node south or west of every existing node moves the origin and renumbers
+# every other node's (x, y), even though no existing node moved. The wind and
+# gust fields were functions of frame x and y, so adding that node changed the
+# phase of the gust field every existing flight flew through -- editing the
+# network changed the physics, for nodes that did not move.
+#
+# Every node's latitude and longitude are absolute, so the fields are read at a
+# geodetically anchored position instead. Same field, same two lines of
+# trigonometry, different reference point.
+
+_NODE_RE = re.compile(r"(\s*)<node id=['\"](-?\d+)['\"][^>]*?/?>")
+
+
+def _with_extra_node(source_path, destination_path, lat, lon):
+    """A copy of *source_path* with one extra, unreferenced node at lat/lon.
+
+    The node is not referenced by any way, so it changes nothing the runtime
+    ingests -- except the node extent the projection is anchored to.
+    """
+    with open(source_path, "r", encoding="utf-8") as handle:
+        text = handle.read()
+    match = _NODE_RE.search(text)
+    assert match is not None, f"{source_path} has no <node> to insert before"
+    extra = (
+        f'{match.group(1)}<node id="-999999001" lat="{lat}" lon="{lon}" '
+        f'visible="true"/>'
+    )
+    patched = text[: match.start()] + extra + text[match.start():]
+    with open(destination_path, "w", encoding="utf-8") as handle:
+        handle.write(patched)
+    return destination_path
+
+
+def _sampled_wind(network, node):
+    """The wind an existing node's position sees, through the shipped model."""
+    from loft.environment import CorridorEnvironmentModel
+
+    model = CorridorEnvironmentModel(projection=network.projection)
+    sample = model.sample(node.x, node.y, node.z, 137.0)
+    return (sample.wind_x, sample.wind_y, sample.wind_z)
+
+
+def test_adding_a_node_outside_the_extent_does_not_change_the_wind(tmp_path):
+    """Editing the network must not change the weather where nobody moved."""
+    source = SHIPPED_NETWORKS[1]
+    baseline_path = str(tmp_path / "baseline.osm")
+    with open(source, "r", encoding="utf-8") as src, \
+            open(baseline_path, "w", encoding="utf-8") as dst:
+        dst.write(src.read())
+
+    baseline, _ = _load(baseline_path)
+    # South-west of every existing node, so BOTH origin_lat and origin_lon move.
+    latlons = {
+        node_id: baseline.projection.to_latlon(node.x, node.y)
+        for node_id, node in baseline.nodes.items()
+    }
+    extended_path = _with_extra_node(
+        source, str(tmp_path / "extended.osm"),
+        min(lat for lat, _ in latlons.values()) - 0.01,
+        min(lon for _, lon in latlons.values()) - 0.01,
+    )
+    extended, _ = _load(extended_path)
+
+    # The frame really did move: that is the premise, not an accident.
+    moved = [
+        node_id for node_id, node in baseline.nodes.items()
+        if abs(node.x - extended.nodes[node_id].x) > 100.0
+        or abs(node.y - extended.nodes[node_id].y) > 100.0
+    ]
+    assert moved, (
+        "this fixture no longer moves the frame, so it cannot prove the "
+        "environment is independent of it"
+    )
+
+    checked = 0
+    for node_id, node in baseline.nodes.items():
+        other = extended.nodes[node_id]
+        lat, lon = latlons[node_id]
+        # The node's authored geodetic position is unchanged...
+        assert extended.projection.to_latlon(other.x, other.y) == pytest.approx(
+            (lat, lon), abs=1e-9
+        )
+        # ...therefore the same wind, even though (x, y) differs.
+        before = _sampled_wind(baseline, node)
+        after = _sampled_wind(extended, other)
+        assert before == pytest.approx(after, abs=1e-9), (
+            f"node {node_id} did not move (lat {lat}, lon {lon}) but its wind "
+            f"changed from {before} to {after} because another node was added "
+            f"outside the extent"
+        )
+        checked += 1
+    assert checked > 10
+
+
+def test_the_gust_field_still_varies_over_the_network(tmp_path):
+    """Anchoring must not flatten the field into a constant."""
+    network, _ = _load(SHIPPED_NETWORKS[1])
+    winds = {
+        _sampled_wind(network, node)[:2] for node in network.nodes.values()
+    }
+    assert len(winds) > 1, "the gust field no longer varies with position"
 
 
 # ---------------------------------------------------------------------------

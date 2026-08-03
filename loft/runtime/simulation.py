@@ -184,7 +184,14 @@ class AirspaceSimulation:
         self.medical_priority_od_node_ids = self._medical_priority_od_node_ids()
         self.vertiports = [n for n in network.nodes.values() if n.node_type == NodeType.VERTIPORT]
         self.vertiport_od_pairs = self._routable_vertiport_pairs()
-        self.environment_model = CorridorEnvironmentModel()
+        # The projection is handed over so the wind and gust fields are read at
+        # a geodetically anchored position: the frame origin follows the
+        # network's node extent, so without this, adding a node outside the
+        # extent would change the gust phase every existing flight flies
+        # through.
+        self.environment_model = CorridorEnvironmentModel(
+            projection=getattr(network, "projection", None)
+        )
         self.surv_service = SurvService(
             self.uncertainty_cfg.get("surv", {})
             if isinstance(self.uncertainty_cfg, dict)

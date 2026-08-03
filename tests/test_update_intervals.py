@@ -66,10 +66,10 @@ RANDOM_SEED = 4242
 DEFAULT_FINGERPRINT = (
     3,                    # active drones at 60 s
     0,                    # completed
-    3515.934159774867,    # sum x [m]
-    3468.0664519098877,   # sum y [m]
-    82.91784524977855,    # sum z [m]
-    15.890171618891397,   # sum speed [m/s]
+    3517.5242729839647,   # sum x [m]
+    3469.368987814081,    # sum y [m]
+    83.61175958066497,    # sum z [m]
+    16.161486900062407,   # sum speed [m/s]
 )
 
 

@@ -21,6 +21,13 @@ The frame is therefore anchored to the network's own geometry -- the extent of
 its nodes -- which is a property of the airspace and not of the view.
 ``<bounds>`` keeps its real job: it is projected into this frame like any other
 coordinate pair and reported as the drawing extent.
+
+The node extent still FLOATS: adding a node south or west of every existing one
+moves the origin and renumbers every node's ``(x, y)``. That is fine for
+geometry, because only differences matter, but a field defined on ``x`` and
+``y`` would move with it. So no environmental field may read frame coordinates
+directly -- see :mod:`loft.environment.model`, which anchors the gust field's
+spatial phase to this projection's geodetic origin instead.
 """
 
 from __future__ import annotations
@@ -87,6 +94,28 @@ class OsmProjection:
         lon = float(x) / self.m_per_deg_lon + self.origin_lon
         lat = float(y) / self.m_per_deg_lat + self.origin_lat
         return lat, lon
+
+    def to_geodetic_field_xy(self, x, y) -> tuple[float, float]:
+        """Frame metres -> metres from the fixed geodetic anchor.
+
+        The frame origin FLOATS with the network's node extent, so a field
+        defined on frame ``x`` and ``y`` moves whenever a node is added outside
+        the current extent -- an editing action would change the physics for
+        nodes that did not move. Every node's latitude and longitude are
+        absolute, so a field evaluated here instead is a function of geography
+        alone and is invariant to the extent.
+
+        The anchor is the equator and the prime meridian, and BOTH axes use the
+        single constant :data:`METERS_PER_DEGREE_LAT`. That is deliberate: any
+        per-scenario scale (the local metres-per-degree-longitude, which depends
+        on the extent's midpoint latitude) would float with the extent again and
+        defeat the point. The consequence is that a spatial wavelength given in
+        metres is a wavelength along a meridian, and one degree of longitude
+        counts as the same distance at every latitude -- for the sinusoidal
+        gust field this is a choice of reference frame, not a physical claim.
+        """
+        lat, lon = self.to_latlon(x, y)
+        return lon * METERS_PER_DEGREE_LAT, lat * METERS_PER_DEGREE_LAT
 
     def map_bounds(self) -> tuple[float, float, float, float]:
         """The drawing extent in frame metres: ``(x_min, x_max, y_min, y_max)``."""

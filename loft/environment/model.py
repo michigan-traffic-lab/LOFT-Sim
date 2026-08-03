@@ -49,7 +49,17 @@ class CorridorEnvironmentModel:
     plugged in later without changing the vehicle update loop.
     """
 
-    def __init__(self):
+    def __init__(self, projection=None):
+        #: The loaded network's lat/lon -> frame projection
+        #: (:class:`loft.core.projection.OsmProjection`), used to anchor the
+        #: wind and gust field to geography rather than to the frame origin.
+        #: The frame origin is derived from the network's own node extent, so it
+        #: MOVES when a node is added outside that extent; a field read at frame
+        #: ``x`` and ``y`` would then change at nodes that did not move, which
+        #: makes editing the network a physical act. ``None`` means there is no
+        #: geography to anchor to (a synthetic corridor in a test, or the
+        #: agent's own fallback model) and the frame is used directly.
+        self.projection = projection
         self.base_density = settings.active.environment.base_density
         self.base_temperature = settings.active.environment.base_temperature
         self.density_scale_height = settings.active.environment.density_scale_height
@@ -82,6 +92,26 @@ class CorridorEnvironmentModel:
         # (+ surveillance if present). base_comm_quality only matters when this is True.
         self.comm_available = True
 
+    def field_position(self, x: float, y: float) -> tuple[float, float]:
+        """Where to read a spatial field for a vehicle at frame *x*, *y*.
+
+        The wind and gust fields are functions of position, and the frame the
+        vehicle's position is expressed in has a FLOATING origin: it is derived
+        from the network's node extent, so adding one node south or west of
+        every existing node renumbers every other node's ``(x, y)``. Reading a
+        field at frame coordinates therefore makes editing the network change
+        the weather at nodes that did not move.
+
+        Latitude and longitude do not float, so the field is read at the
+        geodetically anchored position instead
+        (:meth:`loft.core.projection.OsmProjection.to_geodetic_field_xy`).
+        Without a projection there is no geography to anchor to and the frame is
+        returned unchanged.
+        """
+        if self.projection is None:
+            return float(x), float(y)
+        return self.projection.to_geodetic_field_xy(x, y)
+
     def sample(
         self,
         x: float,
@@ -102,16 +132,18 @@ class CorridorEnvironmentModel:
         environment modifiers below still degrade it. Without an attachment
         (or with ``corridor=None``) behavior is unchanged.
         """
+        field_x, field_y = self.field_position(x, y)
         gust_phase = 2.0 * math.pi * self.gust_frequency * t
         wind_x = self.mean_wind_x + self.gust_amplitude_x * math.sin(
-            gust_phase + settings.active.environment.gust_spatial_frequency_xy * y
+            gust_phase + settings.active.environment.gust_spatial_frequency_xy * field_y
         )
         wind_y = self.mean_wind_y + self.gust_amplitude_y * math.cos(
-            gust_phase + settings.active.environment.gust_spatial_frequency_xy * x
+            gust_phase + settings.active.environment.gust_spatial_frequency_xy * field_x
         )
         wind_z = settings.active.environment.vertical_wind_amplitude * math.sin(
             gust_phase
-            + settings.active.environment.vertical_wind_spatial_frequency_xy * (x + y)
+            + settings.active.environment.vertical_wind_spatial_frequency_xy
+            * (field_x + field_y)
         )
 
         density = self.base_density * math.exp(-max(0.0, z) / self.density_scale_height)
