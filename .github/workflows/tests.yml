@@ -34,7 +34,7 @@ jobs:
             # under tmp_path, and the default
             # pytest-of-<user>/pytest-N/<long-test-name>N/ prefix can push
             # those past the Windows path limit.
-            pytest-args: --basetemp=${{ github.workspace }}\..\pt
+            pytest-args: --basetemp=${{ runner.temp }}\pt
           - os: macos-latest
             python-version: "3.13"
     steps:
