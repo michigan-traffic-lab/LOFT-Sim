@@ -204,6 +204,10 @@ DEFAULT_SIMULATION_CONFIG = {
         # Node turn cap as a binary cliff at 15 deg instead of a cap
         # continuous in the turn angle (loft/mission/speed_profile.py).
         "binary_node_turn_cap": False,
+        # Estimation/control/comm rate gates compared float-exactly against an
+        # accumulated clock, which halves every cadence whose period equals
+        # the macro step (loft/core/cadence.py).
+        "float_exact_rate_gates": False,
     },
     "visualization": {
         "color_mode": "flight_state",

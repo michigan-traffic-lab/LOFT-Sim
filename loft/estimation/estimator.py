@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 from loft.config import settings
+from loft.core.cadence import is_due
 from loft.models import EnvironmentSample, VehicleState
 from loft.safety.saturation import KIND_FLOOR, report_saturation
 
@@ -84,9 +85,13 @@ class VehicleEstimator:
         # macro-clock rate gate, which is float-exact and would otherwise
         # spuriously reject a due refresh by ~1e-16 s of accumulation error.
         # Callers that do not pass it get the legacy gating bit-for-bit.
-        should_refresh = force_refresh or (
-            self.last_update_time is None
-            or current_time - self.last_update_time >= self.update_period
+        # The agent forces the refresh whenever this cadence runs on the
+        # sub-step clock, so this internal gate is always the macro-clock one.
+        should_refresh = force_refresh or is_due(
+            self.last_update_time,
+            current_time,
+            self.update_period,
+            on_macro_clock=True,
         )
 
         if not should_refresh:

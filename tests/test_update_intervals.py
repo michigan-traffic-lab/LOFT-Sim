@@ -310,3 +310,109 @@ def test_slow_estimation_rate_fires_every_other_macro_step(tmp_path, monkeypatch
             f"got interval range [{min(diffs)}, {max(diffs)}]"
         )
     assert checked >= 1, "no vehicle flew long enough to evaluate"
+
+
+# ---------------------------------------------------------------------------
+# 4. A cadence realizes the rate it was configured with
+# ---------------------------------------------------------------------------
+#
+# All three gates asked ``now - last >= period`` against a clock advanced by
+# repeated ``self.time += dt``, whose delta is 0.19999999999999996 for long
+# stretches. A cadence whose period equals the macro step therefore had its
+# due update rejected roughly every other step and silently ran at HALF the
+# configured rate: measured over 300 s of the frozen scenario, 4436 of 5773
+# communication appends were 0.4 s apart with ``uncertainty.comm.update_rate``
+# configured at 5.0 Hz, and estimation and control slipped identically.
+# ``9acfac0`` fixed the shape for the sub-step clock and left the macro clock
+# alone; ``loft/core/cadence.is_due`` is now the single gate for both.
+
+SHOWCASE_CONFIG_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "example", "scenarios", "default",
+    "config", "simulation_config.xml",
+)
+
+
+def test_cadence_gate_tolerates_clock_accumulation_error():
+    from loft.core.cadence import is_due
+
+    period = 0.2
+
+    # The clock the vehicle loop actually runs on: repeated ``time += dt``.
+    clock = 0.0
+    accumulated = [clock]
+    for _ in range(300):
+        clock += period
+        accumulated.append(clock)
+
+    short = [
+        (a, b)
+        for a, b in zip(accumulated, accumulated[1:])
+        if (b - a) < period
+    ]
+    assert short, (
+        "this fixture no longer reproduces the accumulation error it guards"
+    )
+    # 131 of the first 300 steps, measured.
+    assert len(short) > 100
+
+    for last, now in short:
+        assert is_due(last, now, period), (
+            f"a due update {now - last!r} s after the last was rejected"
+        )
+
+    assert is_due(None, 0.0, period)
+    assert not is_due(1.0, 1.0 + 0.5 * period, period)
+
+
+def test_configured_cadences_are_realized_at_their_configured_rate():
+    """Every append interval must be the period, never a multiple of it."""
+    import collections
+
+    from loft.core import agent as agent_module
+
+    deltas = {
+        "comm": collections.Counter(),
+        "control": collections.Counter(),
+        "estimation": collections.Counter(),
+    }
+    original = agent_module.Drone._prepare_motion
+
+    def spy(self, current_corridor, corridor_len, command_hold_dt,
+            current_time, t_local=None):
+        before = (
+            self.last_comm_update_time,
+            self.last_control_update_time,
+            self.estimator.last_update_time,
+        )
+        result = original(
+            self, current_corridor, corridor_len, command_hold_dt,
+            current_time, t_local,
+        )
+        after = (
+            self.last_comm_update_time,
+            self.last_control_update_time,
+            self.estimator.last_update_time,
+        )
+        for name, was, now in zip(deltas, before, after):
+            if was is not None and now != was:
+                deltas[name][round(now - was, 6)] += 1
+        return result
+
+    agent_module.Drone._prepare_motion = spy
+    try:
+        _run_session(SHOWCASE_CONFIG_PATH, 180.0)
+    finally:
+        agent_module.Drone._prepare_motion = original
+
+    period = 0.2  # every configured rate in the showcase is 5 Hz
+    for name, histogram in deltas.items():
+        assert histogram, f"no {name} updates recorded"
+        slipped = sum(
+            count for delta, count in histogram.items()
+            if delta > period + 1e-6
+        )
+        assert slipped == 0, (
+            f"{slipped} of {sum(histogram.values())} {name} updates were "
+            f"slower than the configured {period:g} s period: "
+            f"{dict(sorted(histogram.items()))}"
+        )

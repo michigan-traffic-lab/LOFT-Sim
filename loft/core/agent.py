@@ -2,6 +2,7 @@ import collections
 import math
 
 from loft.config import settings
+from loft.core.cadence import is_due as cadence_is_due
 from loft.core.infrastructure import AirspaceUnit
 from loft.dynamics import CorridorSixDofDynamics
 from loft.environment import CorridorEnvironmentModel
@@ -989,19 +990,13 @@ class Drone:
             )
         self.determine_kinematic_state(estimated_state.speed, estimated_state.vz)
         self.true_state_history.append((current_time, self.dynamics.true_state.copy()))
-        if self._comm_on_subgrid:
-            comm_time = t_local
-            comm_due = (
-                self.last_comm_update_time is None
-                or t_local - self.last_comm_update_time
-                >= self.comm_update_period - 1e-9
-            )
-        else:
-            comm_time = current_time
-            comm_due = (
-                self.last_comm_update_time is None
-                or current_time - self.last_comm_update_time >= self.comm_update_period
-            )
+        comm_time = t_local if self._comm_on_subgrid else current_time
+        comm_due = cadence_is_due(
+            self.last_comm_update_time,
+            comm_time,
+            self.comm_update_period,
+            on_macro_clock=not self._comm_on_subgrid,
+        )
         if comm_due:
             self.state_history.append((comm_time, estimated_state.copy()))
             self.last_comm_update_time = comm_time
@@ -1016,25 +1011,17 @@ class Drone:
             closure_constraint["signature"] if closure_constraint is not None else None
         )
 
-        if self._ctl_on_subgrid:
-            # Control period differs from the macro step: rate gating on
-            # the sub-step clock, with a small tolerance against float
-            # accumulation drift in the sub-step times.
-            control_time = t_local
-            control_rate_due = (
-                self.last_control_update_time is None
-                or t_local - self.last_control_update_time
-                >= self.control_update_period - 1e-9
-            )
-        else:
-            # Default path (period == macro step): legacy float-exact
-            # macro-clock comparison.
-            control_time = current_time
-            control_rate_due = (
-                self.last_control_update_time is None
-                or current_time - self.last_control_update_time
-                >= self.control_update_period
-            )
+        # A cadence configured faster than the macro step is gated on the
+        # sub-step clock; everything else stays on the macro clock. Both go
+        # through one due test, so neither can be the one that compares
+        # float-exactly against an accumulated clock.
+        control_time = t_local if self._ctl_on_subgrid else current_time
+        control_rate_due = cadence_is_due(
+            self.last_control_update_time,
+            control_time,
+            self.control_update_period,
+            on_macro_clock=not self._ctl_on_subgrid,
+        )
         control_due = (
             control_rate_due
             or self.last_motion_target is None

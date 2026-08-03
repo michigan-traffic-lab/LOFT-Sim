@@ -59,6 +59,16 @@
          period, so every car-following speed increment realized a quarter
          of the interval it was integrated over.
 
+       float_exact_rate_gates
+         The estimation, control and communication rate gates compared
+         `now - last >= period` float-exactly against a clock advanced by
+         repeated `+= dt`, whose delta is 0.19999999999999996 for long
+         stretches. Every cadence whose period equals the macro step
+         therefore ran at half its configured rate: 4436 of 5773 comm
+         appends in a 300 s run of this scenario were 0.4 s apart with
+         `uncertainty.comm.update_rate` configured at 5.0 Hz, and estimation
+         and control slipped identically.
+
        half_window_curvature / fixed_node_turn_radius / binary_node_turn_cap
          Route speed planning: curvature was computed as angle / (2 * window)
          where the inter-chord angle is curvature * window, so every corridor
@@ -70,6 +80,7 @@
   <legacy forward_only_corridor_tangent="true"
           stale_corridor_frame_estimate="true"
           tactic_dt_is_dynamics_substep="true"
+          float_exact_rate_gates="true"
           half_window_curvature="true"
           fixed_node_turn_radius="true"
           binary_node_turn_cap="true" />
