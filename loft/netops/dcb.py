@@ -66,11 +66,7 @@ from bisect import bisect_left, insort
 from loft.mission.speed_profile import RouteSpeedProfilePlanner
 from loft.models import normalize_vehicle_type
 from loft.netops.policies import PolicyDecision
-from loft.safety.saturation import (
-    KIND_FLOOR,
-    KIND_QUANTIZATION,
-    report_saturation,
-)
+from loft.safety.saturation import KIND_FLOOR, report_saturation
 from loft.netops.travel_time import (
     ElementEta,
     estimate_element_etas,
@@ -137,6 +133,22 @@ class DemandCapacityBalancingPolicy:
         self.capacity_spec = cfg.get("dcb_capacity_per_hour", "auto")
         self.bucket_s = max(1.0, float(cfg.get("dcb_bucket", 60.0) or 60.0))
         self.horizon_s = max(self.bucket_s, float(cfg.get("dcb_horizon", 900.0) or 900.0))
+        # How far downstream a congested element may be and still defer an
+        # admission.  This used to be ``bucket_s`` -- the width of one capacity
+        # bucket, 60 s by default -- which has nothing to do with how far ahead
+        # the controller can see.  Measured in the published sweep's own
+        # configuration (280 req/h, 1800 s), the flow-exceeds-capacity
+        # condition fired 776 times and the 60 s gate discarded 506 of the 567
+        # (element, candidate) pairs it flagged, a median 188.5 s downstream:
+        # 89 % of the congestion signal thrown away because the constrained
+        # element was more than one bucket away.  It defaults to the projection
+        # horizon, which is the distance the controller actually plans over.
+        backpressure_horizon = cfg.get("dcb_backpressure_horizon", "")
+        self.backpressure_horizon_s = (
+            self.horizon_s
+            if backpressure_horizon in {None, ""}
+            else max(0.0, float(backpressure_horizon))
+        )
         capacity_window = cfg.get("dcb_capacity_window", 300.0)
         if capacity_window in {None, ""}:
             capacity_window = 300.0
@@ -395,7 +407,7 @@ class DemandCapacityBalancingPolicy:
             if (
                 eta.element_kind == "corridor"
                 and self._monitored_flow_exceeds_capacity(monitored, capacity_per_hour)
-                and eta.entry_time_s <= now + self.bucket_s
+                and eta.entry_time_s <= now + self.backpressure_horizon_s
             ):
                 return False
 
@@ -457,33 +469,38 @@ class DemandCapacityBalancingPolicy:
             window_s = 0.0
         if not math.isfinite(window_s) or window_s <= 0.0:
             return observed_flow > capacity_per_hour + 1e-9
+        # The comparison is between two RATES and stays continuous. Rounding
+        # the allowance to a whole entry count (``max(1, floor(x + 0.5))``)
+        # quantized the ENFORCED capacity to multiples of 3600/window_s: at the
+        # published beta grid the error was 0 % at five of eight points and
+        # +5.0 / +6.7 / +5.0 % at beta = 35 / 40 / 45 s, which are exactly the
+        # three points the sweep added to resolve the knee.
+        #
+        # The rounding was groping at something real: an observation window is
+        # closed, so a stream at exactly the capacity lands one extra event
+        # inside it depending on phase, and a bare ``flow > capacity`` flags
+        # that as overload. That belongs on the COUNT, as an explicit one-event
+        # tolerance, not on the capacity being tested.
         exact_count = capacity_per_hour * window_s / 3600.0
-        allowed_count = max(1, int(math.floor(exact_count + 0.5)))
-        # Uncompensated integer rounding on the backpressure comparison (the
-        # sibling rounding at ``_rolling_quota`` IS compensated by adjusting
-        # the window, this one is not).  The enforced capacity is quantized to
-        # multiples of 3600/window_s and the max(1, ...) floor means nothing
-        # below one entry per window can be enforced at all: a 2/h element is
-        # admitted at 12/h.  Reported, not changed.
-        if abs(allowed_count - exact_count) > 1e-9:
-            effective_capacity = allowed_count * 3600.0 / window_s
+        if exact_count < 1.0:
+            # The tolerance is larger than the capacity itself, so no observed
+            # count can indicate overload: an element rated below one entry per
+            # flow window cannot be resolved by a window of that length. The
+            # measurement is the limit, not the capacity, so say so.
             report_saturation(
                 "dcb.monitored_capacity",
-                kind=(
-                    KIND_FLOOR
-                    if exact_count < 1.0
-                    else KIND_QUANTIZATION
-                ),
+                kind=KIND_FLOOR,
                 requested=capacity_per_hour,
-                effective=effective_capacity,
+                effective=3600.0 / window_s,
                 limit=3600.0 / window_s,
                 detail=(
-                    "backpressure capacity rounded to a whole entry count in "
-                    f"the {window_s:g} s flow window"
+                    f"the {window_s:g} s flow window cannot resolve a rate "
+                    "below one entry per window, so backpressure never fires "
+                    "for this element"
                 ),
             )
         observed_count = observed_flow * window_s / 3600.0
-        return observed_count > allowed_count + 1e-9
+        return observed_count > exact_count + 1.0 + 1e-9
 
     def _commit(self, request, path_corridors, release_s, now) -> None:
         committed = []

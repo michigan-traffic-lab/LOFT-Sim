@@ -193,8 +193,9 @@ Demand-capacity balancing (`element_centric_dcb`):
 | Key | Unit | Default | Meaning |
 | --- | --- | --- | --- |
 | `dcb_capacity_per_hour` | 1/h or keyword | `auto` | Positive fixed rate, `auto`, `x<scale>` (analytic corridor-capacity scale), or `svc<scale>` (service-resource scale) |
-| `dcb_bucket` | s | `60` | Width of each element/time capacity bucket |
+| `dcb_bucket` | s | `60` | Width of each element/time capacity bucket. It is a bucket width only; it does not bound how far ahead the controller looks |
 | `dcb_horizon` | s | `900` | Projection horizon over which envelopes are checked |
+| `dcb_backpressure_horizon` | s | `dcb_horizon` | How far downstream a congested element may be and still defer an admission. Omit to follow `dcb_horizon` |
 | `dcb_capacity_window` | s | `300` | Sliding window used to estimate realized element throughput |
 | `dcb_release_step` | s | `1` | Step when searching for the next feasible release time |
 | `dcb_metering_interval` | s | `5` | Interval between DCB metering evaluations |

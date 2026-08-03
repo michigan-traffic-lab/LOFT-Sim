@@ -110,6 +110,11 @@ class Preflight4DScheduler:
         self.last_generation_time_s = 0.0
         self.last_compute_time_s = 0.0
         self.last_total_ground_delay_s = 0.0
+        # Optimizer budget accounting, reported into the result row so a
+        # fixed iteration budget against an N-growing search space cannot
+        # silently bind at one demand tier and not another.
+        self.last_optimize_iterations_used = 0
+        self.last_optimize_terminated_by = "not_optimized"
         # The simulation runtime consumes this immutable demand view after
         # booking so every generated request (including rejected ones) can be
         # represented by a stable RequestLedger record.
@@ -203,12 +208,21 @@ class Preflight4DScheduler:
         )
         final_booking_reasons = dict(self._last_booking_decline_reasons)
 
+        # A fixed iteration budget against a search space that grows with the
+        # request count is a silent quality knob unless the run says what it
+        # spent. Both counters are reported so a sweep cannot hide a search
+        # that ran out of budget at one demand tier and not another.
+        self.last_optimize_iterations_used = 0
+        self.last_optimize_terminated_by = "not_optimized"
         if optimize and len(requests_in_window) > 1:
+            budget = max(0, int(optimize_iterations))
             rng = random.Random(int(optimize_seed) + len(requests_in_window))
             best_order = list(requests_in_window)
             best_score = self._booking_score(rejected, total_delay)
             no_improvement = 0
-            for _ in range(max(0, int(optimize_iterations))):
+            self.last_optimize_terminated_by = "budget" if budget else "patience"
+            for iteration in range(budget):
+                self.last_optimize_iterations_used = iteration + 1
                 candidate_order = self._perturb_order(best_order, rng)
                 candidate_sched, candidate_delay, candidate_rejected = self._book_in_order(
                     candidate_order,
@@ -223,6 +237,7 @@ class Preflight4DScheduler:
                 else:
                     no_improvement += 1
                     if no_improvement >= max(1, int(optimize_patience)):
+                        self.last_optimize_terminated_by = "patience"
                         break
             # Re-book the winning order so reservations_by_resource reflects
             # the returned schedule (the last trial may have lost).
@@ -1432,6 +1447,8 @@ class RollingHorizon4DOptScheduler:
         self.optimize_iterations = max(0, int(optimize_iterations))
         self.optimize_patience = max(1, int(optimize_patience))
         self.optimize_seed = int(optimize_seed)
+        self.last_optimize_iterations_used = 0
+        self.last_optimize_terminated_by = "not_optimized"
         self.planning_horizon = (
             None
             if planning_horizon in {None, ""}
@@ -1576,9 +1593,16 @@ class RollingHorizon4DOptScheduler:
         best_score = (rejected, delay)
         rng = random.Random(self.optimize_seed + len(order))
         no_improvement = 0
-        for _ in range(self.optimize_iterations):
+        # See Preflight4DScheduler.schedule: the budget spent and the reason
+        # the search stopped are reported, never inferred.
+        self.last_optimize_iterations_used = 0
+        self.last_optimize_terminated_by = (
+            "budget" if self.optimize_iterations and len(order) > 1 else "not_optimized"
+        )
+        for iteration in range(self.optimize_iterations):
             if len(order) < 2:
                 break
+            self.last_optimize_iterations_used = iteration + 1
             candidate_order = Preflight4DScheduler._perturb_order(best_order, rng)
             _, candidate_delay, candidate_rejected = self._book(
                 candidate_order,
@@ -1592,6 +1616,7 @@ class RollingHorizon4DOptScheduler:
             else:
                 no_improvement += 1
                 if no_improvement >= self.optimize_patience:
+                    self.last_optimize_terminated_by = "patience"
                     break
         scheduled, _, _ = self._book(
             best_order,

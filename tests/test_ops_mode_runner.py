@@ -86,3 +86,76 @@ def test_grid_sweeps_one_unified_beta_for_every_strategy():
     assert set(by_strategy) == {"4d", "4d_opt", "dcb", "dcb_opt", "dcb_heur"}
     for strategy, betas in by_strategy.items():
         assert betas == set(runner.BETA_GRID), strategy
+
+
+# ---------------------------------------------------------------------------
+# The optimizer budget is on the record
+# ---------------------------------------------------------------------------
+#
+# The order search runs a fixed iteration budget (150 for the 4-D family and
+# for dcb_opt, 240 for dcb_heur) against a search space that grows with the
+# request count, and nothing in the artifact said what it spent. Measured
+# seed-averaged at the top demand tier the budget costs 4d_opt about 2.7 pp and
+# dcb_heur about 3.5 pp of achievable delay reduction, binding on 1 of 4 and
+# 2 of 4 seeds -- so whether a point is budget-limited or patience-limited
+# differs between rows of the same sweep. Reported, not silently retuned.
+
+
+def test_scheduler_reports_the_budget_it_spent():
+    from loft.mission.preflight_scheduler import Preflight4DScheduler
+
+    scheduler = Preflight4DScheduler.__new__(Preflight4DScheduler)
+    assert not hasattr(scheduler, "last_optimize_iterations_used")
+
+    # A real scheduler starts with the counters present and neutral.
+    from loft.core.network import AirspaceNetwork
+    import os
+
+    network_path = os.path.join(
+        os.path.dirname(__file__), "..", "example", "scenarios", "default",
+        "network", "airspace_network_enriched.osm",
+    )
+    network, _, _ = AirspaceNetwork.load_osm(network_path)
+    vertiports = [
+        node for node in network.nodes.values()
+        if node.node_type.name == "VERTIPORT"
+    ]
+    pairs = [
+        (origin, destination)
+        for origin in vertiports
+        for destination in vertiports
+        if origin is not destination
+        and network.find_path(origin, destination)
+    ]
+    assert pairs, "no routable vertiport pair in the shipped network"
+    scheduler = Preflight4DScheduler(network, pairs)
+    assert scheduler.last_optimize_iterations_used == 0
+    assert scheduler.last_optimize_terminated_by == "not_optimized"
+
+    scheduler.build_schedule(
+        arrival_rate_per_sec=0.05,
+        planning_horizon=600.0,
+        demand_horizon_s=600.0,
+        optimize=True,
+        optimize_iterations=12,
+        optimize_patience=4,
+    )
+    assert scheduler.last_optimize_terminated_by in {"budget", "patience"}
+    assert 1 <= scheduler.last_optimize_iterations_used <= 12
+    if scheduler.last_optimize_terminated_by == "budget":
+        assert scheduler.last_optimize_iterations_used == 12
+
+
+def test_result_row_records_the_optimizer_budget_and_why_it_stopped():
+    import inspect
+
+    source = inspect.getsource(runner._run_one)
+    for field in (
+        "optimizer_iteration_budget",
+        "optimizer_iterations_used",
+        "optimizer_terminated_by",
+    ):
+        assert f'result["{field}"]' in source, (
+            f"the result row must carry {field}; a fixed budget against an "
+            "N-growing search space is otherwise invisible in the artifact"
+        )

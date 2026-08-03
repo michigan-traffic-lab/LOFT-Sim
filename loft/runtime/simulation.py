@@ -267,6 +267,9 @@ class AirspaceSimulation:
         self.capacity_departure_controller = None
         self.dcb_controller = None
         self.strategic_compute_time_s = 0.0
+        # Optimizer budget accounting for the run's result row.
+        self.strategic_optimize_iterations_used = 0
+        self.strategic_optimize_terminated_by = "not_optimized"
         self.strategic_generation_time_s = 0.0
         self.strategic_total_ground_delay_s = 0.0
         self._scheduled_flights = []
@@ -2330,6 +2333,12 @@ class AirspaceSimulation:
             self._refresh_scheduled_flight_progress()
         self.strategic_compute_time_s = rolling.compute_time_s
         self.strategic_total_ground_delay_s = rolling.total_ground_delay_s
+        self.strategic_optimize_iterations_used = getattr(
+            rolling, "last_optimize_iterations_used", 0
+        )
+        self.strategic_optimize_terminated_by = getattr(
+            rolling, "last_optimize_terminated_by", "not_optimized"
+        )
 
     def _build_preflight_schedule(self, total_duration_s=None):
         cfg = self.strategic_planning_cfg
@@ -2369,6 +2378,15 @@ class AirspaceSimulation:
         self.strategic_compute_time_s = scheduler.last_compute_time_s
         self.strategic_generation_time_s = scheduler.last_generation_time_s
         self.strategic_total_ground_delay_s = scheduler.last_total_ground_delay_s
+        # A fixed iteration budget against a search space that grows with the
+        # request count is a silent quality knob unless the run reports what it
+        # spent and why it stopped.
+        self.strategic_optimize_iterations_used = (
+            scheduler.last_optimize_iterations_used
+        )
+        self.strategic_optimize_terminated_by = (
+            scheduler.last_optimize_terminated_by
+        )
         self._register_generated_4d_requests(
             scheduler.last_generated_requests,
             scheduled_flights=schedule,
@@ -2445,6 +2463,15 @@ class AirspaceSimulation:
         self.strategic_compute_time_s = scheduler.last_compute_time_s
         self.strategic_generation_time_s = scheduler.last_generation_time_s
         self.strategic_total_ground_delay_s = scheduler.last_total_ground_delay_s
+        # A fixed iteration budget against a search space that grows with the
+        # request count is a silent quality knob unless the run reports what it
+        # spent and why it stopped.
+        self.strategic_optimize_iterations_used = (
+            scheduler.last_optimize_iterations_used
+        )
+        self.strategic_optimize_terminated_by = (
+            scheduler.last_optimize_terminated_by
+        )
         self._register_generated_4d_requests(
             scheduler.last_generated_requests,
             scheduled_flights=schedule,

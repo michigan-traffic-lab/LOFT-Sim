@@ -989,7 +989,16 @@ class Drone:
                 self.dynamics.true_state, env_sample, current_time
             )
         self.determine_kinematic_state(estimated_state.speed, estimated_state.vz)
-        self.true_state_history.append((current_time, self.dynamics.true_state.copy()))
+        # ``t_local``, not the macro clock. The macro clock is frozen across
+        # the dynamics sub-steps of one macro step, so every sub-step appended
+        # a distinct STATE under an identical TIMESTAMP: measured at shipped
+        # defaults, every duplicate group was exactly size 4 and a 1000-slot
+        # buffer held 250 distinct instants. Raising dynamics.update_rate then
+        # bought finer integration and no finer track-time resolution, which
+        # is not what a rate knob is supposed to do.
+        self.true_state_history.append(
+            (t_local, self.dynamics.true_state.copy())
+        )
         comm_time = t_local if self._comm_on_subgrid else current_time
         comm_due = cadence_is_due(
             self.last_comm_update_time,

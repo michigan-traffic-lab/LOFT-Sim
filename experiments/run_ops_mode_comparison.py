@@ -620,6 +620,21 @@ def _run_one(task: dict) -> dict:
             result["still_held"] = drain["still_held"]
             result["ground_delay_cohort_count"] = len(released_flights)
             result["strategic_compute_s"] = round(sim.strategic_compute_time_s, 6)
+            # The order-search budget is a fixed constant against a search
+            # space that grows with the request count, so the row states what
+            # the search actually spent and why it stopped.  A budget-limited
+            # termination at one demand tier and a patience-limited one at
+            # another is not a like-for-like comparison, and without these two
+            # fields nothing in the artifact says which happened.
+            result["optimizer_iteration_budget"] = int(
+                strategic_cfg.get("fourd_optimize_iterations", 0) or 0
+            )
+            result["optimizer_iterations_used"] = int(
+                getattr(sim, "strategic_optimize_iterations_used", 0)
+            )
+            result["optimizer_terminated_by"] = str(
+                getattr(sim, "strategic_optimize_terminated_by", "not_optimized")
+            )
             if strategy in {"dcb_opt", "dcb_heur"}:
                 result["dcb_opt_smoothing_weight"] = float(
                     strategic_cfg.get("dcb_opt_smoothing_weight", 0.0) or 0.0

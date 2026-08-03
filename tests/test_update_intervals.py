@@ -416,3 +416,53 @@ def test_configured_cadences_are_realized_at_their_configured_rate():
             f"slower than the configured {period:g} s period: "
             f"{dict(sorted(histogram.items()))}"
         )
+
+
+# ---------------------------------------------------------------------------
+# 5. A history entry is stamped with the instant it describes
+# ---------------------------------------------------------------------------
+#
+# ``true_state_history`` was appended once per dynamics sub-step but stamped
+# with the MACRO clock, which is frozen across those sub-steps. Every distinct
+# state therefore shared a timestamp with three others at shipped defaults, so
+# a 1000-slot buffer held 250 distinct instants and raising
+# ``dynamics.update_rate`` bought finer integration and no finer track-time
+# resolution -- a rate knob that did not change the rate of anything.
+
+
+def test_true_state_history_timestamps_are_distinct_per_substep():
+    import collections
+
+    from loft.core import agent as agent_module
+
+    histories = {}
+    original = agent_module.Drone.update
+
+    def spy(self, dt, current_time):
+        original(self, dt, current_time)
+        if len(self.true_state_history) > 20:
+            histories.setdefault(id(self), list(self.true_state_history))
+
+    agent_module.Drone.update = spy
+    try:
+        _run_session(SHOWCASE_CONFIG_PATH, 60.0)
+    finally:
+        agent_module.Drone.update = original
+
+    assert histories, "no vehicle accumulated enough history"
+    sub_dt = 0.05  # 20 Hz dynamics inside a 0.2 s macro step
+    for entries in histories.values():
+        times = [time_s for time_s, _state in entries]
+        duplicates = collections.Counter(round(t, 9) for t in times)
+        worst = max(duplicates.values())
+        assert worst == 1, (
+            f"{worst} history entries share one timestamp; the buffer holds "
+            f"{len(duplicates)} distinct instants out of {len(times)} states"
+        )
+        diffs = [b - a for a, b in zip(times, times[1:])]
+        assert all(d > 0 for d in diffs), "history timestamps are not increasing"
+        on_grid = sum(1 for d in diffs if abs(d - sub_dt) < 1e-6)
+        assert on_grid >= 0.9 * len(diffs), (
+            "history should advance by the dynamics sub-step; got "
+            f"{sorted(set(round(d, 6) for d in diffs))}"
+        )

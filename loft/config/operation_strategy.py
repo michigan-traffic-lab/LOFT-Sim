@@ -60,6 +60,9 @@ DEFAULT_STRATEGIC_CONFIG = {
     "dcb_bucket": 60.0,
     "dcb_capacity_window": 300.0,
     "dcb_horizon": 900.0,
+    # Empty means "the projection horizon". Backpressure used to be gated on
+    # dcb_bucket, which discarded 89 % of the congestion signal.
+    "dcb_backpressure_horizon": "",
     "dcb_release_step": 1.0,
     "dcb_metering_interval": 5.0,
     "dcb_default_speed": 10.0,
@@ -192,6 +195,7 @@ _STRATEGIC_MODULE_KEYS = {
     "dcb_bucket",
     "dcb_capacity_window",
     "dcb_horizon",
+    "dcb_backpressure_horizon",
     "dcb_release_step",
     "dcb_metering_interval",
     "dcb_default_speed",
@@ -248,6 +252,7 @@ _STRATEGIC_NUMERIC_RULES = {
     "dcb_bucket": (0.0, False, None, False),
     "dcb_capacity_window": (0.0, False, None, False),
     "dcb_horizon": (0.0, False, None, False),
+    "dcb_backpressure_horizon": (0.0, False, None, False),
     "dcb_release_step": (0.0, False, None, False),
     "dcb_metering_interval": (0.0, False, None, False),
     "dcb_default_speed": (0.0, False, None, False),

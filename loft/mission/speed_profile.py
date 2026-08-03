@@ -131,15 +131,48 @@ class RouteSpeedProfilePlanner:
 
         return min(caps) if caps else float("inf")
 
+    #: Along-track distance over which a vehicle sweeps a node's turn.
+    #: The turn cap is ``omega * R`` with ``R`` derived from this arc and the
+    #: turn angle, so the radius follows the geometry of the actual turn
+    #: instead of being one global constant for every vehicle and every bend.
+    NODE_TURN_ARC_M = 30.0
+
     def _turn_boundary_caps(self, path_corridors, caps, max_turn_rate) -> list[float]:
+        """Cap the speed at each node by the turn the vehicle has to fly.
+
+        Two defects used to live here. The cap was ``max_turn_rate * 15.0`` --
+        one global radius for every vehicle type, so a multirotor, a VTOL and a
+        fixed-wing with turn rates of 20, 14 and 10 deg/s were all told to fly
+        the same 15 m arc, and the module's own per-vehicle ``max_turn_rate``
+        was the only thing that varied. And it applied as a binary cliff at
+        15 deg: on the shipped network every junction from 41.1 deg to
+        104.0 deg received the identical 3.665 m/s cap, a gentle bend treated
+        exactly like a hairpin, with a discontinuity at 15 deg that a network
+        authored near that angle would straddle.
+
+        Both come from the same missing step. A turn of ``theta`` flown over an
+        arc of ``L`` has radius ``L / theta``, and a vehicle limited to
+        ``omega`` rad/s can fly it at ``omega * L / theta``. That is continuous
+        in the angle, carries the vehicle's own turn rate, and reduces to the
+        old constant at ``theta = L / 15``.
+        """
         turn_caps = [float("inf")] * (len(path_corridors) + 1)
-        turn_speed = max_turn_rate * self.node_turn_radius_m
+        legacy_turn_speed = max_turn_rate * self.node_turn_radius_m
         for idx in range(1, len(path_corridors)):
             prev_tangent = self._corridor_tangent(path_corridors[idx - 1], at_end=True)
             next_tangent = self._corridor_tangent(path_corridors[idx], at_end=False)
             angle = self._angle_between(prev_tangent, next_tangent)
-            if angle > math.radians(15.0):
-                turn_caps[idx] = min(caps[idx - 1], caps[idx], turn_speed)
+            if settings.active.legacy.binary_node_turn_cap:
+                if angle <= math.radians(15.0):
+                    continue
+            elif angle <= 1e-6:
+                continue
+            if settings.active.legacy.fixed_node_turn_radius:
+                turn_speed = legacy_turn_speed
+            else:
+                radius = self.NODE_TURN_ARC_M / max(angle, 1e-6)
+                turn_speed = max_turn_rate * radius
+            turn_caps[idx] = min(caps[idx - 1], caps[idx], turn_speed)
         return turn_caps
 
     def _corridor_tangent(self, corridor, *, at_end: bool):

@@ -533,16 +533,72 @@ def test_dcb_prune_and_rollback_preserve_duplicate_entry_multiplicity():
 
 
 def test_dcb_backpressure_allows_one_closed_window_boundary_quantum():
+    """The tolerance is one event on the COUNT, not a rounding of the rate.
+
+    An observation window is closed, so a stream at exactly the capacity lands
+    one extra event inside it depending on phase. The allowance used to be
+    ``max(1, round(capacity * window / 3600))``, which put that tolerance on
+    the capacity instead of on the count and so quantized the enforced rate.
+    """
     from loft.netops.dcb import DemandCapacityBalancingPolicy
 
-    monitored = {"entry_flow_per_hour": 96.0, "flow_window_s": 300.0}
-    assert not DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(monitored, 90.0)
-    monitored["entry_flow_per_hour"] = 108.0
-    assert DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(monitored, 90.0)
-    monitored["entry_flow_per_hour"] = 120.0  # exactly 10 events / 300 s
-    assert not DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(monitored, 120.0)
-    monitored["entry_flow_per_hour"] = 132.0  # 11th event exceeds 120/h quota
-    assert DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(monitored, 120.0)
+    exceeds = DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity
+
+    # 90/h over 300 s is 7.5 entries, so up to 8.5 is within tolerance.
+    monitored = {"entry_flow_per_hour": 96.0, "flow_window_s": 300.0}  # 8 entries
+    assert not exceeds(monitored, 90.0)
+    monitored["entry_flow_per_hour"] = 108.0  # 9 entries
+    assert exceeds(monitored, 90.0)
+
+    # 120/h over 300 s is exactly 10 entries; the 11th is the boundary quantum
+    # and the 12th is overload. The previous rounding flagged the 11th, which
+    # is the false positive the tolerance exists to prevent.
+    monitored["entry_flow_per_hour"] = 120.0  # 10 entries
+    assert not exceeds(monitored, 120.0)
+    monitored["entry_flow_per_hour"] = 132.0  # 11 entries
+    assert not exceeds(monitored, 120.0)
+    monitored["entry_flow_per_hour"] = 144.0  # 12 entries
+    assert exceeds(monitored, 120.0)
+
+
+@pytest.mark.parametrize("capacity_per_hour", [35.0, 90.0, 102.857, 120.0, 360.0])
+def test_dcb_backpressure_enforces_the_capacity_it_was_given(capacity_per_hour):
+    """No rounding of the configured rate, at any point of the swept grid."""
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+
+    exceeds = DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity
+    window_s = 300.0
+
+    # The largest flow that is NOT flagged is exactly one entry above the
+    # configured rate, for every capacity -- the enforced value tracks the
+    # configured one continuously instead of jumping in 12/h steps.
+    tolerated = capacity_per_hour + 3600.0 / window_s
+    assert not exceeds(
+        {"entry_flow_per_hour": tolerated - 1e-6, "flow_window_s": window_s},
+        capacity_per_hour,
+    )
+    assert exceeds(
+        {"entry_flow_per_hour": tolerated + 1e-3, "flow_window_s": window_s},
+        capacity_per_hour,
+    )
+
+
+def test_dcb_reports_a_capacity_the_flow_window_cannot_resolve():
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+    from loft.safety.saturation import reset_saturation, saturation_registry
+
+    reset_saturation()
+    try:
+        DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(
+            {"entry_flow_per_hour": 60.0, "flow_window_s": 300.0}, 2.0
+        )
+        channels = [record["channel"] for record in saturation_registry().records()]
+    finally:
+        reset_saturation()
+    assert "dcb.monitored_capacity" in channels, (
+        "a 2/h element measured over a 300 s window cannot be enforced at all "
+        "and must say so"
+    )
 
 
 def test_4d_capacity_uses_peak_concurrency_not_pairwise_overlap_count():
@@ -758,3 +814,70 @@ def test_max_window_tracks_the_override(network):
 
     policy.clear_capacity_override(element_id)
     assert policy._max_window_s == pytest.approx(before)
+
+
+# ---------------------------------------------------------------------------
+# Backpressure sees as far as the controller plans
+# ---------------------------------------------------------------------------
+#
+# The rejection was gated on ``eta.entry_time_s <= now + bucket_s`` -- the
+# width of one capacity bucket, 60 s by default, which has nothing to do with
+# how far ahead the controller can see. Measured in the published sweep's own
+# configuration (280 req/h, 1800 s), the flow-exceeds-capacity condition fired
+# 776 times and the 60 s gate discarded 506 of the 567 (element, candidate)
+# pairs it flagged, a median 188.5 s downstream: 89 % of the signal thrown
+# away because the constrained element was more than one bucket ahead.
+
+
+def test_backpressure_horizon_defaults_to_the_projection_horizon():
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+
+    policy = DemandCapacityBalancingPolicy({"dcb_bucket": 60.0, "dcb_horizon": 900.0})
+    assert policy.backpressure_horizon_s == pytest.approx(900.0)
+    assert policy.backpressure_horizon_s != policy.bucket_s
+
+
+def test_backpressure_horizon_is_separately_configurable():
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+
+    policy = DemandCapacityBalancingPolicy(
+        {"dcb_bucket": 60.0, "dcb_horizon": 900.0, "dcb_backpressure_horizon": 120.0}
+    )
+    assert policy.backpressure_horizon_s == pytest.approx(120.0)
+
+
+def test_backpressure_defers_a_congested_element_beyond_one_bucket(network):
+    """A congested element 200 s downstream must still defer an admission."""
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+    from loft.netops.travel_time import ElementEta
+
+    element_id = next(iter(network.corridors))
+    congested = {
+        element_id: {
+            "closed": False,
+            # Well past the one-event tolerance at a 90/h envelope.
+            "entry_flow_per_hour": 360.0,
+            "flow_window_s": 300.0,
+        }
+    }
+    far_eta = [ElementEta(element_id, "corridor", 200.0, 260.0)]
+
+    within_bucket = DemandCapacityBalancingPolicy(
+        {"dcb_bucket": 60.0, "dcb_horizon": 900.0, "dcb_backpressure_horizon": 60.0}
+    )
+    within_bucket.bind_network(network)
+    within_bucket.set_capacity_override(element_id, 90.0)
+
+    full_horizon = DemandCapacityBalancingPolicy(
+        {"dcb_bucket": 60.0, "dcb_horizon": 900.0}
+    )
+    full_horizon.bind_network(network)
+    full_horizon.set_capacity_override(element_id, 90.0)
+
+    # The old 60 s gate silently accepts it; the projection horizon does not.
+    assert within_bucket._fits(far_eta, 0.0, congested)
+    assert not full_horizon._fits(far_eta, 0.0, congested)
+
+    # An element beyond the projection horizon is still out of scope.
+    beyond = [ElementEta(element_id, "corridor", 5000.0, 5060.0)]
+    assert full_horizon._fits(beyond, 0.0, congested)
