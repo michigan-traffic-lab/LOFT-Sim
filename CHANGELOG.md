@@ -49,8 +49,10 @@
     `# clamp-ok: <reason>` comment.
   - `tests/golden/default_600s.json` is byte-unchanged: every fix that moves
     the frozen scenario is gated by a pin.
-    `tests/golden/defaults_showcase_600s.json` moved four times, each with the
-    single cause named in its commit.
+    `tests/golden/defaults_showcase_600s.json` was regenerated six times, each
+    with the single cause named in its commit; completed flights stayed at 20
+    through five of them and moved to 19 on the curvature fix, which is the
+    corridors now being planned at a turn-feasible speed.
 
 - **No ACI name carries an SI unit suffix any more — fields OR arguments.**
   This is a BREAKING change to the public Python API with no compatibility
