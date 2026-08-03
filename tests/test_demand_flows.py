@@ -347,3 +347,38 @@ def test_preflight_schedule_rows_carry_the_originating_flow(tmp_path):
         assert {row.get("demand_id") for row in rows} == {"outbound", "inbound"}
     finally:
         sim.close()
+
+
+def test_public_flow_vocabulary_mirrors_the_compiler_key_sets():
+    """The exported FLOW_* sets are the editor's source of truth.
+
+    The Airspace Network Editor generates its per-attribute demand flow
+    record from these public names and fails generation on any mismatch, so
+    they must stay equal to the private sets the flow compiler actually
+    reads. A drift here is a drift in every downstream editing surface.
+    """
+    from loft.config import loader
+
+    assert loader.FLOW_ARRIVAL_SOURCE_KEYS == frozenset(loader._ARRIVAL_SOURCE_KEYS)
+    assert loader.FLOW_ARRIVAL_CONTROL_KEYS == frozenset(loader._ARRIVAL_CONTROL_KEYS)
+    assert loader.FLOW_DEMAND_PARAMETER_KEYS == frozenset(loader._DEMAND_PARAMETER_KEYS)
+    assert loader.FLOW_PATH_KEYS == frozenset(loader._FLOW_RESERVED_KEYS)
+
+    # The complete vocabulary is the union of the four sets, disjointly.
+    groups = [
+        loader.FLOW_PATH_KEYS,
+        loader.FLOW_ARRIVAL_SOURCE_KEYS,
+        loader.FLOW_ARRIVAL_CONTROL_KEYS,
+        loader.FLOW_DEMAND_PARAMETER_KEYS,
+    ]
+    union = set().union(*groups)
+    assert sum(len(group) for group in groups) == len(union)
+
+    # flow_defaults() is what an empty <demand_defaults> resolves to: the
+    # window keys plus the demand parameters that have static defaults.
+    defaults = loader.flow_defaults()
+    assert defaults["begin"] == 0.0
+    assert defaults["end"] == ""
+    assert defaults["vehicle_type"] == "hybrid"
+    assert defaults["priority_class"] == "regular"
+    assert defaults["priority_rank"] == 0

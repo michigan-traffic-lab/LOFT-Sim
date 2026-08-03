@@ -805,6 +805,44 @@ _FLOW_RESERVED_KEYS = {
 }
 
 
+# ---------------------------------------------------------------------------
+# The COMPLETE <flow> record vocabulary, exported publicly.
+#
+# The Airspace Network Editor's schema generator
+# (tools/generate_schema.py in the editor repository) builds its per-attribute
+# demand flow record FROM these sets and fails generation when its records and
+# these sets disagree, so the editor cannot hand-list the vocabulary and drift
+# from the loader (the way a hand-made list once shipped without ``end``).
+# The private spellings above remain what the flow compiler itself reads;
+# these are the same objects under public names.
+# ---------------------------------------------------------------------------
+
+#: Exactly ONE of these is authored per flow (see :func:`_arrival_spec`).
+FLOW_ARRIVAL_SOURCE_KEYS = frozenset(_ARRIVAL_SOURCE_KEYS)
+
+#: Optional arrival-window/model keys (all defaulted; see the flow defaults).
+FLOW_ARRIVAL_CONTROL_KEYS = frozenset(_ARRIVAL_CONTROL_KEYS)
+
+#: Optional per-flow demand parameters carried through to the vehicle.
+FLOW_DEMAND_PARAMETER_KEYS = frozenset(_DEMAND_PARAMETER_KEYS)
+
+#: Path-definition and identity keys: ``flow_id`` plus the path vocabulary.
+#: The path itself is a ONE-OF: ``route_id`` XOR (``origin`` + ``destination``)
+#: (see :func:`_flow_path_form`); ``routing_mode`` / ``route_ids`` /
+#: ``route_distribution`` refine an OD flow only.
+FLOW_PATH_KEYS = frozenset(_FLOW_RESERVED_KEYS)
+
+
+def flow_defaults() -> dict:
+    """The EFFECTIVE per-flow defaults when nothing is authored.
+
+    Exactly what an empty ``<demand_defaults>`` resolves to: the values a
+    flow record takes for every optional key it leaves unset. Exported for
+    the editor's schema generator.
+    """
+    return _demand_defaults({})
+
+
 # Retired demand keys are rejected loudly with their rename target so an old
 # configuration cannot silently lose its routing/identity intent.
 _RETIRED_DEMAND_KEY_HINTS = {
