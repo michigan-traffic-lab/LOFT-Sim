@@ -1,4 +1,7 @@
-"""The one place a corridor's local along-track frame is derived.
+"""The one place a corridor's along-track geometry is derived.
+
+Two things live here: the local frame (the tangent at a distance) and the
+resampler every length-blind aggregate has to go through.
 
 Two independent copies of this geometry used to exist -- one in the dynamics
 module (:mod:`loft.dynamics.corridor_six_dof`) and one in the guidance module
@@ -75,3 +78,56 @@ def corridor_tangent(
     if norm < 1e-9:
         return _DEGENERATE_TANGENT
     return (tx / norm, ty / norm, tz / norm)
+
+
+# ---------------------------------------------------------------------------
+# Resampling: never aggregate over a whole variable-length object
+# ---------------------------------------------------------------------------
+#
+# Averaging a per-point quantity over a corridor's AUTHORED points weights each
+# point equally, so the answer depends on how densely someone drew the
+# corridor rather than on the corridor. The CNS coverage derivation did exactly
+# that -- the authored waypoints plus one midpoint per segment, ``2n - 1``
+# samples for any length -- and the shipped sample spacing ranged from 21.0 m
+# to 304.2 m, a 14.5x spread from authoring density alone. Identical 3.6 km
+# geometry produced comm quality 0.2833 with two waypoints and 0.1408 with
+# seven.
+#
+# Resampling at a FIXED spacing makes every sample carry the same length, so a
+# plain mean over the samples is the length-weighted mean, and a fraction of
+# samples above a threshold is the covered fraction of the corridor. Both are
+# invariant to how the corridor is cut up, which is the property the aggregate
+# was supposed to have all along.
+
+#: Default resample spacing. Fine enough to resolve the smallest shipped
+#: corridor (41.9 m) into several intervals; coarse enough that a 40 km
+#: corridor is a few thousand samples.
+DEFAULT_SAMPLE_SPACING_M = 20.0
+
+
+def resample_along_path(corridor, spacing_m: float = DEFAULT_SAMPLE_SPACING_M):
+    """Return equal-length intervals along *corridor*.
+
+    Each entry is ``(start_dist, end_dist, midpoint)`` where ``midpoint`` is
+    the ``(x, y, z)`` coordinate at the interval's centre. Intervals tile the
+    corridor exactly and all have the same length, so:
+
+    * ``mean(f(midpoint) for ...)`` is the length-weighted mean of ``f``;
+    * ``count(predicate) / len(intervals)`` is the covered fraction;
+    * both are unchanged when the corridor is split into k pieces and the
+      pieces are recombined.
+    """
+    length = float(getattr(corridor, "length", 0.0) or 0.0)
+    spacing = max(1e-6, float(spacing_m))
+    if length <= 0.0:
+        return [(0.0, 0.0, corridor.get_coords(0.0))]
+    count = max(1, int(math.ceil(length / spacing)))
+    step = length / count
+    return [
+        (
+            index * step,
+            (index + 1) * step,
+            corridor.get_coords((index + 0.5) * step),
+        )
+        for index in range(count)
+    ]

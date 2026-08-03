@@ -6,6 +6,7 @@ import numpy as np
 
 from loft.config import settings
 from loft.models import get_vehicle_profile, normalize_vehicle_type
+from loft.safety.saturation import KIND_CEILING, report_saturation
 
 
 class RouteSpeedProfilePlanner:
@@ -97,12 +98,47 @@ class RouteSpeedProfilePlanner:
         return max(0.1, cap)
 
     def _max_vertical_fraction(self, corridor) -> float:
-        max_fraction = 0.0
+        """The steepest segment's vertical fraction, applied corridor-wide.
+
+        A single scalar cap per corridor cannot represent a corridor that
+        mixes a steep leg with a level one: it is either conservative (this
+        choice -- the whole corridor is planned at the steep leg's climb-limited
+        speed) or unsafe. Conservative is the right side to be on, but it is
+        also invisible, so the conservatism is REPORTED when the corridor's
+        segments actually disagree.
+
+        Measured on both shipped networks the report never fires: every
+        ``vertiport_terminal`` is a uniformly slanted two-point path, for which
+        the corridor-wide cap is exactly correct over its whole length, and
+        every ``way_type=corridor`` is exactly level. Corridor-wide versus
+        per-segment-integrated route total is 940.4 s vs 940.4 s (paper) and
+        835.9 s vs 835.9 s (default) -- an error of exactly 0.0 s. A synthetic
+        corridor that mixes a 200 m climb with a level run overstates its
+        planned duration by 3.4x, which is what the report names.
+        """
+        fractions = []
         for p0, p1 in zip(corridor.path_points, corridor.path_points[1:]):
             delta = np.array(p1, dtype=float) - np.array(p0, dtype=float)
             length = float(np.linalg.norm(delta))
             if length > 1e-9:
-                max_fraction = max(max_fraction, abs(float(delta[2])) / length)
+                fractions.append(abs(float(delta[2])) / length)
+        if not fractions:
+            return 0.0
+        max_fraction = max(fractions)
+        if max_fraction - min(fractions) > 1e-6:
+            report_saturation(
+                "speed_profile.corridor_vertical_fraction",
+                kind=KIND_CEILING,
+                requested=sum(fractions) / len(fractions),
+                effective=max_fraction,
+                limit=max_fraction,
+                detail=(
+                    f"corridor {getattr(corridor, 'corridor_id', '?')} mixes "
+                    "segment slopes; the steepest one's climb-limited speed is "
+                    "planned over its whole length, so the planned duration is "
+                    "conservative"
+                ),
+            )
         return max_fraction
 
     def _curvature_speed_cap(self, corridor, max_turn_rate: float) -> float:

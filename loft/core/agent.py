@@ -133,8 +133,6 @@ class Drone:
         self.unimpeded_duration_s: float = self._unimpeded_duration()
         self._was_holding: bool = False         # previous-step hold state for edge detection
 
-        self.state_history = collections.deque(maxlen=100)
-        self.true_state_history = collections.deque(maxlen=1000)
         self.comm_update_period = 1.0 / max(
             0.1, settings.active.uncertainty.comm.update_rate
         )
@@ -170,6 +168,21 @@ class Drone:
         self.last_control_update_time = None
         self.dynamics_update_period = 1.0 / max(
             0.1, settings.active.dynamics.update_rate
+        )
+
+        # History buffers are sized in SECONDS, not in samples. A sample count
+        # is a duration divided by a cadence, and both cadences here are
+        # configurable: at shipped defaults ``maxlen=100`` comm samples spanned
+        # 39.6 s and ``maxlen=1000`` true-state samples spanned 49.8 s, but
+        # raising ``uncertainty.comm.update_rate`` or ``dynamics.update_rate``
+        # would silently shorten the window a consumer can look back over --
+        # and the requirement is a lookback DURATION: the surveillance and
+        # awareness channels ask for the state at ``now - latency``.
+        self.state_history = collections.deque(
+            maxlen=_history_capacity(self.comm_update_period)
+        )
+        self.true_state_history = collections.deque(
+            maxlen=_history_capacity(self.dynamics_update_period)
         )
         # Sub-step scheduling state for estimation/control/communication
         # cadences whose period DIFFERS from the macro time step (faster
@@ -1473,6 +1486,22 @@ class Drone:
             self._release_departure_node_if_clear(current_time)
             elapsed_dt += sub_dt
             remaining_dt -= sub_dt
+
+
+
+#: How far back any perception channel may look, in SECONDS. The surveillance
+#: and comm channels request a state at ``now - latency`` and dead-reckon from
+#: the nearest entry, so the buffer has to span the worst latency plus a margin
+#: for a vehicle that has just been idle; 60 s is roughly 30x the measured p99
+#: lookback of 1.633 s. The sample capacity is DERIVED from it and the cadence,
+#: never the reverse.
+STATE_HISTORY_SECONDS = 60.0
+
+
+def _history_capacity(update_period: float) -> int:
+    """Samples needed to span :data:`STATE_HISTORY_SECONDS` at *update_period*."""
+    period = max(1e-6, float(update_period))
+    return max(2, int(math.ceil(STATE_HISTORY_SECONDS / period)) + 1)
 
 
 def _public_node_id(node) -> str:

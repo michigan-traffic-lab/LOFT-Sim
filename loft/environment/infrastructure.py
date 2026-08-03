@@ -83,12 +83,26 @@ import math
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 
+from loft.core.corridor_frame import resample_along_path
+
 
 # ---------------------------------------------------------------------------
 # Tag parsing helpers (ported from the editor)
 # ---------------------------------------------------------------------------
 
 _SUPPORT_DIMENSIONS = ("comm", "nav", "surv")
+
+#: Spacing of the corridor coverage samples, in metres. A physical knob: the
+#: number of samples follows from the corridor's length, never the reverse.
+CORRIDOR_SAMPLE_SPACING_M = 20.0
+
+#: A sampled interval counts as surveilled at or above this detection
+#: probability...
+SURV_DETECTION_MIN = 0.50
+
+#: ...and a corridor counts as surveilled when at least this fraction of its
+#: length is.
+SURV_COVERED_FRACTION_MIN = 0.50
 
 # Support dimension by infrastructure-site node_type.
 SITE_NODE_TYPE_DIMENSIONS = {
@@ -750,25 +764,30 @@ class InfrastructureSupportField:
 # Export-time aggregation, reproduced at load time
 # ---------------------------------------------------------------------------
 
-def _corridor_sample_points(corridor, node_lookup) -> list[tuple[float, float]]:
-    """Sample a corridor at its authored waypoints plus every segment
-    midpoint (the editor's export-time sampling scheme)."""
-    points: list[tuple[float, float]] = []
-    for item in getattr(corridor, "route_points", None) or []:
-        if not isinstance(item, dict):
-            continue
-        if item.get("kind") == "node":
-            node = node_lookup.get(str(item.get("node_id", "")))
-            if node is not None:
-                points.append((float(node.x), float(node.y)))
-        elif item.get("kind") == "coord":
-            points.append((float(item["x"]), float(item["y"])))
-    if not points:
-        points = [(float(p[0]), float(p[1])) for p in getattr(corridor, "raw_waypoints", [])]
-    samples = list(points)
-    for a, b in zip(points, points[1:]):
-        samples.append(((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0))
-    return samples
+def _corridor_sample_points(corridor, node_lookup=None) -> list[tuple[float, float]]:
+    """Sample a corridor at a FIXED spacing along its length.
+
+    This used to reproduce the editor's export-time scheme: the authored
+    waypoints plus one midpoint per segment, ``2n - 1`` samples for any
+    corridor length. Every sample then carried an equal share of a plain
+    ``sum / len`` average, so the answer depended on how densely the corridor
+    had been drawn rather than on the corridor. Measured on identical 3.6 km
+    geometry with a 500 m-radius site at the midpoint: comm quality 0.2833 from
+    two authored waypoints and 0.1408 from seven, against a true length-
+    weighted average of 0.1528. The shipped sample spacing ranged from 21.0 m
+    to 304.2 m -- a 14.5x spread from authoring density alone.
+
+    With equal-length intervals, the same ``sum / len`` IS the length-weighted
+    mean and a fraction of samples above a threshold IS the covered fraction of
+    the corridor, so every aggregate below became segmentation-invariant
+    without changing how it is written.
+    """
+    return [
+        (float(point[0]), float(point[1]))
+        for _start, _end, point in resample_along_path(
+            corridor, CORRIDOR_SAMPLE_SPACING_M
+        )
+    ]
 
 
 def derive_infrastructure_support(sites_document: dict, network) -> dict:
@@ -876,12 +895,25 @@ def derive_infrastructure_support(sites_document: dict, network) -> dict:
             record[f"{dimension}_quality_avg"] = avg_quality
             if avg_quality > 0.0:
                 quality_values[dimension].append(avg_quality)
-            if (
-                dimension == "surv"
-                and record.get("surv_detection_probability_avg", avg_quality) >= 0.50
-                and record["corridor_id"]
-            ):
-                covered_surv_corridors.append(str(record["corridor_id"]))
+            if dimension == "surv" and record["corridor_id"]:
+                # Never threshold a whole-object average: a 3.6 km corridor
+                # with a site at its exact midpoint averages 0.10 detection
+                # probability and is dropped entirely, even though the
+                # kilometre around the site is covered perfectly. Threshold a
+                # per-interval quantity and take the covered FRACTION, which
+                # is what "is this corridor under surveillance" means and is
+                # invariant to how the corridor is cut up.
+                detections = [
+                    float(metrics["detection_probability"])
+                    for metrics in point_metrics
+                ]
+                covered_fraction = (
+                    sum(1 for value in detections if value >= SURV_DETECTION_MIN)
+                    / len(detections)
+                )
+                record["surv_covered_fraction"] = covered_fraction
+                if covered_fraction >= SURV_COVERED_FRACTION_MIN:
+                    covered_surv_corridors.append(str(record["corridor_id"]))
         corridor_records.append(record)
 
         # Corridor-resolved comm/nav support (quality channel): a corridor is
