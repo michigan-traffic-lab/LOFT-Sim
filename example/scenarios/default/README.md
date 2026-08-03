@@ -25,10 +25,15 @@ example/scenarios/default/
   network/
     airspace_network.osm
     airspace_network_enriched.osm
-    ann_arbor_north_campus.osm
 ```
 
 Use paths under this folder for the default CLI, examples, case configs, and
 tests. Config paths are package-relative, so the scenario folder can be copied
 as a unit. Scenario-local generated outputs belong under this folder's
 `outputs/` directory and should not be committed.
+
+The viewers' background map is the shared
+[`example/basemap/ann_arbor_north_campus.osm`](../../basemap/README.md), which
+both maintained scenarios point at through `background_osm_file`. It is
+display data only and is not read by the simulation. Copying this folder
+elsewhere without it costs you the drawn buildings and nothing else.

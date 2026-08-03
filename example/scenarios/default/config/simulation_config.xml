@@ -22,7 +22,7 @@
          demand_file="demand_config.xml"
          operation_strategy_file="operation_strategy.xml"
          additional_file="additional.xml"
-         background_osm_file="../network/ann_arbor_north_campus.osm" />
+         background_osm_file="../../../basemap/ann_arbor_north_campus.osm" />
 
   <map_context place_name="North Campus, Ann Arbor, USA"
                building_safe_buffer="15.0"

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <simulation_config>
-  <input network_file="../network/airspace_network_enriched.osm" demand_file="demand_config.xml" background_osm_file="../network/ann_arbor_north_campus.osm" />
+  <input network_file="../network/airspace_network_enriched.osm" demand_file="demand_config.xml" background_osm_file="../../../basemap/ann_arbor_north_campus.osm" />
   <runtime gui="false" random_seed="2002" randomize_seed="false" />
   <time begin="0" total_duration="600" />
   <output>

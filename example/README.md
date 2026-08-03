@@ -1,5 +1,24 @@
 # LOFT-Sim Examples
 
+## Scenarios
+
+`scenarios/` holds exactly two maintained scenarios:
+
+| Scenario | Status | Use it for |
+| --- | --- | --- |
+| [`scenarios/default/`](scenarios/default/README.md) | Evolving | The recommended-defaults showcase. Copy this one when you start your own. |
+| [`scenarios/paper_case_study/`](scenarios/paper_case_study/README.md) | **Frozen** | Reproducing the published results. It deliberately pins retired behaviour, so its settings are not a recommendation and it must not be edited. |
+
+Both are fingerprinted by `tests/golden/`. They share one viewer background
+map, [`basemap/`](basemap/README.md), which is display data and not a
+simulation input.
+
+`cases/` holds single-purpose configs that exercise one feature each; they are
+not scenarios. The `sample_demo_1` editor export that used to sit beside the
+scenarios is a test fixture and now lives in `tests/data/sample_demo_1/`.
+
+## Inputs
+
 The examples separate three independent inputs:
 
 - the airspace network defines geometry and resources;

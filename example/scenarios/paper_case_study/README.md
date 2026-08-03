@@ -71,9 +71,14 @@ example/scenarios/paper_case_study/
   network/
     airspace_network.osm
     airspace_network_enriched.osm
-    ann_arbor_north_campus.osm
 ```
 
 Config paths are package-relative, so the folder can be copied as a unit.
 Generated outputs belong under this folder's `outputs/` directory and are not
 committed.
+
+The viewers' background map is the shared
+[`example/basemap/ann_arbor_north_campus.osm`](../../basemap/README.md),
+referenced through `background_osm_file`. It is display data only: it reaches
+the viewers' building layer and nothing the simulation computes, so it cannot
+affect this scenario's frozen results.

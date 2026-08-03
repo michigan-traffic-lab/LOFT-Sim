@@ -362,29 +362,40 @@ disabled network-level contingency operation.
 
 ## 11. Move The Scenario To The Simulation Repository
 
-When the scenario is ready, copy the full scenario folder into the simulation
-repository under `example/scenarios/`. For example, on Windows PowerShell:
+When the scenario is ready, copy the full scenario folder out of the Editor
+workspace and into the simulation repository under `example/scenarios/`, using
+your own scenario's name. For example, on Windows PowerShell:
 
 ```powershell
 Copy-Item -Recurse -Force `
-  E:\Project\LOFT-Sim-Airspace-Editor\workspace\sample_demo_1 `
-  E:\Project\UAM-simulation\example\scenarios\sample_demo_1
+  <editor-repo>\workspace\my_scenario `
+  <simulator-repo>\example\scenarios\my_scenario
 ```
+
+Give it a name of your own. `example/scenarios/` ships exactly two maintained
+scenarios — `default` and `paper_case_study` (see
+[Scenarios](#scenarios-shipped-with-the-simulator) below) — and neither is a
+copy target.
 
 The copied scenario should contain at least:
 
 ```text
-example/scenarios/sample_demo_1/
+example/scenarios/my_scenario/
   network/
     airspace_network.osm
     airspace_network_enriched.osm
-    ann_arbor_north_campus.osm
   config/
     demand_config.xml
     operation_strategy.xml
     additional.xml
     simulation_config.xml
 ```
+
+A background OSM extract is optional. It is display data for the viewers, not
+a simulation input, so `background_osm_file` may point anywhere or be omitted
+entirely; the bundled scenarios share
+[`example/basemap/ann_arbor_north_campus.osm`](https://github.com/michigan-traffic-lab/LOFT-Sim/tree/main/example/basemap)
+rather than each carrying a 14 MB copy.
 
 If you use **Scenario Preparation -> Export Package** instead, copy the exported
 package folder into the simulation repository and run the `simulation_config.xml`
@@ -400,13 +411,13 @@ older Editor workspace.
 From the simulation repository root, validate the copied config:
 
 ```bash
-loft-sim validate -c example/scenarios/sample_demo_1/config/simulation_config.xml
+loft-sim validate -c example/scenarios/my_scenario/config/simulation_config.xml
 ```
 
 Run the scenario in the browser viewer:
 
 ```bash
-loft-sim run -c example/scenarios/sample_demo_1/config/simulation_config.xml --webui
+loft-sim run -c example/scenarios/my_scenario/config/simulation_config.xml --webui
 ```
 
 <figure>
@@ -417,10 +428,27 @@ loft-sim run -c example/scenarios/sample_demo_1/config/simulation_config.xml --w
 For a reproducible output-only run, use headless mode:
 
 ```bash
-loft-sim run -c example/scenarios/sample_demo_1/config/simulation_config.xml --nogui
+loft-sim run -c example/scenarios/my_scenario/config/simulation_config.xml --nogui
 ```
 
 Headless runs print progress and then list generated output files.
+
+## Scenarios Shipped With The Simulator
+
+`example/scenarios/` contains exactly two maintained scenarios. Anything else
+you find under `example/` is a case config or a script, not a scenario.
+
+| Scenario | Status | Use it for |
+| --- | --- | --- |
+| `example/scenarios/default/` | Evolving | The recommended-defaults showcase. Start here, copy it, change it. It tracks current best-practice settings, so its numbers move when the defaults move. |
+| `example/scenarios/paper_case_study/` | **Frozen** | Reproducing the published results. It pins retired behaviour through `<legacy>` flags and its `additional.xml` smoothing values on purpose. Do not treat its settings as a recommendation, and do not edit it to fix anything. |
+
+Both are fingerprinted by `tests/golden/`, so an unintended change to either
+fails the test suite.
+
+The two share one background map,
+[`example/basemap/ann_arbor_north_campus.osm`](https://github.com/michigan-traffic-lab/LOFT-Sim/tree/main/example/basemap).
+It is viewer decoration only and is not read by the simulation.
 
 ## Quick Command Reference
 
