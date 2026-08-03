@@ -65,7 +65,7 @@ def test_strategic_model_and_parameters_resolve_from_v2_file(tmp_path):
           <schema_version>2.0</schema_version>
           <strategic>
             <model>4d_volume</model>
-            <parameters><planning_horizon_s>600</planning_horizon_s></parameters>
+            <parameters><planning_horizon>600</planning_horizon></parameters>
           </strategic>
         </operation_strategy>
         """,
@@ -75,7 +75,7 @@ def test_strategic_model_and_parameters_resolve_from_v2_file(tmp_path):
     )
     assert strategic["model"] == "4d_volume"
     assert strategic["strategy_id"] == "four_d_test"
-    assert strategic["planning_horizon_s"] == 600
+    assert strategic["planning_horizon"] == 600
     assert tactical["corridor_model"] == "newell"
     assert contingency["model"] == "disabled"
 
@@ -160,21 +160,21 @@ def test_dcb_capacity_rejects_invalid_scale_forms(tmp_path, capacity):
     ("fragment", "parameter"),
     [
         (
-            "<tactical><defaults><idm_min_gap_m>-1</idm_min_gap_m>"
+            "<tactical><defaults><idm_min_gap>-1</idm_min_gap>"
             "</defaults></tactical>",
-            "idm_min_gap_m",
+            "idm_min_gap",
         ),
         (
-            "<tactical><class_defaults><access_corridor>"
-            "<min_headway_m>nan</min_headway_m>"
-            "</access_corridor></class_defaults></tactical>",
-            "min_headway_m",
+            '<tactical><class_defaults>'
+            '<class name="access_corridor" min_headway="nan"/>'
+            "</class_defaults></tactical>",
+            "min_headway",
         ),
         (
-            "<tactical><class_defaults><intersection>"
-            "<protected_zone_timeout_s>0</protected_zone_timeout_s>"
-            "</intersection></class_defaults></tactical>",
-            "protected_zone_timeout_s",
+            '<tactical><class_defaults>'
+            '<class name="intersection" protected_zone_timeout="0"/>'
+            "</class_defaults></tactical>",
+            "protected_zone_timeout",
         ),
         (
             "<contingency><model>threshold_closure</model><parameters>"
@@ -216,9 +216,9 @@ def test_access_rule_is_not_part_of_operation_strategy_v2(tmp_path):
         <operation_strategy>
           <strategy_id>no_dead_access_rule</strategy_id>
           <schema_version>2.0</schema_version>
-          <tactical><class_defaults><vertiport>
-            <access_rule>public</access_rule>
-          </vertiport></class_defaults></tactical>
+          <tactical><class_defaults>
+            <class name="vertiport" access_rule="public"/>
+          </class_defaults></tactical>
         </operation_strategy>
         """,
     )
@@ -249,7 +249,7 @@ def test_legacy_capacity_per_hour_name_is_rejected(tmp_path):
 @pytest.mark.parametrize(
     ("class_name", "field"),
     [
-        ("intersection", "min_headway_m"),
+        ("intersection", "min_headway"),
         ("access_corridor", "sequencing_rule"),
     ],
 )
@@ -265,9 +265,9 @@ def test_class_defaults_reject_fields_from_the_wrong_element_domain(
         <operation_strategy>
           <strategy_id>wrong_class_domain</strategy_id>
           <schema_version>2.0</schema_version>
-          <tactical><class_defaults><{class_name}>
-            <{field}>10</{field}>
-          </{class_name}></class_defaults></tactical>
+          <tactical><class_defaults>
+            <class name="{class_name}" {field}="10"/>
+          </class_defaults></tactical>
         </operation_strategy>
         """,
     )
@@ -280,8 +280,8 @@ def test_idm_uses_effective_operation_strategy_min_gap():
 
     corridor = SimpleNamespace(
         speed_mps=15.0,
-        min_headway_m=1.0,
-        queue_gap_m=1.0,
+        min_headway=1.0,
+        queue_gap=1.0,
         control_rule="idm",
         active_drones=[],
         length=1000.0,
@@ -302,7 +302,7 @@ def test_idm_uses_effective_operation_strategy_min_gap():
         current_corridor_idx=0,
         path_corridors=[corridor],
         aci_target_headway_m=None,
-        tactical_cfg={"idm_min_gap_m": 1.0},
+        tactical_cfg={"idm_min_gap": 1.0},
         dynamics=SimpleNamespace(true_state=own_state),
     )
     estimated = SimpleNamespace(**vars(own_state))
@@ -321,7 +321,7 @@ def test_idm_uses_effective_operation_strategy_min_gap():
     small_gap_speed = tactic.compute_speed_intent(
         1.0, drone, estimated, context, 0.0
     ).along_speed_ref
-    drone.tactical_cfg["idm_min_gap_m"] = 35.0
+    drone.tactical_cfg["idm_min_gap"] = 35.0
     large_gap_speed = tactic.compute_speed_intent(
         1.0, drone, estimated, context, 0.0
     ).along_speed_ref
@@ -444,7 +444,7 @@ def test_zero_match_class_key_binds_to_zero_elements():
     strategy = {
         "tactical": {
             "class_defaults": {
-                "no_such_corridor_class": {"min_headway_m": 10},
+                "class": [{"name": "no_such_corridor_class", "min_headway": 10}],
             },
         },
     }
@@ -465,7 +465,7 @@ def test_element_override_retired_object_id_key_is_rejected(tmp_path):
           <schema_version>2.0</schema_version>
           <tactical><element_overrides><element>
             <object_id>hospital_merge</object_id>
-            <min_headway_m>90</min_headway_m>
+            <min_headway>90</min_headway>
           </element></element_overrides></tactical>
         </operation_strategy>
         """,
@@ -488,7 +488,7 @@ def test_element_override_rejects_raw_derived_id_without_echoing_it(tmp_path):
           <schema_version>2.0</schema_version>
           <tactical><element_overrides><element>
             <element_id>{raw_reference}</element_id>
-            <min_headway_m>90</min_headway_m>
+            <min_headway>90</min_headway>
           </element></element_overrides></tactical>
         </operation_strategy>
         """,
@@ -529,15 +529,15 @@ def test_element_override_targets_exactly_one_split_sibling(tmp_path):
     strategy = {
         "tactical": {
             "element_overrides": {
-                "element": [{"element_id": "west_leg", "min_headway_m": 77.0}],
+                "element": [{"element_id": "west_leg", "min_headway": 77.0}],
             },
         },
     }
     summary = bind_operation_strategy(network, strategy)
 
     assert summary["element_overrides"] == 1
-    assert network.corridors["west_leg"].min_headway_m == 77.0
-    assert network.corridors["east_leg"].min_headway_m != 77.0
+    assert network.corridors["west_leg"].min_headway == 77.0
+    assert network.corridors["east_leg"].min_headway != 77.0
 
 
 def test_demand_loader_rejects_retired_object_id_keys(tmp_path):
@@ -662,7 +662,7 @@ def test_osm_loader_warns_and_ignores_embedded_operation_strategy_tags(
           <way id="10"><nd ref="1"/><nd ref="2"/>
             <tag k="corridor_type" v="access_corridor"/>
             <tag k="corridor_id" v="C1"/>
-            <tag k="min_headway_m" v="90"/>
+            <tag k="min_headway" v="90"/>
           </way>
         </osm>
         """,
@@ -671,6 +671,6 @@ def test_osm_loader_warns_and_ignores_embedded_operation_strategy_tags(
     network, _, _ = AirspaceNetwork.load_osm(path)
 
     out = capsys.readouterr().out
-    assert "operation-strategy tag(s) ['min_headway_m'] are ignored" in out
+    assert "operation-strategy tag(s) ['min_headway'] are ignored" in out
     assert "operation_strategy.xml" in out
-    assert network.corridors["C1"].min_headway_m is None
+    assert network.corridors["C1"].min_headway is None

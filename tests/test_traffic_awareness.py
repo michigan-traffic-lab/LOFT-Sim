@@ -6,7 +6,7 @@ Covers, at the lowest level that does not need a full simulation:
 * the communication channel (packet loss, latency, forward dead-reckoning of
   a stale broadcast),
 * multi-channel inverse-variance fusion, and
-* the infrastructure SurveillanceService (coverage gating, configured
+* the infrastructure SurvService (coverage gating, configured
   error/latency on produced tracks).
 """
 
@@ -20,7 +20,7 @@ import pytest
 from loft.config import settings
 from loft.config.loader import DEFAULT_SIMULATION_CONFIG, save_xml
 from loft.models import EnvironmentSample, VehicleState
-from loft.runtime.surveillance import SurveillanceService, TrafficTrack
+from loft.runtime.surv import SurvService, TrafficTrack
 from loft.vehicle.awareness import TrafficAwareness
 
 
@@ -116,9 +116,9 @@ def test_onboard_position_error_grows_with_distance(activate_test_settings):
     far = awareness.onboard_sensing_track(_vehicle_stub(env, x=80.0), 0.0)
 
     # The track carries its own error model: pos_err = 5 * (0.5 + dist/range).
-    assert near.position_error_std_m == pytest.approx(5.0 * 0.7)
-    assert far.position_error_std_m == pytest.approx(5.0 * 1.3)
-    assert far.position_error_std_m > near.position_error_std_m
+    assert near.position_error_std == pytest.approx(5.0 * 0.7)
+    assert far.position_error_std == pytest.approx(5.0 * 1.3)
+    assert far.position_error_std > near.position_error_std
 
 
 # ----------------------------------------------------------------------
@@ -136,7 +136,7 @@ def _history(speed_dist=8.0, along_path_speed=5.0, t_max=10):
     return entries
 
 
-def test_communication_packet_loss_with_low_comm_quality(
+def test_comm_packet_loss_with_low_comm_quality(
     activate_test_settings,
 ):
     activate_test_settings({"uncertainty": {"enabled": True}})
@@ -150,7 +150,7 @@ def test_communication_packet_loss_with_low_comm_quality(
     lost = sum(
         1
         for k in range(n_draws)
-        if degraded.communication_track(10.0 + 0.01 * k) is None
+        if degraded.comm_track(10.0 + 0.01 * k) is None
     )
     assert 0 < lost < n_draws
     assert abs(lost / n_draws - 0.3) < 0.1
@@ -163,12 +163,12 @@ def test_communication_packet_loss_with_low_comm_quality(
     lost_perfect = sum(
         1
         for k in range(n_draws)
-        if perfect.communication_track(10.0 + 0.01 * k) is None
+        if perfect.comm_track(10.0 + 0.01 * k) is None
     )
     assert lost_perfect == 0
 
 
-def test_communication_track_is_delayed_and_dead_reckoned(
+def test_comm_track_is_delayed_and_dead_reckoned(
     activate_test_settings,
 ):
     # Deterministic latency: std 0 makes the normal draw collapse to the mean.
@@ -176,7 +176,7 @@ def test_communication_track_is_delayed_and_dead_reckoned(
         {
             "uncertainty": {
                 "enabled": True,
-                "communication": {"latency_mean_s": 1.0, "latency_std_s": 0.0},
+                "comm": {"latency_mean": 1.0, "latency_std": 0.0},
             }
         }
     )
@@ -187,10 +187,10 @@ def test_communication_track_is_delayed_and_dead_reckoned(
     )
     awareness = TrafficAwareness(vehicle)
 
-    track = awareness.communication_track(10.0)
+    track = awareness.comm_track(10.0)
 
     assert track is not None
-    assert track.source == "communication"
+    assert track.source == "comm"
     # Delayed: the delivered snapshot is the t=9 history entry, not t=10.
     assert track.latency_s == pytest.approx(1.0)
     assert track.track_time_s == pytest.approx(9.0)
@@ -219,11 +219,11 @@ def test_inverse_variance_fusion_weights_lower_sigma_track(
             state=state,
             track_time_s=100.0,  # age 0: no coast-term inflation
             latency_s=0.0,
-            position_error_std_m=pos_err,
-            velocity_error_std_mps=0.0,
+            position_error_std=pos_err,
+            velocity_error_std=0.0,
         )
 
-    precise = _track(100.0, 2.0, "surveillance")
+    precise = _track(100.0, 2.0, "surv")
     coarse = _track(110.0, 6.0, "onboard")
 
     fused = TrafficAwareness.fuse_tracks([precise, coarse], query_time=100.0)
@@ -243,7 +243,7 @@ def test_single_track_fusion_returns_that_track(activate_test_settings):
         state=state,
         track_time_s=0.0,
         latency_s=0.0,
-        position_error_std_m=3.0,
+        position_error_std=3.0,
     )
     assert TrafficAwareness.fuse_tracks([only], query_time=0.0) is state
 
@@ -252,7 +252,7 @@ def test_single_track_fusion_returns_that_track(activate_test_settings):
 # Surveillance service
 # ----------------------------------------------------------------------
 
-def _surveillance_target(corridor):
+def _surv_target(corridor):
     history = []
     for t in range(21):
         state = VehicleState()
@@ -268,23 +268,23 @@ def _surveillance_target(corridor):
     return target
 
 
-def test_surveillance_produces_configured_tracks_on_covered_corridor():
+def test_surv_produces_configured_tracks_on_covered_corridor():
     np.random.seed(11)
     corridor = SimpleNamespace(corridor_id="corridor_A")
-    service = SurveillanceService(
+    service = SurvService(
         {
             "enabled": "true",
             "coverage_corridor_ids": "corridor_A,corridor_B",
-            "update_rate_hz": 1.0,
-            "latency_mean_s": 0.5,
-            "latency_std_s": 0.0,
+            "update_rate": 1.0,
+            "latency_mean": 0.5,
+            "latency_std": 0.0,
             "detection_probability": 1.0,
-            "position_error_std_m": 2.0,
-            "velocity_error_std_mps": 0.5,
-            "altitude_error_std_m": 3.0,
+            "position_error_std": 2.0,
+            "velocity_error_std": 0.5,
+            "altitude_error_std": 3.0,
         }
     )
-    target = _surveillance_target(corridor)
+    target = _surv_target(corridor)
     observer = object()
 
     track = service.get_track(
@@ -295,18 +295,18 @@ def test_surveillance_produces_configured_tracks_on_covered_corridor():
     )
 
     assert track is not None
-    assert track.source == "surveillance"
+    assert track.source == "surv"
     # Configured latency and error model are carried on the track.
     assert track.latency_s == pytest.approx(0.5)
-    assert track.position_error_std_m == pytest.approx(2.0)
-    assert track.velocity_error_std_mps == pytest.approx(0.5)
+    assert track.position_error_std == pytest.approx(2.0)
+    assert track.velocity_error_std == pytest.approx(0.5)
     # Track time is quantized to the 1 Hz update grid: floor(10 - 0.5) = 9 s,
     # so the reported state is the (noisy) t=9 snapshot near 90 m.
     assert track.track_time_s == pytest.approx(9.0)
     assert abs(track.state.dist_on_path - 90.0) < 15.0
 
 
-def test_surveillance_disabled_or_uncovered_produces_no_track():
+def test_surv_disabled_or_uncovered_produces_no_track():
     np.random.seed(11)
     covered = SimpleNamespace(corridor_id="corridor_A")
     uncovered = SimpleNamespace(corridor_id="corridor_Z")
@@ -317,8 +317,8 @@ def test_surveillance_disabled_or_uncovered_produces_no_track():
     }
     observer = object()
 
-    disabled = SurveillanceService({**config, "enabled": "false"})
-    target = _surveillance_target(covered)
+    disabled = SurvService({**config, "enabled": "false"})
+    target = _surv_target(covered)
     assert (
         disabled.get_track(
             observer=observer,
@@ -329,8 +329,8 @@ def test_surveillance_disabled_or_uncovered_produces_no_track():
         is None
     )
 
-    enabled = SurveillanceService(config)
-    off_coverage_target = _surveillance_target(uncovered)
+    enabled = SurvService(config)
+    off_coverage_target = _surv_target(uncovered)
     assert (
         enabled.get_track(
             observer=observer,
@@ -343,5 +343,5 @@ def test_surveillance_disabled_or_uncovered_produces_no_track():
 
     # Pin the coverage semantics too: an empty coverage list means
     # "covers everything" (current behavior, per covers_corridor).
-    cover_all = SurveillanceService({"enabled": "true"})
+    cover_all = SurvService({"enabled": "true"})
     assert cover_all.covers_corridor(uncovered)

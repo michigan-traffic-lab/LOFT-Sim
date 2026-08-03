@@ -282,7 +282,7 @@ def test_loader_rejects_non_forward_direction(tmp_path, direction):
 @pytest.mark.parametrize(
     ("legacy_tag", "alias", "canonical"),
     [
-        ('<tag k="pad_count" v="3"/>', "pad_count", "pad_counts"),
+        ('<tag k="pad_counts" v="3"/>', "pad_counts", "pad_count"),
         ('<tag k="nominal_speed_mps" v="99"/>', "nominal_speed_mps", "nominal_speed"),
         ('<tag k="geofencing_buffer_m" v="40"/>', "geofencing_buffer_m", "geofencing_buffer"),
         ('<tag k="vehicle_class" v="all"/>', "vehicle_class", "vehicle_access"),
@@ -300,20 +300,17 @@ def test_loader_warns_and_ignores_legacy_static_tag_aliases(
     assert "legacy static tag alias(es) are ignored" in out
     assert f"{alias} -> {canonical}" in out
     # The alias value is never honored: nominal_speed_mps=99 must not become
-    # the corridor speed (the access_corridor class default applies instead).
-    from loft.config import settings
-
-    assert network.corridors["C1"].speed_mps == pytest.approx(
-        settings.active.guidance.access_corridor_speed_mps
-    )
+    # the corridor speed. Without a canonical nominal_speed the corridor speed
+    # stays unset and the ONE fallback (the vehicle cruise speed) applies.
+    assert network.corridors["C1"].speed_mps is None
 
 
 @pytest.mark.parametrize(
     "hidden_element",
     [
-        '<node id="99" lat="42.005" lon="-82.995"><tag k="min_headway_m" v="90"/></node>',
+        '<node id="99" lat="42.005" lon="-82.995"><tag k="min_headway" v="90"/></node>',
         '<way id="99"><tag k="follow_path_altitude" v="true"/></way>',
-        '<relation id="99"><tag k="queue_gap_m" v="100"/></relation>',
+        '<relation id="99"><tag k="queue_gap" v="100"/></relation>',
         '<relation id="99"><tag k="legacy_endpoint_interface" v="true"/></relation>',
     ],
 )
@@ -334,10 +331,10 @@ def test_loader_silently_ignores_legacy_tags_on_non_ingested_elements(
 @pytest.mark.parametrize(
     ("ingested_extra", "tag_list"),
     [
-        ('<tag k="min_headway_m" v="90"/>', "['min_headway_m']"),
+        ('<tag k="min_headway" v="90"/>', "['min_headway']"),
         (
-            '<tag k="min_headway_m" v="90"/><tag k="queue_gap_m" v="5"/>',
-            "['min_headway_m', 'queue_gap_m']",
+            '<tag k="min_headway" v="90"/><tag k="queue_gap" v="5"/>',
+            "['min_headway', 'queue_gap']",
         ),
     ],
 )
@@ -354,8 +351,8 @@ def test_loader_warns_and_ignores_strategy_tags_on_ingested_corridor(
     assert "operation_strategy.xml" in out
     # The values are ignored, never honored as element overrides.
     corridor = network.corridors["C1"]
-    assert corridor.min_headway_m is None
-    assert corridor.queue_gap_m is None
+    assert corridor.min_headway is None
+    assert corridor.queue_gap is None
 
 
 @pytest.mark.parametrize(
@@ -703,11 +700,9 @@ def test_loader_warns_and_defaults_invalid_or_nonpositive_nominal_speed(
     network, _, _ = AirspaceNetwork.load_osm(path)
 
     assert f"invalid nominal_speed='{speed}'" in capsys.readouterr().out
-    # The malformed value degrades to the same default as an absent tag:
-    # here the deprecated access_corridor per-label speed.
-    assert network.corridors["C1"].speed_mps == pytest.approx(
-        settings.active.guidance.access_corridor_speed_mps
-    )
+    # The malformed value degrades to the same default as an absent tag: the
+    # corridor speed stays unset and the vehicle cruise speed applies.
+    assert network.corridors["C1"].speed_mps is None
 
 
 @pytest.mark.parametrize("buffer_value", ["-1", "NaN", "40garbage"])
@@ -725,16 +720,16 @@ def test_loader_warns_and_defaults_invalid_or_negative_geofencing_buffer(
     network, _, _ = AirspaceNetwork.load_osm(path)
 
     assert f"invalid geofencing_buffer='{buffer_value}'" in capsys.readouterr().out
-    assert network.corridors["C1"].geofencing_buffer_m == pytest.approx(
-        settings.active.separation.geofencing_buffer_m
+    assert network.corridors["C1"].geofencing_buffer == pytest.approx(
+        settings.active.separation.geofencing_buffer
     )
 
 
 @pytest.mark.parametrize(
     ("tag_markup", "field"),
     [
-        ('<tag k="pad_counts" v="3.7"/>', "pad_counts"),
-        ('<tag k="pad_counts" v="0"/>', "pad_counts"),
+        ('<tag k="pad_count" v="3.7"/>', "pad_count"),
+        ('<tag k="pad_count" v="0"/>', "pad_count"),
         ('<tag k="smoothing_weight" v="-1"/>', "smoothing_weight"),
         ('<tag k="smoothing_weight" v="NaN"/>', "smoothing_weight"),
         ('<tag k="smoothing_anchor" v="yes"/>', "smoothing_anchor"),
@@ -757,7 +752,7 @@ def test_loader_warns_and_defaults_invalid_node_numeric_and_boolean_values(
     node = network.nodes["N2"]
     assert node.smoothing_weight == 1.0
     assert node.smoothing_anchor is False
-    assert node.pad_counts == 0  # non-vertiport nodes normalize to 0 pads
+    assert node.pad_count == 0  # non-vertiport nodes normalize to 0 pads
 
 
 @pytest.mark.parametrize(
@@ -790,10 +785,10 @@ def test_loader_normalizes_legacy_corridor_type_values_with_warning(
     assert "legacy corridor_type" in capsys.readouterr().out
 
 
-def test_loader_warns_and_normalizes_terminal_resource_type_on_corridor(
-    tmp_path, capsys
-):
-    path = tmp_path / "legacy_resource_type.osm"
+def test_loader_ignores_retired_resource_type_on_corridor(tmp_path, capsys):
+    # resource_type is a retired network tag: it is silently ignored on load
+    # and the attribute it used to populate no longer exists on Corridor.
+    path = tmp_path / "retired_resource_type.osm"
     path.write_text(
         _osm(way_extra='<tag k="resource_type" v="vertiport_interface"/>'),
         encoding="utf-8",
@@ -801,8 +796,8 @@ def test_loader_warns_and_normalizes_terminal_resource_type_on_corridor(
 
     network, _, _ = AirspaceNetwork.load_osm(path)
 
-    assert network.corridors["C1"].resource_type == "corridor"
-    assert "treated as 'corridor'" in capsys.readouterr().out
+    assert not hasattr(network.corridors["C1"], "resource_type")
+    assert "Warning" not in capsys.readouterr().out
 
 
 def test_old_generic_network_loader_is_removed():

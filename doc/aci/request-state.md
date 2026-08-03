@@ -12,12 +12,12 @@ permalink: /aci/request-state/
 result = aci.request.submit(
     origin="VERTIPORT_A",
     destination="VERTIPORT_B",
-    requested_departure_time_s=aci.simulation.getTime() + 60,
+    requested_departure_time=aci.simulation.getTime() + 60,
     vehicle_type="hybrid",
     service_class="passenger",
     priority_class="regular",
     priority_rank=0,
-    max_delay_s=120,
+    max_delay=120,
     route=None,
 )
 request_id = result["request_id"]
@@ -50,16 +50,16 @@ file or internal-model source label.
 
 Departure times use absolute simulation seconds. A submitted departure cannot
 be earlier than the current simulation time and must fall before the configured
-end time. `max_delay_s` and priority ranks are validated rather than silently
+end time. `max_delay` and priority ranks are validated rather than silently
 clamped or truncated.
 
 ## Decision Overrides
 
 | Command | Python method |
 | --- | --- |
-| Accept a request, optionally scheduling/routing it | `aci.request.confirm(requestID, scheduled_departure_time_s=None, route=None, reason="aci")` |
-| Hold a request in the pending set | `aci.request.hold(requestID, until_s=None, reason="aci")` |
-| Delay relative to the current schedule or set an absolute time | `aci.request.delay(requestID, delay_s=None, scheduled_departure_time_s=None, reason="aci")` |
+| Accept a request, optionally scheduling/routing it | `aci.request.confirm(requestID, scheduled_departure_time=None, route=None, reason="aci")` |
+| Hold a request in the pending set | `aci.request.hold(requestID, until=None, reason="aci")` |
+| Delay relative to the current schedule or set an absolute time | `aci.request.delay(requestID, delay=None, scheduled_departure_time=None, reason="aci")` |
 | Reject a request as an operator decision | `aci.request.decline(requestID, reason="aci")` |
 | Withdraw an ACI-submitted request as its demand owner | `aci.request.cancel(requestID, reason="aci")` |
 | Return to the internal/default decision | `aci.request.clearDecisionOverride(requestID)` |
@@ -82,6 +82,6 @@ submit a new request.
 
 An absolute `confirm()` time cannot precede the current/requested time. A
 `delay()` must move the request later than its current schedule, and a finite
-`hold(..., until_s=...)` must name a future instant. All three times must remain
-inside the run horizon. Omitting `until_s` creates an indefinite hold that is
+`hold(..., until=...)` must name a future instant. All three times must remain
+inside the run horizon. Omitting `until` creates an indefinite hold that is
 released only by another ACI decision or `clearDecisionOverride()`.

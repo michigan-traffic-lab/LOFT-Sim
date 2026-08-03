@@ -17,11 +17,11 @@ from typing import Any
 from loft.config.loader import (
     config_dir_for_path,
     ensure_default_config_files,
+    load_additional_config,
     load_simulation_config,
-    load_structured_config_file,
     resolve_path,
 )
-from loft.models import normalize_vehicle_type, register_vehicle_profiles
+from loft.models import normalize_vehicle_type, register_vehicle_types
 
 
 class SettingsNode(Mapping[str, Any]):
@@ -117,24 +117,22 @@ def _load_runtime_tree(path: str | None = None) -> SettingsNode:
     simulation = load_simulation_config(path)
     config_base_dir = config_dir_for_path(path)
 
-    vehicle_profile_file = str(
-        simulation["vehicle"].get("profile_file", "") or ""
-    ).strip()
-    if vehicle_profile_file:
-        vehicle_profile_path = resolve_path(
-            vehicle_profile_file,
-            base_dir=config_base_dir,
-        )
-        register_vehicle_profiles(
-            load_structured_config_file(vehicle_profile_path),
-            source=vehicle_profile_path,
+    # User-defined vehicle types live in the additional configuration, the one
+    # canonical place for scenario-level additions. They must be registered
+    # before anything normalizes a vehicle_type reference.
+    additional_file = str(simulation["input"].get("additional_file", "") or "").strip()
+    if additional_file:
+        additional_path = resolve_path(additional_file, base_dir=config_base_dir)
+        register_vehicle_types(
+            load_additional_config(additional_path).get("vehicle_types", []),
+            source=additional_path,
         )
 
     # Preserve the loader's canonical hierarchy while applying the few
     # runtime normalizations previously hidden in flattened constants.
     runtime = deepcopy(simulation)
-    runtime["vehicle"]["type"] = normalize_vehicle_type(
-        runtime["vehicle"].get("type", "hybrid")
+    runtime["vehicle"]["vehicle_type"] = normalize_vehicle_type(
+        runtime["vehicle"].get("vehicle_type", "hybrid")
     )
     from loft.config.operation_strategy import resolve_operation_strategy_configs
 

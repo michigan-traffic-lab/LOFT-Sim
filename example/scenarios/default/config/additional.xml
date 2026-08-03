@@ -1,19 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
 <additional>
-  <!-- Optional network post-processing. This file has no effect unless a
-       simulation config points <input><additional_file> to it. Without this
-       file, corridors are drawn and flown as point-to-point linear segments. -->
-  <network_smoothing>
-    <enabled>true</enabled>
-    <!-- Canonical methods shared with the Editor: catmull_rom, bspline,
-         nurbs, and chaikin. Historical spelling aliases are rejected. -->
-    <method>catmull_rom</method>
-    <num_points>50</num_points>
-    <samples_per_segment>30</samples_per_segment>
-    <!-- Higher tension keeps the smoothed path closer to the authored
-         waypoint-to-waypoint corridor and reduces transition-area bulging. -->
-    <tension>0.8</tension>
-    <corridor_types>all</corridor_types>
-    <smooth_z>true</smooth_z>
-  </network_smoothing>
+  <!-- Optional scenario additions. This file has no effect unless a simulation
+       config points input@additional_file to it. Without it, corridors are
+       drawn and flown as point-to-point linear segments and only the built-in
+       vehicle types exist.
+       Values are XML attributes; nesting only groups. -->
+
+  <!-- Shape and resolution are separate knobs.
+
+       method: one of catmull_rom, bspline, nurbs, chaikin (shared with the
+       Editor; historical spelling aliases are rejected). catmull_rom and
+       nurbs INTERPOLATE the authored waypoints; bspline and chaikin only
+       APPROXIMATE them, passing beside interior waypoints by up to about a
+       quarter of the leg length.
+       resolution: the one resolution knob, the target spacing of the output
+       polyline in metres. The output is resampled by arc length to it, so the
+       spacing does not depend on how many waypoints a corridor carries.
+       tension: scales the Hermite tangents by (1 - tension), so a HIGHER
+       tension hugs the authored polyline and RAISES peak curvature. Values
+       above ~0.2 make the path harder to fly, not smoother.
+       parameterization: catmull_rom knot spacing. centripetal (distance^0.5)
+       is provably cusp-free on unevenly spaced waypoints, which is the normal
+       case after an auto-split; uniform is legacy only.
+       smooth_z: smooth altitude too. clamp_smoothed_altitude then holds each
+       altitude inside the band of its two bracketing authored waypoints.
+       way_types: restrict smoothing to structural classes (corridor,
+       vertiport_terminal); "all" smooths every selected way.
+       preserve_vertiport_interfaces: skip way_type=vertiport_terminal ways.
+       blend_endpoint_tangents: take the Catmull-Rom endpoint tangent across a
+       shared node from the neighbouring corridor (C1 across the boundary). -->
+  <network_smoothing enabled="true"
+                     method="catmull_rom"
+                     resolution="10.0"
+                     tension="0.0"
+                     parameterization="centripetal"
+                     way_types="all"
+                     smooth_z="true"
+                     clamp_smoothed_altitude="true"
+                     preserve_vertiport_interfaces="false"
+                     blend_endpoint_tangents="false" />
+
+  <!-- User-defined vehicle types. One attribute-style <vehicle> row per type;
+       vehicle_type is the name a demand <flow vehicle_type="..."> references.
+       A row naming a built-in type (quadrotor / fixed_wing / hybrid) overrides
+       only the fields it lists; a new type must carry the complete field set.
+       Units: mass/payload kg, battery_capacity J, speeds m/s, accelerations
+       m/s^2, rates deg/s, angles deg, time constants s, power W, inertia
+       kg*m^2, reference_area m^2.
+
+  <vehicle_types>
+    <vehicle vehicle_type="heavy_cargo" label="Heavy Cargo VTOL"
+             mass="45" payload="12" battery_capacity="30000000" min_airspeed="0"
+             max_speed_factor="1.6" max_accel="8" max_decel="8"
+             max_climb_rate="3" max_descent_rate="2.5" max_vertical_accel="8"
+             max_turn_rate="10" speed_response_time_constant="3"
+             vertical_speed_response_time_constant="3" hover_power="4200"
+             quadratic_speed_power_coeff="7" cubic_speed_power_coeff="0.8"
+             climb_power_coeff="450" turn_power_coeff="60"
+             inertia_xx="2.0" inertia_yy="2.6" inertia_zz="3.8"
+             reference_area="1.1" drag_coefficient_x="0.4"
+             drag_coefficient_y="0.8" drag_coefficient_z="0.95"
+             max_control_accel="8" attitude_time_constant="0.8"
+             attitude_damping_ratio="0.85" max_roll="25" max_pitch="18"
+             max_body_rate="70" />
+  </vehicle_types>
+  -->
+
+  <!-- Measured per-corridor CNS support. Non-geographic, so it stays here
+       rather than in the infrastructure .osm layer.
+
+  <corridor_overrides>
+    <corridor corridor_id="priority_corridor_001" comm_quality="0.9" nav_quality="0.85" />
+  </corridor_overrides>
+  -->
 </additional>

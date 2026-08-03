@@ -37,12 +37,12 @@ origin, destination = vertiport_ids[:2]
 result = aci.request.submit(
     origin=origin,
     destination=destination,
-    requested_departure_time_s=aci.simulation.getTime() + 60,
+    requested_departure_time=aci.simulation.getTime() + 60,
     vehicle_type="hybrid",
     service_class="passenger",
     priority_class="regular",
     priority_rank=0,
-    max_delay_s=120,
+    max_delay=120,
     route=None,
 )
 request_id = result["request_id"]
@@ -64,7 +64,7 @@ for pending_id in aci.request.getPendingIDList():
     else:
         aci.request.delay(
             pending_id,
-            scheduled_departure_time_s=aci.simulation.getTime() + 30,
+            scheduled_departure_time=aci.simulation.getTime() + 30,
             reason="controller_metering",
         )
 ```
@@ -81,7 +81,7 @@ internal result.
 
 ```python
 corridor_id = aci.corridor.getIDList()[0]
-aci.corridor.close(corridor_id, duration_s=60, reason="weather")
+aci.corridor.close(corridor_id, duration=60, reason="weather")
 
 for vehicle_id in aci.vehicle.getIDList():
     if aci.vehicle.getCurrentCorridorID(vehicle_id) == corridor_id:

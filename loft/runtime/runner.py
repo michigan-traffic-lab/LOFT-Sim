@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from loft.config import settings
+from loft.safety.saturation import reset_saturation, saturation_registry
 from loft.config.loader import (
     config_dir_for_path,
     explicit_uncertainty_paths,
@@ -60,6 +61,7 @@ def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=No
         load_infrastructure_sites,
         merge_derived_uncertainty,
     )
+    from loft.environment.model import base_comm_quality_from_packet_loss
 
     input_cfg = cfg.get("input", {}) if isinstance(cfg, dict) else {}
     input_cfg = input_cfg if isinstance(input_cfg, dict) else {}
@@ -86,13 +88,16 @@ def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=No
     # model's constant baseline.
     uncertainty_cfg = cfg.get("uncertainty", {}) if isinstance(cfg, dict) else {}
     uncertainty_cfg = uncertainty_cfg if isinstance(uncertainty_cfg, dict) else {}
-    comm_cfg = uncertainty_cfg.get("communication", {})
+    comm_cfg = uncertainty_cfg.get("comm", {})
     comm_cfg = comm_cfg if isinstance(comm_cfg, dict) else {}
     try:
         configured_packet_loss = float(comm_cfg.get("packet_loss_prob", 0.05))
     except (TypeError, ValueError):
         configured_packet_loss = 0.05
-    no_coverage_comm_quality = max(0.2, 1.0 - 2.0 * configured_packet_loss)
+    # One shared definition with the environment model's own baseline.
+    no_coverage_comm_quality = base_comm_quality_from_packet_loss(
+        configured_packet_loss
+    )
     no_coverage_nav_quality = 1.0
 
     corridor_support = corridor_support_map(
@@ -130,16 +135,16 @@ def resolve_time_window(cfg, *, time_step=None, total_duration=None, begin_time=
     Shared by every session constructor (runner, batch, ACI) so the
     begin/end/duration precedence rules cannot drift between entry points.
     """
-    step_s = float(time_step if time_step is not None else cfg["time"]["step_s"])
-    begin_s = float(begin_time if begin_time is not None else cfg["time"].get("begin_s", 0.0) or 0.0)
+    step_s = float(time_step if time_step is not None else cfg["time"]["step"])
+    begin_s = float(begin_time if begin_time is not None else cfg["time"].get("begin", 0.0) or 0.0)
     if total_duration is not None:
         end_s = begin_s + float(total_duration)
     else:
-        raw_end = cfg["time"].get("end_s", "")
+        raw_end = cfg["time"].get("end", "")
         end_s = (
             float(raw_end)
             if raw_end not in {"", None}
-            else begin_s + float(cfg["time"]["total_duration_s"])
+            else begin_s + float(cfg["time"]["total_duration"])
         )
     if not math.isfinite(step_s) or step_s <= 0.0:
         raise ValueError("Simulation time step must be a finite number greater than zero.")
@@ -218,10 +223,28 @@ class SimulationSession:
 
             time.sleep(0.005)
 
+    def saturation_report(self) -> list[dict]:
+        """Every silently clamped quantity observed so far, by channel.
+
+        The clamp/saturation channel (:mod:`loft.safety.saturation`) is owned
+        by the contingency layer and is purely observational: it records that
+        a floor, ceiling, fallback, overflow bin or integer quantization
+        altered a configured value, and never alters one itself.
+        """
+        return saturation_registry().records()
+
     def close(self) -> None:
         """Flush outputs and close any visualization resources."""
         if self.sim is not None:
             self.sim.close()
+        lines = saturation_registry().summary_lines()
+        if lines:
+            print(
+                f"Saturation report: {len(lines)} clamped quantity/quantities "
+                "silently altered a configured value in this run."
+            )
+            for line in lines:
+                print(f"  {line}")
         if self.web_runtime is not None:
             self.web_runtime.stop()
         if self.visualizer is not None:
@@ -255,6 +278,10 @@ def start_simulation_session(
     from loft.config.operation_strategy import apply_operation_strategy
     from loft.core.network import AirspaceNetwork
     from loft.runtime.simulation import AirspaceSimulation
+
+    # The clamp/saturation channel is process-wide, so a new session starts
+    # from a clean slate rather than inheriting the previous run's records.
+    reset_saturation()
 
     if visualization_backend is None:
         if gui is None:

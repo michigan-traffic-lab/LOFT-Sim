@@ -38,19 +38,19 @@ control and `4d_volume` for the preflight 4D scheduler.
 ### 4D Reservation Models
 
 `4d_volume` constructs a non-overlapping route/departure schedule before
-execution. Parameters include `planning_horizon_s`, `separation_time_s`,
-`node_separation_time_s`, `departure_search_step_s`,
-`max_departure_delay_s`, and `max_flights`. `fourd_rolling` selects between
+execution. Parameters include `planning_horizon`, `separation_time`,
+`node_separation_time`, `departure_search_step`,
+`max_departure_delay`, and `max_flights`. `fourd_rolling` selects between
 the rolling-horizon planner (default, replanning every
-`fourd_replan_interval_s` with requests announced `fourd_announce_lead_s`
-ahead and optionally frozen inside `fourd_commit_horizon_s`) and a one-shot
+`fourd_replan_interval` with requests announced `fourd_announce_lead`
+ahead and optionally frozen inside `fourd_commit_horizon`) and a one-shot
 preflight schedule (`false`); see the
 [Strategic Parameter Reference](../../configuration/operation-strategy/#strategic-parameter-reference).
 
 The demand input remains authoritative for request count. `max_flights` caps
 how many requests the strategic model admits; it does not truncate demand.
 All excess requests remain visible in the request ledger with an explicit
-internal decline. `planning_horizon_s` similarly limits planner visibility,
+internal decline. `planning_horizon` similarly limits planner visibility,
 not demand generation: preflight scheduling declines requests outside its
 window explicitly, and rolling scheduling leaves future requests pending until
 they become visible.
@@ -65,8 +65,8 @@ the seeded search.
 releases them when the selected route/origin/resource meter has capacity. It is
 an airspace-entry metering model, not a complete pad, charging, or passenger
 terminal model. Relevant settings include `capacity_scope`, `queue_policy`,
-`default_capacity_per_hour`, `metering_interval_s`,
-`max_ground_delay_s`, `max_flights`, and scope-specific capacity rate maps
+`default_capacity_per_hour`, `burst_window`,
+`max_ground_delay`, `max_flights`, and scope-specific capacity rate maps
 (`route_capacity_per_hour`, `origin_capacity_per_hour`,
 `destination_capacity_per_hour`, `corridor_capacity_per_hour`,
 `node_capacity_per_hour`); the complete key list with defaults is in the
@@ -79,8 +79,8 @@ silently dropped.
 
 `element_centric_dcb` estimates route-element entry times and accepts a request
 only when every constrained time bucket remains within its capacity envelope.
-A blocked request is shifted by `dcb_release_step_s` until it fits or exhausts
-`max_departure_delay_s`. With `dcb_capacity_per_hour=auto`, corridor capacity
+A blocked request is shifted by `dcb_release_step` until it fits or exhausts
+`max_departure_delay`. With `dcb_capacity_per_hour=auto`, corridor capacity
 is derived from effective speed/headway and controlled-junction capacity from
 its active sequencing windows. A fixed positive value applies one corridor
 rate; `x<scale>` scales analytic corridor envelopes, while `svc<scale>` scales
@@ -129,8 +129,8 @@ independent of this operation-layer setting and remain active.
     <model>element_centric_dcb</model>
     <parameters>
       <dcb_capacity_per_hour>auto</dcb_capacity_per_hour>
-      <dcb_bucket_s>60</dcb_bucket_s>
-      <dcb_horizon_s>900</dcb_horizon_s>
+      <dcb_bucket>60</dcb_bucket>
+      <dcb_horizon>900</dcb_horizon>
     </parameters>
   </strategic>
   <tactical>

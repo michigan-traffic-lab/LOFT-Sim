@@ -72,28 +72,28 @@ def parse_canonical_bool(value: object) -> bool | None:
 NODE_STRATEGY_TAG_MAP = {
     "priority_rule": "sequencing_rule",
     "sequencing_rule": "sequencing_rule",
-    "node_occupancy_time": "node_occupancy_time_s",
-    "node_occupancy_time_s": "node_occupancy_time_s",
-    "node_window": "node_window_s",
-    "node_window_s": "node_window_s",
-    "protected_exit_distance": "protected_exit_distance_m",
-    "protected_exit_distance_m": "protected_exit_distance_m",
-    "protected_zone_timeout": "protected_zone_timeout_s",
-    "protected_zone_timeout_s": "protected_zone_timeout_s",
-    "queue_capture_distance": "queue_capture_distance_m",
-    "queue_capture_distance_m": "queue_capture_distance_m",
+    "node_occupancy_time": "node_occupancy_time",
+    "node_occupancy_time_s": "node_occupancy_time",
+    "node_window": "node_window",
+    "node_window_s": "node_window",
+    "protected_exit_distance": "protected_exit_distance",
+    "protected_exit_distance_m": "protected_exit_distance",
+    "protected_zone_timeout": "protected_zone_timeout",
+    "protected_zone_timeout_s": "protected_zone_timeout",
+    "queue_capture_distance": "queue_capture_distance",
+    "queue_capture_distance_m": "queue_capture_distance",
 }
 
 
 # Historical OSM spellings that can be migrated to Corridor strategy overrides.
 CORRIDOR_STRATEGY_TAG_MAP = {
     "control_rule": "control_rule",
-    "min_headway": "min_headway_m",
-    "min_headway_m": "min_headway_m",
-    "queue_gap": "queue_gap_m",
-    "queue_gap_m": "queue_gap_m",
-    "reservation_buffer": "reservation_buffer_s",
-    "reservation_buffer_s": "reservation_buffer_s",
+    "min_headway": "min_headway",
+    "min_headway_m": "min_headway",
+    "queue_gap": "queue_gap",
+    "queue_gap_m": "queue_gap",
+    "reservation_buffer": "reservation_buffer",
+    "reservation_buffer_s": "reservation_buffer",
 }
 
 
@@ -111,11 +111,11 @@ UNMAPPED_STRATEGY_TAG_HINTS = {
         "configure the contingency module explicitly"
     ),
     "control_radius": (
-        "configure separation.intersection_control_radius_m in the simulation "
+        "configure separation.intersection_control_radius in the simulation "
         "configuration"
     ),
     "control_radius_m": (
-        "configure separation.intersection_control_radius_m in the simulation "
+        "configure separation.intersection_control_radius in the simulation "
         "configuration"
     ),
 }
@@ -142,29 +142,33 @@ WAY_ALTITUDE_TAGS = frozenset({"altitude", "corridor_altitude"})
 # OSM nd order. Reverse/bidirectional execution is not implemented by the Core.
 CANONICAL_CORRIDOR_DIRECTIONS = frozenset({"", "forward"})
 
-# ``way_type`` is the canonical STRUCTURAL classification of an airspace way.
-# It replaces the double duty ``corridor_type`` used to perform (structural
-# marker + semantic label): ``corridor_type`` remains supported as an optional
-# semantic label only. Exported for the Airspace Network Editor.
+# ``way_type`` is the canonical STRUCTURAL classification of an airspace way,
+# and the ONLY way classification any behaviour keys on: the smoothing filter,
+# operation-strategy class defaults, and terminal-zone handling all read it.
+# Exported for the Airspace Network Editor.
 #
 # - absent way_type  -> "corridor" (silent default)
 # - unknown way_type -> one warning, treated as "corridor"
-# - legacy derivation: way_type absent + corridor_type present derives the
-#   way_type silently (corridor_type=vertiport_interface -> vertiport_terminal,
-#   anything else -> corridor), so existing networks load unchanged.
+#
+# ``corridor_type`` is a FREE-FORM AUTHORING LABEL. It is parsed, stored, and
+# written back out unchanged, and it derives nothing -- not the way_type, not
+# priority (see the explicit ``priority_corridor`` way tag), not a class
+# default. scripts/migrate_legacy_network.py writes both explicit tags for
+# legacy files that only implied them through the label.
 CANONICAL_WAY_TYPES = ("corridor", "vertiport_terminal")
 
 # Ingestion gate: a way belongs to the airspace network iff it carries ANY of
 # these tags. Ways with none of them are silently ignored context (background
-# geometry, editor infrastructure), exactly like unused nodes. Keying the gate
-# on corridor_id as well fixes the historical hazard where a way that forgot
-# its corridor_type silently vanished from the network.
+# geometry, editor infrastructure), exactly like unused nodes. This is a
+# PRESENCE test, not a value branch: corridor_type is listed only so a legacy
+# way that carries nothing else is still ingested rather than vanishing, and
+# corridor_id is listed so a way that forgot its label is not lost either.
 AIRSPACE_WAY_GATE_TAGS = ("way_type", "corridor_id", "corridor_type")
 
 # One-time spelling migrations for static network attributes. Runtime loading
 # accepts only the values on the right-hand side.
 LEGACY_STATIC_TAG_ALIASES = {
-    "pad_count": "pad_counts",
+    "pad_counts": "pad_count",
     "nominal_speed_mps": "nominal_speed",
     "geofencing_buffer_m": "geofencing_buffer",
     "vehicle_class": "vehicle_access",
@@ -218,7 +222,7 @@ CANONICAL_NODE_TYPES = frozenset(
 # network file contains no infrastructure content — a stray site node left in
 # an old network file is simply a node no way references, and is ignored.
 INFRASTRUCTURE_SITE_NODE_TYPES = frozenset(
-    {"communication_site", "navigation_site", "surveillance_site"}
+    {"comm_site", "nav_site", "surv_site"}
 )
 LEGACY_NODE_TYPE_ALIASES = {
     "merge": "intersection",
@@ -231,11 +235,15 @@ LEGACY_CORRIDOR_TYPE_ALIASES = {
     "medical_corridor": "priority",
 }
 
-# Older editor exports copied the interface corridor label into resource_type.
-# Corridor resources are now always canonical ``corridor`` resources; terminal
-# and pad resources belong to the vertiport node/resource model.
-LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES = {
-    "vertiport_interface": "corridor",
+# Retired network tags: the runtime never reads them, and the one-time
+# migration tool DROPS them. Corridor resources are always canonical
+# ``corridor`` resources and node resources derive from node_type; way
+# service/priority labels had no runtime meaning; a route relation's display
+# ``name`` was write-only.
+RETIRED_NETWORK_TAGS_BY_KIND = {
+    "node": ("resource_type",),
+    "way": ("resource_type", "service_class", "priority_level"),
+    "relation": ("name",),
 }
 
 

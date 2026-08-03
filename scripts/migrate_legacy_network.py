@@ -37,7 +37,7 @@ from loft.core.osm_schema import (  # noqa: E402
     CANONICAL_NODE_TYPES,
     CORRIDOR_STRATEGY_TAG_MAP as WAY_STRATEGY_TAGS,
     LEGACY_GEOMETRY_TAGS as LEGACY_GEOMETRY_FLAGS,
-    LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES,
+    RETIRED_NETWORK_TAGS_BY_KIND,
     LEGACY_CORRIDOR_TYPE_ALIASES,
     LEGACY_NODE_TYPE_ALIASES,
     LEGACY_OBJECT_ID_TAG,
@@ -74,10 +74,14 @@ class MigrationReport:
     geometry_tags_removed: list[tuple[str, str, str]] = field(default_factory=list)
     way_altitude_tags_removed: list[tuple[str, str, str]] = field(default_factory=list)
     static_aliases_renamed: list[tuple[str, str, str, str]] = field(default_factory=list)
+    retired_tags_dropped: list[tuple[str, str, str]] = field(default_factory=list)
     value_aliases_renamed: list[tuple[str, str, str, str]] = field(default_factory=list)
     identity_tags_renamed: list[tuple[str, str, str]] = field(default_factory=list)
     semantic_ids_generated: list[tuple[str, str, str]] = field(default_factory=list)
     ways_split: list[tuple[str, str, int]] = field(default_factory=list)
+    way_classifications_authored: list[tuple[str, str, str]] = field(
+        default_factory=list
+    )
     _id_rewrites_by_kind: dict[str, dict[str, str]] = field(
         default_factory=lambda: {"node": {}, "way": {}, "relation": {}},
         repr=False,
@@ -97,10 +101,12 @@ class MigrationReport:
                 self.geometry_tags_removed,
                 self.way_altitude_tags_removed,
                 self.static_aliases_renamed,
+                self.retired_tags_dropped,
                 self.value_aliases_renamed,
                 self.identity_tags_renamed,
                 self.semantic_ids_generated,
                 self.ways_split,
+                self.way_classifications_authored,
                 self.unmapped_strategy_tags,
             )
         )
@@ -128,7 +134,50 @@ def _set_tag(element: ET.Element, key: str, value: str) -> None:
 
 
 def _is_corridor_way(way: ET.Element) -> bool:
-    return bool(str(_tags(way).get("corridor_type") or "").strip())
+    tags = _tags(way)
+    return bool(
+        str(tags.get("corridor_type") or "").strip()
+        or str(tags.get("way_type") or "").strip()
+    )
+
+
+def _materialize_way_classification(
+    root: ET.Element,
+    report: MigrationReport,
+) -> None:
+    """Write the structural class and priority flag legacy files only implied.
+
+    Legacy networks encoded both in the ``corridor_type`` label:
+    ``vertiport_interface`` meant a terminal way, and ``priority`` meant a
+    priority corridor. The runtime no longer reads a label to decide either —
+    a free-form label must not drive behaviour — so the one-time migration is
+    where that meaning gets written down explicitly. ``corridor_type`` itself
+    is left untouched: it survives as an inert authoring label.
+    """
+
+    for way in root.findall("way"):
+        tags = _tags(way)
+        if not _is_corridor_way(way):
+            continue
+        token = _element_token(way)
+        corridor_type = str(tags.get("corridor_type") or "").strip().lower()
+        if not str(tags.get("way_type") or "").strip():
+            way_type = (
+                "vertiport_terminal"
+                if corridor_type == "vertiport_interface"
+                else "corridor"
+            )
+            _set_tag(way, "way_type", way_type)
+            report.way_classifications_authored.append(
+                (token, "way_type", way_type)
+            )
+        if corridor_type == "priority" and not str(
+            tags.get("priority_corridor") or ""
+        ).strip():
+            _set_tag(way, "priority_corridor", "true")
+            report.way_classifications_authored.append(
+                (token, "priority_corridor", "true")
+            )
 
 
 def _index_document_elements(root: ET.Element) -> None:
@@ -162,7 +211,7 @@ def _record_unresolved(report: MigrationReport, message: str) -> None:
 
 def _rename_static_aliases(element: ET.Element, report: MigrationReport) -> None:
     expected_kind = {
-        "pad_count": "node",
+        "pad_counts": "node",
         "nominal_speed_mps": "way",
         "geofencing_buffer_m": "way",
         "vehicle_class": "way",
@@ -205,14 +254,30 @@ def _rename_static_aliases(element: ET.Element, report: MigrationReport) -> None
         report.static_aliases_renamed.append((token, alias, canonical, value))
 
 
+def _drop_retired_tags(element: ET.Element, report: MigrationReport) -> None:
+    """Delete tags the runtime no longer reads from the network document.
+
+    ``resource_type`` (node and way), way ``service_class`` / ``priority_level``
+    and a route relation's display ``name`` had no runtime effect; the runtime
+    ignores them silently, so a migrated document simply drops them.
+    """
+    retired = RETIRED_NETWORK_TAGS_BY_KIND.get(str(element.tag))
+    if not retired:
+        return
+    token = _element_token(element)
+    for tag in list(element.findall("tag")):
+        key = str(tag.get("k") or "")
+        if key not in retired:
+            continue
+        element.remove(tag)
+        report.retired_tags_dropped.append((token, key, str(tag.get("v") or "")))
+
+
 def _rename_static_value_aliases(element: ET.Element, report: MigrationReport) -> None:
     if element.tag == "node":
         alias_specs = (("node_type", LEGACY_NODE_TYPE_ALIASES),)
     elif element.tag == "way":
-        alias_specs = (
-            ("corridor_type", LEGACY_CORRIDOR_TYPE_ALIASES),
-            ("resource_type", LEGACY_CORRIDOR_RESOURCE_TYPE_ALIASES),
-        )
+        alias_specs = (("corridor_type", LEGACY_CORRIDOR_TYPE_ALIASES),)
     else:
         return
     for key, aliases in alias_specs:
@@ -994,13 +1059,6 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
                         f"{_element_token(element)} retains legacy corridor_type "
                         f"{corridor_type!r}",
                     )
-                resource_type = str(element_tags.get("resource_type") or "").strip()
-                if corridor_type and resource_type and resource_type != "corridor":
-                    _record_unresolved(
-                        report,
-                        f"{_element_token(element)} has invalid corridor resource_type "
-                        f"{resource_type!r}; expected 'corridor'",
-                    )
 
             strategy_tags, geometry_tags, static_alias_tags, legacy_id_target = (
                 forbidden_network_tags(
@@ -1113,11 +1171,11 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
                     f"{_element_token(node)} requires a finite explicit altitude",
                 )
             node_tags = _tags(node)
-            pad_counts = node_tags.get("pad_counts")
-            if pad_counts not in {None, ""} and parse_positive_integer(pad_counts) is None:
+            pad_count = node_tags.get("pad_count")
+            if pad_count not in {None, ""} and parse_positive_integer(pad_count) is None:
                 _record_unresolved(
                     report,
-                    f"{_element_token(node)} requires pad_counts to be a positive integer",
+                    f"{_element_token(node)} requires pad_count to be a positive integer",
                 )
             smoothing_weight = node_tags.get("smoothing_weight")
             if smoothing_weight not in {None, ""}:
@@ -1228,6 +1286,11 @@ def migrate_tree(
             _rename_identity_tag(element, report)
             _rename_static_aliases(element, report)
             _rename_static_value_aliases(element, report)
+            _drop_retired_tags(element, report)
+
+    # The structural class and the priority flag are authored explicitly from
+    # here on; the legacy label that implied them stops meaning anything.
+    _materialize_way_classification(root, report)
 
     # Establish stable domain identities before any strategy extraction or
     # topology rewrite.  Legacy raw-derived values are migration inputs, not
@@ -1788,9 +1851,14 @@ def build_operation_strategy_tree(
     *,
     strategy_id: str,
 ) -> ET.ElementTree:
+    # A FRESH document is authored in the current schema: every value is an
+    # attribute and nesting only groups (see the format decision recorded in
+    # tools/check_conventions.py, RULE-6).  The other branch of the migration
+    # -- normalizing a document that already exists in the pre-attribute form
+    # -- necessarily still manipulates element text, and is exempted there.
     root = ET.Element("operation_strategy")
-    ET.SubElement(root, "strategy_id").text = strategy_id
-    ET.SubElement(root, "schema_version").text = "2.0"
+    root.set("strategy_id", strategy_id)
+    root.set("schema_version", "2.0")
     tree = ET.ElementTree(root)
     _append_unmapped_strategy_audit(tree, report)
 
@@ -1798,9 +1866,9 @@ def build_operation_strategy_tree(
     overrides_elem = ET.SubElement(tactical, "element_overrides")
     for override in report.overrides:
         element = ET.SubElement(overrides_elem, "element")
-        ET.SubElement(element, "element_id").text = override.element_id
+        element.set("element_id", override.element_id)
         for key, value in sorted(override.parameters.items()):
-            ET.SubElement(element, key).text = value
+            element.set(key, value)
     return tree
 
 
@@ -1972,6 +2040,7 @@ def _print_report(report: MigrationReport, *, dry_run: bool) -> None:
     print(f"{prefix}legacy geometry flags removed: {len(report.geometry_tags_removed)}")
     print(f"{prefix}way-level altitude tags removed: {len(report.way_altitude_tags_removed)}")
     print(f"{prefix}static tag aliases renamed: {len(report.static_aliases_renamed)}")
+    print(f"{prefix}retired tags dropped: {len(report.retired_tags_dropped)}")
     print(f"{prefix}static value aliases renamed: {len(report.value_aliases_renamed)}")
     print(
         f"{prefix}legacy shared-ID tags renamed to per-kind IDs: "
@@ -1980,6 +2049,10 @@ def _print_report(report: MigrationReport, *, dry_run: bool) -> None:
     print(f"{prefix}semantic IDs generated/replaced: {len(report.semantic_ids_generated)}")
     for token, source, generated in report.semantic_ids_generated:
         print(f"  ID {token}: {source} -> {generated}")
+    print(
+        f"{prefix}way classifications authored explicitly: "
+        f"{len(report.way_classifications_authored)}"
+    )
     print(f"{prefix}corridors split at topology boundaries: {len(report.ways_split)}")
     for token, base_id, segment_count in report.ways_split:
         print(f"  SPLIT {token} ({base_id}) -> {segment_count} independent corridors")

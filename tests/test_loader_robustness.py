@@ -147,11 +147,11 @@ def test_class_defaults_matching_zero_elements_bind_without_error(tmp_path):
     # priority-class defaults is still fully legal and applies to nothing.
     summary = bind_operation_strategy(
         network,
-        {"tactical": {"class_defaults": {"priority": {"min_headway_m": 120}}}},
+        {"tactical": {"class_defaults": {"class": [{"name": "priority", "min_headway": 120}]}}},
     )
 
     assert summary["class_defaults"] == 0
-    assert network.corridors["C1"].min_headway_m is None
+    assert network.corridors["C1"].min_headway is None
 
 
 def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
@@ -161,7 +161,7 @@ def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
   <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
   <node id="1" lat="42" lon="-83">
     <tag k="altitude" v="0"/><tag k="node_type" v="vertiport"/><tag k="node_id" v="VP"/>
-    <tag k="pad_counts" v="lots"/>
+    <tag k="pad_count" v="lots"/>
   </node>
   <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
   <way id="10"><nd ref="1"/><nd ref="2"/>
@@ -172,14 +172,16 @@ def test_recoverable_tag_oddities_warn_but_load(tmp_path, capsys):
     )
 
     out = capsys.readouterr().out
-    assert "invalid pad_counts='lots'" in out
-    assert network.nodes["VP"].pad_counts == 1  # built-in default
+    assert "invalid pad_count='lots'" in out
+    assert network.nodes["VP"].pad_count == 1  # built-in default
 
     assert "legacy corridor_type 'medical_corridor'" in out
     assert network.corridors["C1"].corridor_type == "priority"
 
-    assert "resource_type 'vertiport_interface'; treated as 'corridor'" in out
-    assert network.corridors["C1"].resource_type == "corridor"
+    # resource_type is retired: silently ignored, and the attribute it used
+    # to populate no longer exists on Corridor.
+    assert "resource_type" not in out
+    assert not hasattr(network.corridors["C1"], "resource_type")
 
 
 def test_stray_unused_nodes_do_not_fail_the_load(tmp_path):
@@ -260,14 +262,10 @@ def test_unknown_way_type_warns_and_is_treated_as_corridor(tmp_path, capsys):
     assert network.corridors["C1"].way_type == "corridor"
 
 
-def test_legacy_corridor_type_network_loads_silently_with_derived_way_type(
-    tmp_path, capsys
-):
-    # Every shipped network still uses corridor_type without way_type: it must
-    # load without ANY warning and behave identically. vertiport_interface
-    # derives way_type=vertiport_terminal (keeping the terminal-zone relabel);
-    # every other label derives way_type=corridor and stays available as the
-    # semantic corridor_type label.
+def test_corridor_type_is_an_inert_label_and_derives_no_way_type(tmp_path, capsys):
+    # corridor_type is parsed and stored verbatim and drives nothing. In
+    # particular it no longer derives the structural way_type: a way that only
+    # carries corridor_type="vertiport_interface" is an ordinary corridor.
     network, _, _ = _load(
         tmp_path,
         """<osm version="0.6">
@@ -288,18 +286,36 @@ def test_legacy_corridor_type_network_loads_silently_with_derived_way_type(
 
     assert "Warning" not in capsys.readouterr().out
     iface = network.corridors["iface"]
-    assert iface.way_type == "vertiport_terminal"
+    assert iface.way_type == "corridor"
     assert iface.corridor_type == "vertiport_interface"
-    assert iface.departure_terminal_zone.source == "derived+explicit-corridor-override"
     main = network.corridors["main"]
     assert main.way_type == "corridor"
     assert main.corridor_type == "arterial_corridor"
-    # The deprecated per-label speed default still applies to legacy labels.
-    from loft.config import settings
+    # corridor_type never influences a parameter: with no authored
+    # nominal_speed the corridor speed stays unset and the ONE fallback (the
+    # vehicle cruise speed) applies downstream.
+    assert main.speed_mps is None
+    assert main.is_priority_corridor is False
 
-    assert main.speed_mps == pytest.approx(
-        settings.active.guidance.arterial_corridor_speed_mps
+
+def test_priority_is_authored_explicitly_not_derived_from_a_label(tmp_path):
+    labelled, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(
+            way_tags='<tag k="corridor_id" v="C1"/>'
+            '<tag k="corridor_type" v="priority"/>'
+        ),
     )
+    assert labelled.corridors["C1"].is_priority_corridor is False
+
+    authored, _, _ = _load(
+        tmp_path,
+        _WAY_TYPE_OSM_TEMPLATE.format(
+            way_tags='<tag k="corridor_id" v="C1"/>'
+            '<tag k="priority_corridor" v="true"/>'
+        ),
+    )
+    assert authored.corridors["C1"].is_priority_corridor is True
 
 
 def test_way_without_any_gate_tag_is_silently_ignored(tmp_path, capsys):
@@ -341,7 +357,7 @@ def test_infrastructure_node_may_reuse_an_ingested_semantic_id(tmp_path, capsys)
 
     assert set(network.nodes) == {"VP", "B"}
     # The runtime vertiport is the airspace node, not the infrastructure site.
-    assert network.nodes["VP"].pad_counts >= 1
+    assert network.nodes["VP"].pad_count >= 1
     assert "Warning" not in capsys.readouterr().out
 
 

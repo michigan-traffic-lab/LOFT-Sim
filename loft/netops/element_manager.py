@@ -91,17 +91,17 @@ class ElementOperationsManager:
         self.network.refresh_routing_weights()
 
     def set_corridor_headway(self, corridor, headway_m: float) -> None:
-        corridor.min_headway_m = float(headway_m)
+        corridor.min_headway = float(headway_m)
 
     def set_corridor_reservation_buffer(self, corridor, buffer_s: float) -> None:
-        corridor.reservation_buffer_s = float(buffer_s)
+        corridor.reservation_buffer = float(buffer_s)
 
     def extend_node_occupancy(self, node, until_s: float) -> None:
         """Extend a node's occupancy window (never shortens it)."""
         node.occupancy_until = max(float(getattr(node, "occupancy_until", 0.0)), float(until_s))
 
-    def set_vertiport_capacity(self, node, pad_counts: int) -> None:
-        node.pad_counts = max(1, int(pad_counts))
+    def set_vertiport_capacity(self, node, pad_count: int) -> None:
+        node.pad_count = max(1, int(pad_count))
 
     # ------------------------------------------------------------------
     # Controlled-node access sequencing

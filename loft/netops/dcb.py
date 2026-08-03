@@ -29,7 +29,7 @@ Capacity envelopes (per element, flights/hour):
 - ``auto``: derived from static element attributes — corridors from the
   spacing-time formula ``3600 * v / h_min`` (nominal speed over minimum
   headway); controlled nodes from the strategic reservation window
-  ``3600 / node_window_s``.
+  ``3600 / node_window``.
 - ``x<scale>`` (e.g. ``x0.3``): the ``auto`` CORRIDOR capacities scaled by a
   common factor — the calibration sweep that respects corridor heterogeneity
   (a priority corridor keeps being worth more than an access corridor at
@@ -66,6 +66,7 @@ from bisect import bisect_left, insort
 from loft.mission.speed_profile import RouteSpeedProfilePlanner
 from loft.models import normalize_vehicle_type
 from loft.netops.policies import PolicyDecision
+from loft.safety.saturation import KIND_FLOOR, report_saturation
 from loft.netops.travel_time import (
     ElementEta,
     estimate_element_etas,
@@ -101,7 +102,7 @@ def vertiport_movement_hold_s(node, network) -> float | None:
                 terminal_zones = [fallback_zone]
         if not terminal_zones:
             continue
-        holds.append(interface_traversal_hold_s(corridor))
+        holds.append(interface_traversal_hold_s(corridor, node))
     if not holds:
         return None
     # The aggregate pad envelope serves the mixed departure/arrival flow, so
@@ -120,7 +121,7 @@ def vertiport_capacity_per_hour(node, network) -> float:
     hold_s = vertiport_movement_hold_s(node, network)
     if hold_s is None:
         return float("inf")
-    pads = max(1, int(getattr(node, "pad_counts", 0) or 0) or 1)
+    pads = max(1, int(getattr(node, "pad_count", 0) or 0) or 1)
     return pads * 3600.0 / hold_s
 
 
@@ -130,22 +131,38 @@ class DemandCapacityBalancingPolicy:
     def __init__(self, strategic_cfg: dict | None = None):
         cfg = strategic_cfg or {}
         self.capacity_spec = cfg.get("dcb_capacity_per_hour", "auto")
-        self.bucket_s = max(1.0, float(cfg.get("dcb_bucket_s", 60.0) or 60.0))
-        self.horizon_s = max(self.bucket_s, float(cfg.get("dcb_horizon_s", 900.0) or 900.0))
-        capacity_window = cfg.get("dcb_capacity_window_s", 300.0)
+        self.bucket_s = max(1.0, float(cfg.get("dcb_bucket", 60.0) or 60.0))
+        self.horizon_s = max(self.bucket_s, float(cfg.get("dcb_horizon", 900.0) or 900.0))
+        # How far downstream a congested element may be and still defer an
+        # admission.  This used to be ``bucket_s`` -- the width of one capacity
+        # bucket, 60 s by default -- which has nothing to do with how far ahead
+        # the controller can see.  Measured in the published sweep's own
+        # configuration (280 req/h, 1800 s), the flow-exceeds-capacity
+        # condition fired 776 times and the 60 s gate discarded 506 of the 567
+        # (element, candidate) pairs it flagged, a median 188.5 s downstream:
+        # 89 % of the congestion signal thrown away because the constrained
+        # element was more than one bucket away.  It defaults to the projection
+        # horizon, which is the distance the controller actually plans over.
+        backpressure_horizon = cfg.get("dcb_backpressure_horizon", "")
+        self.backpressure_horizon_s = (
+            self.horizon_s
+            if backpressure_horizon in {None, ""}
+            else max(0.0, float(backpressure_horizon))
+        )
+        capacity_window = cfg.get("dcb_capacity_window", 300.0)
         if capacity_window in {None, ""}:
             capacity_window = 300.0
         self.capacity_window_s = max(1.0, float(capacity_window))
-        release_step = cfg.get("dcb_release_step_s", 1.0)
+        release_step = cfg.get("dcb_release_step", 1.0)
         if release_step in {None, ""}:
             release_step = 1.0
         self.release_step_s = max(1.0, float(release_step))
-        self.metering_interval_s = max(0.5, float(cfg.get("dcb_metering_interval_s", 5.0) or 5.0))
-        max_delay = cfg.get("max_departure_delay_s", 900.0)
+        self.metering_interval = max(0.5, float(cfg.get("dcb_metering_interval", 5.0) or 5.0))
+        max_delay = cfg.get("max_departure_delay", 900.0)
         if max_delay in {None, ""}:
             max_delay = 900.0
-        self.max_ground_delay_s = max(0.0, float(max_delay))
-        self.default_speed_mps = max(0.5, float(cfg.get("dcb_default_speed_mps", 10.0) or 10.0))
+        self.max_ground_delay = max(0.0, float(max_delay))
+        self.default_speed_mps = max(0.5, float(cfg.get("dcb_default_speed", 10.0) or 10.0))
         raw_max_flights = cfg.get("max_flights", "")
         self.max_flights = (
             None
@@ -161,6 +178,15 @@ class DemandCapacityBalancingPolicy:
         # silently reuse a stale path.
         self._path_cache: dict[tuple, tuple] = {}
         self._speed_profile_cache: dict[tuple, list[dict]] = {}
+        # The routing state the two caches above were populated under. Their
+        # keys embed it, so a closure toggle already mints fresh keys and the
+        # cached values were never WRONG -- but the old ones then stayed
+        # forever, because the caches were cleared only in ``bind_network``.
+        # A long run that toggles closures accumulates one dead path entry per
+        # (origin, destination, vehicle type) per distinct routing state. The
+        # signature is the caches' input, so the caches are invalidated where
+        # it changes.
+        self._cached_routing_signature = None
         # Pending: dicts with request payload + desired/accepted release times.
         self._pending: list[dict] = []
         self._accepted: list[dict] = []
@@ -253,7 +279,7 @@ class DemandCapacityBalancingPolicy:
         if (
             due_requests
             or self._last_metering_time is None
-            or now - self._last_metering_time >= self.metering_interval_s - 1e-9
+            or now - self._last_metering_time >= self.metering_interval - 1e-9
         ):
             self._last_metering_time = now
             started = time.perf_counter()
@@ -302,6 +328,7 @@ class DemandCapacityBalancingPolicy:
             return
         monitored_corridors = (context.element_states or {}).get("corridors", {})
         routing_signature = self._routing_state_signature(context.network, now)
+        self._invalidate_route_caches(routing_signature)
 
         still_pending = []
         order = sorted(
@@ -333,7 +360,7 @@ class DemandCapacityBalancingPolicy:
     def _find_release_time(self, request, path_corridors, now, monitored_corridors):
         desired = float(request["desired_departure_s"])
         earliest = max(desired, now)
-        latest = desired + self.max_ground_delay_s
+        latest = desired + self.max_ground_delay
         speed_profile = self._speed_profile(path_corridors, request.get("vehicle_type"))
         request["_speed_profile"] = speed_profile
 
@@ -390,16 +417,19 @@ class DemandCapacityBalancingPolicy:
             if (
                 eta.element_kind == "corridor"
                 and self._monitored_flow_exceeds_capacity(monitored, capacity_per_hour)
-                and eta.entry_time_s <= now + self.bucket_s
+                and eta.entry_time_s <= now + self.backpressure_horizon_s
             ):
                 return False
 
             entries = list(self._ledger.get(eta.element_id, ()))
             entries.extend(prospective_entries.get(eta.element_id, ()))
             entries.sort()
-            quota, window_s = self._element_windows.get(
-                eta.element_id, self._rolling_quota(capacity_per_hour)
-            )
+            # The derived envelope has one owner (``_invalidate_envelope``),
+            # so this cannot describe a capacity that is no longer in force.
+            window = self._element_windows.get(eta.element_id)
+            if window is None:
+                window = self._rolling_quota(capacity_per_hour)
+            quota, window_s = window
             t = float(eta.entry_time_s)
             if entries and not self._window_fits(entries, t, quota, window_s):
                 return False
@@ -449,12 +479,38 @@ class DemandCapacityBalancingPolicy:
             window_s = 0.0
         if not math.isfinite(window_s) or window_s <= 0.0:
             return observed_flow > capacity_per_hour + 1e-9
-        allowed_count = max(
-            1,
-            int(math.floor(capacity_per_hour * window_s / 3600.0 + 0.5)),
-        )
+        # The comparison is between two RATES and stays continuous. Rounding
+        # the allowance to a whole entry count (``max(1, floor(x + 0.5))``)
+        # quantized the ENFORCED capacity to multiples of 3600/window_s: at the
+        # published beta grid the error was 0 % at five of eight points and
+        # +5.0 / +6.7 / +5.0 % at beta = 35 / 40 / 45 s, which are exactly the
+        # three points the sweep added to resolve the knee.
+        #
+        # The rounding was groping at something real: an observation window is
+        # closed, so a stream at exactly the capacity lands one extra event
+        # inside it depending on phase, and a bare ``flow > capacity`` flags
+        # that as overload. That belongs on the COUNT, as an explicit one-event
+        # tolerance, not on the capacity being tested.
+        exact_count = capacity_per_hour * window_s / 3600.0
+        if exact_count < 1.0:
+            # The tolerance is larger than the capacity itself, so no observed
+            # count can indicate overload: an element rated below one entry per
+            # flow window cannot be resolved by a window of that length. The
+            # measurement is the limit, not the capacity, so say so.
+            report_saturation(
+                "dcb.monitored_capacity",
+                kind=KIND_FLOOR,
+                requested=capacity_per_hour,
+                effective=3600.0 / window_s,
+                limit=3600.0 / window_s,
+                detail=(
+                    f"the {window_s:g} s flow window cannot resolve a rate "
+                    "below one entry per window, so backpressure never fires "
+                    "for this element"
+                ),
+            )
         observed_count = observed_flow * window_s / 3600.0
-        return observed_count > allowed_count + 1e-9
+        return observed_count > exact_count + 1.0 + 1e-9
 
     def _commit(self, request, path_corridors, release_s, now) -> None:
         committed = []
@@ -473,7 +529,7 @@ class DemandCapacityBalancingPolicy:
 
     def _or_reject(self, request, now, decisions):
         """Keep a request pending until its ground-delay budget is exhausted."""
-        latest = float(request["desired_departure_s"]) + self.max_ground_delay_s
+        latest = float(request["desired_departure_s"]) + self.max_ground_delay
         if now <= latest + 1e-9:
             return request
         self.rejected_count += 1
@@ -731,6 +787,7 @@ class DemandCapacityBalancingPolicy:
         without turning it into a pairwise time headway.
         """
         self._capacity_cache = {}
+        self._cached_routing_signature = None
         self._path_cache.clear()
         self._speed_profile_cache.clear()
         spec = self.capacity_spec
@@ -759,7 +816,7 @@ class DemandCapacityBalancingPolicy:
                 self._capacity_cache[corridor.corridor_id] = corridor_override
                 continue
             speed = float(getattr(corridor, "speed_mps", 0.0) or 0.0)
-            headway = float(getattr(corridor, "min_headway_m", 0.0) or 0.0)
+            headway = float(getattr(corridor, "min_headway", 0.0) or 0.0)
             if speed <= 0.0 or headway <= 0.0:
                 self._capacity_cache[corridor.corridor_id] = float("inf")
                 continue
@@ -774,7 +831,7 @@ class DemandCapacityBalancingPolicy:
             # the 4D scheduler's node reservations). The service-side margin
             # sweep may tighten it (below-window arrival pacing); the
             # corridor-only "x" sweep never touches it.
-            window = float(getattr(node, "node_window_s", 0.0) or 0.0)
+            window = float(getattr(node, "node_window", 0.0) or 0.0)
             capacity = 3600.0 / window if window > 0.0 else float("inf")
             self._capacity_cache[key] = service_scale * capacity
 
@@ -789,35 +846,74 @@ class DemandCapacityBalancingPolicy:
             key = terminal_resource_id(node)
             self._capacity_cache[key] = service_scale * vertiport_capacity_per_hour(node, network)
 
-        self._element_windows = {
-            element_id: self._rolling_quota(capacity)
-            for element_id, capacity in self._capacity_cache.items()
-            if math.isfinite(capacity) and capacity > 0.0
-        }
-        self._max_window_s = max(
-            (window_s for _quota, window_s in self._element_windows.values()),
-            default=self.capacity_window_s,
-        )
+        self._rebuild_element_windows()
         self._ledger.clear()
 
-    def _capacity_for(self, eta):
-        """Capacity envelope for an element, or None when unconstrained."""
+    # ------------------------------------------------------------------
+    # The capacity envelope: one owner, one derivation, one invalidation
+    # ------------------------------------------------------------------
+    #
+    # ``_capacity_cache`` (the network's analytic envelopes) and
+    # ``_aci_capacity_overrides`` (the live control overlay) are the INPUTS.
+    # ``_element_windows`` and ``_max_window_s`` are DERIVED from them and
+    # from nothing else.  Every mutator of an input must route through
+    # ``_invalidate_envelope``; nothing else may write the derived tables.
+    #
+    # Before this contract existed, ``set_capacity_override`` wrote the
+    # overlay and stopped there.  ``_capacity_for`` honoured the override but
+    # ``_fits`` read the rolling quota out of the stale ``_element_windows``,
+    # so overriding a corridor to 6/h left the window at (180 entries, 300 s)
+    # and admitted at roughly 3600/h -- a 360x overshoot, with the ACI call
+    # returning success.
+
+    def _effective_capacity(self, element_id: str):
+        """Capacity in force for *element_id*, override first, or None."""
         capacity = self._aci_capacity_overrides.get(
-            eta.element_id,
-            self._capacity_cache.get(eta.element_id),
+            str(element_id),
+            self._capacity_cache.get(str(element_id)),
         )
         if capacity is None or not math.isfinite(capacity):
             return None
         return capacity
+
+    def _rebuild_element_windows(self) -> None:
+        self._element_windows = {}
+        for element_id in set(self._capacity_cache) | set(self._aci_capacity_overrides):
+            capacity = self._effective_capacity(element_id)
+            if capacity is not None and capacity > 0.0:
+                self._element_windows[element_id] = self._rolling_quota(capacity)
+        self._refresh_max_window()
+
+    def _refresh_max_window(self) -> None:
+        self._max_window_s = max(
+            (window_s for _quota, window_s in self._element_windows.values()),
+            default=self.capacity_window_s,
+        )
+
+    def _invalidate_envelope(self, element_id: str) -> None:
+        """Recompute the derived envelope after an input capacity changed."""
+        key = str(element_id)
+        capacity = self._effective_capacity(key)
+        if capacity is None or capacity <= 0.0:
+            self._element_windows.pop(key, None)
+        else:
+            self._element_windows[key] = self._rolling_quota(capacity)
+        self._refresh_max_window()
+
+    def _capacity_for(self, eta):
+        """Capacity envelope for an element, or None when unconstrained."""
+        return self._effective_capacity(eta.element_id)
 
     def set_capacity_override(self, element_id: str, capacity_per_hour: float) -> None:
         value = float(capacity_per_hour)
         if value <= 0.0 or not math.isfinite(value):
             raise ValueError("Capacity override must be a finite positive rate.")
         self._aci_capacity_overrides[str(element_id)] = value
+        self._invalidate_envelope(element_id)
 
     def clear_capacity_override(self, element_id: str) -> None:
         self._aci_capacity_overrides.pop(str(element_id), None)
+        self._invalidate_envelope(element_id)
 
     # ------------------------------------------------------------------
     # Ledger helpers
@@ -850,6 +946,14 @@ class DemandCapacityBalancingPolicy:
             for node in network.nodes.values()
         ))
         return corridor_state, node_state
+
+    def _invalidate_route_caches(self, routing_signature: tuple) -> None:
+        """Drop cached routes when the routing state they were built under changes."""
+        if self._cached_routing_signature == routing_signature:
+            return
+        self._cached_routing_signature = routing_signature
+        self._path_cache.clear()
+        self._speed_profile_cache.clear()
 
     def _path_for_request(self, request, network, now: float, routing_signature: tuple) -> list:
         vehicle_type = normalize_vehicle_type(request.get("vehicle_type"))

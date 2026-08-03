@@ -27,7 +27,7 @@ The current corridor-network implementation uses:
 - optional strategic 4-D resource reservation for admitted flights
 - optional optimized 4-D request ordering under the same reservation constraints
 - optional element-centric DCB with monitored flow/closure feedback and ground-hold metering
-- strategic vertiport pad-capacity reservation using `pad_counts`
+- strategic vertiport pad-capacity reservation using `pad_count`
 - selectable same-corridor longitudinal following: Newell-style, IDM-style, or constant-speed baseline
 - selectable protected-node control: FCFS access control or uncontrolled baseline
 - queueing at a virtual stop line before the conflict node
@@ -81,8 +81,8 @@ Applies to standard cruise corridors.
 - **Constant-speed baseline**: follows the nominal corridor target without a
   nominal car-following model; the hard-separation guard remains active.
 - **Safe-headway enforcement**: speed is scaled down when the gap falls below
-  the active `min_headway_m`; the vehicle stops when the gap falls below the
-  active `queue_gap_m`. Strategy class defaults and element overrides can change
+  the active `min_headway`; the vehicle stops when the gap falls below the
+  active `queue_gap`. Strategy class defaults and element overrides can change
   both values.
 
 ### Merging Point / Intersection (`loft/tactics/intersection.py`)
@@ -90,11 +90,11 @@ Applies to standard cruise corridors.
 Applies at access-controlled intersection / merging-point nodes.
 
 - **FCFS queue**: vehicles join the queue when they enter the configured
-  `queue_capture_distance_m` band around the stop line.
+  `queue_capture_distance` band around the stop line.
 - **Stop-line deceleration**: a braking profile based on current speed and
   `PERF_MAX_DECEL_MPS2` is applied from the required-stop distance.
 - **Protected-zone release**: after crossing a node the reservation is held
-  until the vehicle travels the configured `protected_exit_distance_m` into the next corridor,
+  until the vehicle travels the configured `protected_exit_distance` into the next corridor,
   preventing the next queued vehicle from entering prematurely.
 - **Uncontrolled baseline**: disables ordinary FCFS sequencing for
   lower-fidelity comparisons, while retaining a last-moment hard node-conflict
@@ -110,7 +110,7 @@ altitude on the authored 3-D path.
 - **Same-direction car-following**: identical to the corridor tactic;
   Newell-style, IDM-style, or constant-speed behavior with safe-headway
   enforcement where applicable.
-- **Pad-capacity admission**: vertiport nodes use `pad_counts` to limit the
+- **Pad-capacity admission**: vertiport nodes use `pad_count` to limit the
   combined number of vehicles holding that node's departure/arrival resource.
   Vehicles without an available slot queue before the terminal-zone boundary.
 - **Shared resource intervals**: mission execution, preflight reservation, and
@@ -122,21 +122,21 @@ altitude on the authored 3-D path.
 #### Vertiport pad model
 
 The vertiport is a deliberately simplified terminal model. A vertiport node
-carries a single modeled coordinate and a pad count (`pad_counts`); the
+carries a single modeled coordinate and a pad count (`pad_count`); the
 individual pads are **not** given separate coordinates or geometry. Capacity
 and safety inside the terminal region are therefore expressed by one rule:
 
 > At any instant, the number of vehicles concurrently holding a vertiport's
 > resource (departing, arriving, or parked, in any mix) must not exceed its
-> `pad_counts`.
+> `pad_count`.
 
 Every control layer applies this same rule to the same node resource:
 
 | Layer | Mechanism | Constraint |
 |---|---|---|
-| Tactical execution | slot queue (`Node.request_vertiport_slot`) | concurrent slot holders ≤ `pad_counts`; vehicles without a slot hold before the terminal-zone boundary |
-| 4D preflight reservation | pad occupancy intervals on the `vertiport:<id>:pads` resource | peak concurrent reserved intervals ≤ `pad_counts` |
-| Element-centric DCB | aggregate service envelope | entry rate ≤ `pad_counts × 3600 / hold_s` in a rolling window |
+| Tactical execution | slot queue (`Node.request_vertiport_slot`) | concurrent slot holders ≤ `pad_count`; vehicles without a slot hold before the terminal-zone boundary |
+| 4D preflight reservation | pad occupancy intervals on the `vertiport:<id>:pads` resource | peak concurrent reserved intervals ≤ `pad_count` |
+| Element-centric DCB | aggregate service envelope | entry rate ≤ `pad_count × 3600 / hold_s` in a rolling window |
 
 The per-movement occupancy time `hold_s` is shared by the strategic layers
 through one estimator (`loft.netops.travel_time.interface_traversal_hold_s`):
@@ -180,8 +180,8 @@ The planned motion phase and realized state are not inferred from corridor
 class. Mission intent labels the current plan from local 3-D path slope using
 `vehicle.planned_vertical_slope_threshold`. Actual `TAKEOFF`/`LANDING` state is
 classified from estimated vertical speed using
-`vehicle.climb_rate_threshold_mps` and
-`vehicle.flight_mode_hysteresis_mps`; hysteresis prevents rapid switching near
+`vehicle.climb_rate_threshold` and
+`vehicle.flight_mode_hysteresis`; hysteresis prevents rapid switching near
 the threshold.
 
 ## Intended Use Cases

@@ -23,9 +23,9 @@ conflict-point buffer ``beta`` [s], equivalently the nominal rate
 
 - corridor entries (incl. en-route): 4D books a pairwise entry headway of
   ``beta``; DCB enforces a rolling entry-count quota at ``3600/beta``;
-- crossing points: the runner writes ``node_window_s = beta`` on every
+- crossing points: the runner writes ``node_window = beta`` on every
   access-controlled node, which BOTH strategic layers read (the 4D node
-  window and the DCB node capacity ``3600/node_window_s``) -- tactical FCFS
+  window and the DCB node capacity ``3600/node_window``) -- tactical FCFS
   never reads it;
 - vertiport terminals: fixed physical pad envelope on both sides (pad count
   x climb-limited interface traversal, shared single source of truth in
@@ -76,8 +76,17 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 
+# The published comparison runs on the FROZEN paper reproduction artifact, not
+# on the recommended-defaults showcase (``example/scenarios/default``). The two
+# scenarios were split precisely so that improving the defaults cannot silently
+# move published numbers.
 DEFAULT_CONFIG = os.path.join(
-    REPO_ROOT, "example", "scenarios", "default", "config", "simulation_config.xml"
+    REPO_ROOT,
+    "example",
+    "scenarios",
+    "paper_case_study",
+    "config",
+    "simulation_config.xml",
 )
 
 # Demand is sampled for exactly one hour.  The fixed observation horizon
@@ -111,10 +120,12 @@ STRATEGY_MODES = {
     # Batch element-centric DCB with the shared order optimizer: the 2x2
     # completion {flight-/element-centric} x {FCFS/optimized order}.
     "dcb_opt": "element_centric_dcb_opt",
-    # Spreading-only ablation: the same batch DCB engine with the order
-    # search disabled (zero iterations -> requests commit in desired-
-    # departure order) and ONLY the bounded-delay flow-spreading rule
-    # active. Isolates the heuristic's contribution from the optimizer's.
+    # The same batch DCB engine with the bounded-delay flow-spreading rule
+    # active. "Heuristic" names that spreading rule; the seeded local search
+    # over the announced request set is how the rule is solved, and it runs
+    # here with a 240-iteration budget (see ``_run_one``). For the
+    # spreading-only ablation with the order search genuinely off, pass
+    # ``optimize_iterations=0`` in the task.
     "dcb_heur": "element_centric_dcb_opt",
 }
 
@@ -392,8 +403,8 @@ def _run_one(task: dict) -> dict:
         )
     strategic_cfg = dict(strategic_cfg)
     strategic_cfg["model"] = STRATEGY_MODES[strategy]
-    strategic_cfg["planning_horizon_s"] = DEMAND_HORIZON_S
-    strategic_cfg["max_departure_delay_s"] = MAX_DEPARTURE_DELAY_S
+    strategic_cfg["planning_horizon"] = DEMAND_HORIZON_S
+    strategic_cfg["max_departure_delay"] = MAX_DEPARTURE_DELAY_S
 
     # Unified conflict-point parameter beta [s] for every strategy.  The
     # crossing-node window is a shared STRATEGIC input: the 4D scheduler
@@ -405,13 +416,13 @@ def _run_one(task: dict) -> dict:
         raise ValueError(f"beta must be positive: {task['parameter']!r}")
     for node in network.nodes.values():
         if node.requires_access_control():
-            node.node_window_s = beta_s
+            node.node_window = beta_s
 
     if strategy in {"4d", "4d_opt", "4d_opt_batch"}:
         # Pairwise semantics: corridor entry headway = beta at every
         # directed corridor entry (per-element reservation buffers override
-        # the scheduler-level separation_time_s).
-        strategic_cfg["separation_time_s"] = beta_s
+        # the scheduler-level separation_time).
+        strategic_cfg["separation_time"] = beta_s
         strategic_cfg["fourd_optimize_iterations"] = 150
         strategic_cfg["fourd_optimize_patience"] = 50
         if strategy == "4d_opt_batch" or task.get("fourd_optimizer") == "batch":
@@ -422,27 +433,53 @@ def _run_one(task: dict) -> dict:
             # variant remains available without the flag.
             strategic_cfg["fourd_rolling"] = False
         for corridor in network.corridors.values():
-            corridor.reservation_buffer_s = beta_s
+            corridor.reservation_buffer = beta_s
     else:
         # Rolling-count semantics at the same nominal rate: every corridor
         # entry quota is 3600/beta entries/h (the numeric spec applies to
-        # corridors only; crossing nodes follow node_window_s = beta above
+        # corridors only; crossing nodes follow node_window = beta above
         # and vertiports keep their physical pad envelope).
         strategic_cfg["dcb_capacity_per_hour"] = 3600.0 / beta_s
-        strategic_cfg["dcb_bucket_s"] = 60.0
-        strategic_cfg["dcb_horizon_s"] = 900.0
+        strategic_cfg["dcb_bucket"] = 60.0
+        strategic_cfg["dcb_horizon"] = 900.0
         # Capacity means an entry-count quota in a rolling window.  The
         # controller rounds that quota to an integer and adjusts each
         # element's effective window so its long-run rate remains exact.
-        strategic_cfg["dcb_capacity_window_s"] = 300.0
+        strategic_cfg["dcb_capacity_window"] = 300.0
         # Exact parity with the 4D departure search step (1 s): do not hand
         # DCB a coarser ground-hold quantization than its competitor.
-        strategic_cfg["dcb_release_step_s"] = 1.0
+        strategic_cfg["dcb_release_step"] = 1.0
         if strategy in {"dcb_opt", "dcb_heur"}:
             # dcb_opt: same optimizer budget as the optimized-4D family for a
-            # controlled comparison of the ordering effect. dcb_heur: order
-            # search off -- FCFS commitment order, spreading rule only.
-            iterations = 150 if strategy == "dcb_opt" else 0
+            # controlled comparison of the ordering effect.
+            #
+            # dcb_heur: 240 iterations, patience 50.  "Heuristic" names the
+            # bounded-delay FLOW-SPREADING rule, not an absence of search --
+            # the local search is simply how that spreading heuristic is
+            # solved over the announced request set.  240 is the intended and
+            # published setting and reproduces
+            # ``outputs/ops_mode_comparison_paper.json``.
+            #
+            # It is written explicitly here because it used to be written as
+            # ``iterations = 0`` and reached the scheduler as 240 only through
+            # a falsey-zero fallback in ``loft/runtime/simulation.py``
+            # (``int(cfg.get("fourd_optimize_iterations", 240) or 240)``, and
+            # ``0 or 240`` is 240).  The two places expressed opposite intent
+            # and the bug was what produced the correct behaviour.  The
+            # fallback is now fixed -- an explicit 0 means zero iterations --
+            # so the budget has to be stated for real.  Effective value before
+            # and after: 240, unchanged.
+            #
+            # Pass ``optimize_iterations=0`` in a task to run the
+            # spreading-only ablation with the order search genuinely off.
+            iterations = 150 if strategy == "dcb_opt" else 240
+            # Task-level override, following the same "task keys override for
+            # variants" convention as spread_target/smoothing_weight below.
+            # ``optimize_iterations=0`` runs the spreading-only ablation with
+            # the order search off; anything else re-parameterizes the budget.
+            iteration_override = task.get("optimize_iterations")
+            if iteration_override not in {None, ""}:
+                iterations = int(iteration_override)
             strategic_cfg["fourd_optimize_iterations"] = iterations
             strategic_cfg["fourd_optimize_patience"] = 50
             # Optional flow-smoothing objective term (delay-seconds per unit
@@ -582,7 +619,27 @@ def _run_one(task: dict) -> dict:
             result["total_ground_delay_s"] = round(sum(delays), 3)
             result["still_held"] = drain["still_held"]
             result["ground_delay_cohort_count"] = len(released_flights)
+            # The simulation step is an INPUT to any count-to-seconds
+            # conversion downstream (a sample count is proportional to 1/dt),
+            # so it travels with the row rather than being re-declared as a
+            # literal in the summariser.
+            result["time_step_s"] = float(STEP_S)
             result["strategic_compute_s"] = round(sim.strategic_compute_time_s, 6)
+            # The order-search budget is a fixed constant against a search
+            # space that grows with the request count, so the row states what
+            # the search actually spent and why it stopped.  A budget-limited
+            # termination at one demand tier and a patience-limited one at
+            # another is not a like-for-like comparison, and without these two
+            # fields nothing in the artifact says which happened.
+            result["optimizer_iteration_budget"] = int(
+                strategic_cfg.get("fourd_optimize_iterations", 0) or 0
+            )
+            result["optimizer_iterations_used"] = int(
+                getattr(sim, "strategic_optimize_iterations_used", 0)
+            )
+            result["optimizer_terminated_by"] = str(
+                getattr(sim, "strategic_optimize_terminated_by", "not_optimized")
+            )
             if strategy in {"dcb_opt", "dcb_heur"}:
                 result["dcb_opt_smoothing_weight"] = float(
                     strategic_cfg.get("dcb_opt_smoothing_weight", 0.0) or 0.0
@@ -700,7 +757,7 @@ def _write_od_demand(
             rows.append(
                 f'    <flow origin="{origin}" destination="{destination}"'
                 f' arrival_rate_per_hour="{per_pair * multiplier:.6f}"'
-                f' begin_s="{begin_s:.0f}" end_s="{end_s:.0f}"/>'
+                f' begin="{begin_s:.0f}" end="{end_s:.0f}"/>'
             )
     text = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -720,10 +777,10 @@ def _parse_tripinfo_rows(path: str) -> list[dict]:
     return [
         {
             "request_id": r.get("request_id", ""),
-            "depart_s": float(r.get("depart_s", "0")),
-            "arrive_s": float(r.get("arrive_s", "0")),
-            "waiting_time_s": float(r.get("waiting_time_s", "0")),
-            "airborne_delay_s": float(r.get("airborne_delay_s", "0")),
+            "depart_s": float(r.get("depart", "0")),
+            "arrive_s": float(r.get("arrive", "0")),
+            "waiting_time_s": float(r.get("waiting_time", "0")),
+            "airborne_delay_s": float(r.get("airborne_delay", "0")),
         }
         for r in root.findall("tripinfo")
     ]
@@ -736,11 +793,11 @@ def _parse_tripinfo(path: str) -> dict:
     rows = root.findall("tripinfo")
     if not rows:
         return {"trip_count": 0}
-    durations = [float(r.get("duration_s", "0")) for r in rows]
-    arrivals = [float(r.get("arrive_s", "0")) for r in rows]
-    waits = [float(r.get("waiting_time_s", "0")) for r in rows]
-    airborne_delays = [float(r.get("airborne_delay_s", "0")) for r in rows]
-    energies = [float(r.get("energy_consumed_j", "0")) for r in rows]
+    durations = [float(r.get("duration", "0")) for r in rows]
+    arrivals = [float(r.get("arrive", "0")) for r in rows]
+    waits = [float(r.get("waiting_time", "0")) for r in rows]
+    airborne_delays = [float(r.get("airborne_delay", "0")) for r in rows]
+    energies = [float(r.get("energy_consumed", "0")) for r in rows]
     n = len(rows)
     airborne_sorted = sorted(airborne_delays)
     movements: dict[str, int] = {}
@@ -773,25 +830,48 @@ def _parse_safety(path: str) -> dict:
     if metrics is None:
         return {}
 
-    def _f(name, default="0"):
+    # Percentile columns whose accumulator ran off the end of its binned range
+    # emit ``saturated_above_<ceiling>`` instead of a fabricated bin edge (the
+    # writer used to report exactly 1001.0 m / 120.25 s / 20.05, values that
+    # read as real measurements).  Such a run has no measured value, only a
+    # lower bound, so the metric itself becomes ``None`` and a companion
+    # ``<field>_censored_above`` carries the bound.  ``saturated_metrics``
+    # names every affected column so the loss is visible in the artifact
+    # instead of showing up as a silently missing point.
+    saturated: list[str] = []
+    censored: dict[str, float] = {}
+
+    def _f(name, default="0", output_name=None):
         raw = metrics.get(name, default)
-        return float(raw) if raw not in {"", None} else None
+        if raw in {"", None}:
+            return None
+        if isinstance(raw, str) and raw.startswith("saturated_"):
+            saturated.append(f"{name}={raw}")
+            if raw.startswith("saturated_above_"):
+                try:
+                    bound = float(raw[len("saturated_above_"):])
+                except ValueError:
+                    bound = None
+                if bound is not None:
+                    censored[f"{output_name or name}_censored_above"] = bound
+            return None
+        return float(raw)
 
     parsed = {
         "separation_violations": int(_f("separation_violation_count")),
-        "min_separation_m": _f("minimum_observed_separation_m", "nan"),
+        "min_separation_m": _f("minimum_observed_separation", "nan"),
         "node_conflicts": int(_f("controlled_node_conflict_count")),
         "max_queue_len": int(_f("maximum_queue_length")),
         "holding_events": int(_f("airborne_holding_event_count")),
-        "max_holding_s": _f("maximum_holding_duration_s"),
+        "max_holding_s": _f("maximum_holding_duration"),
         "geofence_violations": int(_f("geofence_violation_count")),
         "queue_pair_samples": int(_f("queue_pair_samples")),
-        "gap_p05_m": _f("gap_p05_m", ""),
-        "gap_min_m": _f("gap_min_m", ""),
+        "gap_p05_m": _f("gap_p05", "", "gap_p05_m"),
+        "gap_min_m": _f("gap_min", ""),
         "drr_peak": _f("drr_peak", ""),
-        "drr_p95": _f("drr_p95", ""),
-        "ttc_min_s": _f("ttc_min_s", ""),
-        "ttc_p05_s": _f("ttc_p05_s", ""),
+        "drr_p95": _f("drr_p95", "", "drr_p95"),
+        "ttc_min_s": _f("ttc_min", ""),
+        "ttc_p05_s": _f("ttc_p05", "", "ttc_p05_s"),
     }
     # New sensitivity metrics are optional so a DCB-only replacement can use
     # the unchanged v9 writer without silently fabricating zero-valued fields.
@@ -801,13 +881,13 @@ def _parse_safety(path: str) -> dict:
         "queue_pair_seconds_per_cruise_flight_hour": (
             "queue_pair_seconds_per_cruise_flight_hour"
         ),
-        "all_pair_min_separation_m": "all_pair_minimum_observed_separation_m",
-        "all_pair_gap_p05_m": "all_pair_gap_p05_m",
-        "all_pair_gap_min_m": "all_pair_gap_min_m",
+        "all_pair_min_separation_m": "all_pair_minimum_observed_separation",
+        "all_pair_gap_p05_m": "all_pair_gap_p05",
+        "all_pair_gap_min_m": "all_pair_gap_min",
         "all_pair_drr_peak": "all_pair_drr_peak",
         "all_pair_drr_p95": "all_pair_drr_p95",
-        "all_pair_ttc_min_s": "all_pair_ttc_min_s",
-        "all_pair_ttc_p05_s": "all_pair_ttc_p05_s",
+        "all_pair_ttc_min_s": "all_pair_ttc_min",
+        "all_pair_ttc_p05_s": "all_pair_ttc_p05",
         "gap_below_10_count": "gap_below_10_count",
         "gap_below_30_count": "gap_below_30_count",
         "gap_below_50_count": "gap_below_50_count",
@@ -822,11 +902,14 @@ def _parse_safety(path: str) -> dict:
     }
     for output_name, attribute_name in optional_float_attrs.items():
         if metrics.get(attribute_name) is not None:
-            parsed[output_name] = _f(attribute_name, "")
+            parsed[output_name] = _f(attribute_name, "", output_name)
     if metrics.get("all_pair_separation_violation_count") is not None:
         parsed["all_pair_separation_violations"] = int(
             _f("all_pair_separation_violation_count")
         )
+    if saturated:
+        parsed["saturated_metrics"] = sorted(saturated)
+        parsed.update(censored)
     return parsed
 
 

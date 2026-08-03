@@ -1,6 +1,6 @@
 """Estimation/control update-interval scheduling in the Drone macro-step loop.
 
-``Drone.update`` propagates dynamics in sub-steps (``dynamics.update_rate_hz``)
+``Drone.update`` propagates dynamics in sub-steps (``dynamics.update_rate``)
 inside each macro time step (``time.step_s``). Historically the estimator and
 controller rate gates only ever saw macro-step boundary times, so cadences
 configured FASTER than the macro rate were silently quantized down to the
@@ -31,12 +31,15 @@ import os
 
 import pytest
 
+# The frozen reproduction artifact, not the recommended-defaults showcase: a
+# bit-identity fingerprint has to run against a scenario whose config and
+# geometry never change.
 CONFIG_PATH = os.path.join(
     os.path.dirname(__file__),
     "..",
     "example",
     "scenarios",
-    "default",
+    "paper_case_study",
     "config",
     "simulation_config.xml",
 )
@@ -44,7 +47,7 @@ CONFIG_PATH = os.path.join(
 MACRO_DT = 0.2
 RANDOM_SEED = 4242
 
-# Behavioral fingerprint of the default scenario at t=60 s with seed 4242:
+# Behavioral fingerprint of the frozen scenario at t=60 s with seed 4242:
 # (active, completed, sum_x, sum_y, sum_z, sum_speed) over the active fleet.
 # RECORDED WITH THE PRE-CHANGE CODE (before the sub-step local clock was
 # introduced) by running exactly the loop in _run_session below, then
@@ -219,8 +222,8 @@ def test_fast_rates_fire_per_substep(tmp_path, monkeypatch):
     config_path = _write_config(
         tmp_path,
         {
-            "estimation": {"update_rate_hz": 20.0},
-            "guidance": {"control_update_rate_hz": 20.0},
+            "estimation": {"update_rate": 20.0},
+            "guidance": {"control_update_rate": 20.0},
         },
     )
     est_records = _spy_estimator(monkeypatch)
@@ -281,7 +284,7 @@ def test_fast_rates_fire_per_substep(tmp_path, monkeypatch):
 def test_slow_estimation_rate_fires_every_other_macro_step(tmp_path, monkeypatch):
     config_path = _write_config(
         tmp_path,
-        {"estimation": {"update_rate_hz": 2.5}},  # period 0.4 s = 2 macro steps
+        {"estimation": {"update_rate": 2.5}},  # period 0.4 s = 2 macro steps
     )
     est_records = _spy_estimator(monkeypatch)
 
@@ -307,3 +310,159 @@ def test_slow_estimation_rate_fires_every_other_macro_step(tmp_path, monkeypatch
             f"got interval range [{min(diffs)}, {max(diffs)}]"
         )
     assert checked >= 1, "no vehicle flew long enough to evaluate"
+
+
+# ---------------------------------------------------------------------------
+# 4. A cadence realizes the rate it was configured with
+# ---------------------------------------------------------------------------
+#
+# All three gates asked ``now - last >= period`` against a clock advanced by
+# repeated ``self.time += dt``, whose delta is 0.19999999999999996 for long
+# stretches. A cadence whose period equals the macro step therefore had its
+# due update rejected roughly every other step and silently ran at HALF the
+# configured rate: measured over 300 s of the frozen scenario, 4436 of 5773
+# communication appends were 0.4 s apart with ``uncertainty.comm.update_rate``
+# configured at 5.0 Hz, and estimation and control slipped identically.
+# ``9acfac0`` fixed the shape for the sub-step clock and left the macro clock
+# alone; ``loft/core/cadence.is_due`` is now the single gate for both.
+
+SHOWCASE_CONFIG_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "example", "scenarios", "default",
+    "config", "simulation_config.xml",
+)
+
+
+def test_cadence_gate_tolerates_clock_accumulation_error():
+    from loft.core.cadence import is_due
+
+    period = 0.2
+
+    # The clock the vehicle loop actually runs on: repeated ``time += dt``.
+    clock = 0.0
+    accumulated = [clock]
+    for _ in range(300):
+        clock += period
+        accumulated.append(clock)
+
+    short = [
+        (a, b)
+        for a, b in zip(accumulated, accumulated[1:])
+        if (b - a) < period
+    ]
+    assert short, (
+        "this fixture no longer reproduces the accumulation error it guards"
+    )
+    # 131 of the first 300 steps, measured.
+    assert len(short) > 100
+
+    for last, now in short:
+        assert is_due(last, now, period), (
+            f"a due update {now - last!r} s after the last was rejected"
+        )
+
+    assert is_due(None, 0.0, period)
+    assert not is_due(1.0, 1.0 + 0.5 * period, period)
+
+
+def test_configured_cadences_are_realized_at_their_configured_rate():
+    """Every append interval must be the period, never a multiple of it."""
+    import collections
+
+    from loft.core import agent as agent_module
+
+    deltas = {
+        "comm": collections.Counter(),
+        "control": collections.Counter(),
+        "estimation": collections.Counter(),
+    }
+    original = agent_module.Drone._prepare_motion
+
+    def spy(self, current_corridor, corridor_len, command_hold_dt,
+            current_time, t_local=None):
+        before = (
+            self.last_comm_update_time,
+            self.last_control_update_time,
+            self.estimator.last_update_time,
+        )
+        result = original(
+            self, current_corridor, corridor_len, command_hold_dt,
+            current_time, t_local,
+        )
+        after = (
+            self.last_comm_update_time,
+            self.last_control_update_time,
+            self.estimator.last_update_time,
+        )
+        for name, was, now in zip(deltas, before, after):
+            if was is not None and now != was:
+                deltas[name][round(now - was, 6)] += 1
+        return result
+
+    agent_module.Drone._prepare_motion = spy
+    try:
+        _run_session(SHOWCASE_CONFIG_PATH, 180.0)
+    finally:
+        agent_module.Drone._prepare_motion = original
+
+    period = 0.2  # every configured rate in the showcase is 5 Hz
+    for name, histogram in deltas.items():
+        assert histogram, f"no {name} updates recorded"
+        slipped = sum(
+            count for delta, count in histogram.items()
+            if delta > period + 1e-6
+        )
+        assert slipped == 0, (
+            f"{slipped} of {sum(histogram.values())} {name} updates were "
+            f"slower than the configured {period:g} s period: "
+            f"{dict(sorted(histogram.items()))}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 5. A history entry is stamped with the instant it describes
+# ---------------------------------------------------------------------------
+#
+# ``true_state_history`` was appended once per dynamics sub-step but stamped
+# with the MACRO clock, which is frozen across those sub-steps. Every distinct
+# state therefore shared a timestamp with three others at shipped defaults, so
+# a 1000-slot buffer held 250 distinct instants and raising
+# ``dynamics.update_rate`` bought finer integration and no finer track-time
+# resolution -- a rate knob that did not change the rate of anything.
+
+
+def test_true_state_history_timestamps_are_distinct_per_substep():
+    import collections
+
+    from loft.core import agent as agent_module
+
+    histories = {}
+    original = agent_module.Drone.update
+
+    def spy(self, dt, current_time):
+        original(self, dt, current_time)
+        if len(self.true_state_history) > 20:
+            histories.setdefault(id(self), list(self.true_state_history))
+
+    agent_module.Drone.update = spy
+    try:
+        _run_session(SHOWCASE_CONFIG_PATH, 60.0)
+    finally:
+        agent_module.Drone.update = original
+
+    assert histories, "no vehicle accumulated enough history"
+    sub_dt = 0.05  # 20 Hz dynamics inside a 0.2 s macro step
+    for entries in histories.values():
+        times = [time_s for time_s, _state in entries]
+        duplicates = collections.Counter(round(t, 9) for t in times)
+        worst = max(duplicates.values())
+        assert worst == 1, (
+            f"{worst} history entries share one timestamp; the buffer holds "
+            f"{len(duplicates)} distinct instants out of {len(times)} states"
+        )
+        diffs = [b - a for a, b in zip(times, times[1:])]
+        assert all(d > 0 for d in diffs), "history timestamps are not increasing"
+        on_grid = sum(1 for d in diffs if abs(d - sub_dt) < 1e-6)
+        assert on_grid >= 0.9 * len(diffs), (
+            "history should advance by the dynamics sub-step; got "
+            f"{sorted(set(round(d, 6) for d in diffs))}"
+        )

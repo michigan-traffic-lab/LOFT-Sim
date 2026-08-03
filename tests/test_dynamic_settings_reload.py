@@ -15,15 +15,15 @@ def _write_simulation_config(
     path,
     *,
     terminal_distance_m: float,
-    flight_mode_hysteresis_mps: float,
+    flight_mode_hysteresis: float,
 ):
     cfg = deepcopy(DEFAULT_SIMULATION_CONFIG)
     cfg["input"]["demand_file"] = ""
-    cfg["separation"]["vertiport_terminal_distance_m"] = terminal_distance_m
-    cfg["separation"]["vertiport_terminal_time_s"] = 0.0
-    cfg["separation"]["vertiport_clearance_altitude_m"] = 0.0
-    cfg["vehicle"]["climb_rate_threshold_mps"] = 0.5
-    cfg["vehicle"]["flight_mode_hysteresis_mps"] = flight_mode_hysteresis_mps
+    cfg["separation"]["vertiport_terminal_distance"] = terminal_distance_m
+    cfg["separation"]["vertiport_terminal_time"] = 0.0
+    cfg["separation"]["vertiport_clearance_altitude"] = 0.0
+    cfg["vehicle"]["climb_rate_threshold"] = 0.5
+    cfg["vehicle"]["flight_mode_hysteresis"] = flight_mode_hysteresis
     save_xml(str(path), cfg, root_tag="simulation_config")
 
 
@@ -65,12 +65,12 @@ def test_second_activation_refreshes_already_imported_network_and_drone_modules(
     _write_simulation_config(
         first_config,
         terminal_distance_m=15.0,
-        flight_mode_hysteresis_mps=0.1,
+        flight_mode_hysteresis=0.1,
     )
     _write_simulation_config(
         second_config,
         terminal_distance_m=60.0,
-        flight_mode_hysteresis_mps=0.3,
+        flight_mode_hysteresis=0.3,
     )
     _write_network(network_path)
 
@@ -82,14 +82,14 @@ def test_second_activation_refreshes_already_imported_network_and_drone_modules(
     try:
         settings.activate_simulation_config(str(first_config))
         assert settings.active is runtime_view
-        assert settings.active.separation.vertiport_terminal_distance_m == 15.0
+        assert settings.active.separation.vertiport_terminal_distance == 15.0
         first_extent = _departure_zone_extent(network_path)
         probe._actual_flight_phase = "climb"
         first_phase = probe.determine_kinematic_state(0.0, 0.3)
 
         settings.activate_simulation_config(str(second_config))
         assert settings.active is runtime_view
-        assert settings.active.separation.vertiport_terminal_distance_m == 60.0
+        assert settings.active.separation.vertiport_terminal_distance == 60.0
         second_extent = _departure_zone_extent(network_path)
         probe._actual_flight_phase = "climb"
         second_phase = probe.determine_kinematic_state(0.0, 0.3)
@@ -103,8 +103,8 @@ def test_second_activation_refreshes_already_imported_network_and_drone_modules(
 
 
 def test_runtime_settings_expose_only_the_canonical_nested_view():
-    assert settings.active.vehicle.cruise_speed_mps > 0.0
-    assert settings.active.uncertainty.communication.update_rate_hz > 0.0
+    assert settings.active.vehicle.cruise_speed > 0.0
+    assert settings.active.uncertainty.comm.update_rate > 0.0
     for legacy_name in (
         "DRONE_SPEED",
         "VEHICLE_TYPE",
@@ -115,4 +115,4 @@ def test_runtime_settings_expose_only_the_canonical_nested_view():
         assert not hasattr(settings, legacy_name)
 
     with pytest.raises(AttributeError, match="read-only"):
-        settings.active.vehicle.cruise_speed_mps = 1.0
+        settings.active.vehicle.cruise_speed = 1.0

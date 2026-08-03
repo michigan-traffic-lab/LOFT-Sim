@@ -38,3 +38,18 @@ Thumbs.db
 .conda/
 tmp*/
 *.tmp
+
+# ---------------------------------------------------------------------------
+# Experiment artifacts and remote-execution tooling
+#
+# This repository is the clean 1.0 release tree. Result artifacts, run logs and
+# anything that reaches a remote machine (SSH harnesses, deployment scripts,
+# credentials) are developer-local and must never be committed here.
+# ---------------------------------------------------------------------------
+experiments/*.json
+experiments/*.jsonl
+*.jsonl
+experiments/results/
+experiments/outputs/
+_remote*.py
+reprorun/

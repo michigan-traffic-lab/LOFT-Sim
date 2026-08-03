@@ -68,8 +68,8 @@ def test_static_4d_registers_scheduled_and_rejected_requests(monkeypatch, networ
         arrival_rate_per_sec=0.0,
         strategic_planning_cfg={
             "model": "4d_volume",
-            "planning_horizon_s": 60.0,
-            "max_departure_delay_s": 0.0,
+            "planning_horizon": 60.0,
+            "max_departure_delay": 0.0,
         },
         total_duration_s=60.0,
     )
@@ -111,10 +111,10 @@ def test_rolling_4d_overrides_and_commits_update_records_in_place(
         arrival_rate_per_sec=0.0,
         strategic_planning_cfg={
             "model": "4d_volume_opt",
-            "planning_horizon_s": 30.0,
-            "fourd_replan_interval_s": 1.0,
-            "fourd_announce_lead_s": 30.0,
-            "fourd_commit_horizon_s": 1000.0,
+            "planning_horizon": 30.0,
+            "fourd_replan_interval": 1.0,
+            "fourd_announce_lead": 30.0,
+            "fourd_commit_horizon": 1000.0,
             "fourd_optimize_iterations": 1,
             "fourd_optimize_patience": 1,
         },
@@ -145,7 +145,7 @@ def test_rolling_4d_overrides_and_commits_update_records_in_place(
         # Replacing hold with delay keeps Q4D1 outside the internal optimizer;
         # it is released exactly once by the ACI override at the requested time.
         sim.request_clear_override("Q4D1")
-        sim.request_set_override("Q4D1", "delay", departure_time_s=2.0)
+        sim.request_set_override("Q4D1", "delay", departure_time=2.0)
         while sim.time < 3.2:
             sim.step(0.2)
 
@@ -168,9 +168,9 @@ def test_rolling_4d_marks_unroutable_request_as_internal_decline(
         arrival_rate_per_sec=0.0,
         strategic_planning_cfg={
             "model": "4d_volume_opt",
-            "planning_horizon_s": 30.0,
-            "fourd_replan_interval_s": 1.0,
-            "fourd_announce_lead_s": 30.0,
+            "planning_horizon": 30.0,
+            "fourd_replan_interval": 1.0,
+            "fourd_announce_lead": 30.0,
             "fourd_optimize_iterations": 1,
         },
         total_duration_s=30.0,
@@ -197,10 +197,10 @@ def test_aci_submit_joins_rolling_4d_without_duplicate_request(
         arrival_rate_per_sec=0.0,
         strategic_planning_cfg={
             "model": "4d_volume_opt",
-            "planning_horizon_s": 30.0,
-            "fourd_replan_interval_s": 1.0,
-            "fourd_announce_lead_s": 30.0,
-            "fourd_commit_horizon_s": 1000.0,
+            "planning_horizon": 30.0,
+            "fourd_replan_interval": 1.0,
+            "fourd_announce_lead": 30.0,
+            "fourd_commit_horizon": 1000.0,
             "fourd_optimize_iterations": 1,
         },
         total_duration_s=30.0,
@@ -231,7 +231,7 @@ def test_aci_submit_to_frozen_batch_4d_requires_explicit_decision(
     sim = AirspaceSimulation(
         network,
         arrival_rate_per_sec=0.0,
-        strategic_planning_cfg={"model": "4d_volume", "planning_horizon_s": 30.0},
+        strategic_planning_cfg={"model": "4d_volume", "planning_horizon": 30.0},
         total_duration_s=30.0,
     )
     try:
@@ -283,7 +283,7 @@ def test_capacity_meter_preserves_due_event_departure_time(network):
         strategic_planning_cfg={
             "model": "capacity_limited_departure",
             "default_capacity_per_hour": 3600.0,
-            "metering_interval_s": 1.0,
+            "burst_window": 1.0,
         },
         total_duration_s=30.0,
     )
@@ -299,8 +299,8 @@ def test_capacity_meter_preserves_due_event_departure_time(network):
         request_id = sim.request_get_ids()[0]
         snapshot = sim.request_get_snapshot(request_id)
         pending = sim.capacity_departure_controller.pending[0]
-        assert snapshot["requested_departure_time_s"] == pytest.approx(0.25)
-        assert snapshot["scheduled_departure_time_s"] == pytest.approx(0.25)
+        assert snapshot["requested_departure_time"] == pytest.approx(0.25)
+        assert snapshot["scheduled_departure_time"] == pytest.approx(0.25)
         assert pending.desired_departure_time_s == pytest.approx(0.25)
     finally:
         sim.close()
@@ -313,8 +313,8 @@ def test_static_4d_max_flights_is_observable_admission_cap(monkeypatch, network)
         arrival_rate_per_sec=0.0,
         strategic_planning_cfg={
             "model": "4d_volume",
-            "planning_horizon_s": 60.0,
-            "max_departure_delay_s": 300.0,
+            "planning_horizon": 60.0,
+            "max_departure_delay": 300.0,
             "max_flights": 1,
         },
         total_duration_s=60.0,
@@ -341,7 +341,7 @@ def test_static_4d_planning_window_does_not_truncate_demand(
     observed_generation_horizons = []
 
     def generate(self, **kwargs):
-        observed_generation_horizons.append(kwargs["planning_horizon_s"])
+        observed_generation_horizons.append(kwargs["planning_horizon"])
         start_node, end_node = self.od_pairs[0]
         requests = []
         for index, desired_departure in enumerate((1.0, 20.0)):
@@ -366,8 +366,8 @@ def test_static_4d_planning_window_does_not_truncate_demand(
         arrival_rate_per_sec=0.0,
         strategic_planning_cfg={
             "model": "4d_volume",
-            "planning_horizon_s": 10.0,
-            "max_departure_delay_s": 300.0,
+            "planning_horizon": 10.0,
+            "max_departure_delay": 300.0,
         },
         total_duration_s=30.0,
     )
@@ -393,7 +393,7 @@ def test_capacity_meter_max_flights_declines_all_excess_due_requests(
             "model": "capacity_limited_departure",
             "max_flights": 1,
             "default_capacity_per_hour": 3600.0,
-            "metering_interval_s": 1.0,
+            "burst_window": 1.0,
         },
         total_duration_s=30.0,
     )
@@ -430,7 +430,7 @@ def test_dcb_max_flights_declines_all_excess_due_requests(network):
             "model": "element_centric_dcb",
             "max_flights": 1,
             "dcb_capacity_per_hour": 100000.0,
-            "dcb_metering_interval_s": 1.0,
+            "dcb_metering_interval": 1.0,
         },
         total_duration_s=30.0,
     )
@@ -470,11 +470,11 @@ def test_rolling_4d_max_flights_declines_visible_excess(monkeypatch, network):
         arrival_rate_per_sec=0.0,
         strategic_planning_cfg={
             "model": "4d_volume_opt",
-            "planning_horizon_s": 30.0,
+            "planning_horizon": 30.0,
             "max_flights": 1,
-            "fourd_replan_interval_s": 1.0,
-            "fourd_announce_lead_s": 30.0,
-            "fourd_commit_horizon_s": 1000.0,
+            "fourd_replan_interval": 1.0,
+            "fourd_announce_lead": 30.0,
+            "fourd_commit_horizon": 1000.0,
             "fourd_optimize_iterations": 1,
             "fourd_optimize_patience": 1,
         },

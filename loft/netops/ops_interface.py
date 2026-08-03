@@ -32,7 +32,7 @@ def _terminal_zone_payload(zone) -> dict | None:
         "resource_id": terminal_resource_id(node),
         "start_dist_m": float(getattr(zone, "start_dist", 0.0) or 0.0),
         "end_dist_m": float(getattr(zone, "end_dist", 0.0) or 0.0),
-        "capacity": max(1, int(getattr(node, "pad_counts", 1) or 1)),
+        "capacity": max(1, int(getattr(node, "pad_count", 1) or 1)),
     }
 
 
@@ -165,10 +165,10 @@ class OperationToExecutionInterface:
                 if active_terminal_zone is not None
                 else getattr(corridor, "control_rule", None)
             ),
-            "min_headway_m": getattr(corridor, "min_headway_m", None),
-            "queue_gap_m": getattr(corridor, "queue_gap_m", None),
+            "min_headway": getattr(corridor, "min_headway", None),
+            "queue_gap": getattr(corridor, "queue_gap", None),
             "sequencing_rule": getattr(end_node, "priority_rule", None) if end_node is not None else None,
-            "queue_capture_distance_m": (
-                getattr(end_node, "queue_capture_distance_m", None) if end_node is not None else None
+            "queue_capture_distance": (
+                getattr(end_node, "queue_capture_distance", None) if end_node is not None else None
             ),
         }

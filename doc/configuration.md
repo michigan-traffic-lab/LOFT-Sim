@@ -14,8 +14,7 @@ The maintained example lives under `example/scenarios/default/`:
 | `config/demand_config.xml` | Demand streams and request defaults |
 | `config/operation_strategy.xml` | Optional strategic, tactical, and contingency operation baseline |
 | `network/airspace_network_enriched.osm` | Simulation-ready 3D Digital Airspace Network |
-| `config/vehicle_profiles.example.xml` | Optional profile overrides and custom vehicle types |
-| `config/additional.xml` | Optional canonical geometry smoothing |
+| `config/additional.xml` | Optional geometry smoothing, user-defined vehicle types, and measured corridor overrides |
 
 ## Ownership Rules
 
@@ -39,28 +38,24 @@ silently creating compatibility aliases.
 | Change demand level or arrival process | `demand_config.xml` |
 | Select 4D, DCB, following, junction, or contingency behavior | `operation_strategy.xml` |
 | Add an exact local rule | `tactical.element_overrides` keyed by the element's semantic `element_id` (a `node_id` or `corridor_id`) |
-| Add a reusable class rule | `tactical.class_defaults` |
+| Add a reusable class rule | `tactical.class_defaults`, as a `<class name="..."/>` row |
 | Change vehicle/environment/physics/output settings | `simulation_config.xml` |
-| Add a custom vehicle type | referenced vehicle-profile file |
+| Add a custom vehicle type | `additional.xml`, in `<vehicle_types>` |
 | Implement a real-time custom controller | Python ACI script |
 
 ## Minimal Simulation Configuration
 
+Every element is attribute-style: nesting groups, attributes carry values.
+Keys carry no unit suffix; SI base units (s, m, m/s, kg, Hz, W, J, deg) are
+implicit and each configuration page documents the unit of every key.
+
 ```xml
 <simulation_config>
-  <input>
-    <network_file>../network/airspace_network_enriched.osm</network_file>
-    <demand_file>demand_config.xml</demand_file>
-    <operation_strategy_file>operation_strategy.xml</operation_strategy_file>
-  </input>
-  <runtime>
-    <gui>false</gui>
-    <random_seed>2002</random_seed>
-  </runtime>
-  <time>
-    <step_s>0.2</step_s>
-    <total_duration_s>3600</total_duration_s>
-  </time>
+  <input network_file="../network/airspace_network_enriched.osm"
+         demand_file="demand_config.xml"
+         operation_strategy_file="operation_strategy.xml" />
+  <runtime gui="false" random_seed="2002" />
+  <time step="0.2" total_duration="3600" />
 </simulation_config>
 ```
 

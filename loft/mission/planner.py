@@ -55,7 +55,7 @@ class MissionPlanner:
         for idx, corridor in enumerate(path_corridors):
             nominal_speed_mps = getattr(corridor, "speed_mps", None)
             if nominal_speed_mps is None:
-                nominal_speed_mps = settings.active.vehicle.cruise_speed_mps
+                nominal_speed_mps = settings.active.vehicle.cruise_speed
             speed_plan = speed_profile_by_corridor.get(corridor.corridor_id, {})
             if speed_plan:
                 nominal_speed_mps = float(speed_plan.get("max_speed_mps", nominal_speed_mps))
@@ -94,7 +94,7 @@ class MissionPlanner:
                         end_node_id=_public_node_id(corridor.end_node),
                         target_altitude_m=corridor.get_coords(corridor.length)[2],
                         nominal_ground_speed_mps=(
-                            0.7 * settings.active.vehicle.cruise_speed_mps
+                            0.7 * settings.active.vehicle.cruise_speed
                         ),
                         description="Turn / merge at network node",
                     )

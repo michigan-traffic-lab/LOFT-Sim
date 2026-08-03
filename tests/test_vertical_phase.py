@@ -45,8 +45,8 @@ def test_actual_vertical_phase_uses_estimated_vz_with_hysteresis(
     activate_test_settings(
         {
             "vehicle": {
-                "climb_rate_threshold_mps": 0.5,
-                "flight_mode_hysteresis_mps": 0.1,
+                "climb_rate_threshold": 0.5,
+                "flight_mode_hysteresis": 0.1,
             }
         }
     )
@@ -77,7 +77,9 @@ def test_estimator_dead_reckons_with_3d_along_path_speed(activate_test_settings)
     activate_test_settings(
         {
             "uncertainty": {"enabled": False},
-            "estimation": {"position_filter_gain": 0.4},
+            # A time constant whose blend weight over the 1.0 s interval
+            # below is 0.4: alpha = 1 - exp(-dt / tau).
+            "estimation": {"position_filter_time_constant": 1.9576151889712174},
         }
     )
     estimator = VehicleEstimator()
@@ -99,7 +101,7 @@ def test_estimator_dead_reckons_with_3d_along_path_speed(activate_test_settings)
 def test_following_uses_along_path_speed_on_vertical_segments(
     activate_test_settings,
 ):
-    activate_test_settings({"guidance": {"newell_time_shift_s": 1.0}})
+    activate_test_settings({"guidance": {"newell_time_shift": 1.0}})
     tactic = CorridorTactic(model="newell")
     ego = VehicleState(dist_on_path=0.0, groundspeed=0.0, along_path_speed=5.0)
     leader = VehicleState(dist_on_path=16.0, groundspeed=0.0, along_path_speed=5.0)
@@ -120,9 +122,9 @@ def test_intersection_eta_and_braking_use_3d_progress_speed(
 ):
     activate_test_settings(
         {
-            "vehicle": {"cruise_speed_mps": 10.0},
-            "performance": {"max_decel_mps2": 2.0},
-            "separation": {"stop_distance_m": 0.0},
+            "vehicle": {"cruise_speed": 10.0},
+            "performance": {"max_decel": 2.0},
+            "separation": {"stop_distance": 0.0},
         }
     )
     tactic = IntersectionTactic()
@@ -152,4 +154,5 @@ def test_intersection_eta_and_braking_use_3d_progress_speed(
     tactic._request_node_access(drone, corridor, estimate, 100.0, 0.0)
 
     assert captured == {"node": end_node, "eta": 20.0}
-    assert tactic._required_stop_distance(estimate, queue_gap=0.0) == 6.25
+    # The braking envelope is the VEHICLE's, so the vehicle is an argument.
+    assert tactic._required_stop_distance(drone, estimate, queue_gap=0.0) == 6.25

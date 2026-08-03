@@ -12,19 +12,19 @@ permalink: /aci/vehicle-state/
 | --- | --- |
 | Hold an active vehicle | `aci.vehicle.hold(vehicleID, reason="aci")` |
 | Resume from an ACI hold | `aci.vehicle.resume(vehicleID)` |
-| Set a persistent target-speed override | `aci.vehicle.setTargetSpeed(vehicleID, speed_mps)` |
-| Linearly transition from the current ground speed to a target, then restore tactical control | `aci.vehicle.slowDown(vehicleID, speed_mps, duration_s)` |
+| Set a persistent target-speed override | `aci.vehicle.setTargetSpeed(vehicleID, speed)` |
+| Linearly transition from the current ground speed to a target, then restore tactical control | `aci.vehicle.slowDown(vehicleID, speed, duration)` |
 | Restore tactical-model speed selection | `aci.vehicle.clearTargetSpeed(vehicleID)` |
-| Set a target distance headway | `aci.vehicle.setTargetHeadway(vehicleID, headway_m)` |
+| Set a target distance headway | `aci.vehicle.setTargetHeadway(vehicleID, headway)` |
 | Restore the tactical-model headway | `aci.vehicle.clearTargetHeadway(vehicleID)` |
 
 Speed and headway targets remain subordinate to hard dynamic and safety
 constraints. `resume()` clears an ACI hold; it does not confirm or release the
 request that originally created the vehicle.
 
-`slowDown()` requires a finite `duration_s > 0`. During that interval its raw
+`slowDown()` requires a finite `duration > 0`. During that interval its raw
 ACI request is linearly interpolated from the vehicle's ground speed when the
-command is issued to `speed_mps`. Every point on the transition remains
+command is issued to `speed`. Every point on the transition remains
 subject to tactical/resource safety limits. At the end instant the temporary
 command expires and the tactical model resumes speed selection; use
 `setTargetSpeed()` when the final target should remain in force.

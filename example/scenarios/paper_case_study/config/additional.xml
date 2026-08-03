@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<additional>
+  <!-- ====================================================================
+       THIS FILE IS NOT LOADED BY THIS SCENARIO'S MAIN CONFIG.
+       ====================================================================
+
+       config/simulation_config.xml -- the golden-run entry point and the
+       config used by experiments/run_ops_mode_comparison.py -- carries NO
+       additional_file attribute, so nothing in this file has ever taken
+       effect for the published runs. Neither config/sim_config_default.xml
+       nor config/sim_config_baseline.xml references it either. The only
+       config in this directory that does load it is
+       config/sim_config_preflight.xml.
+
+       In particular the network_smoothing enabled="true" block below has
+       never been applied to the published results: those runs flew the
+       corridors exactly as authored, unsmoothed. This file is retained
+       UNCHANGED as a faithful copy of what shipped with the paper, not as an
+       active input.
+
+       Do NOT "fix" this by adding additional_file="additional.xml" to
+       simulation_config.xml. Loading it would enable smoothing and change
+       both the published numbers and the frozen golden fingerprint.
+       Improvements belong in example/scenarios/default/, whose
+       simulation_config.xml does reference its own additional.xml.
+
+       The loader now emits a UserWarning naming both paths whenever a
+       recognised optional config file sits next to a simulation config that
+       never references it, so this class of silent non-loading cannot recur
+       undetected.
+       ==================================================================== -->
+
+  <!-- Optional scenario additions. This file has no effect unless a simulation
+       config points input@additional_file to it. Without it, corridors are
+       drawn and flown as point-to-point linear segments and only the built-in
+       vehicle types exist.
+       Values are XML attributes; nesting only groups. -->
+
+  <!-- FROZEN. This block reproduces the published corridor geometry and must
+       not be modernised; improvements belong in
+       example/scenarios/default/config/additional.xml.
+
+       Two attributes here exist SOLELY to reproduce published results and
+       must not be copied into a new scenario:
+
+       legacy_samples_per_segment: the removed absolute per-segment sample
+         count. Restores uniform-parameter sampling at this density and skips
+         the arc-length resample, in place of the `resolution` model.
+       parameterization="uniform": the historical knot spacing. It overshoots
+         and can cusp on unevenly spaced waypoints; `centripetal` is the
+         default everywhere else.
+
+       clamp_smoothed_altitude is deliberately NOT pinned: the new altitude
+       clamp was measured against every corridor of this network and changes
+       no output coordinate, so this scenario runs it on like everything else.
+
+       tension is pinned at the historical 0.8. Note the direction: tangents
+       scale with (1 - tension), so a HIGHER tension hugs the authored
+       polyline and RAISES peak curvature. -->
+  <network_smoothing enabled="true"
+                     method="catmull_rom"
+                     legacy_samples_per_segment="30"
+                     parameterization="uniform"
+                     tension="0.8"
+                     way_types="all"
+                     smooth_z="true"
+                     preserve_vertiport_interfaces="false"
+                     blend_endpoint_tangents="false" />
+
+  <!-- User-defined vehicle types. One attribute-style <vehicle> row per type;
+       vehicle_type is the name a demand <flow vehicle_type="..."> references.
+       A row naming a built-in type (quadrotor / fixed_wing / hybrid) overrides
+       only the fields it lists; a new type must carry the complete field set.
+       Units: mass/payload kg, battery_capacity J, speeds m/s, accelerations
+       m/s^2, rates deg/s, angles deg, time constants s, power W, inertia
+       kg*m^2, reference_area m^2.
+
+  <vehicle_types>
+    <vehicle vehicle_type="heavy_cargo" label="Heavy Cargo VTOL"
+             mass="45" payload="12" battery_capacity="30000000" min_airspeed="0"
+             max_speed_factor="1.6" max_accel="8" max_decel="8"
+             max_climb_rate="3" max_descent_rate="2.5" max_vertical_accel="8"
+             max_turn_rate="10" speed_response_time_constant="3"
+             vertical_speed_response_time_constant="3" hover_power="4200"
+             quadratic_speed_power_coeff="7" cubic_speed_power_coeff="0.8"
+             climb_power_coeff="450" turn_power_coeff="60"
+             inertia_xx="2.0" inertia_yy="2.6" inertia_zz="3.8"
+             reference_area="1.1" drag_coefficient_x="0.4"
+             drag_coefficient_y="0.8" drag_coefficient_z="0.95"
+             max_control_accel="8" attitude_time_constant="0.8"
+             attitude_damping_ratio="0.85" max_roll="25" max_pitch="18"
+             max_body_rate="70" />
+  </vehicle_types>
+  -->
+
+  <!-- Measured per-corridor CNS support. Non-geographic, so it stays here
+       rather than in the infrastructure .osm layer.
+
+  <corridor_overrides>
+    <corridor corridor_id="priority_corridor_001" comm_quality="0.9" nav_quality="0.85" />
+  </corridor_overrides>
+  -->
+</additional>

@@ -5,29 +5,19 @@ import math
 import numpy as np
 
 
+#: Arrival models whose process is described by a rate (``arrival_rate`` /
+#: ``arrival_rate_per_hour``) or, equivalently, by a headway ``period``.
 RATE_MODELS = {"poisson", "uniform"}
-ARRIVAL_MODELS = RATE_MODELS | {"period", "probability", "number"}
+#: The canonical arrival-model vocabulary. ``uniform`` means evenly spaced
+#: arrivals; the spacing comes from ``period`` or from a rate. There is no
+#: ``period`` MODEL name: ``period`` is a parameter key and no word in the
+#: demand vocabulary does double duty.
+ARRIVAL_MODELS = RATE_MODELS | {"probability", "count"}
 
 
 def normalize_arrival_model(value: object, *, default: str = "poisson") -> str:
     """Normalize a user-facing arrival model name."""
     text = str(value or default).strip().lower().replace("-", "_")
-    aliases = {
-        "rate": "poisson",
-        "poisson_rate": "poisson",
-        "exponential": "poisson",
-        "exponential_headway": "poisson",
-        "uniform_rate": "uniform",
-        "deterministic": "uniform",
-        "deterministic_rate": "uniform",
-        "vehs_per_hour": "uniform",
-        "volume_per_hour": "uniform",
-        "fixed_period": "period",
-        "bernoulli": "probability",
-        "probability_per_second": "probability",
-        "fixed_number": "number",
-    }
-    text = aliases.get(text, text)
     if text not in ARRIVAL_MODELS:
         raise ValueError(
             f"Unsupported arrival_model '{value}'. "
@@ -54,10 +44,7 @@ def generate_arrival_times(
 
     model = normalize_arrival_model(stream.get("arrival_model", "poisson"))
     if model == "poisson":
-        rate = _positive_float(stream.get("arrival_rate_per_sec", 0.0))
-        if rate <= 0.0:
-            period = _positive_float(stream.get("poisson_period_s", 0.0))
-            rate = 1.0 / period if period > 0.0 else 0.0
+        rate = _positive_float(stream.get("arrival_rate", 0.0))
         if rate <= 0.0:
             return []
         times = []
@@ -67,15 +54,14 @@ def generate_arrival_times(
             t += float(np.random.exponential(1.0 / rate))
         return times
 
-    if model in {"uniform", "period"}:
-        period = _period_s(stream)
+    if model == "uniform":
+        period = _period(stream)
         if period <= 0.0:
             return []
         return _periodic_times(begin_s, end_s, period)
 
     if model == "probability":
-        probability = _positive_float(stream.get("probability_per_second", stream.get("probability", 0.0)))
-        probability = min(1.0, max(0.0, probability))
+        probability = min(1.0, max(0.0, _positive_float(stream.get("probability", 0.0))))
         if probability <= 0.0:
             return []
         times = []
@@ -86,8 +72,8 @@ def generate_arrival_times(
             second += 1
         return times
 
-    if model == "number":
-        count = max(0, int(float(stream.get("number", 0) or 0)))
+    if model == "count":
+        count = max(0, int(float(stream.get("count", 0) or 0)))
         if count <= 0:
             return []
         if count == 1:
@@ -105,8 +91,8 @@ def stream_time_window(
     horizon_s: float | None = None,
 ) -> tuple[float, float]:
     """Return the clipped absolute [begin, end) window for a stream."""
-    begin_s = max(float(simulation_begin_s), _positive_float(stream.get("begin_s", simulation_begin_s)))
-    raw_end = stream.get("end_s", "")
+    begin_s = max(float(simulation_begin_s), _positive_float(stream.get("begin", simulation_begin_s)))
+    raw_end = stream.get("end", "")
     if raw_end in {None, ""}:
         end_s = float("inf") if horizon_s is None else float(horizon_s)
     else:
@@ -143,16 +129,16 @@ def expected_rate_per_sec(stream: dict, *, default_horizon_s: float = 3600.0) ->
     """Return a coarse expected rate used for compatibility metrics."""
     model = normalize_arrival_model(stream.get("arrival_model", "poisson"))
     if model in RATE_MODELS:
-        rate = _positive_float(stream.get("arrival_rate_per_sec", 0.0))
+        rate = _positive_float(stream.get("arrival_rate", 0.0))
         if rate > 0.0:
             return rate
-    period = _period_s(stream)
+    period = _period(stream)
     if period > 0.0:
         return 1.0 / period
     if model == "probability":
-        return min(1.0, max(0.0, _positive_float(stream.get("probability_per_second", 0.0))))
-    if model == "number":
-        count = max(0, int(float(stream.get("number", 0) or 0)))
+        return min(1.0, max(0.0, _positive_float(stream.get("probability", 0.0))))
+    if model == "count":
+        count = max(0, int(float(stream.get("count", 0) or 0)))
         begin_s, end_s = stream_time_window(stream, horizon_s=default_horizon_s)
         if count > 0 and end_s > begin_s:
             return count / (end_s - begin_s)
@@ -168,11 +154,11 @@ def _periodic_times(begin_s: float, end_s: float, period_s: float) -> list[float
     return times
 
 
-def _period_s(stream: dict) -> float:
-    period = _positive_float(stream.get("period_s", 0.0))
+def _period(stream: dict) -> float:
+    period = _positive_float(stream.get("period", 0.0))
     if period > 0.0:
         return period
-    rate = _positive_float(stream.get("arrival_rate_per_sec", 0.0))
+    rate = _positive_float(stream.get("arrival_rate", 0.0))
     if rate > 0.0:
         return 1.0 / rate
     rate_per_hour = _positive_float(stream.get("arrival_rate_per_hour", 0.0))

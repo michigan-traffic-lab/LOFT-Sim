@@ -69,8 +69,8 @@ def _feasible(
         commanded_airspeed=commanded_airspeed,
         commanded_heading_rate=0.0,
         commanded_vertical_speed=0.0,
-        speed_response_time_constant_s=2.0,
-        vertical_speed_response_time_constant_s=2.0,
+        speed_response_time_constant=2.0,
+        vertical_speed_response_time_constant=2.0,
     )
 
 

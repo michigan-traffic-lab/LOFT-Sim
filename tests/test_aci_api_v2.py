@@ -17,8 +17,8 @@ class _FakeSimulation:
             "state": "pending",
             "origin": "V-A",
             "destination": "V-B",
-            "requested_departure_time_s": 20.0,
-            "scheduled_departure_time_s": None,
+            "requested_departure_time": 20.0,
+            "scheduled_departure_time": None,
             "vehicle_type": "multirotor",
             "service_class": "passenger",
             "priority_class": "regular",
@@ -35,33 +35,33 @@ class _FakeSimulation:
             "vehicle_type": "multirotor",
             "state": "ACTIVE",
             "flight_phase": "cruise",
-            "position_m": [1.0, 2.0, 3.0],
-            "velocity_mps": [4.0, 0.0, 0.5],
-            "speed_mps": 4.0,
-            "vertical_speed_mps": 0.5,
-            "acceleration_mps2": 0.1,
-            "heading_rad": 0.0,
+            "position": [1.0, 2.0, 3.0],
+            "velocity": [4.0, 0.0, 0.5],
+            "speed": 4.0,
+            "vertical_speed": 0.5,
+            "acceleration": 0.1,
+            "heading": 0.0,
             "current_corridor_id": "C1",
             "next_corridor_id": "",
-            "distance_on_element_m": 10.0,
+            "distance_on_element": 10.0,
             "route": ["C1"],
             "route_index": 0,
             "route_valid": True,
             "origin": "V-A",
             "destination": "V-B",
-            "remaining_distance_m": 90.0,
-            "requested_departure_time_s": 10.0,
-            "actual_departure_time_s": 11.0,
-            "departure_delay_s": 1.0,
-            "eta_s": 40.0,
+            "remaining_distance": 90.0,
+            "requested_departure_time": 10.0,
+            "actual_departure_time": 11.0,
+            "departure_delay": 1.0,
+            "eta": 40.0,
             "leader_id": "",
             "follower_id": "",
-            "time_headway_s": None,
-            "space_headway_m": None,
-            "allowed_speed_mps": 12.0,
-            "target_speed_mps": 10.0,
-            "requested_target_speed_mps": 11.0,
-            "baseline_speed_mps": 10.0,
+            "time_headway": None,
+            "space_headway": None,
+            "allowed_speed": 12.0,
+            "target_speed": 10.0,
+            "requested_target_speed": 11.0,
+            "baseline_speed": 10.0,
             "control_source": "internal",
             "aci_hold_active": False,
             "aci_hold_reason": "",
@@ -70,10 +70,10 @@ class _FakeSimulation:
             "is_tactical_hold": False,
             "hold_reason": "",
             "stopped": False,
-            "waiting_time_s": 0.0,
-            "energy_consumed_j": 100.0,
+            "waiting_time": 0.0,
+            "energy_consumed": 100.0,
             "soc": 0.9,
-            "current_power_w": 20.0,
+            "current_power": 20.0,
         }
 
     def get_min_expected_number(self):
@@ -81,26 +81,26 @@ class _FakeSimulation:
 
     def get_snapshot(self):
         return {
-            "time_s": self.time,
+            "time": self.time,
             "vehicles": [dict(self._vehicle)],
             "corridors": [
                 {
                     "id": "C1",
                     "start_node": "V-A",
                     "end_node": "V-B",
-                    "length_m": 100.0,
-                    "shape_3d_m": [[0, 0, 0], [100, 0, 10]],
+                    "length": 100.0,
+                    "shape_3d": [[0, 0, 0], [100, 0, 10]],
                     "active_vehicles": ["V1"],
                     "occupancy": 1,
                     "density_veh_per_km": 10.0,
                     "flow_veh_per_hour": 20.0,
-                    "speed_limit_mps": 12.0,
+                    "speed_limit": 12.0,
                     "speed_limit_source": "network_representation",
                     "effective_restriction": {"capacity": 30.0},
                     "capacity_veh_per_hour": 30.0,
                     "capacity_source": "aci",
                     "closed": False,
-                    "closed_until_s": 0.0,
+                    "closed_until": 0.0,
                     "closure_reason": "",
                     "closure_source": "default",
                     "tactical_rule": {"model": "vehicle_following"},
@@ -119,14 +119,14 @@ class _FakeSimulation:
                     "id": "J1",
                     "element_kind": "junction",
                     "node_type": "intersection",
-                    "position_m": [50, 0, 5],
+                    "position": [50, 0, 5],
                     "incoming_corridor_ids": ["C1"],
                     "outgoing_corridor_ids": [],
                     "active_vehicles": [],
                     "queue": [],
                     "occupancy": None,
                     "closed": False,
-                    "closed_until_s": 0.0,
+                    "closed_until": 0.0,
                     "closure_reason": "",
                     "closure_source": "default",
                     "tactical_rule": {"model": "fcfs"},
@@ -141,7 +141,7 @@ class _FakeSimulation:
                     "id": "V-A",
                     "element_kind": "vertiport",
                     "node_type": "vertiport",
-                    "position_m": [0, 0, 0],
+                    "position": [0, 0, 0],
                     "pad_capacity": 3,
                     "pad_capacity_source": "aci",
                     "occupied_pads": 1,
@@ -151,7 +151,7 @@ class _FakeSimulation:
                     "available_slots": 2,
                     "terminal_zones": [],
                     "closed": False,
-                    "closed_until_s": 0.0,
+                    "closed_until": 0.0,
                     "closure_reason": "",
                     "closure_source": "default",
                     "tactical_rule": {"model": "fcfs"},
@@ -226,7 +226,7 @@ class _FakeSimulation:
         return {"overrides": {}}
 
     def environment_get_sample(self, x, y, z, **kwargs):
-        return {"position_m": [x, y, z], **kwargs}
+        return {"position": [x, y, z], **kwargs}
 
     def __getattr__(self, name):
         command_prefixes = (
@@ -302,8 +302,8 @@ def test_request_domain_merges_demand_queries_and_decision_commands(api):
 
     assert api.request.submit("V-A", "V-B")["ok"]
     assert api.request.confirm("R1")["ok"]
-    assert api.request.hold("R1", until_s=30.0)["ok"]
-    assert api.request.delay("R1", delay_s=10.0)["ok"]
+    assert api.request.hold("R1", until=30.0)["ok"]
+    assert api.request.delay("R1", delay=10.0)["ok"]
     assert api.request.decline("R1")["ok"]
     assert api.request.cancel("R1")["ok"]
     assert api.request.clearDecisionOverride("R1")["ok"]
@@ -323,8 +323,8 @@ def test_request_domain_merges_demand_queries_and_decision_commands(api):
 def test_public_command_validation_uses_aci_exception(api):
     with pytest.raises(ACIException, match="delay requires"):
         api.request.delay("R1")
-    with pytest.raises(ACIException, match="either delay_s"):
-        api.request.delay("R1", delay_s=1.0, scheduled_departure_time_s=2.0)
+    with pytest.raises(ACIException, match="either delay"):
+        api.request.delay("R1", delay=1.0, scheduled_departure_time=2.0)
     with pytest.raises(ACIException, match="at least one environment parameter"):
         api.environment.setOverride()
 
@@ -378,13 +378,13 @@ def test_element_and_environment_domains_are_direct_and_typed(api):
     assert api.junction.getIDList() == ["J1"]
     assert api.vertiport.getIDList() == ["V-A"]
     assert api.vertiport.getPadCapacity("V-A") == 3
-    assert api.environment.getSample(1, 2, 3)["position_m"] == [1.0, 2.0, 3.0]
+    assert api.environment.getSample(1, 2, 3)["position"] == [1.0, 2.0, 3.0]
 
     api.corridor.close("C1")
     api.corridor.setSpeedRestriction("C1", 7.0)
     api.junction.setTacticalRule("J1", "fcfs")
     api.vertiport.setPadCapacity("V-A", 4)
-    api.environment.setOverride(mean_wind_x_mps=2.0)
+    api.environment.setOverride(mean_wind_x=2.0)
 
     assert [row[0] for row in api.sim.calls] == [
         "corridor_close",
@@ -398,7 +398,7 @@ def test_element_and_environment_domains_are_direct_and_typed(api):
 def test_element_control_provenance_is_property_specific(api):
     assert api.corridor.getClosure("C1") == {
         "closed": False,
-        "closed_until_s": 0.0,
+        "closed_until": 0.0,
         "reason": "",
         "source": "default",
     }
@@ -441,3 +441,42 @@ def test_missing_core_contract_raises_instead_of_fabricating_data():
     api.sim = object()
     with pytest.raises(ACIException, match="vehicle_get_ids"):
         api.vehicle.getIDList()
+
+
+def test_every_read_accessor_names_a_field_the_read_model_actually_emits():
+    """The stub above cannot catch a lookup that drifted from the real builders.
+
+    ``getSpeed()`` read ``speed_mps`` and ``getLength()`` read ``length_m`` for
+    a full release after the read model renamed both, and every test passed:
+    the fake simulation had drifted in lockstep. This compares the accessors
+    against the real snapshot builders instead.
+    """
+    import ast
+    import inspect
+
+    from loft.runtime import request_ledger, snapshots
+
+    api_source = inspect.getsource(
+        importlib.import_module("loft.integration.aci_api")
+    )
+    looked_up = {
+        argument.value
+        for node in ast.walk(ast.parse(api_source))
+        if isinstance(node, ast.Call)
+        and (getattr(node.func, "attr", None) or getattr(node.func, "id", None))
+        in {"_field", "_required_field"}
+        for argument in node.args
+        if isinstance(argument, ast.Constant) and isinstance(argument.value, str)
+    }
+    emitted = {
+        key.value
+        for module in (snapshots, request_ledger)
+        for node in ast.walk(ast.parse(inspect.getsource(module)))
+        if isinstance(node, ast.Dict)
+        for key in node.keys
+        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+    }
+    assert not (looked_up - emitted), (
+        "ACI accessors look up snapshot fields the read model does not emit: "
+        + ", ".join(sorted(looked_up - emitted))
+    )

@@ -32,7 +32,7 @@ class PriorityFirstAdmissionStrategy:
             result = aci.request.submit(
                 origin,
                 destination,
-                requested_departure_time_s=request.desired_departure_s,
+                requested_departure_time=request.desired_departure_s,
                 priority_class=request.priority_class,
                 priority_rank=request.priority_rank,
                 vehicle_type=request.vehicle_type,
@@ -41,7 +41,7 @@ class PriorityFirstAdmissionStrategy:
             if request.priority_rank > 0:
                 decision = aci.request.confirm(request_id)
             else:
-                decision = aci.request.delay(request_id, delay_s=10.0 + 5.0 * index)
+                decision = aci.request.delay(request_id, delay=10.0 + 5.0 * index)
             submitted.append(request_id)
             print(
                 f"decide {request.request_id}: request={request_id} "

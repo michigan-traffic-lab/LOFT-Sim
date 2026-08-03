@@ -2,13 +2,18 @@ import collections
 import math
 
 from loft.config import settings
-from loft.core.infrastructure import AirspaceUnit
+from loft.core.cadence import is_due as cadence_is_due
+from loft.core.infrastructure import AirspaceUnit, stop_line_distance
 from loft.dynamics import CorridorSixDofDynamics
 from loft.environment import CorridorEnvironmentModel
 from loft.estimation import VehicleEstimator
 from loft.guidance import CorridorGuidanceModel
 from loft.core.layer_palette import layer_color_name
 from loft.mission import BehaviorIntentModel, MissionPlanner
+from loft.netops.density import (
+    configured_vicinity_radius_m,
+    vicinity_window_km,
+)
 from loft.models import TacticDecision, VehicleState, normalize_vehicle_type
 from loft.performance import VehiclePerformanceModel
 from loft.safety import ContingencyLayer
@@ -63,7 +68,7 @@ class Drone:
         ops=None,
     ):
         self.drone_id = drone_id
-        self.vehicle_type = normalize_vehicle_type(vehicle_type or settings.active.vehicle.type)
+        self.vehicle_type = normalize_vehicle_type(vehicle_type or settings.active.vehicle.vehicle_type)
         self.start_node = start_node
         self.end_node = end_node
         self.path_corridors = path_corridors
@@ -128,10 +133,10 @@ class Drone:
         self.unimpeded_duration_s: float = self._unimpeded_duration()
         self._was_holding: bool = False         # previous-step hold state for edge detection
 
-        self.state_history = collections.deque(maxlen=100)
-        self.true_state_history = collections.deque(maxlen=1000)
+        # clamp-ok: a rate is inverted into a period, so zero or negative is
+        # a domain error, not a slower cadence. 0.1 Hz is already a 10 s period.
         self.comm_update_period = 1.0 / max(
-            0.1, settings.active.uncertainty.communication.update_rate_hz
+            0.1, settings.active.uncertainty.comm.update_rate
         )
         self.last_comm_update_time = None
 
@@ -159,12 +164,29 @@ class Drone:
         self._held_terminal_slots = {}
         self._actual_flight_phase = "cruise"
         self.last_motion_target = None
+        # clamp-ok: rate inverted into a period; zero is a domain error.
         self.control_update_period = 1.0 / max(
-            0.1, settings.active.guidance.control_update_rate_hz
+            0.1, settings.active.guidance.control_update_rate
         )
         self.last_control_update_time = None
+        # clamp-ok: rate inverted into a period; zero is a domain error.
         self.dynamics_update_period = 1.0 / max(
-            0.1, settings.active.dynamics.update_rate_hz
+            0.1, settings.active.dynamics.update_rate
+        )
+
+        # History buffers are sized in SECONDS, not in samples. A sample count
+        # is a duration divided by a cadence, and both cadences here are
+        # configurable: at shipped defaults ``maxlen=100`` comm samples spanned
+        # 39.6 s and ``maxlen=1000`` true-state samples spanned 49.8 s, but
+        # raising ``uncertainty.comm.update_rate`` or ``dynamics.update_rate``
+        # would silently shorten the window a consumer can look back over --
+        # and the requirement is a lookback DURATION: the surveillance and
+        # awareness channels ask for the state at ``now - latency``.
+        self.state_history = collections.deque(
+            maxlen=_history_capacity(self.comm_update_period)
+        )
+        self.true_state_history = collections.deque(
+            maxlen=_history_capacity(self.dynamics_update_period)
         )
         # Sub-step scheduling state for estimation/control/communication
         # cadences whose period DIFFERS from the macro time step (faster
@@ -193,7 +215,7 @@ class Drone:
         self.dynamics.true_state.yaw = 0.0
         self.dynamics.true_state.airspeed = 0.0
         self.dynamics.true_state.vertical_speed_air = 0.0
-        self.dynamics.true_state.energy_j = self.performance.state.battery_capacity_j
+        self.dynamics.true_state.energy_j = self.performance.state.battery_capacity
         self.dynamics.true_state.flight_mode = "hover"
         self.dynamics.true_state.corridor_id = first_corridor.corridor_id
 
@@ -382,11 +404,11 @@ class Drone:
         """
         del speed  # waiting/holding is determined by tactical state, not mode
         threshold = max(
-            0.0, float(settings.active.vehicle.climb_rate_threshold_mps)
+            0.0, float(settings.active.vehicle.climb_rate_threshold)
         )
         hysteresis = min(
             threshold,
-            max(0.0, float(settings.active.vehicle.flight_mode_hysteresis_mps)),
+            max(0.0, float(settings.active.vehicle.flight_mode_hysteresis)),
         )
         phase = self._actual_flight_phase
         vertical_speed = float(vz)
@@ -424,6 +446,12 @@ class Drone:
     def _local_vicinity_density(self, current_corridor=None, query_time=None):
         """Vehicles per km within the vicinity radius around this vehicle.
 
+        One definition, shared with the contingency layer's corridor and node
+        densities: a count inside a fixed radius over a FIXED window length
+        (``loft.netops.density``). The scan below is this call site's spatial
+        index -- the active corridor plus its conflicting corridors -- and the
+        radius test, not the corridor length, decides membership.
+
         A slowly-varying aggregate: within one fast-time instant the value is
         cached, so per-sub-step and per-observer recomputation collapses to
         one neighborhood scan per vehicle per step.
@@ -439,7 +467,7 @@ class Drone:
         else:
             cache_key = None
 
-        radius_m = max(1.0, settings.active.environment.vicinity_radius_m)
+        radius_m = configured_vicinity_radius_m()
         radius_sq = radius_m * radius_m
         my_state = self.dynamics.true_state
         my_x = float(my_state.x)
@@ -470,8 +498,7 @@ class Drone:
                 if dx * dx + dy * dy + dz * dz <= radius_sq:
                     nearby_vehicle_count += 1
 
-        vicinity_length_km = max(2.0 * radius_m / 1000.0, 1e-6)
-        density = nearby_vehicle_count / vicinity_length_km
+        density = nearby_vehicle_count / vicinity_window_km(radius_m)
         if cache_key is not None:
             self._vicinity_density_cache_key = cache_key
             self._vicinity_density_cache = density
@@ -524,8 +551,8 @@ class Drone:
                 continue
 
             queue_gap = (
-                getattr(current_corridor, "queue_gap_m", None)
-                or settings.active.separation.queue_gap_m
+                getattr(current_corridor, "queue_gap", None)
+                or settings.active.separation.queue_gap
             )
             candidate = max(0.0, other_dist - queue_gap)
             if nearest_barrier is None or candidate < nearest_barrier:
@@ -652,12 +679,12 @@ class Drone:
             return TacticDecision(along_speed_ref=float("inf"), hold_reason="")
 
         queue_capture_distance = (
-            getattr(node, "queue_capture_distance_m", None)
-            or settings.active.separation.queue_capture_distance_m
+            getattr(node, "queue_capture_distance", None)
+            or settings.active.separation.queue_capture_distance
         )
         queue_gap = (
-            getattr(current_corridor, "queue_gap_m", None)
-            or settings.active.separation.queue_gap_m
+            getattr(current_corridor, "queue_gap", None)
+            or settings.active.separation.queue_gap
         )
         approach_speed = float(
             getattr(
@@ -666,6 +693,7 @@ class Drone:
                 getattr(estimated_state, "speed", 0.0),
             )
         )
+        # clamp-ok: the result is a divisor in v^2 / (2 * decel).
         braking_distance = (approach_speed * approach_speed) / (
             2.0
             * max(
@@ -674,13 +702,13 @@ class Drone:
                     getattr(
                         self.performance,
                         "max_decel",
-                        settings.active.performance.max_decel_mps2,
+                        settings.active.performance.max_decel,
                     )
                 ),
             )
         )
         required_stop_dist = max(
-            settings.active.separation.stop_distance_m,
+            settings.active.separation.stop_distance,
             braking_distance + queue_gap,
         )
 
@@ -699,13 +727,15 @@ class Drone:
                 return TacticDecision(along_speed_ref=0.0, hold_reason="vertiport pad capacity")
             stop_speed = math.sqrt(
                 2.0
+                # clamp-ok: a zero deceleration limit makes the braking profile
+                # sqrt(0), i.e. an instantaneous stop, not a gentler one.
                 * max(
                     0.1,
                     float(
                         getattr(
                             self.performance,
                             "max_decel",
-                            settings.active.performance.max_decel_mps2,
+                            settings.active.performance.max_decel,
                         )
                     ),
                 )
@@ -853,22 +883,10 @@ class Drone:
     def _stop_line_distance(self, corridor_len, corridor=None):
         """Stop-line distance for queue-barrier purposes.
 
-        Uses the intersection zone boundary when the corridor has pre-computed
-        airspace zones; otherwise falls back to ``corridor_length - STOP_LINE_OFFSET``.
+        One shared definition with the intersection tactic's braking envelope;
+        see :func:`loft.core.infrastructure.stop_line_distance`.
         """
-        if corridor is not None and getattr(corridor, "airspace_zones", None):
-            cached = getattr(corridor, "_stop_line_distance_cache", None)
-            if cached is not None:
-                return cached
-            for zone in reversed(corridor.airspace_zones):
-                if zone["unit"] == AirspaceUnit.INTERSECTION:
-                    value = max(0.0, zone["start_dist"])
-                    corridor._stop_line_distance_cache = value
-                    return value
-        return max(
-            0.0,
-            corridor_len - settings.active.separation.stop_line_offset_m,
-        )
+        return stop_line_distance(corridor, corridor_len)
 
     # ------------------------------------------------------------------
     # Tactic selection
@@ -909,8 +927,8 @@ class Drone:
             or (
                 self.current_corridor_idx == 0
                 and self.dynamics.true_state.dist_on_path >= (
-                    self.departure_node.protected_exit_distance_m
-                    or settings.active.separation.protected_exit_distance_m
+                    self.departure_node.protected_exit_distance
+                    or settings.active.separation.protected_exit_distance
                 )
             )
         )
@@ -919,7 +937,12 @@ class Drone:
             self.departure_node_reserved = False
 
     def _prepare_motion(
-        self, current_corridor, corridor_len, control_dt, current_time, t_local=None
+        self,
+        current_corridor,
+        corridor_len,
+        command_hold_dt,
+        current_time,
+        t_local=None,
     ):
         # ``current_time`` is the macro-step clock (frozen across the dynamics
         # sub-steps of one macro step, exactly as before). ``t_local`` is the
@@ -983,20 +1006,23 @@ class Drone:
                 self.dynamics.true_state, env_sample, current_time
             )
         self.determine_kinematic_state(estimated_state.speed, estimated_state.vz)
-        self.true_state_history.append((current_time, self.dynamics.true_state.copy()))
-        if self._comm_on_subgrid:
-            comm_time = t_local
-            comm_due = (
-                self.last_comm_update_time is None
-                or t_local - self.last_comm_update_time
-                >= self.comm_update_period - 1e-9
-            )
-        else:
-            comm_time = current_time
-            comm_due = (
-                self.last_comm_update_time is None
-                or current_time - self.last_comm_update_time >= self.comm_update_period
-            )
+        # ``t_local``, not the macro clock. The macro clock is frozen across
+        # the dynamics sub-steps of one macro step, so every sub-step appended
+        # a distinct STATE under an identical TIMESTAMP: measured at shipped
+        # defaults, every duplicate group was exactly size 4 and a 1000-slot
+        # buffer held 250 distinct instants. Raising dynamics.update_rate then
+        # bought finer integration and no finer track-time resolution, which
+        # is not what a rate knob is supposed to do.
+        self.true_state_history.append(
+            (t_local, self.dynamics.true_state.copy())
+        )
+        comm_time = t_local if self._comm_on_subgrid else current_time
+        comm_due = cadence_is_due(
+            self.last_comm_update_time,
+            comm_time,
+            self.comm_update_period,
+            on_macro_clock=not self._comm_on_subgrid,
+        )
         if comm_due:
             self.state_history.append((comm_time, estimated_state.copy()))
             self.last_comm_update_time = comm_time
@@ -1011,25 +1037,17 @@ class Drone:
             closure_constraint["signature"] if closure_constraint is not None else None
         )
 
-        if self._ctl_on_subgrid:
-            # Control period differs from the macro step: rate gating on
-            # the sub-step clock, with a small tolerance against float
-            # accumulation drift in the sub-step times.
-            control_time = t_local
-            control_rate_due = (
-                self.last_control_update_time is None
-                or t_local - self.last_control_update_time
-                >= self.control_update_period - 1e-9
-            )
-        else:
-            # Default path (period == macro step): legacy float-exact
-            # macro-clock comparison.
-            control_time = current_time
-            control_rate_due = (
-                self.last_control_update_time is None
-                or current_time - self.last_control_update_time
-                >= self.control_update_period
-            )
+        # A cadence configured faster than the macro step is gated on the
+        # sub-step clock; everything else stays on the macro clock. Both go
+        # through one due test, so neither can be the one that compares
+        # float-exactly against an accumulated clock.
+        control_time = t_local if self._ctl_on_subgrid else current_time
+        control_rate_due = cadence_is_due(
+            self.last_control_update_time,
+            control_time,
+            self.control_update_period,
+            on_macro_clock=not self._ctl_on_subgrid,
+        )
         control_due = (
             control_rate_due
             or self.last_motion_target is None
@@ -1074,12 +1092,12 @@ class Drone:
                 context["active_airspace_unit"],
             )
             primary_decision = primary_tactic.compute_speed_intent(
-                control_dt, self, estimated_state, context, control_time
+                command_hold_dt, self, estimated_state, context, control_time
             )
 
             # 2. Intersection tactic (FCFS access + stop-line decel, always applied).
             intersection_decision = self.intersection_tactic.compute_speed_intent(
-                control_dt, self, estimated_state, context, control_time
+                command_hold_dt, self, estimated_state, context, control_time
             )
 
             # 3. Vertiport pad capacity at the derived arrival terminal zone.
@@ -1099,7 +1117,7 @@ class Drone:
                     float(closure_constraint["boundary_dist"])
                     - float(estimated_state.dist_on_path),
                 )
-                if distance_to_boundary <= settings.active.separation.stop_distance_m:
+                if distance_to_boundary <= settings.active.separation.stop_distance:
                     closure_speed_ref = 0.0
                     self.closure_hold = True
                     closure_reason = closure_constraint["reason"]
@@ -1148,6 +1166,12 @@ class Drone:
                 along_speed_ref = 0.0
                 hold_reason = self.aci_hold_reason or "ACI hold"
             combined_decision = TacticDecision(along_speed_ref=along_speed_ref, hold_reason=hold_reason)
+            # Observation only, for the contingency layer's clamp channel: the
+            # raw ACI/manual request before the safety envelope capped it, and
+            # the envelope itself.  Neither key is read by any tactic or by
+            # guidance, and neither changes a command.
+            context["requested_ground_speed_mps"] = requested_speed_ref
+            context["allowed_ground_speed_mps"] = allowed_speed_ref
 
             # 6. Intent/guidance model: geometric conversion from local
             # ground-track intent to a raw air-relative MotionTarget.
@@ -1335,6 +1359,16 @@ class Drone:
             current_corridor = self.path_corridors[self.current_corridor_idx]
             corridor_len = current_corridor.length
             sub_dt = min(remaining_dt, self.dynamics_update_period)
+            # ``sub_dt`` is the INTEGRATOR's step and belongs to the dynamics
+            # alone. The tactic layer is handed the interval its command will
+            # be HELD for -- the control period -- because a following model
+            # returns ``v + a * dt`` and the command it produces is reused by
+            # every dynamics sub-step until the next control update.
+            command_hold_dt = (
+                sub_dt
+                if settings.active.legacy.tactic_dt_is_dynamics_substep
+                else self.control_update_period
+            )
             # Local clock within this macro step. On the first sub-step
             # elapsed_dt == 0.0, so t_local equals current_time EXACTLY and
             # boundary-due updates fire before the first dynamics sub-step,
@@ -1343,7 +1377,7 @@ class Drone:
             motion_target, feasible_motion, env_sample = self._prepare_motion(
                 current_corridor,
                 corridor_len,
-                sub_dt,
+                command_hold_dt,
                 current_time,
                 t_local,
             )
@@ -1391,8 +1425,8 @@ class Drone:
                         )
                         break
                     entry_gap = (
-                        getattr(next_corridor, "queue_gap_m", None)
-                        or settings.active.separation.queue_gap_m
+                        getattr(next_corridor, "queue_gap", None)
+                        or settings.active.separation.queue_gap
                     )
                     entry_blocked = any(
                         other.state != DroneState.COMPLETED
@@ -1446,12 +1480,35 @@ class Drone:
                 self.dynamics.true_state.y = ny
                 self.dynamics.true_state.z = nz
                 self.dynamics.true_state.corridor_id = next_corridor.corridor_id
+                if not settings.active.legacy.stale_corridor_frame_estimate:
+                    # ``dist_on_path`` is frame-local to the corridor, so the
+                    # held estimate is invalid the moment the index advances.
+                    # The estimator only re-anchors on a refresh, which is up
+                    # to a full estimation period away; re-anchor here, at the
+                    # mutator, so no sub-step consumes the old frame.
+                    self.estimator.reanchor_corridor(next_corridor.corridor_id, 0.0)
                 self.intersection_tactic.on_corridor_advance()
                 self.last_motion_target = None
 
             self._release_departure_node_if_clear(current_time)
             elapsed_dt += sub_dt
             remaining_dt -= sub_dt
+
+
+
+#: How far back any perception channel may look, in SECONDS. The surveillance
+#: and comm channels request a state at ``now - latency`` and dead-reckon from
+#: the nearest entry, so the buffer has to span the worst latency plus a margin
+#: for a vehicle that has just been idle; 60 s is roughly 30x the measured p99
+#: lookback of 1.633 s. The sample capacity is DERIVED from it and the cadence,
+#: never the reverse.
+STATE_HISTORY_SECONDS = 60.0
+
+
+def _history_capacity(update_period: float) -> int:
+    """Samples needed to span :data:`STATE_HISTORY_SECONDS` at *update_period*."""
+    period = max(1e-6, float(update_period))
+    return max(2, int(math.ceil(STATE_HISTORY_SECONDS / period)) + 1)
 
 
 def _public_node_id(node) -> str:

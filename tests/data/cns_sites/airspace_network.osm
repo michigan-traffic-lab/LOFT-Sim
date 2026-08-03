@@ -5,7 +5,7 @@
     <tag k='altitude' v='0' />
     <tag k='node_id' v='n0' />
     <tag k='node_type' v='vertiport' />
-    <tag k='pad_counts' v='6' />
+    <tag k='pad_count' v='6' />
     <tag k='smoothing_anchor' v='false' />
     <tag k='smoothing_weight' v='1.0' />
   </node>
@@ -13,7 +13,7 @@
     <tag k='altitude' v='0' />
     <tag k='node_id' v='n1' />
     <tag k='node_type' v='vertiport' />
-    <tag k='pad_counts' v='6' />
+    <tag k='pad_count' v='6' />
     <tag k='smoothing_anchor' v='false' />
     <tag k='smoothing_weight' v='1.0' />
   </node>

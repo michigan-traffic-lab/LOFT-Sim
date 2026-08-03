@@ -75,11 +75,6 @@ def _resolve_input_paths(cfg: dict, *, base_dir: str) -> None:
             raw_path = str(input_cfg.get(key, "") or "").strip()
             if raw_path:
                 input_cfg[key] = resolve_path(raw_path, base_dir=base_dir)
-    vehicle_cfg = cfg.get("vehicle", {})
-    if isinstance(vehicle_cfg, dict):
-        raw_path = str(vehicle_cfg.get("profile_file", "") or "").strip()
-        if raw_path:
-            vehicle_cfg["profile_file"] = resolve_path(raw_path, base_dir=base_dir)
 
 
 def _output_path(cfg: dict, name: str) -> Path | None:
@@ -139,11 +134,11 @@ def _extract_operational_metrics(cfg: dict) -> dict:
                     0,
                     priority_requested - len(priority_flights),
                 ),
-                "avg_strategic_ground_delay_s": _mean_or_zero(
-                    _float_attr(flight, "ground_delay_s") for flight in flights
+                "avg_strategic_ground_delay": _mean_or_zero(
+                    _float_attr(flight, "ground_delay") for flight in flights
                 ),
-                "avg_priority_ground_delay_s": _mean_or_zero(
-                    _float_attr(flight, "ground_delay_s") for flight in priority_flights
+                "avg_priority_ground_delay": _mean_or_zero(
+                    _float_attr(flight, "ground_delay") for flight in priority_flights
                 ),
             }
         )
@@ -158,12 +153,12 @@ def _extract_operational_metrics(cfg: dict) -> dict:
     if active_summary_steps:
         rows.update(
             {
-                "avg_active_mean_speed_mps": _mean_or_zero(
-                    _float_attr(step, "mean_speed_mps")
+                "avg_active_mean_speed": _mean_or_zero(
+                    _float_attr(step, "mean_speed")
                     for step in active_summary_steps
                 ),
-                "min_active_mean_speed_mps": min(
-                    _float_attr(step, "mean_speed_mps")
+                "min_active_mean_speed": min(
+                    _float_attr(step, "mean_speed")
                     for step in active_summary_steps
                 ),
             }
@@ -177,31 +172,31 @@ def _extract_operational_metrics(cfg: dict) -> dict:
             {
                 "completed_deliveries": len(trips),
                 "medical_priority_completed_deliveries": len(priority_trips),
-                "avg_completed_trip_travel_time_s": _mean_or_zero(
-                    _float_attr(trip, "duration_s") for trip in trips
+                "avg_completed_trip_travel_time": _mean_or_zero(
+                    _float_attr(trip, "duration") for trip in trips
                 ),
-                "avg_completed_trip_operational_delay_s": _mean_or_zero(
-                    _float_attr(trip, "waiting_time_s") for trip in trips
+                "avg_completed_trip_operational_delay": _mean_or_zero(
+                    _float_attr(trip, "waiting_time") for trip in trips
                 ),
-                "avg_priority_completed_trip_operational_delay_s": _mean_or_zero(
-                    _float_attr(trip, "waiting_time_s") for trip in priority_trips
+                "avg_priority_completed_trip_operational_delay": _mean_or_zero(
+                    _float_attr(trip, "waiting_time") for trip in priority_trips
                 ),
-                "avg_completed_trip_route_length_m": _mean_or_zero(
-                    _float_attr(trip, "route_length_m") for trip in trips
+                "avg_completed_trip_route_length": _mean_or_zero(
+                    _float_attr(trip, "route_length") for trip in trips
                 ),
-                "avg_completed_trip_mean_speed_mps": _mean_or_zero(
-                    _float_attr(trip, "mean_speed_mps") for trip in trips
+                "avg_completed_trip_mean_speed": _mean_or_zero(
+                    _float_attr(trip, "mean_speed") for trip in trips
                 ),
-                "avg_completed_trip_energy_mj": _mean_or_zero(
-                    _float_attr(trip, "energy_consumed_j") for trip in trips
+                "avg_completed_trip_energy_megajoules": _mean_or_zero(
+                    _float_attr(trip, "energy_consumed") for trip in trips
                 )
                 / 1e6,
-                "avg_priority_completed_trip_energy_mj": _mean_or_zero(
-                    _float_attr(trip, "energy_consumed_j") for trip in priority_trips
+                "avg_priority_completed_trip_energy_megajoules": _mean_or_zero(
+                    _float_attr(trip, "energy_consumed") for trip in priority_trips
                 )
                 / 1e6,
-                "total_completed_trip_energy_mj": sum(
-                    _float_attr(trip, "energy_consumed_j") for trip in trips
+                "total_completed_trip_energy_megajoules": sum(
+                    _float_attr(trip, "energy_consumed") for trip in trips
                 )
                 / 1e6,
             }
@@ -221,21 +216,21 @@ def _extract_operational_metrics(cfg: dict) -> dict:
                     safety_row,
                     "separation_violation_count",
                 ),
-                "minimum_observed_separation_m": _float_attr(
+                "minimum_observed_separation": _float_attr(
                     safety_row,
-                    "minimum_observed_separation_m",
+                    "minimum_observed_separation",
                 ),
                 "geofence_violation_events": _int_attr(
                     safety_row,
                     "geofence_violation_count",
                 ),
-                "maximum_geofence_deviation_m": _float_attr(
+                "maximum_geofence_deviation": _float_attr(
                     safety_row,
-                    "maximum_geofence_deviation_m",
+                    "maximum_geofence_deviation",
                 ),
-                "maximum_geofence_excess_m": _float_attr(
+                "maximum_geofence_excess": _float_attr(
                     safety_row,
-                    "maximum_geofence_excess_m",
+                    "maximum_geofence_excess",
                 ),
                 "controlled_node_conflicts": _int_attr(
                     safety_row,
@@ -246,9 +241,9 @@ def _extract_operational_metrics(cfg: dict) -> dict:
                     safety_row,
                     "airborne_holding_event_count",
                 ),
-                "maximum_holding_duration_s": _float_attr(
+                "maximum_holding_duration": _float_attr(
                     safety_row,
-                    "maximum_holding_duration_s",
+                    "maximum_holding_duration",
                 ),
             }
         )
@@ -305,7 +300,7 @@ def _run_single_replication(args: tuple) -> dict:
 
     step_s, begin_s, total_duration_s = resolve_time_window(cfg)
     fcd_interval_s = float(
-        cfg.get("output", {}).get("fcd", {}).get("interval_s", 1.0) or 1.0
+        cfg.get("output", {}).get("fcd", {}).get("interval", 1.0) or 1.0
     )
 
     start = time.perf_counter()
@@ -390,10 +385,10 @@ def _run_single_replication(args: tuple) -> dict:
         "platform": platform.platform(),
         "processor": platform.processor(),
         "python_version": platform.python_version(),
-        "simulation_horizon_s": total_duration_s,
-        "simulation_begin_s": begin_s,
-        "simulation_duration_s": total_duration_s - begin_s,
-        "simulation_step_s": step_s,
+        "simulation_horizon": total_duration_s,
+        "simulation_begin": begin_s,
+        "simulation_duration": total_duration_s - begin_s,
+        "simulation_step": step_s,
         "simulation_steps": steps,
         "model_config": sim.model_config,
         "planned_flights": sim.planned_count,
@@ -411,10 +406,10 @@ def _run_single_replication(args: tuple) -> dict:
         "peak_active_vehicles_step": peak_active_drones,
         "mean_active_vehicles_step": active_drone_step_sum / steps if steps else 0.0,
         "vehicle_step_updates": active_drone_step_sum,
-        "network_load_and_smoothing_wall_s": network_time_s,
-        "strategic_planning_wall_s": planning_time_s,
-        "fast_time_execution_wall_s": execution_time_s,
-        "total_wall_s": total_wall_time_s,
+        "network_load_and_smoothing_wall": network_time_s,
+        "strategic_planning_wall": planning_time_s,
+        "fast_time_execution_wall": execution_time_s,
+        "total_wall": total_wall_time_s,
         "execution_fast_time_factor": (
             (total_duration_s - begin_s) / execution_time_s if execution_time_s > 0.0 else 0.0
         ),
@@ -433,13 +428,13 @@ def _aggregate_metrics(rows: list[dict], *, wall_time_s: float, workers: int, ou
     summary = {
         "run_count": len(rows),
         "workers": int(workers),
-        "batch_wall_s": float(wall_time_s),
+        "batch_wall": float(wall_time_s),
         "batch_output_dir": str(output_dir),
         "runs": rows,
     }
     if rows:
         simulation_horizon_s = float(
-            rows[0].get("simulation_duration_s", rows[0].get("simulation_horizon_s", 0.0))
+            rows[0].get("simulation_duration", rows[0].get("simulation_horizon", 0.0))
         )
         summary["batch_effective_fast_time_factor"] = (
             simulation_horizon_s * len(rows) / wall_time_s if wall_time_s > 0.0 else 0.0

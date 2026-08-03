@@ -38,18 +38,17 @@ class BehaviorIntentModel:
                 dist_on_path,
                 settings.active.vehicle.planned_vertical_slope_threshold,
             )
-        stop_line_dist = max(
-            0.0,
-            corridor_len - settings.active.separation.stop_line_offset_m,
-        )
-
+        # No stop-line distance here. This used to compute a THIRD copy of
+        # that formula into BehaviorIntent.stop_line_dist, which nothing ever
+        # read: the live value comes from
+        # loft.core.infrastructure.stop_line_distance, which the agent and the
+        # intersection tactic now share.
         return BehaviorIntent(
             corridor_id=corridor_id,
             nominal_ground_speed_ref=nominal_ground_speed,
             target_altitude_m=target_altitude,
             active_segment=active_segment,
             has_access=has_access,
-            stop_line_dist=stop_line_dist,
         )
 
     def _profile_speed(self, points, dist_on_path: float, fallback: float) -> float:

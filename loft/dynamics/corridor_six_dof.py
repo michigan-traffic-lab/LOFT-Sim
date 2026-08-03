@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from loft.config import settings
+from loft.core.corridor_frame import corridor_tangent
 from loft.models import EnvironmentSample, FeasibleMotion, VehicleState, get_vehicle_profile, normalize_vehicle_type
 
 
@@ -38,15 +39,15 @@ class CorridorSixDofDynamics:
         dynamics = profile["dynamics"]
         performance = profile["performance"]
         self.true_state = VehicleState(vehicle_type=self.vehicle_type)
-        self.mass_kg = max(
-            float(performance.get("mass_kg", settings.active.performance.mass_kg)),
+        self.mass = max(
+            float(performance.get("mass", settings.active.performance.mass)),
             1e-6,
         )
         self.inertia = np.array(
             [
-                max(float(dynamics.get("inertia_xx_kgm2", settings.active.dynamics.inertia_xx_kgm2)), 1e-6),
-                max(float(dynamics.get("inertia_yy_kgm2", settings.active.dynamics.inertia_yy_kgm2)), 1e-6),
-                max(float(dynamics.get("inertia_zz_kgm2", settings.active.dynamics.inertia_zz_kgm2)), 1e-6),
+                max(float(dynamics.get("inertia_xx", settings.active.dynamics.inertia_xx)), 1e-6),
+                max(float(dynamics.get("inertia_yy", settings.active.dynamics.inertia_yy)), 1e-6),
+                max(float(dynamics.get("inertia_zz", settings.active.dynamics.inertia_zz)), 1e-6),
             ],
             dtype=float,
         )
@@ -56,14 +57,14 @@ class CorridorSixDofDynamics:
         self.drag_coeff = np.array(
             [self.drag_coeff_x, self.drag_coeff_y, self.drag_coeff_z], dtype=float
         )
-        self.reference_area_m2 = max(float(dynamics.get("reference_area_m2", settings.active.dynamics.reference_area_m2)), 0.0)
-        self.gravity_z = -settings.active.dynamics.gravity_mps2
+        self.reference_area = max(float(dynamics.get("reference_area", settings.active.dynamics.reference_area)), 0.0)
+        self.gravity_z = -settings.active.dynamics.gravity
         self.gravity = np.array([0.0, 0.0, self.gravity_z], dtype=float)
-        self.max_control_accel = max(float(dynamics.get("max_control_accel_mps2", settings.active.dynamics.max_control_accel_mps2)), 0.0)
-        self.max_roll = math.radians(max(float(dynamics.get("max_roll_deg", settings.active.dynamics.max_roll_deg)), 0.0))
-        self.max_pitch = math.radians(max(float(dynamics.get("max_pitch_deg", settings.active.dynamics.max_pitch_deg)), 0.0))
-        self.max_body_rate = math.radians(max(float(dynamics.get("max_body_rate_degps", settings.active.dynamics.max_body_rate_degps)), 0.0))
-        self.attitude_tc = max(float(dynamics.get("attitude_time_constant_s", settings.active.dynamics.attitude_time_constant_s)), 1e-6)
+        self.max_control_accel = max(float(dynamics.get("max_control_accel", settings.active.dynamics.max_control_accel)), 0.0)
+        self.max_roll = math.radians(max(float(dynamics.get("max_roll", settings.active.dynamics.max_roll)), 0.0))
+        self.max_pitch = math.radians(max(float(dynamics.get("max_pitch", settings.active.dynamics.max_pitch)), 0.0))
+        self.max_body_rate = math.radians(max(float(dynamics.get("max_body_rate", settings.active.dynamics.max_body_rate)), 0.0))
+        self.attitude_tc = max(float(dynamics.get("attitude_time_constant", settings.active.dynamics.attitude_time_constant)), 1e-6)
         self.attitude_damping = max(float(dynamics.get("attitude_damping_ratio", settings.active.dynamics.attitude_damping_ratio)), 0.0)
 
     def _wrap_angle(self, angle):
@@ -75,17 +76,9 @@ class CorridorSixDofDynamics:
     # previous numpy formulation so results stay bit-identical.
 
     def _corridor_tangent(self, current_corridor, dist_on_path):
-        d0 = min(max(0.0, dist_on_path), current_corridor.length)
-        d1 = min(current_corridor.length, d0 + 1.0)
-        p0 = current_corridor.get_coords(d0)
-        p1 = current_corridor.get_coords(d1)
-        tx = p1[0] - p0[0]
-        ty = p1[1] - p0[1]
-        tz = p1[2] - p0[2]
-        norm = math.sqrt(tx * tx + ty * ty + tz * tz)
-        if norm < 1e-9:
-            return (1.0, 0.0, 0.0)
-        return (tx / norm, ty / norm, tz / norm)
+        # One shared derivation with the guidance model's corridor frame, so
+        # the tracked tangent and the commanded tangent cannot disagree.
+        return corridor_tangent(current_corridor, dist_on_path)
 
     def _clip_ground_accel(self, ax, ay, az, vx, vy, vz, feasible_motion):
         """Clip the 3D ground-velocity acceleration vector to the profile envelope."""
@@ -102,9 +95,9 @@ class CorridorSixDofDynamics:
 
     def _drag_force(self, rel_x, rel_y, rel_z, density):
         speed = math.sqrt(rel_x * rel_x + rel_y * rel_y + rel_z * rel_z)
-        if speed < 1e-9 or self.reference_area_m2 <= 0.0:
+        if speed < 1e-9 or self.reference_area <= 0.0:
             return 0.0, 0.0, 0.0
-        scalar = -0.5 * max(density, 0.0) * self.reference_area_m2 * speed
+        scalar = -0.5 * max(density, 0.0) * self.reference_area * speed
         return (
             scalar * self.drag_coeff_x * rel_x,
             scalar * self.drag_coeff_y * rel_y,
@@ -122,11 +115,11 @@ class CorridorSixDofDynamics:
         commanded_vertical_speed = feasible_motion.commanded_vertical_speed
         if settings.active.uncertainty.enabled:
             commanded_airspeed += np.random.normal(
-                0, settings.active.uncertainty.control.speed_noise_std_mps
+                0, settings.active.uncertainty.control.speed_noise_std
             )
             commanded_vertical_speed += np.random.normal(
                 0,
-                settings.active.uncertainty.control.vertical_speed_noise_std_mps,
+                settings.active.uncertainty.control.vertical_speed_noise_std,
             )
 
         commanded_airspeed = min(
@@ -199,7 +192,7 @@ class CorridorSixDofDynamics:
 
     def _integrate_attitude(self, dt, command_accel, feasible_motion):
         true_state = self.true_state
-        g = max(settings.active.dynamics.gravity_mps2, 1e-6)
+        g = max(settings.active.dynamics.gravity, 1e-6)
         # command_accel is in world axes; rotate it into the heading frame so
         # forward acceleration maps to pitch and lateral acceleration to roll
         # for any yaw (the raw world-axis mapping is only valid at yaw = 0).
@@ -261,8 +254,8 @@ class CorridorSixDofDynamics:
         wx, wy, wz = env_sample.wind_x, env_sample.wind_y, env_sample.wind_z
 
         target_heading = getattr(target, "target_heading", true_state.heading)
-        speed_tc = max(feasible_motion.speed_response_time_constant_s, 1e-6)
-        vertical_tc = max(feasible_motion.vertical_speed_response_time_constant_s, 1e-6)
+        speed_tc = max(feasible_motion.speed_response_time_constant, 1e-6)
+        vertical_tc = max(feasible_motion.vertical_speed_response_time_constant, 1e-6)
         cax = (commanded_airspeed * math.cos(target_heading) + wx - gvx) / speed_tc
         cay = (commanded_airspeed * math.sin(target_heading) + wy - gvy) / speed_tc
         caz = (commanded_vertical_speed + wz - gvz) / vertical_tc
@@ -283,9 +276,9 @@ class CorridorSixDofDynamics:
         # cancels with the exact floating-point rounding of the earlier
         # formulation, preserving bit-identical regression baselines. A
         # future explicit thrust-drag model should replace this whole block.
-        tax = (self.mass_kg * (cax - 0.0) - drag_x + drag_x) / self.mass_kg + 0.0
-        tay = (self.mass_kg * (cay - 0.0) - drag_y + drag_y) / self.mass_kg + 0.0
-        taz = (self.mass_kg * (caz - self.gravity_z) - drag_z + drag_z) / self.mass_kg + self.gravity_z
+        tax = (self.mass * (cax - 0.0) - drag_x + drag_x) / self.mass + 0.0
+        tay = (self.mass * (cay - 0.0) - drag_y + drag_y) / self.mass + 0.0
+        taz = (self.mass * (caz - self.gravity_z) - drag_z + drag_z) / self.mass + self.gravity_z
 
         nvx = gvx + tax * dt
         nvy = gvy + tay * dt
@@ -330,7 +323,7 @@ class CorridorSixDofDynamics:
         cross_x = ccx - longitudinal * tx
         cross_y = ccy - longitudinal * ty
         cross_z = ccz - longitudinal * tz
-        buffer_m = getattr(current_corridor, "geofencing_buffer_m", None)
+        buffer_m = getattr(current_corridor, "geofencing_buffer", None)
         cross_track_error = math.sqrt(cross_x * cross_x + cross_y * cross_y + cross_z * cross_z)
         if buffer_m and cross_track_error > float(buffer_m):
             excess_ratio = (cross_track_error - float(buffer_m)) / max(float(buffer_m), 1.0)

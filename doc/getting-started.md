@@ -153,7 +153,6 @@ scenario_name/
     operation_strategy.xml
     additional.xml
     simulation_config.xml
-    vehicle_profiles.json
   export/
 ```
 
@@ -170,8 +169,9 @@ JOSM editing tools:
 2. Drag between nodes to form directed corridor ways.
 3. Tag each airspace node with at least `node_type` and `altitude`.
 4. Tag each corridor way so the simulator ingests it: any of `way_type`,
-   `corridor_id`, or the optional `corridor_type` label marks the way as an
-   airspace corridor (`way_type` defaults to `corridor`).
+   `corridor_id`, or the free-form `corridor_type` label marks the way as an
+   airspace corridor (`way_type` defaults to `corridor`). Only `way_type`
+   drives behaviour; `corridor_type` is an inert authoring label.
 5. Save the layer before running backend actions.
 
 Use the `Presets -> LOFT Airspace` forms or the right-side
@@ -225,8 +225,8 @@ topology.
 
 | Object | Important fields to review |
 | --- | --- |
-| Nodes | `node_id`, `name`, `node_type`, `altitude`, `pad_counts` |
-| Corridors | `corridor_id`, `way_type`, `corridor_type` (optional label), `nominal_speed`, `geofencing_buffer`, `vehicle_access` |
+| Nodes | `node_id`, `node_type`, `altitude` (m), `pad_count` (count) |
+| Corridors | `corridor_id`, `way_type`, `priority_corridor`, `corridor_type` (inert label), `nominal_speed` (m/s), `geofencing_buffer` (m), `vehicle_access` |
 
 Use readable `node_id` / `route_id` values for vertiports and routes because demand files
 and simulation outputs refer to these semantic IDs. Review the completed
@@ -236,7 +236,7 @@ structure and stable baseline assumptions for this scenario.
 
 Define rules that may change between experiments in
 `config/operation_strategy.xml`, not as OSM tags. This includes following models,
-`min_headway_m`, `queue_gap_m`, `reservation_buffer_s`, node sequencing/timing,
+`min_headway`, `queue_gap`, `reservation_buffer`, node sequencing/timing,
 strategic admission or DCB, and contingency thresholds. Use class defaults for
 common behavior and `element_overrides` for exceptions identified by
 `element_id` (the element's semantic `node_id` or `corridor_id`). See
@@ -460,7 +460,6 @@ values, and effective aggregate fast-time throughput.
 | `config/operation_strategy.xml` | Strategic, tactical, and contingency modules plus class/element rule overrides |
 | `config/simulation_config.xml` | Main runtime, model, input, visualization, and output settings |
 | `config/additional.xml` | Optional post-load network processing (smoothing) and the measured `corridor_overrides` table |
-| `config/vehicle_profiles.json` or profile XML/JSON | Optional vehicle profile metadata or overrides |
 | `export/` or configured output directory | Generated simulation outputs |
 
 ## Troubleshooting

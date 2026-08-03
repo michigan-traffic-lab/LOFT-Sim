@@ -80,7 +80,7 @@ def main() -> int:
         )
 
     # 3b) Pad-concurrency guardrail: the vertiport region's actual safety
-    # criterion (concurrent holders of one vertiport resource <= pad_counts).
+    # criterion (concurrent holders of one vertiport resource <= pad_count).
     over = [
         r for r in rows
         if _num(r, "pad_overcapacity_seconds", 0.0) and _num(r, "pad_overcapacity_seconds", 0.0) > 0.0
@@ -88,7 +88,7 @@ def main() -> int:
     if over:
         worst_excess = max(int(_num(r, "max_pad_concurrency_excess", 0) or 0) for r in over)
         hard.append(
-            f"vertiport pad concurrency exceeded pad_counts in {len(over)}/{len(rows)} runs "
+            f"vertiport pad concurrency exceeded pad_count in {len(over)}/{len(rows)} runs "
             f"(max excess {worst_excess}) -- terminal admission broken"
         )
 

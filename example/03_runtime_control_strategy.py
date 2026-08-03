@@ -10,7 +10,7 @@ def main() -> None:
     try:
         first = submit_example_request(priority_class="control_demo", priority_rank=2)
         second = submit_example_request(
-            departure_time_s=5.0,
+            departure_time=5.0,
             priority_class="control_demo",
             priority_rank=1,
         )
@@ -26,11 +26,11 @@ def main() -> None:
         print(aci.vehicle.setTargetSpeed(vehicle_id, 8.0))
         print(aci.vehicle.setTargetHeadway(vehicle_id, 120.0))
         print(aci.corridor.setSpeedRestriction(controlled_corridor, 8.0))
-        print(aci.corridor.close(controlled_corridor, duration_s=15.0, reason="example_capacity_drop"))
+        print(aci.corridor.close(controlled_corridor, duration=15.0, reason="example_capacity_drop"))
         print(
             aci.environment.setOverride(
-                mean_wind_x_mps=5.0,
-                mean_wind_y_mps=1.5,
+                mean_wind_x=5.0,
+                mean_wind_y=1.5,
                 base_comm_quality=0.75,
             )
         )
@@ -42,7 +42,7 @@ def main() -> None:
                 print_metrics(f"step {step_index:02d}")
                 print(
                     f"  corridor closed={corridor['closed']} "
-                    f"speed={corridor['speed_limit_mps']} "
+                    f"speed={corridor['speed_limit']} "
                     f"rule={corridor['tactical_rule']}"
                 )
 

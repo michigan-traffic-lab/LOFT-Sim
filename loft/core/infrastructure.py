@@ -7,7 +7,7 @@ import numpy as np
 from enum import IntEnum
 from collections import deque
 from loft.config import settings
-from loft.core.smoothing import smooth_path
+from loft.core.smoothing import DEFAULT_RESOLUTION, DEFAULT_TENSION, smooth_path
 
 try:
     from shapely.geometry import Polygon
@@ -114,15 +114,14 @@ class Node:
         z=0.0,
         access_controlled=False,
         access_control_exempt=False,
-        resource_type=None,
         priority_rule=None,
         control_radius_m=None,
-        queue_capture_distance_m=None,
-        protected_exit_distance_m=None,
-        protected_zone_timeout_s=None,
-        node_occupancy_time_s=None,
-        node_window_s=None,
-        pad_counts=None,
+        queue_capture_distance=None,
+        protected_exit_distance=None,
+        protected_zone_timeout=None,
+        node_occupancy_time=None,
+        node_window=None,
+        pad_count=None,
         smoothing_weight=1.0,
         smoothing_anchor=False,
     ):
@@ -135,7 +134,6 @@ class Node:
         self.node_type = node_type
         self.access_controlled = access_controlled
         self.access_control_exempt = access_control_exempt
-        self.resource_type = resource_type or self._default_resource_type()
         # Keep the authored/local sequencing rule separate from the effective
         # tactical model.  A missing rule must remain empty so the operation
         # strategy's module default (for example ``uncontrolled``) can reach
@@ -149,12 +147,12 @@ class Node:
         # a neighbouring corridor's rule.
         self.terminal_control_rule = None
         self.control_radius_m = control_radius_m
-        self.queue_capture_distance_m = queue_capture_distance_m
-        self.protected_exit_distance_m = protected_exit_distance_m
-        self.protected_zone_timeout_s = protected_zone_timeout_s
-        self.node_occupancy_time_s = node_occupancy_time_s
-        self.node_window_s = node_window_s
-        self.pad_counts = self._normalize_pad_counts(pad_counts)
+        self.queue_capture_distance = queue_capture_distance
+        self.protected_exit_distance = protected_exit_distance
+        self.protected_zone_timeout = protected_zone_timeout
+        self.node_occupancy_time = node_occupancy_time
+        self.node_window = node_window
+        self.pad_count = self._normalize_pad_counts(pad_count)
         self.smoothing_weight = max(1e-6, float(smoothing_weight or 1.0))
         self.smoothing_anchor = bool(smoothing_anchor)
 
@@ -171,22 +169,15 @@ class Node:
         self.closed_until_s = 0.0
         self.closure_reason = ""
 
-    def _normalize_pad_counts(self, pad_counts):
+    def _normalize_pad_counts(self, pad_count):
         if self.node_type != NodeType.VERTIPORT:
             return 0
-        if pad_counts in {None, ""}:
+        if pad_count in {None, ""}:
             return 1
         try:
-            return max(1, int(float(pad_counts)))
+            return max(1, int(float(pad_count)))
         except (TypeError, ValueError):
             return 1
-
-    def _default_resource_type(self):
-        if self.node_type == NodeType.VERTIPORT:
-            return "vertiport"
-        if self.node_type == NodeType.INTERSECTION:
-            return "controlled_node"
-        return "waypoint"
 
     def requires_access_control(self):
         if self.access_control_exempt:
@@ -238,12 +229,12 @@ class Node:
                 self.reserved_by = drone
                 self.occupancy_start = current_time
                 node_occupancy_time = (
-                    self.node_occupancy_time_s
-                    or settings.active.separation.node_occupancy_time_s
+                    self.node_occupancy_time
+                    or settings.active.separation.node_occupancy_time
                 )
                 protected_timeout = (
-                    self.protected_zone_timeout_s
-                    or settings.active.separation.protected_zone_timeout_s
+                    self.protected_zone_timeout
+                    or settings.active.separation.protected_zone_timeout
                 )
                 self.occupancy_until = current_time + max(node_occupancy_time, protected_timeout)
                 return True
@@ -340,7 +331,7 @@ class Node:
             self.vertiport_queue.append(drone)
         if self.is_temporarily_closed(current_time):
             return False
-        if len(self.vertiport_slots) >= self.pad_counts:
+        if len(self.vertiport_slots) >= self.pad_count:
             rank_class, my_remaining = self._vertiport_queue_rank(drone)
             if rank_class == 0 and my_remaining >= 0.0:
                 holder = self._slot_reclaimable_holder(my_remaining)
@@ -350,7 +341,7 @@ class Node:
                         self.vertiport_queue.append(holder)
                     if hasattr(holder, "_forget_vertiport_slot"):
                         holder._forget_vertiport_slot(self)
-        if len(self.vertiport_slots) < self.pad_counts and drone is min(
+        if len(self.vertiport_slots) < self.pad_count and drone is min(
             self.vertiport_queue, key=self._vertiport_queue_rank
         ):
             self.vertiport_queue = deque(
@@ -377,10 +368,10 @@ class Building:
         self.x = polygon.centroid.x
         self.y = polygon.centroid.y
         self.safe_polygon = self.polygon.buffer(
-            settings.active.map_context.building_safe_buffer_m
+            settings.active.map_context.building_safe_buffer
         )
         self.path_polygon = self.polygon.buffer(
-            settings.active.map_context.building_path_buffer_m
+            settings.active.map_context.building_path_buffer
         )
 
     @classmethod
@@ -403,17 +394,15 @@ class Corridor:
         node_lookup=None,
         way_type="corridor",
         corridor_type="",
+        priority_corridor=False,
         speed_mps=None,
         direction="forward",
-        resource_type="corridor",
         control_rule=None,
-        min_headway_m=None,
-        queue_gap_m=None,
-        reservation_buffer_s=None,
-        geofencing_buffer_m=None,
+        min_headway=None,
+        queue_gap=None,
+        reservation_buffer=None,
+        geofencing_buffer=None,
         vehicle_access=None,
-        service_class=None,
-        priority_level=None,
     ):
         # The semantic corridor id is the ONLY public identity of a corridor.
         # Corridors are pre-split by the editor, so every authored way is
@@ -422,15 +411,16 @@ class Corridor:
         self.start_node = start_node
         self.end_node = end_node
         # ``way_type`` is the canonical structural classification (see
-        # osm_schema.CANONICAL_WAY_TYPES); ``corridor_type`` is an OPTIONAL
-        # semantic label ("" when unset) still honored by class-defaults
-        # matching, is_priority_corridor, smoothing filters, and the
-        # deprecated per-label speed defaults.
+        # osm_schema.CANONICAL_WAY_TYPES) and is what every behavioural
+        # consumer keys on. ``corridor_type`` is a FREE-FORM AUTHORING LABEL
+        # ("" when unset): it is parsed, stored, and written back out
+        # unchanged, and drives nothing at all.
         self.way_type = str(way_type or "corridor")
         self.corridor_type = str(corridor_type or "")
+        # Priority is authored explicitly, never derived from a label.
+        self.priority_corridor = bool(priority_corridor)
         self.speed_mps = speed_mps
         self.direction = direction or "forward"
-        self.resource_type = resource_type or "corridor"
         # This attribute is the element-level override, not the resolved
         # model.  Leaving it unset allows tactical.defaults.corridor_model to
         # select IDM/constant-speed instead of being masked by a fake Newell
@@ -438,17 +428,15 @@ class Corridor:
         self.control_rule = (
             None if control_rule is None or control_rule == "" else control_rule
         )
-        self.min_headway_m = min_headway_m
-        self.queue_gap_m = queue_gap_m
-        self.reservation_buffer_s = reservation_buffer_s
-        self.geofencing_buffer_m = (
-            float(geofencing_buffer_m)
-            if geofencing_buffer_m not in {None, ""}
-            else settings.active.separation.geofencing_buffer_m
+        self.min_headway = min_headway
+        self.queue_gap = queue_gap
+        self.reservation_buffer = reservation_buffer
+        self.geofencing_buffer = (
+            float(geofencing_buffer)
+            if geofencing_buffer not in {None, ""}
+            else settings.active.separation.geofencing_buffer
         )
         self.vehicle_access = parse_vehicle_access(vehicle_access)
-        self.service_class = service_class or ""
-        self.priority_level = priority_level or ""
         self.active_drones = []
         self.conflicting_corridors = []
         self.closed_until_s = 0.0
@@ -467,7 +455,13 @@ class Corridor:
 
     @property
     def is_priority_corridor(self) -> bool:
-        return str(self.corridor_type or "") == "priority"
+        """Whether the author declared this corridor a priority corridor.
+
+        Reads the explicit ``priority_corridor`` attribute. It used to be
+        inferred from ``corridor_type == "priority"``, which made a free-form
+        label decide which corridors the safety metrics single out.
+        """
+        return self.priority_corridor
 
     def _normalize_route_points(self, route_points, waypoints):
         if route_points is not None and waypoints is not None:
@@ -672,27 +666,40 @@ class Corridor:
         *,
         method,
         node_lookup=None,
+        resolution=DEFAULT_RESOLUTION,
         smooth_z=False,
-        samples_per_segment=12,
-        num_points=50,
         chaikin_iterations=2,
-        tension=0.8,
+        tension=DEFAULT_TENSION,
+        parameterization="centripetal",
+        clamp_smoothed_altitude=True,
         weights=None,
         anchors=None,
+        start_tangent_reference=None,
+        end_tangent_reference=None,
+        legacy_samples_per_segment=None,
     ):
-        """Apply one canonical Editor-aligned smoothing method to the 3-D path."""
+        """Apply one canonical Editor-aligned smoothing method to the 3-D path.
+
+        ``resolution`` is the single output-spacing knob, in metres; every
+        other parameter selects the SHAPE of the curve.
+        """
         waypoints = self._route_points_to_xyz(self.route_points, node_lookup)
         self.raw_waypoints = waypoints
         smoothed = smooth_path(
             waypoints,
             method=method,
+            resolution=resolution,
             smooth_z=smooth_z,
-            samples_per_segment=samples_per_segment,
-            num_points=num_points,
             chaikin_iterations=chaikin_iterations,
             tension=tension,
+            parameterization=parameterization,
+            clamp_smoothed_altitude=clamp_smoothed_altitude,
             weights=weights,
             anchors=anchors,
+            start_tangent_reference=start_tangent_reference,
+            end_tangent_reference=end_tangent_reference,
+            legacy_samples_per_segment=legacy_samples_per_segment,
+            label=self.corridor_id,
         )
         smoothed_points = [
             self._coerce_xyz_point(point, label=f"Smoothed corridor path point {index}")
@@ -910,3 +917,44 @@ class Corridor:
             segment = segments[lo + idx]
             best_dist = segment[6] + best_ratio * segment[7]
             return min(self.length, max(0.0, best_dist))
+
+
+def stop_line_distance(corridor, corridor_len=None) -> float:
+    """Along-track distance of the FCFS stop line on *corridor*.
+
+    One definition, shared by the vehicle agent's queue barrier and the
+    intersection tactic's braking envelope. There were two, and their
+    FALLBACKS disagreed: the tactic preferred the end node's own
+    ``control_radius_m`` while the agent always used the global
+    ``separation.stop_line_offset``, so a junction with a non-default control
+    radius put the queue barrier and the stop line in different places. A third
+    copy of the same formula was written into ``BehaviorIntent.stop_line_dist``
+    and never read at all.
+
+    When the corridor carries pre-computed airspace zones (set by
+    ``AirspaceNetwork.compute_airspace_zones()``), the stop line is the
+    boundary where the approaching intersection zone begins -- the spatial edge
+    of the control region, so the queue forms at the perimeter of the airspace
+    unit rather than at an arbitrary offset from the node. Networks that have
+    not been post-processed fall back to an offset from the corridor end.
+    """
+    if corridor is None:
+        return 0.0
+    length = float(
+        corridor.length if corridor_len is None else corridor_len
+    )
+    if getattr(corridor, "airspace_zones", None):
+        cached = getattr(corridor, "_stop_line_distance_cache", None)
+        if cached is not None:
+            return cached
+        for zone in reversed(corridor.airspace_zones):
+            if zone["unit"] == AirspaceUnit.INTERSECTION:
+                value = max(0.0, zone["start_dist"])
+                corridor._stop_line_distance_cache = value
+                return value
+    node = getattr(corridor, "end_node", None)
+    offset = (
+        getattr(node, "control_radius_m", None)
+        or settings.active.separation.stop_line_offset
+    )
+    return max(0.0, length - offset)

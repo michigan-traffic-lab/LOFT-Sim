@@ -29,14 +29,14 @@ The `safety_metrics` separation count is a same-corridor longitudinal metric. It
 
 The same file now reports lower-tail gap, required-deceleration ratio (DRR),
 and time-to-conflict (TTC) precursors over consecutive same-corridor cruise
-pairs: `gap_p05_m`, `gap_min_m`, `drr_peak`, `drr_p95`, `ttc_min_s`, and
-`ttc_p05_s`, together with sample counts and the reference gap/deceleration
+pairs: `gap_p05`, `gap_min`, `drr_peak`, `drr_p95`, `ttc_min`, and
+`ttc_p05`, together with sample counts and the reference gap/deceleration
 constants. These are simulation-based comparative precursors, not regulatory
 separation or certification criteria.
 
 **Vertiport measurement scope.** The vertiport model is deliberately
 simplified: all of a vertiport's pads share one modeled coordinate, and the
-pad count (`pad_counts`) — not geometric spacing — is what limits concurrent
+pad count (`pad_count`) — not geometric spacing — is what limits concurrent
 use (see [Traffic Model](traffic-model.md#vertiport-pad-model)). Vehicles
 legally parked or climbing on separate pads of the same vertiport therefore
 register near-zero mutual distances that are an artifact of the shared
@@ -45,7 +45,7 @@ excludes pairs whose members are both inside a derived vertiport terminal
 zone; the excluded exposure is reported as `terminal_zone_pair_samples` /
 `terminal_zone_pair_seconds`. The correct safety check inside that region is
 pad concurrency: `pad_overcapacity_seconds` (time any vertiport's concurrent
-resource holders exceeded its `pad_counts`) and
+resource holders exceeded its `pad_count`) and
 `max_pad_concurrency_excess` — both must be zero in a healthy run. Do not
 apply coordinate-distance collision checks to vehicles inside vertiport
 terminal zones.
@@ -67,21 +67,26 @@ separately for runtime inspection.
 
 ## Example
 
+`<output>` is a container of attribute-style rows; one `<file>` row per
+output kind, and the row's `interval` is in seconds.
+
 ```xml
 <output>
-  <summary>
-    <path>../outputs/preflight/summary.xml</path>
-    <interval_s>60.0</interval_s>
-  </summary>
-  <tripinfo>
-    <path>../outputs/preflight/tripinfo.xml</path>
-  </tripinfo>
-  <element_output>
-    <path>../outputs/preflight/elements.xml</path>
-    <interval_s>10.0</interval_s>
-  </element_output>
+  <file kind="summary" path="../outputs/preflight/summary.xml" interval="60.0"/>
+  <file kind="tripinfo" path="../outputs/preflight/tripinfo.xml"/>
+  <file kind="element_output" path="../outputs/preflight/elements.xml" interval="10.0"/>
 </output>
 ```
+
+## Unit Convention
+
+Result-file column names follow the same rule as configuration keys: SI base
+units are implicit and carry **no** unit suffix (`time`, `x`, `speed`,
+`energy`, `power`, `altitude`, `minimum_observed_separation`). Only a value in
+a **non-SI** unit names that unit, spelled out in full — `density_per_km`,
+`entry_flow_per_hour`, `queue_pair_seconds_per_cruise_flight_hour`, and the
+batch metrics' `*_megajoules`. The per-column unit of every output is
+documented in the writer tables in `loft/output/writers.py`.
 
 ## Storage Behavior
 

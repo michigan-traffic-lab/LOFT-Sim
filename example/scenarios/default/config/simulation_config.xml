@@ -2,115 +2,94 @@
 <simulation_config>
   <!-- This file only contains explicit overrides. -->
   <!-- All omitted parameters inherit built-in defaults from loft/config/loader.py. -->
-  <input>
-    <network_file>../network/airspace_network_enriched.osm</network_file>
-    <demand_file>demand_config.xml</demand_file>
-    <!-- Optional operation strategy. Omit this element for no strategic model,
-         Newell corridor/terminal following, FCFS junctions, and disabled
-         network-level contingency management. -->
-    <operation_strategy_file>operation_strategy.xml</operation_strategy_file>
-    <!-- Optional OSM context/background file used by visualization for buildings, roads, trees, and map extent. -->
-    <background_osm_file>../network/ann_arbor_north_campus.osm</background_osm_file>
-    <!-- Optional post-processing file, e.g. additional.xml. Leave empty to use the authored JOSM geometry unchanged. -->
-    <additional_file></additional_file>
-    <!-- Optional CNS infrastructure .osm layer, e.g. ../network/infrastructure.osm:
-         one node per site carrying its position and every device parameter as
-         node tags. Leave empty for no infrastructure-derived support. -->
-    <infrastructure_file></infrastructure_file>
-  </input>
+  <!-- Values are XML attributes; nesting only groups. Units are documented in
+       doc/configuration/simulation-config.md: SI base units are implicit
+       (seconds, metres, m/s, kg, Hz, W, J, degrees), and a key spells out its
+       unit only when it is NOT the base unit (e.g. arrival_rate_per_hour). -->
 
-  <map_context>
-    <place_name>North Campus, Ann Arbor, USA</place_name>
-    <building_safe_buffer_m>15.0</building_safe_buffer_m>
-    <building_path_buffer_m>30.0</building_path_buffer_m>
-    <default_building_height_m>30.0</default_building_height_m>
-  </map_context>
+  <!-- operation_strategy_file: omit for no strategic model, Newell
+       corridor/terminal following, FCFS junctions, and disabled
+       network-level contingency management.
+       background_osm_file: optional OSM context used by visualization for
+       buildings, roads, trees, and map extent.
+       additional_file: optional post-processing / vehicle-type file.
+       infrastructure_file: optional CNS infrastructure .osm layer. -->
+  <!-- additional_file is wired up here on purpose: this scenario is the
+       recommended-defaults showcase, so it runs the recommended corridor
+       smoothing. The frozen paper reproduction lives in
+       example/scenarios/paper_case_study/ and pins the old behaviour. -->
+  <input network_file="../network/airspace_network_enriched.osm"
+         demand_file="demand_config.xml"
+         operation_strategy_file="operation_strategy.xml"
+         additional_file="additional.xml"
+         background_osm_file="../network/ann_arbor_north_campus.osm" />
 
-  <vehicle>
-    <!-- Fallback profile for explicitly requested single-profile runs. -->
-    <type>hybrid</type>
-    <!-- Optional XML/JSON file with vehicle profile overrides and custom profiles. -->
-    <profile_file></profile_file>
-    <!-- Planned phase follows local 3-D path slope; actual phase follows the
-         estimated vertical speed with hysteresis. -->
-    <climb_rate_threshold_mps>0.5</climb_rate_threshold_mps>
-    <flight_mode_hysteresis_mps>0.1</flight_mode_hysteresis_mps>
-    <planned_vertical_slope_threshold>0.01</planned_vertical_slope_threshold>
-  </vehicle>
+  <map_context place_name="North Campus, Ann Arbor, USA"
+               building_safe_buffer="15.0"
+               building_path_buffer="30.0"
+               default_building_height="30.0" />
 
-  <guidance>
-    <!-- Highest default corridor speed class, used by corridor_type=priority medical corridors. -->
-    <priority_corridor_speed_mps>17.0</priority_corridor_speed_mps>
-    <arterial_corridor_speed_mps>14.0</arterial_corridor_speed_mps>
-    <access_corridor_speed_mps>9.0</access_corridor_speed_mps>
-    <!-- Whole-corridor fallback only for the optional explicit
-         corridor_type=vertiport_interface compatibility override. -->
-    <vertiport_interface_override_speed_mps>9.0</vertiport_interface_override_speed_mps>
-  </guidance>
+  <!-- type: fallback profile for explicitly requested single-profile runs.
+       Planned phase follows local 3-D path slope; actual phase follows the
+       estimated vertical speed with hysteresis. -->
+  <vehicle vehicle_type="hybrid"
+           climb_rate_threshold="0.5"
+           flight_mode_hysteresis="0.1"
+           planned_vertical_slope_threshold="0.01" />
 
-  <separation>
-    <!-- Corridor-centerline containment radius. The replenisher writes this to
-         OSM ways as geofencing_buffer, where object-local tags can override it. -->
-    <geofencing_buffer_m>40.0</geofencing_buffer_m>
-    <!-- Automatically derived endpoint terminal zones. Their extent is the
-         furthest enabled distance/time/clearance-altitude condition. -->
-    <vertiport_terminal_distance_m>50.0</vertiport_terminal_distance_m>
-    <vertiport_terminal_time_s>5.0</vertiport_terminal_time_s>
-    <vertiport_clearance_altitude_m>30.0</vertiport_clearance_altitude_m>
-  </separation>
+  <!-- geofencing_buffer: corridor-centerline containment radius. The
+       replenisher writes this to OSM ways as geofencing_buffer, where
+       object-local tags can override it.
+       vertiport_*: automatically derived endpoint terminal zones. Their
+       extent is the furthest enabled distance/time/clearance-altitude
+       condition. -->
+  <separation geofencing_buffer="40.0"
+              vertiport_terminal_distance="50.0"
+              vertiport_terminal_time="5.0"
+              vertiport_clearance_altitude="30.0" />
 
   <!-- ================================================================
-       Output files  (all optional — omit a <path> or leave it empty
-       to disable that output entirely)
-       ================================================================ -->
-  <output>
+       Output files: one attribute-style <file> row per output kind.
+       Omit a row to disable that output entirely. kind is one of
+       summary, fcd, tripinfo, corridor_output, element_output,
+       safety_metrics, preflight_schedule.
+       ================================================================
 
-    <!-- Simulation-wide aggregate statistics at each interval.
-         Columns: time_s, loaded, running, waiting, arrived,
-                  mean_speed_mps, mean_soc, total_power_w,
-                  total_energy_consumed_j -->
-    <!-- <summary>
-      <path>../outputs/summary.xml</path>
-      <interval_s>60.0</interval_s>
-    </summary> -->
+    summary          Simulation-wide aggregates at each interval.
+                     time_s, loaded, running, waiting, arrived,
+                     mean_speed_mps, mean_soc, total_power_w,
+                     total_energy_consumed_j
+    fcd              Per-vehicle kinematic and energy snapshot at each
+                     interval. time_s, id, vehicle_type, x_m, y_m, z_m,
+                     speed_mps, heading_rad, roll_rad, pitch_rad, yaw_rad,
+                     roll_rate_radps, pitch_rate_radps, yaw_rate_radps,
+                     airspeed_mps, vertical_speed_mps, accel_mps2,
+                     energy_j, soc, power_w, flight_mode, corridor_id, state
+    tripinfo         Per-vehicle mission summary written on completion.
+                     id, origin, destination, depart_s, arrive_s, duration_s,
+                     route_length_m, mean_speed_mps, waiting_time_s,
+                     node_hold_count, energy_consumed_j, soc_final
+    corridor_output  Per-corridor traffic snapshot at each interval.
+                     time_s, corridor_id, from_node, to_node, length_m,
+                     altitude_m, vehicle_count, density_per_km,
+                     mean_speed_mps, mean_power_w
+    element_output   Monitored element-state history from the network
+                     operation layer. Corridor rows: occupancy,
+                     reported_count, mean_reported_speed_mps, density_per_km,
+                     closed, closure_reason. Node rows: queue_length,
+                     occupied or pad usage, closed, closure_reason
+    safety_metrics   End-of-run separation metrics; separation_threshold
+                     overrides the configured safe headway.
+    preflight_schedule  The resolved pre-flight departure schedule.
 
-    <!-- Per-vehicle kinematic and energy snapshot at each interval.
-         Columns: time_s, id, vehicle_type, x_m, y_m, z_m, speed_mps, heading_rad,
-                  roll_rad, pitch_rad, yaw_rad,
-                  roll_rate_radps, pitch_rate_radps, yaw_rate_radps,
-                  airspeed_mps, vertical_speed_mps, accel_mps2,
-                  energy_j, soc, power_w, flight_mode, corridor_id, state -->
-    <!-- <fcd>
-      <path>../outputs/fcd.xml</path>
-      <interval_s>1.0</interval_s>
-    </fcd> -->
-
-    <!-- Per-vehicle mission summary written on completion.
-         Columns: id, origin, destination, depart_s, arrive_s,
-                  duration_s, route_length_m, mean_speed_mps,
-                  waiting_time_s, node_hold_count,
-                  energy_consumed_j, soc_final -->
-    <!-- <tripinfo>
-      <path>../outputs/tripinfo.xml</path>
-    </tripinfo> -->
-
-    <!-- Per-corridor traffic snapshot at each interval.
-         Columns: time_s, corridor_id, from_node, to_node, length_m,
-                  altitude_m, vehicle_count, density_per_km,
-                  mean_speed_mps, mean_power_w -->
-    <!-- <corridor_output>
-      <path>../outputs/corridors.xml</path>
-      <interval_s>60.0</interval_s>
-    </corridor_output> -->
-
-    <!-- Monitored element-state history from the network operation layer.
-         Corridor rows: occupancy, reported_count, mean_reported_speed_mps,
-                        density_per_km, closed, closure_reason
-         Node rows: queue_length, occupied or pad usage, closed, closure_reason -->
-    <!-- <element_output>
-      <path>../outputs/element_output.xml</path>
-      <interval_s>60.0</interval_s>
-    </element_output> -->
-
-  </output>
+    <output>
+      <file kind="summary" path="../outputs/summary.xml" interval="60.0"/>
+      <file kind="fcd" path="../outputs/fcd.xml" interval="1.0"/>
+      <file kind="tripinfo" path="../outputs/tripinfo.xml"/>
+      <file kind="corridor_output" path="../outputs/corridors.xml" interval="60.0"/>
+      <file kind="element_output" path="../outputs/element_output.xml" interval="60.0"/>
+      <file kind="safety_metrics" path="../outputs/safety_metrics.xml"/>
+      <file kind="preflight_schedule" path="../outputs/preflight_schedule.xml"/>
+    </output>
+  -->
 </simulation_config>

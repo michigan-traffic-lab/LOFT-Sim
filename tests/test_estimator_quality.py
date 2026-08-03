@@ -62,7 +62,7 @@ def _mean_position_error(nav_quality, n_updates=300, seed=1234):
     truth = _truth()
     errors = []
     for k in range(n_updates):
-        t = 0.25 * (k + 1)  # > 1/update_rate_hz, so every call refreshes
+        t = 0.25 * (k + 1)  # > 1/update_rate, so every call refreshes
         estimate = estimator.estimate(truth, _env(nav_quality), t)
         errors.append(math.hypot(estimate.x - truth.x, estimate.y - truth.y))
     return float(np.mean(errors))
@@ -111,7 +111,42 @@ def test_filter_gain_does_not_change_with_nav_quality(
     # scheduled on nav_quality.
     assert nominal == degraded
 
-    # And the effective position gain equals the configured constant: with a
-    # zero prediction and a measurement of 10 m, the update moves alpha_p * 10.
-    alpha_p = settings.active.estimation.position_filter_gain
+    # And the effective position gain is the configured TIME CONSTANT
+    # converted over the interval the filter blended across: with a zero
+    # prediction and a measurement of 10 m, the update moves alpha_p * 10.
+    # ``_noise_free_estimates`` refreshes 1.0 s after the previous update.
+    tau = settings.active.estimation.position_filter_time_constant
+    alpha_p = 1.0 - math.exp(-1.0 / tau)
     assert nominal[0] == pytest.approx(alpha_p * 10.0)
+
+
+def test_filter_response_is_a_time_constant_not_a_per_sample_weight(
+    activate_test_settings, monkeypatch
+):
+    """The pattern-4 property: the filter's response is set in seconds.
+
+    A per-sample blend weight makes the response follow
+    ``estimation.update_rate``: the same configuration smoothed over 0.74 s at
+    5 Hz and 3.7 s at 1 Hz. Blending over the elapsed interval instead, two
+    refreshes at 5 Hz must land in the same place as one refresh at 2.5 Hz.
+    """
+    activate_test_settings({"uncertainty": {"enabled": True}})
+    monkeypatch.setattr(np.random, "normal", lambda *args, **kwargs: 0.0)
+
+    def _converged(step_s, steps):
+        estimator = VehicleEstimator()
+        estimator.last_update_time = 0.0
+        estimator.estimated_state = VehicleState(corridor_id="A")
+        truth = _truth()
+        truth.x = 10.0
+        estimate = None
+        for index in range(steps):
+            estimate = estimator.estimate(truth, _env(1.0), step_s * (index + 1))
+        return estimate.x
+
+    fast = _converged(0.05, 40)   # 20 Hz for 2.0 s
+    slow = _converged(0.5, 4)     # 2 Hz for 2.0 s
+    assert fast == pytest.approx(slow, rel=0.02), (
+        f"after the same 2.0 s the estimate is {fast:.4f} m at 20 Hz and "
+        f"{slow:.4f} m at 2 Hz; the filter is following the sample rate"
+    )

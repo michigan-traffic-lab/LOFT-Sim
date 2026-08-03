@@ -11,7 +11,7 @@ class _Node:
     def __init__(self, node_id: str, *, pads: int = 2):
         self.node_id = node_id
         self.node_type = SimpleNamespace(name="VERTIPORT")
-        self.pad_counts = pads
+        self.pad_count = pads
         self.vertiport_queue = []
         self.vertiport_slots = []
 
@@ -41,10 +41,10 @@ class _Corridor:
         self.speed_mps = 10.0
         self.altitude = 500.0  # must not become an extra climb-time term
         self.corridor_type = "access_corridor"
-        self.min_headway_m = 50.0
-        self.reservation_buffer_s = None
+        self.min_headway = 50.0
+        self.reservation_buffer = None
         self.control_rule = None
-        self.queue_gap_m = None
+        self.queue_gap = None
         self.departure_terminal_zone = _Zone("departure", origin, 0.0, 100.0)
         self.arrival_terminal_zone = _Zone("arrival", destination, 800.0, 1000.0)
         self.terminal_zones = [
@@ -359,7 +359,7 @@ def test_preflight_reserves_climb_limited_interface_traversal(terminal_corridor)
     scheduler = Preflight4DScheduler(
         None,
         [],
-        node_separation_time_s=0.0,
+        node_separation_time=0.0,
     )
     reservations = scheduler._route_reservations(
         [terminal_corridor],
@@ -402,7 +402,7 @@ def test_preflight_merges_same_node_overlapping_terminal_roles():
         0.0,
         NodeType.VERTIPORT,
         z=0.0,
-        pad_counts=1,
+        pad_count=1,
     )
     corridor = Corridor(
         "C-loop",
@@ -415,7 +415,7 @@ def test_preflight_merges_same_node_overlapping_terminal_roles():
         TerminalZone("departure", vertiport, 0.0, 120.0),
         TerminalZone("arrival", vertiport, 80.0, 200.0),
     ]
-    scheduler = Preflight4DScheduler(None, [], node_separation_time_s=0.0)
+    scheduler = Preflight4DScheduler(None, [], node_separation_time=0.0)
 
     reservations = scheduler._route_reservations(
         [corridor],
@@ -452,7 +452,7 @@ def test_dcb_capacity_uses_climb_limited_interface_hold(terminal_corridor):
     # This is the shared single source of truth with the 4D pad
     # reservations; zone sub-lengths no longer set the pad service time.
     hold_s = 500.0 / 3.0
-    pads = origin.pad_counts
+    pads = origin.pad_count
     assert vertiport_movement_hold_s(origin, network) == pytest.approx(hold_s)
     assert vertiport_capacity_per_hour(origin, network) == pytest.approx(
         pads * 3600.0 / hold_s

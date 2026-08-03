@@ -6,6 +6,7 @@ import numpy as np
 
 from loft.config import settings
 from loft.models import get_vehicle_profile, normalize_vehicle_type
+from loft.safety.saturation import KIND_CEILING, report_saturation
 
 
 class RouteSpeedProfilePlanner:
@@ -33,19 +34,19 @@ class RouteSpeedProfilePlanner:
         profile = get_vehicle_profile(vehicle_type)["performance"]
         max_speed = (
             float(profile.get("max_speed_factor", 1.0))
-            * settings.active.vehicle.cruise_speed_mps
+            * settings.active.vehicle.cruise_speed
         )
         accel = min(
             self.planned_accel_mps2,
-            max(0.1, float(profile.get("max_accel_mps2", 1.0))),
+            max(0.1, float(profile.get("max_accel", 1.0))),
         )
         decel = min(
             self.planned_decel_mps2,
-            max(0.1, float(profile.get("max_decel_mps2", accel))),
+            max(0.1, float(profile.get("max_decel", accel))),
         )
-        climb_rate = max(0.1, float(profile.get("max_climb_rate_mps", 1.0)))
-        descent_rate = max(0.1, float(profile.get("max_descent_rate_mps", climb_rate)))
-        max_turn_rate = math.radians(max(0.1, float(profile.get("max_turn_rate_degps", 10.0))))
+        climb_rate = max(0.1, float(profile.get("max_climb_rate", 1.0)))
+        descent_rate = max(0.1, float(profile.get("max_descent_rate", climb_rate)))
+        max_turn_rate = math.radians(max(0.1, float(profile.get("max_turn_rate", 10.0))))
 
         caps = [
             self._corridor_speed_cap(
@@ -83,7 +84,7 @@ class RouteSpeedProfilePlanner:
     def _corridor_speed_cap(self, corridor, *, max_speed, max_climb_rate, max_descent_rate, max_turn_rate) -> float:
         nominal = float(
             getattr(corridor, "speed_mps", None)
-            or settings.active.vehicle.cruise_speed_mps
+            or settings.active.vehicle.cruise_speed
         )
         cap = min(nominal, max_speed)
 
@@ -97,12 +98,47 @@ class RouteSpeedProfilePlanner:
         return max(0.1, cap)
 
     def _max_vertical_fraction(self, corridor) -> float:
-        max_fraction = 0.0
+        """The steepest segment's vertical fraction, applied corridor-wide.
+
+        A single scalar cap per corridor cannot represent a corridor that
+        mixes a steep leg with a level one: it is either conservative (this
+        choice -- the whole corridor is planned at the steep leg's climb-limited
+        speed) or unsafe. Conservative is the right side to be on, but it is
+        also invisible, so the conservatism is REPORTED when the corridor's
+        segments actually disagree.
+
+        Measured on both shipped networks the report never fires: every
+        ``vertiport_terminal`` is a uniformly slanted two-point path, for which
+        the corridor-wide cap is exactly correct over its whole length, and
+        every ``way_type=corridor`` is exactly level. Corridor-wide versus
+        per-segment-integrated route total is 940.4 s vs 940.4 s (paper) and
+        835.9 s vs 835.9 s (default) -- an error of exactly 0.0 s. A synthetic
+        corridor that mixes a 200 m climb with a level run overstates its
+        planned duration by 3.4x, which is what the report names.
+        """
+        fractions = []
         for p0, p1 in zip(corridor.path_points, corridor.path_points[1:]):
             delta = np.array(p1, dtype=float) - np.array(p0, dtype=float)
             length = float(np.linalg.norm(delta))
             if length > 1e-9:
-                max_fraction = max(max_fraction, abs(float(delta[2])) / length)
+                fractions.append(abs(float(delta[2])) / length)
+        if not fractions:
+            return 0.0
+        max_fraction = max(fractions)
+        if max_fraction - min(fractions) > 1e-6:
+            report_saturation(
+                "speed_profile.corridor_vertical_fraction",
+                kind=KIND_CEILING,
+                requested=sum(fractions) / len(fractions),
+                effective=max_fraction,
+                limit=max_fraction,
+                detail=(
+                    f"corridor {getattr(corridor, 'corridor_id', '?')} mixes "
+                    "segment slopes; the steepest one's climb-limited speed is "
+                    "planned over its whole length, so the planned duration is "
+                    "conservative"
+                ),
+            )
         return max_fraction
 
     def _curvature_speed_cap(self, corridor, max_turn_rate: float) -> float:
@@ -125,21 +161,76 @@ class RouteSpeedProfilePlanner:
                 cos_angle = float(np.dot(incoming, outgoing) / (in_norm * out_norm))
                 angle = math.acos(max(-1.0, min(1.0, cos_angle)))
                 if angle > 1e-3:
-                    curvature = angle / (2.0 * self.curvature_window_m)
+                    curvature = self._curvature_from_chord_angle(angle)
                     caps.append(max_turn_rate / curvature)
             dist += step
 
         return min(caps) if caps else float("inf")
 
+    #: Along-track distance over which a vehicle sweeps a node's turn.
+    #: The turn cap is ``omega * R`` with ``R`` derived from this arc and the
+    #: turn angle, so the radius follows the geometry of the actual turn
+    #: instead of being one global constant for every vehicle and every bend.
+    NODE_TURN_ARC_M = 30.0
+
+    def _curvature_from_chord_angle(self, angle: float) -> float:
+        """Plan-view curvature (1/m) implied by the inter-chord angle.
+
+        The two chords span ``w`` metres of arc each and meet at the sample
+        point, so their directions are the tangent directions ``w`` apart along
+        the path. A tangent rotates by ``kappa * w`` over an arc of ``w``, so
+        the angle BETWEEN the chords is ``kappa * w`` and the curvature is
+        ``angle / w``.
+
+        It was ``angle / (2 * w)``, taking the total span of the two chords for
+        the separation of their midpoints. Curvature therefore came out at half
+        its true value and every corridor was planned at twice the turn-feasible
+        speed: a synthetic 60 m-radius arc was capped at 29.32 m/s where
+        ``omega * R`` is 14.66, and on the shipped network the profile-implied
+        radii disagreed with the project's own exact Menger curvature
+        (``smoothing.max_plan_curvature``) by 1.96x to 3.02x -- on a corridor
+        whose loader warning already named the correct 53.5 m radius.
+        """
+        if settings.active.legacy.half_window_curvature:
+            return angle / (2.0 * self.curvature_window_m)
+        return angle / self.curvature_window_m
+
     def _turn_boundary_caps(self, path_corridors, caps, max_turn_rate) -> list[float]:
+        """Cap the speed at each node by the turn the vehicle has to fly.
+
+        Two defects used to live here. The cap was ``max_turn_rate * 15.0`` --
+        one global radius for every vehicle type, so a multirotor, a VTOL and a
+        fixed-wing with turn rates of 20, 14 and 10 deg/s were all told to fly
+        the same 15 m arc, and the module's own per-vehicle ``max_turn_rate``
+        was the only thing that varied. And it applied as a binary cliff at
+        15 deg: on the shipped network every junction from 41.1 deg to
+        104.0 deg received the identical 3.665 m/s cap, a gentle bend treated
+        exactly like a hairpin, with a discontinuity at 15 deg that a network
+        authored near that angle would straddle.
+
+        Both come from the same missing step. A turn of ``theta`` flown over an
+        arc of ``L`` has radius ``L / theta``, and a vehicle limited to
+        ``omega`` rad/s can fly it at ``omega * L / theta``. That is continuous
+        in the angle, carries the vehicle's own turn rate, and reduces to the
+        old constant at ``theta = L / 15``.
+        """
         turn_caps = [float("inf")] * (len(path_corridors) + 1)
-        turn_speed = max_turn_rate * self.node_turn_radius_m
+        legacy_turn_speed = max_turn_rate * self.node_turn_radius_m
         for idx in range(1, len(path_corridors)):
             prev_tangent = self._corridor_tangent(path_corridors[idx - 1], at_end=True)
             next_tangent = self._corridor_tangent(path_corridors[idx], at_end=False)
             angle = self._angle_between(prev_tangent, next_tangent)
-            if angle > math.radians(15.0):
-                turn_caps[idx] = min(caps[idx - 1], caps[idx], turn_speed)
+            if settings.active.legacy.binary_node_turn_cap:
+                if angle <= math.radians(15.0):
+                    continue
+            elif angle <= 1e-6:
+                continue
+            if settings.active.legacy.fixed_node_turn_radius:
+                turn_speed = legacy_turn_speed
+            else:
+                radius = self.NODE_TURN_ARC_M / max(angle, 1e-6)
+                turn_speed = max_turn_rate * radius
+            turn_caps[idx] = min(caps[idx - 1], caps[idx], turn_speed)
         return turn_caps
 
     def _corridor_tangent(self, corridor, *, at_end: bool):

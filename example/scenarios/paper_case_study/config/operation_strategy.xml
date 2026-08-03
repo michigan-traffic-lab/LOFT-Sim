@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Operation strategy for the frozen paper case study. Network geometry and
+     demand arrivals are deliberately defined in their own input files.
+     Values are XML attributes; nesting only groups. Times are seconds and
+     distances metres unless a key spells out another unit. -->
+<operation_strategy strategy_id="default_local_operation_v2" schema_version="2.0">
+  <strategic />
+  <tactical>
+    <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
+    <!-- A class name is a corridor way_type (corridor / vertiport_terminal)
+         or a node class. The three rows this replaces named the corridor_type
+         labels priority / arterial_corridor / access_corridor, which together
+         covered exactly the eight way_type=corridor ways of this network and
+         carried identical values; the single row below therefore binds to the
+         same elements with the same numbers. -->
+    <class_defaults>
+      <class name="corridor" control_rule="newell" min_headway="50" queue_gap="50" reservation_buffer="45" />
+      <class name="intersection" sequencing_rule="fcfs" node_occupancy_time="2" node_window="10"
+             protected_exit_distance="25" protected_zone_timeout="20" queue_capture_distance="5" />
+    </class_defaults>
+  </tactical>
+  <contingency model="threshold_closure" />
+</operation_strategy>

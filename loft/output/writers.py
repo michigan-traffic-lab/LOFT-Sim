@@ -32,6 +32,7 @@ from xml.sax.saxutils import quoteattr
 
 from loft.config import settings
 from loft.core.infrastructure import NodeType
+from loft.safety.saturation import KIND_OVERFLOW, report_saturation
 
 
 def _ensure_dir(path: str) -> None:
@@ -88,15 +89,15 @@ class SummaryWriter:
 
     XML element attributes
     ----------------------
-    time_s                  : simulation time at the end of the interval [s]
-    loaded                  : cumulative number of vehicles spawned
-    running                 : number of active vehicles this step
-    waiting                 : vehicles in explicit tactical hold / queue state
-    arrived                 : cumulative number of completed vehicles
-    mean_speed_mps          : mean ground speed over active vehicles [m/s]
-    mean_soc                : mean battery state-of-charge over active vehicles [0-1]
-    total_power_w           : total instantaneous power draw across all active vehicles [W]
-    total_energy_consumed_j : total energy consumed by all active vehicles since spawn [J]
+    time                  : simulation time at the end of the interval [s]
+    loaded                : cumulative number of vehicles spawned
+    running               : number of active vehicles this step
+    waiting               : vehicles in explicit tactical hold / queue state
+    arrived               : cumulative number of completed vehicles
+    mean_speed            : mean ground speed over active vehicles [m/s]
+    mean_soc              : mean battery state-of-charge over active vehicles [0-1]
+    total_power           : total instantaneous power draw across all active vehicles [W]
+    total_energy_consumed : total energy consumed by all active vehicles since spawn [J]
     """
 
     def __init__(self, path: str, interval_s: float = 60.0) -> None:
@@ -123,16 +124,16 @@ class SummaryWriter:
         total_power = sum(d.current_power for d in drones)
         total_energy = sum(d.energy_consumed for d in drones)
         attrs = {
-            "time_s": round(sim.time, 3),
+            "time": round(sim.time, 3),
             "strategy_id": str(getattr(sim, "strategy_id", "") or ""),
             "loaded": sim.drone_counter,
             "running": n,
             "waiting": waiting,
             "arrived": sim.completed_count,
-            "mean_speed_mps": round(mean_speed, 4),
+            "mean_speed": round(mean_speed, 4),
             "mean_soc": round(mean_soc, 4),
-            "total_power_w": round(total_power, 2),
-            "total_energy_consumed_j": round(total_energy, 2),
+            "total_power": round(total_power, 2),
+            "total_energy_consumed": round(total_energy, 2),
         }
         controller = getattr(sim, "capacity_departure_controller", None)
         if controller is not None:
@@ -141,8 +142,8 @@ class SummaryWriter:
                 "capacity_meter_pending": metrics["capacity_meter_pending"],
                 "capacity_meter_released": metrics["capacity_meter_released"],
                 "capacity_meter_expired": metrics["capacity_meter_expired"],
-                "capacity_meter_mean_ground_delay_s": metrics["capacity_meter_mean_ground_delay_s"],
-                "capacity_meter_max_ground_delay_s": metrics["capacity_meter_max_ground_delay_s"],
+                "capacity_meter_mean_ground_delay": metrics["capacity_meter_mean_ground_delay"],
+                "capacity_meter_max_ground_delay": metrics["capacity_meter_max_ground_delay"],
             })
         self._xml.write_element("step", attrs)
         self._next_write += self._interval
@@ -156,28 +157,28 @@ class FCDWriter:
 
     XML element attributes
     ----------------------
-    time_s              : simulation time [s]
-    id                  : vehicle identifier
-    vehicle_type        : vehicle profile name
-    x_m, y_m, z_m       : true Cartesian position in the map frame [m]
-    speed_mps           : scalar ground speed [m/s]
-    heading_rad         : heading/yaw angle [rad]
-    roll_rad            : roll angle [rad]
-    pitch_rad           : pitch angle [rad]
-    yaw_rad             : yaw angle [rad]
-    roll_rate_radps     : body roll rate [rad/s]
-    pitch_rate_radps    : body pitch rate [rad/s]
-    yaw_rate_radps      : body yaw rate [rad/s]
-    airspeed_mps        : horizontal air-relative speed [m/s]
-    vertical_speed_mps  : vertical air-relative speed [m/s]
-    dist_on_path_m      : along-corridor progress [m]
-    accel_mps2          : realized acceleration magnitude [m/s^2]
-    energy_j            : remaining battery energy [J]
-    soc                 : battery state of charge [0-1]
-    power_w             : instantaneous power draw [W]
-    flight_mode         : active flight mode label
-    corridor_id         : current corridor identifier
-    state               : state (TAKEOFF / CRUISE / LANDING, or WAITING during a tactical hold)
+    time            : simulation time [s]
+    id              : vehicle identifier
+    vehicle_type    : vehicle profile name
+    x, y, z         : true Cartesian position in the map frame [m]
+    speed           : scalar ground speed [m/s]
+    heading         : heading/yaw angle [rad]
+    roll            : roll angle [rad]
+    pitch           : pitch angle [rad]
+    yaw             : yaw angle [rad]
+    roll_rate       : body roll rate [rad/s]
+    pitch_rate      : body pitch rate [rad/s]
+    yaw_rate        : body yaw rate [rad/s]
+    airspeed        : horizontal air-relative speed [m/s]
+    vertical_speed  : vertical air-relative speed [m/s]
+    dist_on_path    : along-corridor progress [m]
+    accel           : realized acceleration magnitude [m/s^2]
+    energy          : remaining battery energy [J]
+    soc             : battery state of charge [0-1]
+    power           : instantaneous power draw [W]
+    flight_mode     : active flight mode label
+    corridor_id     : current corridor identifier
+    state           : state (TAKEOFF / CRUISE / LANDING, or WAITING during a tactical hold)
     """
 
     def __init__(self, path: str, interval_s: float = 1.0) -> None:
@@ -193,29 +194,29 @@ class FCDWriter:
         for d in sim.drones:
             s = d.dynamics.true_state
             rows.append({
-                "time_s": t,
+                "time": t,
                 "id": d.drone_id,
                 "vehicle_type": getattr(d, "vehicle_type", ""),
                 "route_id": getattr(d, "route_id", ""),
                 "route_key": getattr(d, "route_key", ""),
-                "x_m": round(s.x, 3),
-                "y_m": round(s.y, 3),
-                "z_m": round(s.z, 3),
-                "speed_mps": round(s.speed, 4),
-                "heading_rad": round(s.heading, 5),
-                "roll_rad": round(s.roll, 5),
-                "pitch_rad": round(s.pitch, 5),
-                "yaw_rad": round(s.yaw, 5),
-                "roll_rate_radps": round(s.roll_rate, 5),
-                "pitch_rate_radps": round(s.pitch_rate, 5),
-                "yaw_rate_radps": round(s.yaw_rate, 5),
-                "airspeed_mps": round(s.airspeed, 4),
-                "vertical_speed_mps": round(s.vertical_speed_air, 4),
-                "dist_on_path_m": round(s.dist_on_path, 3),
-                "accel_mps2": round(s.accel, 5),
-                "energy_j": round(s.energy_j, 2),
+                "x": round(s.x, 3),
+                "y": round(s.y, 3),
+                "z": round(s.z, 3),
+                "speed": round(s.speed, 4),
+                "heading": round(s.heading, 5),
+                "roll": round(s.roll, 5),
+                "pitch": round(s.pitch, 5),
+                "yaw": round(s.yaw, 5),
+                "roll_rate": round(s.roll_rate, 5),
+                "pitch_rate": round(s.pitch_rate, 5),
+                "yaw_rate": round(s.yaw_rate, 5),
+                "airspeed": round(s.airspeed, 4),
+                "vertical_speed": round(s.vertical_speed_air, 4),
+                "dist_on_path": round(s.dist_on_path, 3),
+                "accel": round(s.accel, 5),
+                "energy": round(s.energy_j, 2),
                 "soc": round(d.soc, 5),
-                "power_w": round(d.current_power, 2),
+                "power": round(d.current_power, 2),
                 "flight_mode": s.flight_mode,
                 "corridor_id": s.corridor_id,
                 "state": d.state,
@@ -232,19 +233,19 @@ class TripInfoWriter:
 
     XML element attributes
     ----------------------
-    id                : vehicle identifier
-    vehicle_type      : vehicle profile name
-    origin            : origin vertiport node ID
-    destination       : destination vertiport node ID
-    depart_s          : time the vehicle began flying (left IDLE) [s]
-    arrive_s          : time the vehicle completed its route [s]
-    duration_s        : total airborne duration (arrive - depart) [s]
-    route_length_m    : total route length (sum of corridor lengths) [m]
-    mean_speed_mps    : route_length / duration [m/s]
-    waiting_time_s    : cumulative time spent in explicit tactical hold / queue state [s]
-    node_hold_count   : number of distinct intersection hold events
-    energy_consumed_j : total energy consumed from battery [J]
-    soc_final         : battery state of charge at arrival [0-1]
+    id              : vehicle identifier
+    vehicle_type    : vehicle profile name
+    origin          : origin vertiport node ID
+    destination     : destination vertiport node ID
+    depart          : time the vehicle began flying (left IDLE) [s]
+    arrive          : time the vehicle completed its route [s]
+    duration        : total airborne duration (arrive - depart) [s]
+    route_length    : total route length (sum of corridor lengths) [m]
+    mean_speed      : route_length / duration [m/s]
+    waiting_time    : cumulative time spent in explicit tactical hold / queue state [s]
+    node_hold_count : number of distinct intersection hold events
+    energy_consumed : total energy consumed from battery [J]
+    soc_final       : battery state of charge at arrival [0-1]
     """
 
     def __init__(self, path: str) -> None:
@@ -266,18 +267,18 @@ class TripInfoWriter:
             "route_key": getattr(drone, "route_key", ""),
             "origin": drone.start_node.node_id,
             "destination": drone.end_node.node_id,
-            "depart_s": round(depart, 3),
-            "arrive_s": round(arrive, 3),
-            "duration_s": round(duration, 3),
-            "unimpeded_s": round(getattr(drone, "unimpeded_duration_s", 0.0), 3),
-            "airborne_delay_s": round(
+            "depart": round(depart, 3),
+            "arrive": round(arrive, 3),
+            "duration": round(duration, 3),
+            "unimpeded": round(getattr(drone, "unimpeded_duration_s", 0.0), 3),
+            "airborne_delay": round(
                 max(0.0, duration - getattr(drone, "unimpeded_duration_s", 0.0)), 3
             ),
-            "route_length_m": round(dist, 2),
-            "mean_speed_mps": round(mean_speed, 4),
-            "waiting_time_s": round(drone.total_waiting_time_s, 3),
+            "route_length": round(dist, 2),
+            "mean_speed": round(mean_speed, 4),
+            "waiting_time": round(drone.total_waiting_time_s, 3),
             "node_hold_count": drone.node_hold_count,
-            "energy_consumed_j": round(drone.energy_consumed, 2),
+            "energy_consumed": round(drone.energy_consumed, 2),
             "soc_final": round(drone.soc, 5),
         })
 
@@ -293,16 +294,16 @@ class CorridorOutputWriter:
 
     XML element attributes
     ----------------------
-    time_s          : simulation time [s]
+    time            : simulation time [s]
     corridor_id     : corridor identifier
     from_node       : upstream node ID
     to_node         : downstream node ID
-    length_m        : corridor geometric length [m]
-    altitude_m      : corridor altitude [m]
+    length          : corridor geometric length [m]
+    altitude        : corridor altitude [m]
     vehicle_count   : number of vehicles currently in the corridor
     density_per_km  : vehicle density (vehicle_count / length_km) [veh/km]
-    mean_speed_mps  : mean ground speed of vehicles in the corridor [m/s]
-    mean_power_w    : mean instantaneous power draw of vehicles in the corridor [W]
+    mean_speed      : mean ground speed of vehicles in the corridor [m/s]
+    mean_power      : mean instantaneous power draw of vehicles in the corridor [W]
     """
 
     def __init__(self, path: str, interval_s: float = 60.0, network=None) -> None:
@@ -330,16 +331,16 @@ class CorridorOutputWriter:
             length_km = corridor.length / 1000.0
             density = n / length_km if length_km > 1e-9 else 0.0
             rows.append({
-                "time_s": t,
+                "time": t,
                 "corridor_id": cid,
                 "from_node": corridor.start_node.node_id,
                 "to_node": corridor.end_node.node_id,
-                "length_m": round(corridor.length, 2),
-                "altitude_m": round(getattr(corridor, "altitude", 0.0), 2),
+                "length": round(corridor.length, 2),
+                "altitude": round(getattr(corridor, "altitude", 0.0), 2),
                 "vehicle_count": n,
                 "density_per_km": round(density, 4),
-                "mean_speed_mps": round(mean_speed, 4),
-                "mean_power_w": round(mean_power, 2),
+                "mean_speed": round(mean_speed, 4),
+                "mean_power": round(mean_power, 2),
             })
         self._xml.write_elements("corridor", rows)
         self._next_write += self._interval
@@ -359,7 +360,7 @@ class ElementOutputWriter:
     XML rows
     --------
     <corridor .../> : corridor_id, occupancy, reported_count,
-                      mean_reported_speed_mps, density_per_km, closed, closure_reason
+                      mean_reported_speed, density_per_km, closed, closure_reason
     <node .../>     : node_id, queue_length, occupied or pad usage, closed, closure_reason
     """
 
@@ -377,14 +378,14 @@ class ElementOutputWriter:
         corridor_rows = []
         for corridor_id, record in states["corridors"].items():
             corridor_rows.append({
-                "time_s": t,
+                "time": t,
                 "corridor_id": corridor_id,
                 "occupancy": record.get("occupancy", 0),
                 "reported_count": record.get("reported_count", 0),
-                "mean_reported_speed_mps": (
+                "mean_reported_speed": (
                     ""
-                    if record.get("mean_reported_speed_mps") is None
-                    else round(float(record["mean_reported_speed_mps"]), 4)
+                    if record.get("mean_reported_speed") is None
+                    else round(float(record["mean_reported_speed"]), 4)
                 ),
                 "density_per_km": round(float(record.get("density_per_km", 0.0)), 4),
                 "entry_flow_per_hour": round(float(record.get("entry_flow_per_hour", 0.0)), 4),
@@ -397,15 +398,15 @@ class ElementOutputWriter:
         node_rows = []
         for node_id, record in states["nodes"].items():
             row = {
-                "time_s": t,
+                "time": t,
                 "node_id": node_id,
                 "queue_length": record.get("queue_length", 0),
                 "closed": str(bool(record.get("closed", False))).lower(),
                 "closure_reason": record.get("closure_reason", ""),
             }
-            if "pad_counts" in record:
+            if "pad_count" in record:
                 row["slots_in_use"] = record.get("slots_in_use", 0)
-                row["pad_counts"] = record.get("pad_counts", 0)
+                row["pad_count"] = record.get("pad_count", 0)
             else:
                 row["occupied"] = str(bool(record.get("occupied", False))).lower()
             node_rows.append(row)
@@ -419,14 +420,36 @@ class ElementOutputWriter:
 class _BinnedSamples:
     """Bounded-memory sample accumulator with percentile readout.
 
-    Fixed-width bins plus an overflow bin; exact min/max are tracked
-    separately so tail extremes are never lost to binning.
+    Fixed-width bins covering ``[0, ceiling)`` plus an underflow bin (values
+    below 0) and an overflow bin (values at or above ``ceiling``); exact
+    min/max are tracked separately so tail extremes are never lost to binning.
+
+    **Saturation is reported, never fabricated.** A percentile that resolves
+    inside the binned range is returned as that bin's upper edge, as before.
+    A percentile that resolves in the overflow bin is known only to be
+    ``>= ceiling`` -- the exact value was discarded when the sample was
+    binned. Returning the overflow bin's nominal upper edge (the historical
+    behaviour: ``(bins + 1) * width``, e.g. exactly ``1001.0`` m for gaps,
+    ``120.25`` s for TTC, ``20.05`` for DRR) produced a constant that is
+    indistinguishable from a real measurement. Such a percentile now returns
+    ``math.inf`` (underflow returns ``-math.inf``): a value that is not a
+    plausible measurement in any of these units, that orders correctly
+    against real samples, and that propagates visibly through arithmetic
+    instead of masquerading as a plausible number. Use :attr:`ceiling` and
+    the exact :attr:`min` / :attr:`max` to describe the bound. Writers turn
+    it into an explicit ``saturated_above_<ceiling>`` token; see
+    :func:`_percentile_attribute`.
     """
 
     def __init__(self, bin_width: float, max_value: float) -> None:
         self._width = float(bin_width)
         self._bins = int(max_value / bin_width)
-        self._counts = [0] * (self._bins + 1)
+        self._counts = [0] * self._bins
+        self._underflow = 0
+        self._overflow = 0
+        # Top of the binned range: samples at or above it land in the
+        # overflow bin and keep only their contribution to ``max``.
+        self.ceiling = self._bins * self._width
         self.total = 0
         self.min = math.inf
         self.max = -math.inf
@@ -438,24 +461,55 @@ class _BinnedSamples:
         if value > self.max:
             self.max = value
         index = int(value / self._width)
-        self._counts[index if 0 <= index < self._bins else self._bins] += 1
+        if index < 0:
+            self._underflow += 1
+        elif index >= self._bins:
+            self._overflow += 1
+        else:
+            self._counts[index] += 1
 
     def count_below(self, value: float) -> int:
-        """Number of samples strictly below *value* (bin-resolution exact)."""
-        limit = min(self._bins, max(0, int(value / self._width)))
-        return sum(self._counts[:limit])
+        """Number of samples strictly below *value* (bin-resolution exact).
+
+        A threshold at or above :attr:`ceiling` includes the overflow bin --
+        every overflow sample is genuinely below such a threshold only when
+        the threshold exceeds :attr:`max`, so the honest answer for a
+        threshold inside the overflow range is unavailable and the caller is
+        told so rather than silently handed an undercount.
+        """
+        index = int(value / self._width)
+        if index >= self._bins:
+            if value > self.max:
+                # Every sample, overflow included, is strictly below *value*.
+                return self.total
+            # The threshold lands inside the overflow bin, whose members were
+            # not resolved.  The historical answer silently dropped the whole
+            # overflow bin (returning 0 where the truth was ``total``).
+            raise ValueError(
+                f"count_below({value!r}) falls inside the overflow bin "
+                f"[{self.ceiling}, {self.max}]: those samples were not "
+                "resolved, so no exact count exists. Widen the accumulator."
+            )
+        return self._underflow + sum(self._counts[: max(0, index)])
 
     def percentile(self, fraction: float):
-        """Value below which *fraction* of samples fall (bin upper edge)."""
+        """Value below which *fraction* of samples fall (bin upper edge).
+
+        Returns ``None`` when there are no samples, ``-math.inf`` when the
+        percentile resolves in the underflow bin and ``math.inf`` when it
+        resolves in the overflow bin (see the class docstring).
+        """
         if self.total == 0:
             return None
         target = fraction * self.total
-        running = 0
+        running = self._underflow
+        if running >= target:
+            return -math.inf
         for index, count in enumerate(self._counts):
             running += count
             if running >= target:
                 return (index + 1) * self._width
-        return self.max
+        return math.inf
 
 
 # Risk-precursor constants: soft reference separation and comfortable
@@ -479,12 +533,12 @@ class SafetyMetricsWriter:
     rather than only reporting periodic snapshots.
     """
 
-    def __init__(self, path: str, separation_threshold_m=None) -> None:
+    def __init__(self, path: str, separation_threshold=None) -> None:
         self._xml = _XMLStreamWriter(path, "safety_metrics_output")
         self._separation_threshold_m = (
-            float(separation_threshold_m)
-            if separation_threshold_m not in {"", None}
-            else float(settings.active.separation.safe_headway_m)
+            float(separation_threshold)
+            if separation_threshold not in {"", None}
+            else float(settings.active.separation.safe_headway)
         )
         self._gap_samples = _BinnedSamples(1.0, 1000.0)
         # Queue-filtered metrics above remain the primary safety definition.
@@ -497,13 +551,13 @@ class SafetyMetricsWriter:
         # Pairs with BOTH members inside a derived vertiport terminal zone.
         # Pads share one modeled coordinate, so along-track gaps there are a
         # simplification artifact: separation inside the terminal region is
-        # governed by pad concurrency (<= pad_counts), never by distance.
+        # governed by pad concurrency (<= pad_count), never by distance.
         # These pairs are excluded from every gap/precursor statistic and
         # reported separately for transparency.
         self._terminal_zone_pair_samples = 0
         self._terminal_zone_pair_seconds = 0.0
         # Correct safety guardrail for the pad-shared region: concurrent
-        # holders of one vertiport resource must never exceed pad_counts.
+        # holders of one vertiport resource must never exceed pad_count.
         self._pad_overcapacity_seconds = 0.0
         self._max_pad_concurrency_excess = 0
         self._cruise_flight_seconds = 0.0
@@ -661,11 +715,11 @@ class SafetyMetricsWriter:
 
         Inside a vertiport's terminal zones separation is not a distance:
         the model is safe exactly when the number of concurrent holders of
-        one vertiport resource stays at or below its ``pad_counts``.
+        one vertiport resource stays at or below its ``pad_count``.
         """
         self._ensure_node_cache(sim)
         for node in self._vertiport_nodes:
-            pads = max(1, int(getattr(node, "pad_counts", 1) or 1))
+            pads = max(1, int(getattr(node, "pad_count", 1) or 1))
             holders = len(getattr(node, "vertiport_slots", ()) or ())
             excess = holders - pads
             if excess > 0:
@@ -773,7 +827,7 @@ class SafetyMetricsWriter:
 
             control_radius = (
                 getattr(node, "control_radius_m", None)
-                or settings.active.separation.intersection_control_radius_m
+                or settings.active.separation.intersection_control_radius
             )
             radius_sq = float(control_radius) * float(control_radius)
             inside = 0
@@ -853,7 +907,7 @@ class SafetyMetricsWriter:
             if idx < 0 or idx >= len(corridors):
                 continue
             corridor = corridors[idx]
-            buffer_m = getattr(corridor, "geofencing_buffer_m", None)
+            buffer_m = getattr(corridor, "geofencing_buffer", None)
             if buffer_m in {None, ""}:
                 continue
 
@@ -885,13 +939,13 @@ class SafetyMetricsWriter:
             else None
         )
         self._xml.write_element("metrics", {
-            "time_s": round(self._last_time_s, 3),
-            "separation_threshold_m": round(self._separation_threshold_m, 3),
-            "minimum_observed_separation_m": round(min_sep, 3),
+            "time": round(self._last_time_s, 3),
+            "separation_threshold": round(self._separation_threshold_m, 3),
+            "minimum_observed_separation": round(min_sep, 3),
             "separation_violation_count": self._separation_violation_count,
             # Sensitivity view: queue-speed exclusion disabled, with the same
             # priority-corridor/cruise scope as the two primary fields above.
-            "all_pair_minimum_observed_separation_m": round(all_pair_min_sep, 3),
+            "all_pair_minimum_observed_separation": round(all_pair_min_sep, 3),
             "all_pair_separation_violation_count": (
                 self._all_pair_separation_violation_count
             ),
@@ -899,10 +953,10 @@ class SafetyMetricsWriter:
             "maximum_queue_length": self._max_queue_length,
             "rejected_request_count": self._rejected_request_count,
             "airborne_holding_event_count": self._airborne_holding_events,
-            "maximum_holding_duration_s": round(self._max_holding_duration_s, 3),
+            "maximum_holding_duration": round(self._max_holding_duration_s, 3),
             "geofence_violation_count": self._geofence_violation_count,
-            "maximum_geofence_deviation_m": round(self._max_geofence_deviation_m, 3),
-            "maximum_geofence_excess_m": round(self._max_geofence_excess_m, 3),
+            "maximum_geofence_deviation": round(self._max_geofence_deviation_m, 3),
+            "maximum_geofence_excess": round(self._max_geofence_excess_m, 3),
             # Airborne-queue exposure: consecutive-pair samples excluded from
             # the separation statistics because both aircraft were below
             # QUEUE_SPEED_MPS (designed arrival-queue stacking).
@@ -912,13 +966,13 @@ class SafetyMetricsWriter:
             "queue_pair_seconds_per_cruise_flight_hour": _round_or_blank(
                 queue_exposure_per_flight_hour, 3
             ),
-            "queue_speed_threshold_mps": QUEUE_SPEED_MPS,
+            "queue_speed_threshold": QUEUE_SPEED_MPS,
             # Risk precursors over consecutive cruise pairs on all corridors.
-            "risk_d_ref_m": RISK_D_REF_M,
-            "risk_a_comfort_mps2": RISK_A_COMFORT_MPS2,
+            "risk_d_ref": RISK_D_REF_M,
+            "risk_a_comfort": RISK_A_COMFORT_MPS2,
             "gap_sample_count": self._gap_samples.total,
-            "gap_p05_m": _round_or_blank(self._gap_samples.percentile(0.05), 2),
-            "gap_min_m": _round_or_blank(
+            "gap_p05": _percentile_attribute(self._gap_samples, 0.05, 2),
+            "gap_min": _round_or_blank(
                 self._gap_samples.min if self._gap_samples.total else None, 2
             ),
             # Threshold-sensitivity view: pair-sample counts below the study
@@ -931,18 +985,18 @@ class SafetyMetricsWriter:
             "drr_peak": _round_or_blank(
                 self._drr_samples.max if self._drr_samples.total else None, 3
             ),
-            "drr_p95": _round_or_blank(self._drr_samples.percentile(0.95), 3),
-            "ttc_min_s": _round_or_blank(
+            "drr_p95": _percentile_attribute(self._drr_samples, 0.95, 3),
+            "ttc_min": _round_or_blank(
                 self._ttc_samples.min if self._ttc_samples.total else None, 3
             ),
-            "ttc_p05_s": _round_or_blank(self._ttc_samples.percentile(0.05), 3),
+            "ttc_p05": _percentile_attribute(self._ttc_samples, 0.05, 3),
             # Sensitivity view of the same all-corridor consecutive-pair risk
             # precursors, including pairs excluded as slow queues above.
             "all_pair_gap_sample_count": self._all_pair_gap_samples.total,
-            "all_pair_gap_p05_m": _round_or_blank(
-                self._all_pair_gap_samples.percentile(0.05), 2
+            "all_pair_gap_p05": _percentile_attribute(
+                self._all_pair_gap_samples, 0.05, 2
             ),
-            "all_pair_gap_min_m": _round_or_blank(
+            "all_pair_gap_min": _round_or_blank(
                 self._all_pair_gap_samples.min
                 if self._all_pair_gap_samples.total else None,
                 2,
@@ -957,20 +1011,20 @@ class SafetyMetricsWriter:
                 if self._all_pair_drr_samples.total else None,
                 3,
             ),
-            "all_pair_drr_p95": _round_or_blank(
-                self._all_pair_drr_samples.percentile(0.95), 3
+            "all_pair_drr_p95": _percentile_attribute(
+                self._all_pair_drr_samples, 0.95, 3
             ),
-            "all_pair_ttc_min_s": _round_or_blank(
+            "all_pair_ttc_min": _round_or_blank(
                 self._all_pair_ttc_samples.min
                 if self._all_pair_ttc_samples.total else None,
                 3,
             ),
-            "all_pair_ttc_p05_s": _round_or_blank(
-                self._all_pair_ttc_samples.percentile(0.05), 3
+            "all_pair_ttc_p05": _percentile_attribute(
+                self._all_pair_ttc_samples, 0.05, 3
             ),
             # Pad-shared terminal region: pairs excluded from gap statistics
             # (simplified multi-pad vertiport shares one coordinate) and the
-            # region's actual safety guardrail, pad concurrency vs pad_counts.
+            # region's actual safety guardrail, pad concurrency vs pad_count.
             "terminal_zone_pair_samples": self._terminal_zone_pair_samples,
             "terminal_zone_pair_seconds": round(self._terminal_zone_pair_seconds, 2),
             "pad_overcapacity_seconds": round(self._pad_overcapacity_seconds, 2),
@@ -981,3 +1035,43 @@ class SafetyMetricsWriter:
 
 def _round_or_blank(value, digits: int):
     return "" if value is None else round(float(value), digits)
+
+
+def _percentile_attribute(sampler: "_BinnedSamples", fraction: float, digits: int):
+    """Render one :meth:`_BinnedSamples.percentile` readout for an XML column.
+
+    Three distinguishable outcomes, none of which can be mistaken for one of
+    the others:
+
+    ``""``
+        No samples were accumulated.
+    ``saturated_above_<ceiling>`` / ``saturated_below_0``
+        The percentile fell outside the accumulator's binned range, so its
+        exact value was discarded at ``add`` time. The token is deliberately
+        non-numeric: a downstream reader that used to silently ingest the
+        fabricated bin edge (``1001.0`` m, ``120.25`` s, ``20.05``) as a
+        measurement now fails loudly instead. The companion ``*_min`` /
+        ``*_peak`` columns carry the exact extreme.
+    a number
+        A real bin-resolution measurement.
+    """
+    value = sampler.percentile(fraction)
+    if value is None:
+        return ""
+    if math.isinf(value):
+        above = value > 0
+        report_saturation(
+            f"output.percentile_p{int(round(fraction * 100)):02d}",
+            kind=KIND_OVERFLOW,
+            requested=sampler.max if above else sampler.min,
+            effective=sampler.ceiling if above else 0.0,
+            limit=sampler.ceiling if above else 0.0,
+            detail=(
+                "a reported percentile fell outside the sample accumulator's "
+                "binned range; only a bound exists, not a measurement"
+            ),
+        )
+        if above:
+            return f"saturated_above_{sampler.ceiling:g}"
+        return "saturated_below_0"
+    return round(float(value), digits)

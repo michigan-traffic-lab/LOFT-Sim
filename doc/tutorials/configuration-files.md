@@ -34,35 +34,22 @@ and writes configured outputs.
 ## Bind an Operation Strategy
 
 ```xml
-<input>
-  <network_file>../network/airspace_network_enriched.osm</network_file>
-  <demand_file>demand_config.xml</demand_file>
-  <operation_strategy_file>operation_strategy.xml</operation_strategy_file>
-</input>
+<input network_file="../network/airspace_network_enriched.osm"
+       demand_file="demand_config.xml"
+       operation_strategy_file="operation_strategy.xml" />
 ```
 
 The operation strategy uses the V2 hierarchy:
 
 ```xml
-<operation_strategy>
-  <strategy_id>tutorial_strategy_v2</strategy_id>
-  <schema_version>2.0</schema_version>
+<operation_strategy strategy_id="tutorial_strategy_v2" schema_version="2.0">
   <tactical>
-    <defaults>
-      <corridor_model>newell</corridor_model>
-      <vertiport_model>newell</vertiport_model>
-      <intersection_model>fcfs</intersection_model>
-    </defaults>
+    <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
     <class_defaults>
-      <arterial_corridor>
-        <min_headway_m>50</min_headway_m>
-      </arterial_corridor>
+      <class name="arterial_corridor" min_headway="50" />
     </class_defaults>
     <element_overrides>
-      <element>
-        <element_id>priority_corridor_001</element_id>
-        <min_headway_m>80</min_headway_m>
-      </element>
+      <element element_id="priority_corridor_001" min_headway="80" />
     </element_overrides>
   </tactical>
 </operation_strategy>

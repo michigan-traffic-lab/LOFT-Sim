@@ -14,6 +14,7 @@ from .state import (
 from .vehicle import (
     DEFAULT_VEHICLE_TYPE,
     DYNAMICS_PROFILE_KEYS,
+    OPTIONAL_PERFORMANCE_PROFILE_KEYS,
     PERFORMANCE_PROFILE_KEYS,
     VEHICLE_PROFILES,
     VEHICLE_TYPE_FIXED_WING,
@@ -24,7 +25,7 @@ from .vehicle import (
     normalize_vehicle_type,
     parse_vehicle_access,
     register_vehicle_profile,
-    register_vehicle_profiles,
+    register_vehicle_types,
     vehicle_access_to_text,
 )
 
@@ -40,6 +41,7 @@ __all__ = [
     "VehicleState",
     "DEFAULT_VEHICLE_TYPE",
     "DYNAMICS_PROFILE_KEYS",
+    "OPTIONAL_PERFORMANCE_PROFILE_KEYS",
     "PERFORMANCE_PROFILE_KEYS",
     "VEHICLE_PROFILES",
     "VEHICLE_TYPE_FIXED_WING",
@@ -50,6 +52,6 @@ __all__ = [
     "normalize_vehicle_type",
     "parse_vehicle_access",
     "register_vehicle_profile",
-    "register_vehicle_profiles",
+    "register_vehicle_types",
     "vehicle_access_to_text",
 ]

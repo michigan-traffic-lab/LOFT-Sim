@@ -75,9 +75,9 @@ def test_threshold_closure_policy_closes_after_consecutive_violations(network):
 
     policy = ThresholdClosurePolicy({
         "enabled": True,
-        "evaluation_interval_s": 5.0,
+        "evaluation_interval": 5.0,
         "contingency_count_threshold": 3,
-        "closure_duration_s": 60.0,
+        "closure_duration": 60.0,
         "nav_quality_min": 0.45,
     })
     manager = PolicyManager(ElementOperationsManager(network), contingency=[policy])
@@ -134,7 +134,7 @@ def test_flow_counters_from_corridor_events(network):
     assert record["entry_flow_per_hour"] == pytest.approx(3 / (600.0 / 3600.0))
     assert record["exit_flow_per_hour"] == pytest.approx(1 / (600.0 / 3600.0))
     assert record["provenance"]["entry_flow_per_hour"] == "derived_from_authoritative"
-    assert record["provenance"]["mean_reported_speed_mps"] == "reported"
+    assert record["provenance"]["mean_reported_speed"] == "reported"
 
 
 def test_flow_counter_window_excludes_exact_left_boundary():
@@ -339,9 +339,9 @@ def test_dcb_scaled_auto_envelope(network):
     corridor = next(iter(network.corridors.values()))
     controlled_node = next(node for node in network.nodes.values() if node.requires_access_control())
     vertiport = next(node for node in network.nodes.values() if node.node_type.name == "VERTIPORT")
-    saved = (corridor.speed_mps, corridor.min_headway_m, controlled_node.node_window_s)
-    corridor.speed_mps, corridor.min_headway_m = 15.0, 50.0
-    controlled_node.node_window_s = 10.0
+    saved = (corridor.speed_mps, corridor.min_headway, controlled_node.node_window)
+    corridor.speed_mps, corridor.min_headway = 15.0, 50.0
+    controlled_node.node_window = 10.0
     try:
         auto_policy = DemandCapacityBalancingPolicy({})
         auto_policy.bind_network(network)
@@ -369,7 +369,7 @@ def test_dcb_scaled_auto_envelope(network):
             auto_policy._capacity_cache[vp_key]
         )
     finally:
-        corridor.speed_mps, corridor.min_headway_m, controlled_node.node_window_s = saved
+        corridor.speed_mps, corridor.min_headway, controlled_node.node_window = saved
 
 
 def test_dcb_vertiport_ledger_uses_rolling_count_capacity(network):
@@ -402,7 +402,7 @@ def test_dcb_capacity_is_rolling_count_not_pairwise_headway():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
     from loft.netops.travel_time import ElementEta
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     policy._capacity_cache = {"C": 90.0}
     policy._element_windows = {"C": policy._rolling_quota(90.0)}
     quota, window_s = policy._element_windows["C"]
@@ -429,7 +429,7 @@ def test_dcb_rolling_quota_preserves_rate(
 ):
     from loft.netops.dcb import DemandCapacityBalancingPolicy
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     quota, window_s = policy._rolling_quota(capacity_per_hour)
 
     assert quota == expected_quota
@@ -440,7 +440,7 @@ def test_dcb_rolling_quota_preserves_rate(
 def test_dcb_rolling_count_boundaries_are_half_open_and_not_fixed_buckets():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     quota, window_s = policy._rolling_quota(90.0)
     assert (quota, window_s) == pytest.approx((8, 320.0))
 
@@ -462,7 +462,7 @@ def test_dcb_single_request_repeated_element_counts_every_entry():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
     from loft.netops.travel_time import ElementEta
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     policy._capacity_cache = {"C": 30.0}
     policy._element_windows = {"C": policy._rolling_quota(30.0)}
     policy._ledger = {"C": [100.0, 100.0]}
@@ -502,7 +502,7 @@ def test_dcb_prune_and_rollback_preserve_duplicate_entry_multiplicity():
     from loft.netops.dcb import DemandCapacityBalancingPolicy
     from loft.netops.travel_time import ElementEta
 
-    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window_s": 300.0})
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
     policy._capacity_cache = {"C": 90.0}
     policy._element_windows = {"C": policy._rolling_quota(90.0)}
     policy._max_window_s = policy._element_windows["C"][1]
@@ -533,16 +533,72 @@ def test_dcb_prune_and_rollback_preserve_duplicate_entry_multiplicity():
 
 
 def test_dcb_backpressure_allows_one_closed_window_boundary_quantum():
+    """The tolerance is one event on the COUNT, not a rounding of the rate.
+
+    An observation window is closed, so a stream at exactly the capacity lands
+    one extra event inside it depending on phase. The allowance used to be
+    ``max(1, round(capacity * window / 3600))``, which put that tolerance on
+    the capacity instead of on the count and so quantized the enforced rate.
+    """
     from loft.netops.dcb import DemandCapacityBalancingPolicy
 
-    monitored = {"entry_flow_per_hour": 96.0, "flow_window_s": 300.0}
-    assert not DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(monitored, 90.0)
-    monitored["entry_flow_per_hour"] = 108.0
-    assert DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(monitored, 90.0)
-    monitored["entry_flow_per_hour"] = 120.0  # exactly 10 events / 300 s
-    assert not DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(monitored, 120.0)
-    monitored["entry_flow_per_hour"] = 132.0  # 11th event exceeds 120/h quota
-    assert DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(monitored, 120.0)
+    exceeds = DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity
+
+    # 90/h over 300 s is 7.5 entries, so up to 8.5 is within tolerance.
+    monitored = {"entry_flow_per_hour": 96.0, "flow_window_s": 300.0}  # 8 entries
+    assert not exceeds(monitored, 90.0)
+    monitored["entry_flow_per_hour"] = 108.0  # 9 entries
+    assert exceeds(monitored, 90.0)
+
+    # 120/h over 300 s is exactly 10 entries; the 11th is the boundary quantum
+    # and the 12th is overload. The previous rounding flagged the 11th, which
+    # is the false positive the tolerance exists to prevent.
+    monitored["entry_flow_per_hour"] = 120.0  # 10 entries
+    assert not exceeds(monitored, 120.0)
+    monitored["entry_flow_per_hour"] = 132.0  # 11 entries
+    assert not exceeds(monitored, 120.0)
+    monitored["entry_flow_per_hour"] = 144.0  # 12 entries
+    assert exceeds(monitored, 120.0)
+
+
+@pytest.mark.parametrize("capacity_per_hour", [35.0, 90.0, 102.857, 120.0, 360.0])
+def test_dcb_backpressure_enforces_the_capacity_it_was_given(capacity_per_hour):
+    """No rounding of the configured rate, at any point of the swept grid."""
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+
+    exceeds = DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity
+    window_s = 300.0
+
+    # The largest flow that is NOT flagged is exactly one entry above the
+    # configured rate, for every capacity -- the enforced value tracks the
+    # configured one continuously instead of jumping in 12/h steps.
+    tolerated = capacity_per_hour + 3600.0 / window_s
+    assert not exceeds(
+        {"entry_flow_per_hour": tolerated - 1e-6, "flow_window_s": window_s},
+        capacity_per_hour,
+    )
+    assert exceeds(
+        {"entry_flow_per_hour": tolerated + 1e-3, "flow_window_s": window_s},
+        capacity_per_hour,
+    )
+
+
+def test_dcb_reports_a_capacity_the_flow_window_cannot_resolve():
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+    from loft.safety.saturation import reset_saturation, saturation_registry
+
+    reset_saturation()
+    try:
+        DemandCapacityBalancingPolicy._monitored_flow_exceeds_capacity(
+            {"entry_flow_per_hour": 60.0, "flow_window_s": 300.0}, 2.0
+        )
+        channels = [record["channel"] for record in saturation_registry().records()]
+    finally:
+        reset_saturation()
+    assert "dcb.monitored_capacity" in channels, (
+        "a 2/h element measured over a 300 s window cannot be enforced at all "
+        "and must say so"
+    )
 
 
 def test_4d_capacity_uses_peak_concurrency_not_pairwise_overlap_count():
@@ -576,8 +632,8 @@ def test_dcb_mode_meters_demand_against_capacity_envelope(network):
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": 30.0,
-            "dcb_bucket_s": 120.0,
-            "max_departure_delay_s": 300.0,
+            "dcb_bucket": 120.0,
+            "max_departure_delay": 300.0,
         },
         total_duration_s=600.0,
     )
@@ -607,7 +663,7 @@ def test_4d_volume_mode_builds_preflight_schedule(network):
     sim = AirspaceSimulation(
         network,
         arrival_rate_per_sec=0.02,
-        strategic_planning_cfg={"model": "4d_volume", "planning_horizon_s": 300.0},
+        strategic_planning_cfg={"model": "4d_volume", "planning_horizon": 300.0},
         total_duration_s=300.0,
     )
     assert sim.strategic_model == "4d_volume"
@@ -624,9 +680,9 @@ def test_4d_opt_mode_is_rolling_horizon_by_default(network):
         arrival_rate_per_sec=0.02,
         strategic_planning_cfg={
             "model": "4d_volume_opt",
-            "planning_horizon_s": 400.0,
-            "fourd_replan_interval_s": 30.0,
-            "fourd_announce_lead_s": 120.0,
+            "planning_horizon": 400.0,
+            "fourd_replan_interval": 30.0,
+            "fourd_announce_lead": 120.0,
             "fourd_optimize_iterations": 20,
             "fourd_optimize_patience": 10,
         },
@@ -654,7 +710,7 @@ def test_4d_opt_mode_is_rolling_horizon_by_default(network):
         arrival_rate_per_sec=0.02,
         strategic_planning_cfg={
             "model": "4d_volume_opt",
-            "planning_horizon_s": 400.0,
+            "planning_horizon": 400.0,
             "fourd_rolling": "false",
             "fourd_optimize_iterations": 20,
         },
@@ -663,3 +719,207 @@ def test_4d_opt_mode_is_rolling_horizon_by_default(network):
     assert batch._rolling_4d is None
     assert batch.planned_count > 0  # planned before simulation start
     batch.close()
+
+
+# ---------------------------------------------------------------------------
+# The capacity envelope has one owner
+# ---------------------------------------------------------------------------
+#
+# ``_element_windows`` and ``_max_window_s`` are DERIVED from
+# ``_capacity_cache`` and ``_aci_capacity_overrides``.  ``set_capacity_override``
+# used to write only the overlay, so ``_capacity_for`` saw the new rate while
+# ``_fits`` kept enforcing the window built at ``bind_network``: an override to
+# 6/h left the window at (180 entries, 300 s) and admitted at roughly 3600/h --
+# a 360x overshoot, with the ACI call reporting success.
+
+
+def _bound_policy(network):
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+
+    policy = DemandCapacityBalancingPolicy({"dcb_capacity_window": 300.0})
+    policy.bind_network(network)
+    return policy
+
+
+def _admitted_count_over(policy, element_id, span_s):
+    """How many entries ``_fits`` accepts for one element over *span_s*.
+
+    Entries are offered once per second, far faster than any capacity under
+    test, so the realized count is set by the envelope and not by the offer
+    rate.
+    """
+    from bisect import insort
+
+    from loft.netops.travel_time import ElementEta
+
+    ledger = policy._ledger.setdefault(element_id, [])
+    admitted = 0
+    for second in range(int(span_s)):
+        t = float(second)
+        if policy._fits([ElementEta(element_id, "corridor", t, t + 10.0)], 0.0, {}):
+            insort(ledger, t)
+            admitted += 1
+    return admitted
+
+
+@pytest.mark.parametrize("capacity_per_hour", [6.0, 60.0, 600.0, 3600.0])
+def test_capacity_override_binds_to_the_admission_window(network, capacity_per_hour):
+    from loft.netops.travel_time import ElementEta
+
+    policy = _bound_policy(network)
+    element_id = next(iter(network.corridors))
+
+    policy.set_capacity_override(element_id, capacity_per_hour)
+    eta = ElementEta(element_id, "corridor", 0.0, 10.0)
+    assert policy._capacity_for(eta) == pytest.approx(capacity_per_hour)
+
+    quota, window_s = policy._element_windows[element_id]
+    assert quota * 3600.0 / window_s == pytest.approx(capacity_per_hour), (
+        "the rolling window still describes the pre-override capacity"
+    )
+
+    span_s = 3600.0
+    admitted = _admitted_count_over(policy, element_id, span_s)
+    expected = capacity_per_hour * span_s / 3600.0
+    # A rolling window admits its quota as a burst, so the realized count over
+    # one hour is the configured rate plus at most one quota of burst.
+    assert expected <= admitted <= expected + quota, (
+        f"override to {capacity_per_hour:g}/h admitted {admitted} entries in "
+        f"{span_s:g} s; expected about {expected:g}"
+    )
+
+
+def test_clearing_a_capacity_override_restores_the_network_envelope(network):
+    policy = _bound_policy(network)
+    element_id, baseline = next(iter(sorted(policy._element_windows.items())))
+
+    policy.set_capacity_override(element_id, 6.0)
+    assert policy._element_windows[element_id] != baseline
+
+    policy.clear_capacity_override(element_id)
+    assert policy._element_windows[element_id] == baseline
+
+
+def test_max_window_tracks_the_override(network):
+    policy = _bound_policy(network)
+    element_id = next(iter(network.corridors))
+    before = policy._max_window_s
+
+    # A very low capacity stretches that element's window past every other
+    # one, so the ledger prune horizon has to follow it.
+    policy.set_capacity_override(element_id, 1.0)
+    _quota, window_s = policy._element_windows[element_id]
+    assert window_s > before
+    assert policy._max_window_s == pytest.approx(window_s)
+
+    policy.clear_capacity_override(element_id)
+    assert policy._max_window_s == pytest.approx(before)
+
+
+# ---------------------------------------------------------------------------
+# Backpressure sees as far as the controller plans
+# ---------------------------------------------------------------------------
+#
+# The rejection was gated on ``eta.entry_time_s <= now + bucket_s`` -- the
+# width of one capacity bucket, 60 s by default, which has nothing to do with
+# how far ahead the controller can see. Measured in the published sweep's own
+# configuration (280 req/h, 1800 s), the flow-exceeds-capacity condition fired
+# 776 times and the 60 s gate discarded 506 of the 567 (element, candidate)
+# pairs it flagged, a median 188.5 s downstream: 89 % of the signal thrown
+# away because the constrained element was more than one bucket ahead.
+
+
+def test_backpressure_horizon_defaults_to_the_projection_horizon():
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+
+    policy = DemandCapacityBalancingPolicy({"dcb_bucket": 60.0, "dcb_horizon": 900.0})
+    assert policy.backpressure_horizon_s == pytest.approx(900.0)
+    assert policy.backpressure_horizon_s != policy.bucket_s
+
+
+def test_backpressure_horizon_is_separately_configurable():
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+
+    policy = DemandCapacityBalancingPolicy(
+        {"dcb_bucket": 60.0, "dcb_horizon": 900.0, "dcb_backpressure_horizon": 120.0}
+    )
+    assert policy.backpressure_horizon_s == pytest.approx(120.0)
+
+
+def test_backpressure_defers_a_congested_element_beyond_one_bucket(network):
+    """A congested element 200 s downstream must still defer an admission."""
+    from loft.netops.dcb import DemandCapacityBalancingPolicy
+    from loft.netops.travel_time import ElementEta
+
+    element_id = next(iter(network.corridors))
+    congested = {
+        element_id: {
+            "closed": False,
+            # Well past the one-event tolerance at a 90/h envelope.
+            "entry_flow_per_hour": 360.0,
+            "flow_window_s": 300.0,
+        }
+    }
+    far_eta = [ElementEta(element_id, "corridor", 200.0, 260.0)]
+
+    within_bucket = DemandCapacityBalancingPolicy(
+        {"dcb_bucket": 60.0, "dcb_horizon": 900.0, "dcb_backpressure_horizon": 60.0}
+    )
+    within_bucket.bind_network(network)
+    within_bucket.set_capacity_override(element_id, 90.0)
+
+    full_horizon = DemandCapacityBalancingPolicy(
+        {"dcb_bucket": 60.0, "dcb_horizon": 900.0}
+    )
+    full_horizon.bind_network(network)
+    full_horizon.set_capacity_override(element_id, 90.0)
+
+    # The old 60 s gate silently accepts it; the projection horizon does not.
+    assert within_bucket._fits(far_eta, 0.0, congested)
+    assert not full_horizon._fits(far_eta, 0.0, congested)
+
+    # An element beyond the projection horizon is still out of scope.
+    beyond = [ElementEta(element_id, "corridor", 5000.0, 5060.0)]
+    assert full_horizon._fits(beyond, 0.0, congested)
+
+
+# ---------------------------------------------------------------------------
+# Pattern 5: derived state is invalidated where its input changes
+# ---------------------------------------------------------------------------
+
+
+def test_route_caches_are_dropped_when_the_routing_state_changes(network):
+    """The path and profile caches follow the routing signature they were built under.
+
+    Their keys embed the signature, so a closure toggle already minted fresh
+    keys and no cached value was ever wrong. The old entries simply stayed
+    forever -- the caches were cleared only in ``bind_network`` -- so a long
+    run that toggles closures accumulated one dead entry per origin,
+    destination and vehicle type per distinct routing state.
+    """
+    policy = _bound_policy(network)
+    assert policy._cached_routing_signature is None
+
+    policy._path_cache[("a", "b", "hybrid", ("stale",))] = ()
+    policy._speed_profile_cache[("hybrid", ("stale",))] = []
+
+    policy._invalidate_route_caches(("first",))
+    assert policy._path_cache == {}
+    assert policy._speed_profile_cache == {}
+    assert policy._cached_routing_signature == ("first",)
+
+    # An unchanged signature keeps the cache: this is an invalidation, not a
+    # per-cycle flush.
+    policy._path_cache[("a", "b", "hybrid", ("first",))] = ()
+    policy._invalidate_route_caches(("first",))
+    assert policy._path_cache
+
+    policy._invalidate_route_caches(("second",))
+    assert policy._path_cache == {}
+
+
+def test_binding_a_network_resets_the_routing_signature(network):
+    policy = _bound_policy(network)
+    policy._invalidate_route_caches(("first",))
+    policy.bind_network(network)
+    assert policy._cached_routing_signature is None

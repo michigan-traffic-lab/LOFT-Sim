@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<operation_strategy>
-  <strategy_id>case_4d_volume_v2</strategy_id>
-  <schema_version>2.0</schema_version>
-  <strategic>
-    <model>4d_volume</model>
-    <parameters>
-      <planning_horizon_s>300.0</planning_horizon_s>
-      <max_flights>8</max_flights>
-      <separation_time_s>30.0</separation_time_s>
-      <node_separation_time_s>10.0</node_separation_time_s>
-      <medical_priority_od_node_ids>M-Air,Michigan Medicine</medical_priority_od_node_ids>
-      <priority_node_ids>Michigan Medicine</priority_node_ids>
-    </parameters>
+<operation_strategy strategy_id="case_4d_volume_v2" schema_version="2.0">
+  <strategic model="4d_volume">
+    <parameters planning_horizon="300.0"
+                max_flights="8"
+                separation_time="30.0"
+                node_separation_time="10.0"
+                medical_priority_od_node_ids="M-Air,Michigan Medicine"
+                priority_node_ids="Michigan Medicine" />
   </strategic>
 </operation_strategy>

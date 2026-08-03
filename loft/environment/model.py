@@ -4,6 +4,40 @@ import math
 
 from loft.config import settings
 from loft.models import EnvironmentSample
+from loft.safety.saturation import KIND_FLOOR, report_saturation
+
+#: Floor on the network-wide base communication quality. It is a hidden floor
+#: on a CONFIGURED value (``uncertainty.comm.packet_loss_prob``), so it
+#: reports: above 0.40 configured loss the base quality sticks here and every
+#: higher setting realizes the same 0.35 link.
+MIN_BASE_COMM_QUALITY = 0.2
+
+
+def base_comm_quality_from_packet_loss(packet_loss_prob) -> float:
+    """No-coverage base comm quality implied by a configured packet loss.
+
+    One definition, shared with the session bootstrap's no-coverage baseline
+    (``loft.runtime.runner``) -- two copies of this expression used to sit in
+    the two files with nothing linking them.
+    """
+    loss = float(packet_loss_prob)
+    quality = 1.0 - 2.0 * loss
+    if quality < MIN_BASE_COMM_QUALITY:
+        report_saturation(
+            "environment.base_comm_quality",
+            kind=KIND_FLOOR,
+            requested=quality,
+            effective=MIN_BASE_COMM_QUALITY,
+            limit=MIN_BASE_COMM_QUALITY,
+            detail=(
+                "floor on the base comm quality implied by "
+                f"uncertainty.comm.packet_loss_prob={loss:g}; every configured "
+                "loss above 0.4 realizes the same link"
+            ),
+        )
+        return MIN_BASE_COMM_QUALITY
+    return quality
+
 
 
 class CorridorEnvironmentModel:
@@ -16,26 +50,30 @@ class CorridorEnvironmentModel:
     """
 
     def __init__(self):
-        self.base_density = settings.active.environment.base_density_kgpm3
-        self.base_temperature_c = settings.active.environment.base_temperature_c
-        self.density_scale_height_m = settings.active.environment.density_scale_height_m
-        self.temperature_lapse_c_per_m = settings.active.environment.temperature_lapse_c_per_m
-        self.mean_wind_x = settings.active.environment.mean_wind_x_mps
-        self.mean_wind_y = settings.active.environment.mean_wind_y_mps
+        self.base_density = settings.active.environment.base_density
+        self.base_temperature = settings.active.environment.base_temperature
+        self.density_scale_height = settings.active.environment.density_scale_height
+        self.temperature_lapse = settings.active.environment.temperature_lapse
+        self.mean_wind_x = settings.active.environment.mean_wind_x
+        self.mean_wind_y = settings.active.environment.mean_wind_y
         self.gust_amplitude_x = settings.active.environment.gust_amplitude_ratio * self.mean_wind_x
         self.gust_amplitude_y = settings.active.environment.gust_amplitude_ratio * self.mean_wind_y
-        self.gust_frequency_hz = settings.active.environment.gust_frequency_hz
+        self.gust_frequency = settings.active.environment.gust_frequency
         # Network-wide base qualities. When an infrastructure-support file is
         # active, corridors carry corridor-resolved baselines
         # (``corridor.infrastructure_support``) that replace these in
         # ``sample()``; the values here remain the no-coverage fallback (and
         # the only baseline when no support file is configured).
         self.base_nav_quality = 1.0
-        self.base_comm_quality = max(
-            0.2,
-            1.0
-            - 2.0 * settings.active.uncertainty.communication.packet_loss_prob,
-        )
+        # ``uncertainty.comm.packet_loss_prob`` is a configured value and this
+        # is a hidden floor on it: above 0.40 configured loss the base quality
+        # sticks at 0.2 and every higher setting realizes the same 0.35 link,
+        # with the latency scale saturating at 3.333x. Unlike the floors in
+        # the estimator and the awareness channel this one does NOT duplicate a
+        # configured minimum, so it is reported rather than deleted -- a
+        # negative base quality is not a meaningful link either.
+        configured_loss = settings.active.uncertainty.comm.packet_loss_prob
+        self.base_comm_quality = base_comm_quality_from_packet_loss(configured_loss)
         # Onboard-sensing (visual / DAA) channel quality: degraded by fog / rain / snow /
         # night / glare. Driven at runtime via this knob (1.0 = clear). Independent of comm.
         self.base_visibility_quality = 1.0
@@ -64,20 +102,20 @@ class CorridorEnvironmentModel:
         environment modifiers below still degrade it. Without an attachment
         (or with ``corridor=None``) behavior is unchanged.
         """
-        gust_phase = 2.0 * math.pi * self.gust_frequency_hz * t
+        gust_phase = 2.0 * math.pi * self.gust_frequency * t
         wind_x = self.mean_wind_x + self.gust_amplitude_x * math.sin(
             gust_phase + settings.active.environment.gust_spatial_frequency_xy * y
         )
         wind_y = self.mean_wind_y + self.gust_amplitude_y * math.cos(
             gust_phase + settings.active.environment.gust_spatial_frequency_xy * x
         )
-        wind_z = settings.active.environment.vertical_wind_amplitude_mps * math.sin(
+        wind_z = settings.active.environment.vertical_wind_amplitude * math.sin(
             gust_phase
             + settings.active.environment.vertical_wind_spatial_frequency_xy * (x + y)
         )
 
-        density = self.base_density * math.exp(-max(0.0, z) / self.density_scale_height_m)
-        temperature_c = self.base_temperature_c - self.temperature_lapse_c_per_m * max(0.0, z)
+        density = self.base_density * math.exp(-max(0.0, z) / self.density_scale_height)
+        temperature_c = self.base_temperature - self.temperature_lapse * max(0.0, z)
 
         base_nav_quality = self.base_nav_quality
         base_comm_quality = self.base_comm_quality
@@ -99,14 +137,14 @@ class CorridorEnvironmentModel:
             settings.active.environment.min_nav_quality,
             base_nav_quality
             - settings.active.environment.nav_quality_altitude_slope * max(0.0, z)
-            - settings.active.environment.nav_quality_density_penalty_per_vehpkm
+            - settings.active.environment.nav_quality_density_penalty
             * local_density,
         )
         comm_quality = max(
             settings.active.environment.min_comm_quality,
             base_comm_quality
             - settings.active.environment.comm_quality_wind_penalty * abs(wind_z)
-            - settings.active.environment.comm_quality_density_penalty_per_vehpkm
+            - settings.active.environment.comm_quality_density_penalty
             * local_density,
         )
 

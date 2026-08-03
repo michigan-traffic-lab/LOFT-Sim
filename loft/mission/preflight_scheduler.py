@@ -65,10 +65,10 @@ class Preflight4DScheduler:
         network,
         od_pairs,
         *,
-        separation_time_s: float = 20.0,
-        node_separation_time_s: float = 10.0,
-        departure_search_step_s: float = 1.0,
-        max_departure_delay_s: float = 900.0,
+        separation_time: float = 20.0,
+        node_separation_time: float = 10.0,
+        departure_search_step: float = 1.0,
+        max_departure_delay: float = 900.0,
         vehicle_type: str = "quadrotor",
         vehicle_types=None,
         priority_vehicle_type: str | None = None,
@@ -77,10 +77,10 @@ class Preflight4DScheduler:
     ):
         self.network = network
         self.od_pairs = list(od_pairs)
-        self.separation_time_s = max(0.0, float(separation_time_s))
-        self.node_separation_time_s = max(0.0, float(node_separation_time_s))
-        self.departure_search_step_s = max(0.1, float(departure_search_step_s))
-        self.max_departure_delay_s = max(0.0, float(max_departure_delay_s))
+        self.separation_time = max(0.0, float(separation_time))
+        self.node_separation_time = max(0.0, float(node_separation_time))
+        self.departure_search_step = max(0.1, float(departure_search_step))
+        self.max_departure_delay = max(0.0, float(max_departure_delay))
         self.vehicle_type = normalize_vehicle_type(vehicle_type)
         self.vehicle_types = tuple(
             normalize_vehicle_type(vehicle_type)
@@ -110,6 +110,11 @@ class Preflight4DScheduler:
         self.last_generation_time_s = 0.0
         self.last_compute_time_s = 0.0
         self.last_total_ground_delay_s = 0.0
+        # Optimizer budget accounting, reported into the result row so a
+        # fixed iteration budget against an N-growing search space cannot
+        # silently bind at one demand tier and not another.
+        self.last_optimize_iterations_used = 0
+        self.last_optimize_terminated_by = "not_optimized"
         # The simulation runtime consumes this immutable demand view after
         # booking so every generated request (including rejected ones) can be
         # represented by a stable RequestLedger record.
@@ -127,7 +132,7 @@ class Preflight4DScheduler:
         od_arrival_rates: dict[tuple[str, str], float] | None = None,
         od_demand_streams: list[dict] | None = None,
         route_demand_streams: list[dict] | None = None,
-        planning_horizon_s: float,
+        planning_horizon: float,
         demand_horizon_s: float | None = None,
         simulation_begin_s: float = 0.0,
         max_flights: int | None = None,
@@ -150,7 +155,7 @@ class Preflight4DScheduler:
         own private RNG and does not touch the global demand streams.
         """
         demand_horizon = (
-            float(planning_horizon_s)
+            float(planning_horizon)
             if demand_horizon_s in {None, ""}
             else float(demand_horizon_s)
         )
@@ -159,7 +164,7 @@ class Preflight4DScheduler:
             od_arrival_rates=od_arrival_rates,
             od_demand_streams=od_demand_streams,
             route_demand_streams=route_demand_streams,
-            planning_horizon_s=demand_horizon,
+            planning_horizon=demand_horizon,
             simulation_begin_s=simulation_begin_s,
             # max_flights is an operation decision, never a demand-generation
             # limit.  Every demand instance must remain observable.
@@ -170,7 +175,7 @@ class Preflight4DScheduler:
             self.last_decline_reasons = {}
             return []
 
-        planning_end = float(planning_horizon_s)
+        planning_end = float(planning_horizon)
         requests_in_window = [
             request
             for request in requests
@@ -203,12 +208,21 @@ class Preflight4DScheduler:
         )
         final_booking_reasons = dict(self._last_booking_decline_reasons)
 
+        # A fixed iteration budget against a search space that grows with the
+        # request count is a silent quality knob unless the run says what it
+        # spent. Both counters are reported so a sweep cannot hide a search
+        # that ran out of budget at one demand tier and not another.
+        self.last_optimize_iterations_used = 0
+        self.last_optimize_terminated_by = "not_optimized"
         if optimize and len(requests_in_window) > 1:
+            budget = max(0, int(optimize_iterations))
             rng = random.Random(int(optimize_seed) + len(requests_in_window))
             best_order = list(requests_in_window)
             best_score = self._booking_score(rejected, total_delay)
             no_improvement = 0
-            for _ in range(max(0, int(optimize_iterations))):
+            self.last_optimize_terminated_by = "budget" if budget else "patience"
+            for iteration in range(budget):
+                self.last_optimize_iterations_used = iteration + 1
                 candidate_order = self._perturb_order(best_order, rng)
                 candidate_sched, candidate_delay, candidate_rejected = self._book_in_order(
                     candidate_order,
@@ -223,6 +237,7 @@ class Preflight4DScheduler:
                 else:
                     no_improvement += 1
                     if no_improvement >= max(1, int(optimize_patience)):
+                        self.last_optimize_terminated_by = "patience"
                         break
             # Re-book the winning order so reservations_by_resource reflects
             # the returned schedule (the last trial may have lost).
@@ -248,7 +263,7 @@ class Preflight4DScheduler:
         od_arrival_rates: dict[tuple[str, str], float] | None = None,
         od_demand_streams: list[dict] | None = None,
         route_demand_streams: list[dict] | None = None,
-        planning_horizon_s: float,
+        planning_horizon: float,
         simulation_begin_s: float = 0.0,
         max_flights: int | None = None,
     ) -> list[dict]:
@@ -263,16 +278,16 @@ class Preflight4DScheduler:
         can observe it.
         """
         generation_started = time.perf_counter()
-        route_requests = self._route_stream_requests(route_demand_streams or [], planning_horizon_s, simulation_begin_s)
+        route_requests = self._route_stream_requests(route_demand_streams or [], planning_horizon, simulation_begin_s)
         od_requests: list[dict] = []
         if self.od_pairs:
-            od_requests = self._od_stream_requests(od_demand_streams or [], planning_horizon_s, simulation_begin_s, None)
+            od_requests = self._od_stream_requests(od_demand_streams or [], planning_horizon, simulation_begin_s, None)
             if not od_requests:
-                od_requests = self._od_rate_requests(od_arrival_rates or {}, planning_horizon_s, simulation_begin_s, None)
+                od_requests = self._od_rate_requests(od_arrival_rates or {}, planning_horizon, simulation_begin_s, None)
             if not od_requests and not route_requests:
                 od_requests = self._aggregate_uniform_requests(
                     arrival_rate_per_sec,
-                    planning_horizon_s,
+                    planning_horizon,
                     simulation_begin_s,
                     None,
                 )
@@ -411,19 +426,19 @@ class Preflight4DScheduler:
     def _aggregate_uniform_requests(
         self,
         arrival_rate_per_sec: float,
-        planning_horizon_s: float,
+        planning_horizon: float,
         simulation_begin_s: float,
         max_flights: int | None,
     ) -> list[dict]:
         if arrival_rate_per_sec <= 0.0:
             return []
 
-        request_count = self._request_count(arrival_rate_per_sec, planning_horizon_s, max_flights)
+        request_count = self._request_count(arrival_rate_per_sec, planning_horizon, max_flights)
         request_interval_s = 1.0 / float(arrival_rate_per_sec)
         requests = []
         for index in range(request_count):
             desired_departure = float(simulation_begin_s) + index * request_interval_s
-            if desired_departure >= planning_horizon_s:
+            if desired_departure >= planning_horizon:
                 break
             start_node, end_node = self.od_pairs[index % len(self.od_pairs)]
             requests.append(self._request(index, desired_departure, start_node, end_node))
@@ -432,7 +447,7 @@ class Preflight4DScheduler:
     def _od_rate_requests(
         self,
         od_arrival_rates: dict[tuple[str, str], float],
-        planning_horizon_s: float,
+        planning_horizon: float,
         simulation_begin_s: float,
         max_flights: int | None,
     ) -> list[dict]:
@@ -451,11 +466,11 @@ class Preflight4DScheduler:
                 continue
             stream = {
                 "arrival_model": "poisson",
-                "arrival_rate_per_sec": float(arrival_rate_per_sec),
-                "begin_s": float(simulation_begin_s),
-                "end_s": planning_horizon_s,
+                "arrival_rate": float(arrival_rate_per_sec),
+                "begin": float(simulation_begin_s),
+                "end": planning_horizon,
             }
-            for departure_time in generate_arrival_times(stream, planning_horizon_s, simulation_begin_s=simulation_begin_s):
+            for departure_time in generate_arrival_times(stream, planning_horizon, simulation_begin_s=simulation_begin_s):
                 requests.append(self._request(request_index, departure_time, start_node, end_node))
                 request_index += 1
         if max_flights is not None and int(max_flights) > 0:
@@ -466,7 +481,7 @@ class Preflight4DScheduler:
     def _od_stream_requests(
         self,
         od_demand_streams: list[dict],
-        planning_horizon_s: float,
+        planning_horizon: float,
         simulation_begin_s: float,
         max_flights: int | None,
     ) -> list[dict]:
@@ -487,8 +502,8 @@ class Preflight4DScheduler:
             vehicle_type = normalize_vehicle_type(raw_vehicle_type) if raw_vehicle_type else None
             priority_class = str(stream.get("priority_class", "") or "").strip() or None
             service_class = str(stream.get("service_class", "") or "").strip()
-            demand_id = str(stream.get("id", "") or "").strip()
-            for departure_time in generate_arrival_times(stream, planning_horizon_s, simulation_begin_s=simulation_begin_s):
+            demand_id = str(stream.get("flow_id", "") or "").strip()
+            for departure_time in generate_arrival_times(stream, planning_horizon, simulation_begin_s=simulation_begin_s):
                 request = self._request(
                     request_index,
                     departure_time,
@@ -514,7 +529,7 @@ class Preflight4DScheduler:
     def _route_stream_requests(
         self,
         route_demand_streams: list[dict],
-        planning_horizon_s: float,
+        planning_horizon: float,
         simulation_begin_s: float,
     ) -> list[dict]:
         """Generate flight requests that follow user-defined routes.
@@ -539,9 +554,9 @@ class Preflight4DScheduler:
             vehicle_type = normalize_vehicle_type(raw_vehicle_type) if raw_vehicle_type else None
             priority_class = str(stream.get("priority_class", "") or "").strip() or None
             service_class = str(stream.get("service_class", "") or "").strip()
-            demand_id = str(stream.get("id", "") or "").strip()
+            demand_id = str(stream.get("flow_id", "") or "").strip()
 
-            for departure_time in generate_arrival_times(stream, planning_horizon_s, simulation_begin_s=simulation_begin_s):
+            for departure_time in generate_arrival_times(stream, planning_horizon, simulation_begin_s=simulation_begin_s):
                 request = self._request(
                     request_index,
                     departure_time,
@@ -622,12 +637,12 @@ class Preflight4DScheduler:
     def _request_count(
         self,
         arrival_rate_per_sec: float,
-        planning_horizon_s: float,
+        planning_horizon: float,
         max_flights: int | None,
     ) -> int:
         if max_flights is not None and int(max_flights) > 0:
             return int(max_flights)
-        return max(0, int(float(arrival_rate_per_sec) * float(planning_horizon_s)))
+        return max(0, int(float(arrival_rate_per_sec) * float(planning_horizon)))
 
     def _path_corridors(self, start_node, end_node, vehicle_type=None) -> list:
         effective_vehicle_type = vehicle_type or self.vehicle_type
@@ -682,7 +697,7 @@ class Preflight4DScheduler:
         candidate = max(0.0, float(desired_departure))
         # The ground-delay budget always counts from the desired departure,
         # even when the search floor (current time in a rolling replan) is later.
-        deadline = candidate + self.max_departure_delay_s
+        deadline = candidate + self.max_departure_delay
         if floor_s is not None:
             candidate = max(candidate, float(floor_s))
 
@@ -690,7 +705,7 @@ class Preflight4DScheduler:
             reservations = self._route_reservations(path_corridors, candidate, speed_profile)
             if self._is_feasible(reservations):
                 return candidate, reservations
-            candidate += self.departure_search_step_s
+            candidate += self.departure_search_step
 
         return None, []
 
@@ -713,11 +728,14 @@ class Preflight4DScheduler:
             plan = profile_by_corridor.get(corridor.corridor_id, {})
             duration_s = float(plan.get("duration_s", 0.0))
             if duration_s <= 0.0:
+                # clamp-ok: a divisor for a fallback duration when the profile
+                # produced none; a corridor with no positive speed has no
+                # traversal time to estimate.
                 speed_mps = max(
                     0.1,
                     float(
                         getattr(corridor, "speed_mps", None)
-                        or settings.active.vehicle.cruise_speed_mps
+                        or settings.active.vehicle.cruise_speed
                     ),
                 )
                 duration_s = float(corridor.length) / speed_mps
@@ -754,7 +772,7 @@ class Preflight4DScheduler:
                 # the realistic corridor clearance time is at least the hold.
                 # Departures occupy from corridor entry; arrivals occupy the
                 # tail of the traversal, ending at the realistic landing.
-                hold_s = interface_traversal_hold_s(corridor)
+                hold_s = interface_traversal_hold_s(corridor, vertiport_node)
                 clearance_s = start_s + max(duration_s, hold_s)
                 if getattr(terminal_zone, "role", None) == "arrival":
                     occupied = (clearance_s - hold_s, clearance_s)
@@ -769,7 +787,7 @@ class Preflight4DScheduler:
                         "protected_start_s": max(0.0, occupied[0] - half_window),
                         "protected_end_s": occupied[1] + half_window,
                         "node_id": _public_node_id(vertiport_node),
-                        "capacity": max(1, int(getattr(vertiport_node, "pad_counts", 3) or 3)),
+                        "capacity": max(1, int(getattr(vertiport_node, "pad_count", 3) or 3)),
                         "terminal_role": getattr(terminal_zone, "role", None),
                     }
                 )
@@ -858,10 +876,10 @@ class Preflight4DScheduler:
         return merged
 
     def _corridor_reservation_buffer(self, corridor) -> float:
-        tagged_value = getattr(corridor, "reservation_buffer_s", None)
+        tagged_value = getattr(corridor, "reservation_buffer", None)
         if tagged_value is not None:
             return max(0.0, float(tagged_value))
-        return self.separation_time_s
+        return self.separation_time
 
     def _corridor_entry_headway(self, corridor, plan: dict, duration_s: float) -> float:
         """Minimum time spacing between entries to the same directed corridor.
@@ -872,28 +890,29 @@ class Preflight4DScheduler:
         spacing during execution.
         """
         buffer_s = self._corridor_reservation_buffer(corridor)
-        min_headway_m = getattr(corridor, "min_headway_m", None)
-        if min_headway_m in {None, ""}:
+        min_headway = getattr(corridor, "min_headway", None)
+        if min_headway in {None, ""}:
             return buffer_s
 
-        cruise_speed = float(plan.get("cruise_speed_mps", 0.0) or 0.0)
+        cruise_speed = float(plan.get("cruise_speed", 0.0) or 0.0)
         if cruise_speed <= 0.0 and duration_s > 1e-9:
             cruise_speed = float(corridor.length) / float(duration_s)
         if cruise_speed <= 0.0:
+            # clamp-ok: a divisor; see above.
             cruise_speed = max(
                 0.1,
                 float(
                     getattr(corridor, "speed_mps", None)
-                    or settings.active.vehicle.cruise_speed_mps
+                    or settings.active.vehicle.cruise_speed
                 ),
             )
-        return max(buffer_s, float(min_headway_m) / max(cruise_speed, 0.1))
+        return max(buffer_s, float(min_headway) / max(cruise_speed, 0.1))
 
     def _node_window(self, node) -> float:
-        tagged_value = getattr(node, "node_window_s", None)
+        tagged_value = getattr(node, "node_window", None)
         if tagged_value is not None:
             return max(0.0, float(tagged_value))
-        return self.node_separation_time_s
+        return self.node_separation_time
 
     def _is_feasible(self, reservations: list[dict]) -> bool:
         # Keep a provisional ledger so two reservations from the same flight
@@ -1085,7 +1104,7 @@ class PreflightDCBScheduler(Preflight4DScheduler):
         return (rejected, total_delay_s + self.smoothing_weight * self.last_burstiness)
 
     def _earliest_dcb_release(self, desired_departure: float, offsets) -> float | None:
-        latest = desired_departure + self.max_departure_delay_s
+        latest = desired_departure + self.max_departure_delay
         release = float(desired_departure)
         while release <= latest + 1e-9:
             blocked_until = None
@@ -1101,7 +1120,7 @@ class PreflightDCBScheduler(Preflight4DScheduler):
                         blocked_until = candidate
             if blocked_until is None:
                 return release
-            release = max(blocked_until, release + self.departure_search_step_s)
+            release = max(blocked_until, release + self.departure_search_step)
         return None
 
     def _quota_feasible(self, release: float, offsets) -> bool:
@@ -1241,7 +1260,7 @@ class PreflightDCBScheduler(Preflight4DScheduler):
         eps = 1e-9
         limit = min(
             earliest + self.spread_delay_tolerance_s,
-            desired_departure + self.max_departure_delay_s,
+            desired_departure + self.max_departure_delay,
         )
         if limit < earliest - eps:
             return earliest
@@ -1420,7 +1439,7 @@ class RollingHorizon4DOptScheduler:
         optimize_iterations: int = 150,
         optimize_patience: int = 50,
         optimize_seed: int = 20260712,
-        planning_horizon_s: float | None = None,
+        planning_horizon: float | None = None,
         max_flights: int | None = None,
     ):
         self.core = core
@@ -1432,10 +1451,12 @@ class RollingHorizon4DOptScheduler:
         self.optimize_iterations = max(0, int(optimize_iterations))
         self.optimize_patience = max(1, int(optimize_patience))
         self.optimize_seed = int(optimize_seed)
-        self.planning_horizon_s = (
+        self.last_optimize_iterations_used = 0
+        self.last_optimize_terminated_by = "not_optimized"
+        self.planning_horizon = (
             None
-            if planning_horizon_s in {None, ""}
-            else max(0.0, float(planning_horizon_s))
+            if planning_horizon in {None, ""}
+            else max(0.0, float(planning_horizon))
         )
         self.max_flights = _optional_admission_limit(max_flights)
 
@@ -1513,15 +1534,15 @@ class RollingHorizon4DOptScheduler:
                 excluded.append(request)
                 continue
             outside_visible_horizon = (
-                self.planning_horizon_s is not None
-                and request["desired_departure"] > now + self.planning_horizon_s + 1e-9
+                self.planning_horizon is not None
+                and request["desired_departure"] > now + self.planning_horizon + 1e-9
             )
             if (
                 request["desired_departure"] - self.announce_lead_s > now + 1e-9
                 or outside_visible_horizon
             ):
                 unannounced.append(request)
-            elif request["desired_departure"] + self.core.max_departure_delay_s < now - 1e-9:
+            elif request["desired_departure"] + self.core.max_departure_delay < now - 1e-9:
                 self.rejected_count += 1  # ground-delay budget exhausted unbooked
                 self.last_declined_request_ids.append(request_id)
                 self.last_decline_reasons[request_id] = (
@@ -1576,9 +1597,16 @@ class RollingHorizon4DOptScheduler:
         best_score = (rejected, delay)
         rng = random.Random(self.optimize_seed + len(order))
         no_improvement = 0
-        for _ in range(self.optimize_iterations):
+        # See Preflight4DScheduler.schedule: the budget spent and the reason
+        # the search stopped are reported, never inferred.
+        self.last_optimize_iterations_used = 0
+        self.last_optimize_terminated_by = (
+            "budget" if self.optimize_iterations and len(order) > 1 else "not_optimized"
+        )
+        for iteration in range(self.optimize_iterations):
             if len(order) < 2:
                 break
+            self.last_optimize_iterations_used = iteration + 1
             candidate_order = Preflight4DScheduler._perturb_order(best_order, rng)
             _, candidate_delay, candidate_rejected = self._book(
                 candidate_order,
@@ -1592,6 +1620,7 @@ class RollingHorizon4DOptScheduler:
             else:
                 no_improvement += 1
                 if no_improvement >= self.optimize_patience:
+                    self.last_optimize_terminated_by = "patience"
                     break
         scheduled, _, _ = self._book(
             best_order,

@@ -118,8 +118,18 @@ it to be created through `aci.vehicle.getRequestID(vehicleID)`.
 - `get...` methods are read-only and have no operational side effects.
 - State-changing methods are typed commands and return a structured result
   dictionary; invalid IDs, states, routes, units, or values fail explicitly.
-- Method and argument names carry units where ambiguity matters, such as
-  `speed_mps`, `duration_s`, and `capacity_veh_per_hour`.
+- **No ACI name carries an SI unit suffix** -- neither a read-model field nor a
+  method argument. Every field of a snapshot, response, or decision record and
+  every method parameter is in SI base units (seconds, metres, m/s, m/s^2,
+  radians, joules, watts, kilograms, hertz), and the name omits them:
+  `position`, `speed`, `eta`, `closed_until`, `space_headway`,
+  `energy_consumed`; `slowDown(vehicleID, speed, duration)`,
+  `hold(requestID, until=...)`, `submit(..., max_delay=...)`. A name spells out
+  its unit only when the quantity is *not* in an SI base unit --
+  `capacity_veh_per_hour`, `density_veh_per_km`. The units themselves are
+  documented per field and per argument, not encoded in the name, so the
+  argument you pass and the field you read back share one spelling.
+  `tools/check_conventions.py` enforces this.
 - Every persistent parameter/decision override has an explicit
   clear-to-baseline method. Route and destination methods are committed
   Vehicle commands rather than reversible parameter overlays. `open()` is

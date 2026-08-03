@@ -21,7 +21,6 @@ HEADER_STRUCT = "<IdI"
 # handle, state, vehicle_type, corridor_handle, route_handle, then 12 floats
 # (x, y, z, vx, vy, vz, yaw, pitch, roll, speed, energy, power).
 DRONE_RECORD_STRUCT = "<IHHIIffffffffffff"
-METERS_PER_DEGREE_LAT = 111_320.0
 
 STATE_CODES = {
     "IDLE": 0,

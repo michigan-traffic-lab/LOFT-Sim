@@ -2,12 +2,278 @@
 
 ## Unreleased
 
+- **Correctness pass over the scale-fragility audit, and the six patterns
+  behind it.** An independent verification of a 35-finding audit confirmed nine
+  defects that fire at or near a configuration this project actually runs. All
+  nine are fixed, and each of the six recurring patterns the verification
+  identified now has one shared helper plus the equivalence, scale-invariance
+  or rate-invariance test that makes divergence fail CI rather than accumulate.
+  - *The 191.6 m/s command.* The corridor tangent had two independent
+    implementations that both fell back to a hardcoded due-East direction at
+    the corridor end, and the rate-limited estimator handed out a held estimate
+    still anchored in the corridor the vehicle had left. Together they produced
+    a 191.6 m/s airspeed command against a 30.6 m/s envelope on the frozen
+    paper run; measured on the showcase, the worst command drops from 191.20 to
+    34.09 m/s.
+  - *Cadences ran at half their configured rate.* Estimation, control and
+    communication all compared `now - last >= period` float-exactly against an
+    accumulated clock, so `update_rate = 5.0` was realized at 2.5 Hz. One
+    `loft/core/cadence.is_due` for all three.
+  - *The tactic layer* is handed `command_hold_dt`, the interval its command is
+    held for, instead of the dynamics integration sub-step.
+  - *A 360x capacity overshoot*: `set_capacity_override` wrote the overlay and
+    left the rolling admission window stale, while the ACI call returned
+    success.
+  - *The simulation frame* is anchored to the network's node extent, not to the
+    `<bounds>` display extent an editor writes.
+  - *Planned curvature* was `angle / (2 * window)` where the inter-chord angle
+    is `curvature * window`, so every corridor was planned at twice the
+    turn-feasible speed. The node turn cap is now `omega * L / theta` -- the
+    vehicle's own turn rate, continuous in the angle -- instead of one global
+    15 m radius applied as a binary cliff at 15 deg.
+  - *DCB backpressure* looks as far downstream as the controller plans
+    (`dcb_backpressure_horizon`, default `dcb_horizon`) instead of one 60 s
+    bucket, which discarded 89 % of the congestion signal; and the enforced
+    capacity is the configured capacity, with a one-event tolerance on the
+    count rather than a rounding of the rate.
+  - **Config changes.** New `<legacy>` block of reproduction pins, set only in
+    `example/scenarios/paper_case_study` and documented there. New
+    `strategic.dcb_backpressure_horizon`. `estimation.*_filter_gain` retired in
+    favour of `estimation.*_filter_time_constant` (seconds), and
+    `strategic.metering_interval` renamed to `strategic.burst_window`; both old
+    spellings are rejected with a conversion hint. Optional absolute
+    `max_airspeed` on a vehicle profile, with an envelope check that rejects
+    `max_airspeed < min_airspeed` at construction.
+  - **`tools/check_conventions.py` RULE-9**: a `min`/`max` clamp on an
+    expression rooted at `settings.active` must report, be deleted, or carry a
+    `# clamp-ok: <reason>` comment.
+  - `tests/golden/default_600s.json` is byte-unchanged: every fix that moves
+    the frozen scenario is gated by a pin.
+    `tests/golden/defaults_showcase_600s.json` was regenerated six times, each
+    with the single cause named in its commit; completed flights stayed at 20
+    through five of them and moved to 19 on the curvature fix, which is the
+    corridors now being planned at a turn-feasible speed.
+
+- **No ACI name carries an SI unit suffix any more — fields OR arguments.**
+  This is a BREAKING change to the public Python API with no compatibility
+  aliases. 46 read-model field names lost their suffix first (`position_m` ->
+  `position`, `speed_mps` -> `speed`, `eta_s` -> `eta`, `closed_until_s` ->
+  `closed_until`, `energy_consumed_j` -> `energy_consumed`, ...), and 26 method
+  parameters have now followed across 21 signatures:
+  `slowDown(vehicleID, speed_mps, duration_s)` -> `slowDown(vehicleID, speed,
+  duration)`, `hold(requestID, until_s=...)` -> `hold(requestID, until=...)`,
+  `submit(requested_departure_time_s=..., max_delay_s=...)` ->
+  `submit(requested_departure_time=..., max_delay=...)`,
+  `delay(delay_s=...)` -> `delay(delay=...)`,
+  `confirm(scheduled_departure_time_s=...)` ->
+  `confirm(scheduled_departure_time=...)`,
+  `setTargetSpeed(speed_mps)` -> `setTargetSpeed(speed)`,
+  `setTargetHeadway(headway_m)` -> `setTargetHeadway(headway)`,
+  `setSpeedRestriction(speed_mps)` -> `setSpeedRestriction(speed)`,
+  `close(duration_s=...)` -> `close(duration=...)` on corridor/junction/
+  vertiport, and `getSample(..., time_s=...)` -> `getSample(..., time=...)`.
+  The argument you pass and the field you read back now share one spelling.
+  Every ACI value is in SI base units; a name spells its unit out in full only
+  when the quantity is NOT SI (`capacity_veh_per_hour`,
+  `vicinity_density_veh_per_km`). `tools/check_conventions.py` enforces both
+  halves. Two accessors that had been left reading the pre-rename fields,
+  `aci.vehicle.getSpeed()` and `aci.corridor.getLength()`, are fixed.
+- **The paper reproduction artifact is split from the defaults showcase.**
+  `example/scenarios/default` carried two contradictory jobs: reproduce the
+  published numbers bit-exactly and demonstrate the recommended defaults.
+  `example/scenarios/paper_case_study` is a byte-for-byte copy that takes over
+  the first job; the golden run, `experiments/run_ops_mode_comparison.py`, and
+  the sub-step bit-identity fingerprint point at it, its README states the
+  freeze, and `tests/golden/default_600s.json` is unchanged. Where a fix
+  changes the math unconditionally, the fix ships with an explicit legacy pin
+  set in that scenario only. `example/scenarios/default` is now free to adopt
+  new defaults (it enables `additional_file` so it actually exercises them) and
+  has its own baseline, `tests/golden/defaults_showcase_600s.json`.
+- **Corridor smoothing resolution is one scale-free knob, `resolution`.**
+  `num_points` and `samples_per_segment` are REMOVED from the configuration
+  schema and from `smooth_path`; a document that still names them fails with
+  the replacement named. `num_points` was an ABSOLUTE output-point count, so on
+  a long corridor `bspline` stopped emitting partway through and jumped
+  straight to the corridor end (on a 3.1 km, 120-waypoint arc: 50 points, a
+  1.6 km straight-line gap, 9% length error) while `nurbs` silently
+  downsampled to a 77 m point spacing. Internal sampling density is now derived
+  from `resolution` and the local segment length, the `len(result) >=
+  num_points` truncation is deleted outright, and a request finer than the
+  20000-point ceiling is coarsened with a warning that names the corridor.
+- **Smoothed geometry is resampled by arc length.** Parameter-uniform samples
+  bunch where the curve is slow, biasing corridor length and therefore ETA and
+  the DCB capacity estimates. Output spacing is now bounded by `resolution` on
+  every method and measured along the 3-D path. NURBS hard anchors survive the
+  resample as output vertices.
+- **`catmull_rom` uses centripetal parameterization and a `tension` default of
+  `0.0`.** Uniform knot spacing overshoots and can cusp on unevenly spaced
+  waypoints, which is the normal case after an auto-split; centripetal
+  (`distance ** 0.5`) with the matching non-uniform Hermite tangents is
+  provably free of both. `parameterization="uniform"` is retained as a legacy
+  pin. `tension` scales tangents by `1 - tension`, so the previous default of
+  `0.8` put the shipped scenario on the HIGHEST-curvature, hardest-to-fly side
+  of the knob; the direction is now documented in the schema and the docs.
+- **`smooth_z` altitude is clamped to the authored vertical band.** With
+  `smooth_z=true`, each output altitude is held inside the `[min, max]` of the
+  two authored waypoints bracketing it, so a smoothed climb cannot overshoot
+  the corridor's authored floor or ceiling. Controlled by
+  `clamp_smoothed_altitude` (default true).
+- **Smoothing reports what it cannot fix.** Each smoothed corridor's maximum
+  plan-view curvature is compared against `max_turn_rate / v` at its nominal
+  speed, and `bspline` / `chaikin` — which pin endpoints but only APPROXIMATE
+  interior waypoints, by up to `0.236 * L` at a right-angle corner — report
+  their maximum interior deviation against the corridor's `geofencing_buffer`.
+  Both WARN and name the corridor and the numbers; neither ever rejects.
+- **The smoothing corridor filter is keyed on `way_type`.** `corridor_types`
+  is renamed `way_types` and matches the canonical STRUCTURAL class. A
+  free-form `corridor_type` label must never decide geometry.
+- **`corridor_type` is now a free-form label that drives nothing at all.** The
+  last value-branching readers are gone: `is_priority_corridor` reads a new
+  explicit boolean way tag `priority_corridor`, and operation-strategy
+  `class_defaults` match a corridor by `way_type`. The load-time derivation of
+  `way_type` from `corridor_type` is deleted — every shipped network now
+  authors `way_type` and `priority_corridor` explicitly, with identical
+  behaviour, and `scripts/migrate_legacy_network.py` writes both for legacy
+  files that only implied them. `corridor_type` is now only parsed, stored,
+  and written back out unchanged; the ingestion gate still lists it, but as a
+  presence test so a legacy way carrying nothing else is not silently dropped.
+
+- **Every configuration value is an XML attribute.** One rule now holds across
+  every input document (the SUMO principle): nesting GROUPS, attributes carry
+  VALUES, and no element ever holds a value as element text. This was already
+  true for repeated records; it now also holds for singleton configuration
+  blocks (`<time begin="0" step="0.2" total_duration="3600"/>`,
+  `<traffic arrival_rate="0.28"/>`, `<network_smoothing enabled="true" .../>`,
+  `<operation_strategy strategy_id="..." schema_version="2.0">`). A
+  child-element value in a demand or additional document is rejected with the
+  attribute-style spelling of the same element. Generated configurations are
+  written in this shape too, and an empty optional value is OMITTED rather
+  than written as a placeholder (the `<end_s/>` pattern is gone).
+- **Configuration keys carry no unit suffix.** SI base units are implicit
+  (seconds, metres, m/s, m/s^2, kg, Hz, W, J, degrees); a key spells out its
+  unit only when the value is NOT in the base unit, and then in full
+  (`arrival_rate_per_hour`, `*_capacity_per_hour`). Every renamed key is a
+  pure rename with identical numeric behavior. Examples:
+  `separation.safe_headway_m` -> `separation.safe_headway`,
+  `vehicle.cruise_speed_mps` -> `vehicle.cruise_speed`,
+  `time.step_s` -> `time.step`, `time.total_duration_s` -> `time.total_duration`,
+  `estimation.update_rate_hz` -> `estimation.update_rate`,
+  `performance.mass_kg` -> `performance.mass`,
+  `dynamics.inertia_xx_kgm2` -> `dynamics.inertia_xx`,
+  `uncertainty.nav.position_error_std_m` ->
+  `uncertainty.nav.position_error_std`,
+  `output.*.interval_s` -> `interval`, and the CNS site tags
+  `transmit_power_dbm` -> `transmit_power`, `packet_size_bits` ->
+  `packet_size`, `blocklength_symbols` -> `blocklength`,
+  `min_link_distance_m` -> `min_link_distance`, `base_latency_s` ->
+  `base_latency`. The unit of every key is now documented in the configuration
+  tables, which gained an explicit unit column.
+- **Result-file column names follow the same unit rule as configuration
+  keys.** The earlier carve-out that kept explicit suffixes in written output
+  is withdrawn: an SI base unit is implicit and carries no suffix, and only a
+  non-SI unit is named, spelled out in full. Every output writer is affected —
+  `summary`, `fcd`, `tripinfo`, `preflight_schedule`, `corridor_output`,
+  `element_output`, `safety_metrics`, and the batch `metrics.json` /
+  `summary.json`. Examples: `time_s` -> `time`, `x_m`/`y_m`/`z_m` -> `x`/`y`/`z`,
+  `speed_mps` -> `speed`, `heading_rad` -> `heading`, `accel_mps2` -> `accel`,
+  `energy_j` -> `energy`, `power_w` -> `power`, `altitude_m` -> `altitude`,
+  `route_length_m` -> `route_length`, `energy_consumed_j` -> `energy_consumed`,
+  `ground_delay_s` -> `ground_delay`, `minimum_observed_separation_m` ->
+  `minimum_observed_separation`, `ttc_p05_s` -> `ttc_p05`. Non-SI names are
+  untouched (`density_per_km`, `entry_flow_per_hour`,
+  `queue_pair_seconds_per_cruise_flight_hour`), and the batch energy metrics
+  spell their unit out: `avg_completed_trip_energy_mj` ->
+  `avg_completed_trip_energy_megajoules`. Two upstream keys that reach a file
+  header were renamed at their source rather than mapped in the writer:
+  `capacity_meter_{mean,max}_ground_delay_s` and the monitored element state's
+  `mean_reported_speed_mps`. The simulator writers have NO back-compatibility
+  for the old spellings; `experiments/` reads the new ones.
+- **`corridor_type` no longer influences any parameter.** The per-label
+  nominal-speed compatibility layer and its configuration keys
+  (`guidance.priority_corridor_speed_mps`, `arterial_corridor_speed_mps`,
+  `access_corridor_speed_mps`, `vertiport_interface_override_speed_mps`) are
+  DELETED. A corridor without an authored `nominal_speed` has exactly ONE
+  fallback: `vehicle.cruise_speed`. `corridor_type` survived this step as an
+  optional semantic label with three consumers (operation-strategy
+  `class_defaults` matching, `is_priority_corridor`, and the network-smoothing
+  `corridor_types` filter); all three are removed by the entries at the top of
+  this section. The two remaining incidental readers are now gone
+  as well: the ACI read model no longer carries a `corridor_type` field on a
+  corridor snapshot, and the VisPy viewer no longer picks a corridor colour
+  from the label — every corridor renders in the altitude-layer colour that
+  used to be the fallback.
+- **Dead network reads removed.** Node and way `resource_type`, way
+  `service_class` and `priority_level`, and a route relation's display `name`
+  are no longer read from the network file (the derived `Node.resource_type`
+  value stays, and `Route.name` is gone). The relation gate is `type=route`
+  only; the `object_type=route` alias is removed. These tags are now silently
+  ignored like any unknown tag, and `scripts/migrate_legacy_network.py` drops
+  them. The flow-level `service_class` in demand is a DIFFERENT field and is
+  unchanged.
+- **Network node tag `pad_counts` renamed to `pad_count`.**
+- **The CNS vocabulary is abbreviated everywhere: `communication` -> `comm`,
+  `navigation` -> `nav`, `surveillance` -> `surv`.** The rule applies to every
+  identifier and every file-facing key; documentation and comment prose keep
+  the full English word where it reads as English. Config sections
+  `uncertainty.navigation` / `uncertainty.communication` /
+  `uncertainty.surveillance` become `uncertainty.nav` / `uncertainty.comm` /
+  `uncertainty.surv`. CNS site node types are `comm_site` / `nav_site` /
+  `surv_site`, and the site tag `surveillance_model` is `surv_model`
+  (`comm_model`, `comm_protocol`, and `nav_model` were already abbreviated).
+  Derived support blocks are keyed `nav` / `comm` / `surv`, the support
+  dimensions are `("comm", "nav", "surv")`, traffic-track sources are
+  `onboard` / `comm` / `surv`, `SurveillanceService` is `SurvService`, and
+  `loft/runtime/surveillance.py` is `loft/runtime/surv.py`. The dead network
+  way tag `surveillance_level` in the shipped scenarios is `surv_level`.
+  `tools/loft_contract.py` in the Airspace Editor re-exports the new
+  vocabulary.
+- **Demand flow identity is `flow_id`.** The bare `id` attribute is renamed;
+  the OSM-format primitives (`id`, `lat`, `lon`, `k`, `v`, `ref`) and the
+  relation's `type=route` are not ours and stay bare.
+- **Arrival models reduced to one canonical spelling each.** There are exactly
+  four models (`poisson`, `uniform`, `probability`, `count`) and exactly five
+  parameters (`arrival_rate`, `arrival_rate_per_hour`, `period`,
+  `probability`, `count`). The synonym spellings `rate_per_sec`,
+  `rate_per_hour`, `vehs_per_hour`, `vehsPerHour`, `volume_per_hour`,
+  `poisson_period_s`, `probability_per_second` and the `exp(X)` period value
+  form are removed. `number` became `count` (both the model name and the
+  parameter key). The `period` MODEL name is removed so no word does double
+  duty: `uniform` is the model for evenly spaced arrivals and `period` is a
+  parameter key.
+- **`<output>` became a container of attribute-style rows**:
+  `<file kind="summary" path="..." interval="60"/>`. Every output kind,
+  including `element_output`, is reachable through the same enumeration. A row
+  without a `kind`, a duplicate `kind`, and an unknown `kind` are hard errors.
+- **`<class_defaults>` became attribute-style rows**
+  (`<class name="priority" control_rule="newell" min_headway="50"/>`),
+  consistent with `<element_overrides>`, whose `<element element_id="..."/>`
+  rows are now the only accepted form.
+- **User-defined vehicle types moved into `additional.xml`.** A new
+  `<vehicle_types>` section holds one attribute-style
+  `<vehicle vehicle_type="..." mass="45" .../>` row per type, with the
+  performance and dynamics fields flat on the row. A row naming a built-in
+  type overrides only the fields it lists; a new type needs the complete field
+  set. The separate `vehicle.profile_file` input, the `<vehicle_profiles>`
+  XML/JSON format, and the shipped `vehicle_profiles.example.xml` /
+  `vehicle_profiles.json` files are RETIRED.
+- **The two smoothing options the Editor writes are implemented**, so preview
+  geometry equals flown geometry. `preserve_vertiport_interfaces` (default
+  `true`, matching the Editor) skips ways whose `way_type` is
+  `vertiport_terminal`. `blend_endpoint_tangents` (default `false`) takes a
+  Catmull-Rom corridor's endpoint control point from its unique upstream /
+  downstream neighbour's adjacent waypoint instead of mirroring its own first /
+  last segment, making the curve C1-continuous across a shared node; at a
+  network end or an ambiguous diverging/merging node the endpoint keeps its
+  mirrored control point. It applies to `catmull_rom` only.
+
+## Earlier unreleased work
+
 - CNS infrastructure moved into its own OSM layer. A CNS site is a geographic
   object, so its position and its parameters now live together on ONE element
   of ONE file: the new optional `input.infrastructure_file` (for example
   `network/infrastructure.osm`), a normal `.osm` document JOSM opens as another
   layer. Each site is one `<node>` with `lat`/`lon`, a `node_id` tag, a
-  `node_type` tag in `communication_site` / `navigation_site` /
+  `node_type` tag in `comm_site` / `navigation_site` /
   `surveillance_site` (which selects the support dimension), and every device
   parameter as an ordinary node tag. There is no join with any other file:
   the airspace network `.osm` carries ZERO infrastructure content (the loader's
@@ -27,16 +293,14 @@
   behavior is bit-identical.
 - Demand is authored as SUMO-style FLOWS. `<od_demand>`/`<od_pair>` and
   `<route_demand>`/`<route>` are replaced by ONE `<flows>` section of
-  attribute-style `<flow>` records; the singleton `<traffic>` and
-  `<demand_defaults>` blocks keep their child-element form. Both retired
-  sections, and child elements inside a `<flow>`, are rejected with the
-  canonical spelling. A flow declares its path in exactly one of two ways —
+  attribute-style `<flow>` records. Both retired sections, and child elements
+  inside a `<flow>`, are rejected with the canonical spelling. A flow declares its path in exactly one of two ways —
   `origin` + `destination` (OD flow, optional `routing_mode`) or `route_id`
   (route flow) — and neither form, or both, is a hard error naming the flow. A
   route is a standalone path and carries its own endpoints, so a route flow no
   longer authors `origin`/`destination`, and `routing_mode` on a route flow
   warns once and is ignored.
-- Demand flow ids became functional. `id` is an optional `<flow>` attribute
+- Demand flow ids became functional. `flow_id` is an optional `<flow>` attribute
   that defaults to the document-order auto name `f0`, `f1`, ... over the single
   `<flows>` list; ids must be unique and a duplicate (authored or colliding
   with an auto name) fails the load. Several flows may share one `route_id`,
@@ -55,8 +319,7 @@
   label and derives the way_type silently for legacy files
   (`vertiport_interface` -> `vertiport_terminal`). A way is ingested iff it
   carries any of `way_type`, `corridor_id`, or `corridor_type`, so a way
-  with only a `corridor_id` no longer vanishes silently. The per-label
-  nominal-speed defaults are retained as a deprecated compatibility layer.
+  with only a `corridor_id` no longer vanishes silently.
 - Loader validation is scoped to ingested elements only (nodes referenced by
   an airspace way, airspace ways, route relations). Editor infrastructure
   sites and other inert elements may carry arbitrary ids and tags. Node and
@@ -68,8 +331,8 @@
   load. Genuinely unknown tags stay silently ignored.
 - Malformed `nominal_speed` / `geofencing_buffer` values warn and fall back
   to the same default as an absent tag instead of failing the load.
-- Vertiport `pad_counts` default (absent tag) changed from 3 to 1. All
-  shipped example networks author `pad_counts` explicitly and are
+- Vertiport `pad_count` default (absent tag) changed from 3 to 1. All
+  shipped example networks author `pad_count` explicitly and are
   unaffected.
 - Multi-stop route rejection message reworded: interior vertiport stops are
   not supported yet; split the itinerary into route legs (landing at

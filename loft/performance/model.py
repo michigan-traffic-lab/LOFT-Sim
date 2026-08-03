@@ -5,6 +5,11 @@ import math
 import numpy as np
 
 from loft.config import settings
+from loft.safety.saturation import (
+    KIND_CEILING,
+    KIND_FLOOR,
+    report_saturation,
+)
 from loft.models import (
     EnvironmentSample,
     FeasibleMotion,
@@ -35,80 +40,109 @@ class VehiclePerformanceModel:
     reaches this filter.
     """
 
-    def __init__(self, mass_kg=None, payload_kg=None, vehicle_type="quadrotor"):
+    def __init__(self, mass=None, payload=None, vehicle_type="quadrotor"):
         self.vehicle_type = normalize_vehicle_type(vehicle_type)
         profile = get_vehicle_profile(self.vehicle_type)
         perf = profile["performance"]
-        mass_kg = settings.active.performance.mass_kg if mass_kg is None else mass_kg
-        payload_kg = (
-            settings.active.performance.payload_kg
-            if payload_kg is None
-            else payload_kg
+        mass = settings.active.performance.mass if mass is None else mass
+        payload = (
+            settings.active.performance.payload
+            if payload is None
+            else payload
         )
 
         self.state = VehiclePerformanceState(
             vehicle_type=self.vehicle_type,
-            mass_kg=float(perf.get("mass_kg", mass_kg)),
-            payload_kg=float(perf.get("payload_kg", payload_kg)),
+            mass=float(perf.get("mass", mass)),
+            payload=float(perf.get("payload", payload)),
         )
-        self.state.battery_capacity_j = float(
+        self.state.battery_capacity = float(
             perf.get(
-                "battery_capacity_j",
-                settings.active.performance.battery_capacity_j,
+                "battery_capacity",
+                settings.active.performance.battery_capacity,
             )
         )
 
         self.min_airspeed = float(
             perf.get(
-                "min_airspeed_mps",
-                settings.active.performance.min_ground_speed_mps,
+                "min_airspeed",
+                settings.active.performance.min_ground_speed,
             )
         )
-        self.max_airspeed = (
-            float(
-                perf.get(
-                    "max_speed_factor",
-                    settings.active.performance.max_speed_factor,
+        # A vehicle-dependent quantity is read from the vehicle. ``max_airspeed``
+        # is an absolute profile key; ``max_speed_factor * cruise_speed`` is the
+        # fallback for a profile that does not state one, and it is a RATIO of a
+        # scenario knob, so lowering the scenario's cruise speed used to drag
+        # the ceiling below the profile's own stall floor: at cruise_speed 5.0
+        # the fixed_wing profile got max_airspeed 10.0 against min_airspeed
+        # 12.0, and the reference filter then returned 10.0 for every request,
+        # permanently below stall. The envelope is checked at construction so
+        # that configuration is rejected instead of flown.
+        declared_max = perf.get("max_airspeed", None)
+        if declared_max in {None, ""}:
+            self.max_airspeed = (
+                float(
+                    perf.get(
+                        "max_speed_factor",
+                        settings.active.performance.max_speed_factor,
+                    )
+                )
+                * settings.active.vehicle.cruise_speed
+            )
+        else:
+            self.max_airspeed = float(declared_max)
+        if self.max_airspeed < self.min_airspeed:
+            raise ValueError(
+                f"vehicle type {self.vehicle_type!r} has an inverted airspeed "
+                f"envelope: max_airspeed {self.max_airspeed:g} m/s is below "
+                f"min_airspeed {self.min_airspeed:g} m/s. "
+                + (
+                    "max_airspeed is declared on the profile."
+                    if declared_max not in {None, ""}
+                    else "max_airspeed is derived as max_speed_factor "
+                    f"({float(perf.get('max_speed_factor', settings.active.performance.max_speed_factor)):g}) "
+                    f"x vehicle.cruise_speed "
+                    f"({settings.active.vehicle.cruise_speed:g} m/s); raise "
+                    "cruise_speed, raise max_speed_factor, or declare an "
+                    "absolute max_airspeed on the profile."
                 )
             )
-            * settings.active.vehicle.cruise_speed_mps
-        )
         self.max_accel = float(
-            perf.get("max_accel_mps2", settings.active.performance.max_accel_mps2)
+            perf.get("max_accel", settings.active.performance.max_accel)
         )
         self.max_decel = float(
-            perf.get("max_decel_mps2", settings.active.performance.max_decel_mps2)
+            perf.get("max_decel", settings.active.performance.max_decel)
         )
         self.max_climb_rate = float(
             perf.get(
-                "max_climb_rate_mps",
-                settings.active.performance.max_climb_rate_mps,
+                "max_climb_rate",
+                settings.active.performance.max_climb_rate,
             )
         )
         self.max_descent_rate = float(
             perf.get(
-                "max_descent_rate_mps",
-                settings.active.performance.max_descent_rate_mps,
+                "max_descent_rate",
+                settings.active.performance.max_descent_rate,
             )
         )
         self.max_vertical_accel = float(
             perf.get(
-                "max_vertical_accel_mps2",
-                settings.active.performance.max_vertical_accel_mps2,
+                "max_vertical_accel",
+                settings.active.performance.max_vertical_accel,
             )
         )
         self.max_turn_rate = np.deg2rad(
             float(
                 perf.get(
-                    "max_turn_rate_degps",
-                    settings.active.performance.max_turn_rate_degps,
+                    "max_turn_rate",
+                    settings.active.performance.max_turn_rate,
                 )
             )
         )
-        self.tau_speed_s = float(perf.get("speed_response_time_constant_s", 2.0))
-        self.tau_vertical_s = float(perf.get("vertical_speed_response_time_constant_s", 2.0))
-        self.hover_power_w = float(
-            perf.get("hover_power_w", settings.active.performance.hover_power_w)
+        self.tau_speed_s = float(perf.get("speed_response_time_constant", 2.0))
+        self.tau_vertical_s = float(perf.get("vertical_speed_response_time_constant", 2.0))
+        self.hover_power = float(
+            perf.get("hover_power", settings.active.performance.hover_power)
         )
         self.speed_power_c2 = float(
             perf.get(
@@ -148,7 +182,7 @@ class VehiclePerformanceModel:
         return self.state.soc
 
     def _surrogate_power(self, airspeed, vertical_speed, heading_rate, mode):
-        mode_hover_power = self.hover_power_w
+        mode_hover_power = self.hover_power
         if mode == "cruise":
             mode_hover_power *= 0.9
         elif mode == "descend":
@@ -182,6 +216,30 @@ class VehiclePerformanceModel:
         using estimated wind, then this filter clips the air-relative command.
         """
         commanded_airspeed = min(self.max_airspeed, max(self.min_airspeed, target.target_airspeed))
+        # The most consequential silent vehicle-command clamp in the stack.
+        # ``min_airspeed`` overrides every zero-speed hold: a fixed-wing
+        # profile (12 m/s) turns every FCFS stop-line, hard-separation and
+        # queue hold into a 12 m/s command while the tactic layer, the waiting
+        # accumulator and the FCFS invariant all still assume the hold took
+        # effect.  ``max_airspeed`` is derived as a ratio of the scenario
+        # cruise speed, so a slow-survey scenario can invert the envelope
+        # (max < min) and the vehicle then cruises below its own stall speed.
+        # Reported, not changed.
+        if commanded_airspeed != target.target_airspeed:
+            floored = target.target_airspeed < self.min_airspeed
+            report_saturation(
+                "performance.commanded_airspeed",
+                kind=KIND_FLOOR if floored else KIND_CEILING,
+                requested=target.target_airspeed,
+                effective=commanded_airspeed,
+                limit=self.min_airspeed if floored else self.max_airspeed,
+                detail=(
+                    "airspeed command raised to the profile's min_airspeed "
+                    "(a commanded hold is not flown as a hold)"
+                    if floored
+                    else "airspeed command capped at the profile's max_airspeed"
+                ),
+            )
         commanded_vertical_speed = min(self.max_climb_rate, max(-self.max_descent_rate, target.target_vertical_speed))
         commanded_heading_rate = min(self.max_turn_rate, max(-self.max_turn_rate, target.target_heading_rate))
 
@@ -205,8 +263,8 @@ class VehiclePerformanceModel:
             commanded_airspeed=commanded_airspeed,
             commanded_heading_rate=commanded_heading_rate,
             commanded_vertical_speed=commanded_vertical_speed,
-            speed_response_time_constant_s=self.tau_speed_s,
-            vertical_speed_response_time_constant_s=self.tau_vertical_s,
+            speed_response_time_constant=self.tau_speed_s,
+            vertical_speed_response_time_constant=self.tau_vertical_s,
             power_required=power_required,
         )
 
@@ -230,7 +288,7 @@ class VehiclePerformanceModel:
     def update_energy(self, dt: float, true_state: VehicleState, feasible_motion: FeasibleMotion):
         self.state.current_power = self.instantaneous_power(true_state)
         self.state.total_energy_consumed += self.state.current_power * dt
-        usable_capacity = max(1.0, self.state.battery_capacity_j)
+        usable_capacity = max(1.0, self.state.battery_capacity)
         self.state.soc = max(0.0, 1.0 - self.state.total_energy_consumed / usable_capacity)
         true_state.energy_j = max(0.0, usable_capacity - self.state.total_energy_consumed)
         return self.state.current_power
