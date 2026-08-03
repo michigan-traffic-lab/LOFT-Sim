@@ -178,6 +178,15 @@ class DemandCapacityBalancingPolicy:
         # silently reuse a stale path.
         self._path_cache: dict[tuple, tuple] = {}
         self._speed_profile_cache: dict[tuple, list[dict]] = {}
+        # The routing state the two caches above were populated under. Their
+        # keys embed it, so a closure toggle already mints fresh keys and the
+        # cached values were never WRONG -- but the old ones then stayed
+        # forever, because the caches were cleared only in ``bind_network``.
+        # A long run that toggles closures accumulates one dead path entry per
+        # (origin, destination, vehicle type) per distinct routing state. The
+        # signature is the caches' input, so the caches are invalidated where
+        # it changes.
+        self._cached_routing_signature = None
         # Pending: dicts with request payload + desired/accepted release times.
         self._pending: list[dict] = []
         self._accepted: list[dict] = []
@@ -319,6 +328,7 @@ class DemandCapacityBalancingPolicy:
             return
         monitored_corridors = (context.element_states or {}).get("corridors", {})
         routing_signature = self._routing_state_signature(context.network, now)
+        self._invalidate_route_caches(routing_signature)
 
         still_pending = []
         order = sorted(
@@ -777,6 +787,7 @@ class DemandCapacityBalancingPolicy:
         without turning it into a pairwise time headway.
         """
         self._capacity_cache = {}
+        self._cached_routing_signature = None
         self._path_cache.clear()
         self._speed_profile_cache.clear()
         spec = self.capacity_spec
@@ -935,6 +946,14 @@ class DemandCapacityBalancingPolicy:
             for node in network.nodes.values()
         ))
         return corridor_state, node_state
+
+    def _invalidate_route_caches(self, routing_signature: tuple) -> None:
+        """Drop cached routes when the routing state they were built under changes."""
+        if self._cached_routing_signature == routing_signature:
+            return
+        self._cached_routing_signature = routing_signature
+        self._path_cache.clear()
+        self._speed_profile_cache.clear()
 
     def _path_for_request(self, request, network, now: float, routing_signature: tuple) -> list:
         vehicle_type = normalize_vehicle_type(request.get("vehicle_type"))

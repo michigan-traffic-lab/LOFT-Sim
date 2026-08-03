@@ -881,3 +881,45 @@ def test_backpressure_defers_a_congested_element_beyond_one_bucket(network):
     # An element beyond the projection horizon is still out of scope.
     beyond = [ElementEta(element_id, "corridor", 5000.0, 5060.0)]
     assert full_horizon._fits(beyond, 0.0, congested)
+
+
+# ---------------------------------------------------------------------------
+# Pattern 5: derived state is invalidated where its input changes
+# ---------------------------------------------------------------------------
+
+
+def test_route_caches_are_dropped_when_the_routing_state_changes(network):
+    """The path and profile caches follow the routing signature they were built under.
+
+    Their keys embed the signature, so a closure toggle already minted fresh
+    keys and no cached value was ever wrong. The old entries simply stayed
+    forever -- the caches were cleared only in ``bind_network`` -- so a long
+    run that toggles closures accumulated one dead entry per origin,
+    destination and vehicle type per distinct routing state.
+    """
+    policy = _bound_policy(network)
+    assert policy._cached_routing_signature is None
+
+    policy._path_cache[("a", "b", "hybrid", ("stale",))] = ()
+    policy._speed_profile_cache[("hybrid", ("stale",))] = []
+
+    policy._invalidate_route_caches(("first",))
+    assert policy._path_cache == {}
+    assert policy._speed_profile_cache == {}
+    assert policy._cached_routing_signature == ("first",)
+
+    # An unchanged signature keeps the cache: this is an invalidation, not a
+    # per-cycle flush.
+    policy._path_cache[("a", "b", "hybrid", ("first",))] = ()
+    policy._invalidate_route_caches(("first",))
+    assert policy._path_cache
+
+    policy._invalidate_route_caches(("second",))
+    assert policy._path_cache == {}
+
+
+def test_binding_a_network_resets_the_routing_signature(network):
+    policy = _bound_policy(network)
+    policy._invalidate_route_caches(("first",))
+    policy.bind_network(network)
+    assert policy._cached_routing_signature is None
