@@ -140,10 +140,10 @@ def test_a_network_without_bounds_still_projects(tmp_path):
 ))
 def test_telemetry_projection_matches_the_loaded_network(path):
     """A viewer whose projection disagrees draws every vehicle misplaced."""
-    from loft.telemetry.protocol import projection_from_network_file
+    from loft.telemetry.protocol import projection_from_network
 
     network, _ = _load(path)
-    payload = projection_from_network_file(path)
+    payload = projection_from_network(network)
     assert payload is not None
     assert payload == network.projection.as_payload()
 
@@ -162,11 +162,3 @@ def test_telemetry_projection_matches_the_loaded_network(path):
         )
         checked += 1
     assert checked > 5
-
-
-def test_missing_or_non_osm_paths_have_no_projection():
-    from loft.telemetry.protocol import projection_from_network_file
-
-    assert projection_from_network_file(None) is None
-    assert projection_from_network_file("") is None
-    assert projection_from_network_file("does_not_exist.osm") is None

@@ -254,12 +254,7 @@ def projection_from_network(network) -> dict[str, float] | None:
     projection = getattr(network, "projection", None)
     if projection is None:
         return None
-    return {
-        "originLat": float(projection.min_lat),
-        "originLon": float(projection.min_lon),
-        "metersPerDegreeLat": float(projection.m_per_deg_lat),
-        "metersPerDegreeLon": float(projection.m_per_deg_lon),
-    }
+    return projection.as_payload()
 
 
 def _finite(value, default: float = 0.0) -> float:

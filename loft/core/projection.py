@@ -31,8 +31,6 @@ reproduction scenario; see that scenario's ``simulation_config.xml``.
 from __future__ import annotations
 
 import math
-import os
-import xml.etree.ElementTree as ET
 
 from loft.config import settings
 
@@ -143,13 +141,3 @@ def projection_from_osm_root(root) -> OsmProjection:
     return OsmProjection.for_document(
         node_extent=node_extent, bounds_extent=bounds_extent
     )
-
-
-def projection_from_network_file(path: str | None) -> OsmProjection | None:
-    """The projection of an OSM network file, or None when there is none."""
-    if not path or os.path.splitext(path)[1].lower() != ".osm" or not os.path.exists(path):
-        return None
-    try:
-        return projection_from_osm_root(ET.parse(path).getroot())
-    except ValueError:
-        return None

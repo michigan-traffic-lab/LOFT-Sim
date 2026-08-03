@@ -1,7 +1,9 @@
 import json
+import math
 import struct
 import unittest
 
+from loft.core.projection import OsmProjection
 from loft.telemetry.protocol import (
     DRONE_RECORD_STRUCT,
     HEADER_STRUCT,
@@ -115,11 +117,11 @@ class TelemetryProtocolTest(unittest.TestCase):
 
     def test_projection_metadata_comes_from_the_loaded_network(self):
         network = _Object(
-            projection=_Object(
-                min_lat=42.0,
-                min_lon=-83.0,
-                m_per_deg_lat=111_320.0,
-                m_per_deg_lon=82_000.0,
+            projection=OsmProjection(
+                origin_lat=42.0,
+                origin_lon=-83.0,
+                reference_lat=42.3,
+                display_extent=(42.0, -83.0, 42.6, -82.4),
             ),
         )
 
@@ -128,7 +130,9 @@ class TelemetryProtocolTest(unittest.TestCase):
         self.assertEqual(projection["originLat"], 42.0)
         self.assertEqual(projection["originLon"], -83.0)
         self.assertEqual(projection["metersPerDegreeLat"], 111_320.0)
-        self.assertEqual(projection["metersPerDegreeLon"], 82_000.0)
+        self.assertAlmostEqual(
+            projection["metersPerDegreeLon"], 111_320.0 * math.cos(math.radians(42.3))
+        )
 
     def test_projection_is_none_for_a_network_without_one(self):
         self.assertIsNone(projection_from_network(_Object(projection=None)))

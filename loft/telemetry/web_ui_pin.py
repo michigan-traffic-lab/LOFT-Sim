@@ -14,10 +14,10 @@ from __future__ import annotations
 WEB_UI_REPO = "zihaooo/LOFT-Sim-UI"
 
 # Independent UI release version — the git tag of the LOFT-Sim-UI release.
-WEB_UI_VERSION = "v0.9.10"
+WEB_UI_VERSION = "v0.9.11"
 
 # SHA-256 of loft-ui-<version>.tar.gz. Empty until the first release is cut.
-WEB_UI_SHA256 = "a974c68f3a7d37f63db2b1fd7d11a13739528346f3c6fa73980dcdb690a8a0d2"
+WEB_UI_SHA256 = "2115188db2f1f950a2cf9d154cfd8bae6f9f827bd5ac1f5e16d6147e226a2083"
 
 _URL_TEMPLATE = "https://github.com/{repo}/releases/download/{version}/loft-ui-{version}.tar.gz"
 

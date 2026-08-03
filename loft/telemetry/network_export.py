@@ -184,8 +184,7 @@ def _append_synthetic_nodes(root, synthetic_nodes, projection) -> None:
         default=len(list(root)) - 1,
     ) + 1
     for offset, (synthetic_id, x, y, z) in enumerate(synthetic_nodes):
-        lat = projection.min_lat + y / projection.m_per_deg_lat
-        lon = projection.min_lon + x / projection.m_per_deg_lon
+        lat, lon = projection.to_latlon(x, y)
         node_elem = ET.Element("node", {"id": synthetic_id, "lat": str(lat), "lon": str(lon)})
         ET.SubElement(node_elem, "tag", {"k": "node_id", "v": synthetic_id})
         ET.SubElement(node_elem, "tag", {"k": "altitude", "v": str(z)})
