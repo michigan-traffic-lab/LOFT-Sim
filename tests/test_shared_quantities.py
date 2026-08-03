@@ -22,8 +22,11 @@ Pairs covered here:
 * the simulation step in the sweep artifact -- one literal in the runner and a
   second one in the summariser, with no link.
 
-The corridor tangent pair is in ``test_corridor_frame.py`` and the projection
-pair in ``test_projection_frame.py``.
+The corridor tangent pair is in ``test_corridor_frame.py``, the projection
+pair in ``test_projection_frame.py``, and the pair-sampling scope of the safety
+writer (``_update_separation_metrics`` vs ``_update_risk_precursors``, now one
+bucketing and one ``_pair_gap_is_measurable`` predicate) in
+``test_safety_metrics_writer.py``.
 """
 
 from __future__ import annotations

@@ -28,6 +28,7 @@ CorridorOutputWriter
 
 import os
 import math
+from typing import NamedTuple
 from xml.sax.saxutils import quoteattr
 
 from loft.config import settings
@@ -520,11 +521,30 @@ class _BinnedSamples:
 # priority_corridor flag that used to scope them is gone.
 RISK_D_REF_M = 10.0
 RISK_A_COMFORT_MPS2 = 3.0
-# Below this 3-D along-path speed a consecutive pair is airborne-queue stacking
-# (waiting for a pad/node slot), not an en-route proximity event: it is
-# reported as queue exposure, never as separation loss. Cruise speeds in the
-# default network are 10-15+ m/s; observed queue crawl is 1.5-4 m/s.
+# Below this 3-D along-path speed a consecutive pair is an AIRBORNE arrival
+# queue (both vehicles crawling while they wait for a pad or node slot), which
+# is designed close stacking rather than an en-route proximity event: such a
+# pair is booked as queue exposure, never as separation loss. Cruise speeds in
+# the default network are 10-15+ m/s; observed queue crawl is 1.5-4 m/s.
+#
+# This threshold is arrival-queue exposure accounting ONLY. It is not what
+# protects the metrics from the pad-shared coordinate artifact -- that is the
+# terminal-zone rule in :meth:`SafetyMetricsWriter._pair_gap_is_measurable`.
+# The two happen to overlap (a vehicle parked on a pad is stationary, so a
+# pad pair is also a "both crawling" pair), but the overlap is a coincidence
+# and it is not reliable: a leader accelerating away from a pad reaches 5 m/s
+# while still inside the terminal zone and still classified ``cruise``, which
+# would drag a metres-scale pad gap straight into the primary metric.
 QUEUE_SPEED_MPS = 5.0
+
+
+class _PairMember(NamedTuple):
+    """One cruising vehicle as the pair samplers see it, on one corridor."""
+
+    dist: float
+    speed: float
+    in_terminal_zone: bool
+    drone: object
 
 
 class SafetyMetricsWriter:
@@ -553,8 +573,9 @@ class SafetyMetricsWriter:
         # Pads share one modeled coordinate, so along-track gaps there are a
         # simplification artifact: separation inside the terminal region is
         # governed by pad concurrency (<= pad_count), never by distance.
-        # These pairs are excluded from every gap/precursor statistic and
-        # reported separately for transparency.
+        # These pairs are excluded from every gap, precursor AND separation
+        # statistic -- one predicate, ``_pair_gap_is_measurable``, decides for
+        # all of them -- and reported separately for transparency.
         self._terminal_zone_pair_samples = 0
         self._terminal_zone_pair_seconds = 0.0
         # Correct safety guardrail for the pad-shared region: concurrent
@@ -631,34 +652,38 @@ class SafetyMetricsWriter:
         sample_duration_s = max(0.0, current_time_s - self._last_time_s)
         self._last_time_s = current_time_s
         self._rejected_request_count = int(getattr(sim, "rejected_request_count", 0))
-        self._update_separation_metrics(sim)
-        self._update_risk_precursors(sim, sample_duration_s)
+        # ONE bucketing of the fleet feeds BOTH pair samplers, so the two can
+        # never disagree about which vehicles and which pairs are in scope.
+        members_by_corridor = self._cruise_pair_members(sim)
+        self._update_separation_metrics(members_by_corridor)
+        self._update_risk_precursors(members_by_corridor, sample_duration_s)
         self._update_pad_concurrency(sim, sample_duration_s)
         self._update_controlled_node_metrics(sim)
         self._update_holding_metrics(sim)
         self._update_geofence_metrics(sim)
 
-    def _update_risk_precursors(self, sim, sample_duration_s: float) -> None:
-        """Sample gap / DRR / TTC over consecutive cruise pairs, all corridors.
+    def _cruise_pair_members(self, sim) -> dict:
+        """Bucket the fleet into the per-corridor pair-sampling scope, once.
 
-        Two measurement-scope rules keep the samples meaningful:
+        Both pair samplers -- :meth:`_update_separation_metrics` and
+        :meth:`_update_risk_precursors` -- measure along-track gaps between
+        vehicles on the SAME corridor and must agree exactly on which
+        vehicles are eligible. They therefore share this one bucketing and
+        the :meth:`_pair_gap_is_measurable` predicate instead of each
+        deciding for itself; that is what previously let the two report
+        contradictory minima for the same run.
 
-        - Pairs with BOTH members inside a derived vertiport terminal zone
-          are excluded entirely. The vertiport model is simplified: several
-          pads share one coordinate, so vehicles legally parked or climbing
-          on separate pads register an along-track gap of ~0 m that is not a
-          proximity event. Separation in that region is governed by the pad
-          concurrency guardrail (:meth:`_update_pad_concurrency`), not by
-          distance. The excluded exposure is reported separately.
-        - Pairs where BOTH aircraft are below ``QUEUE_SPEED_MPS`` are an
-          airborne arrival queue (designed close stacking while waiting for
-          a pad or node slot), not an en-route proximity event; they are
-          counted as queue exposure instead of entering the separation
-          statistics. A fast aircraft closing on a slow queue tail still
-          counts in full.
+        Scope: vehicles whose ``flight_mode`` is ``cruise``, grouped by
+        ``corridor_id`` and sorted by ``dist_on_path`` (which restarts at
+        every corridor boundary, hence the per-corridor grouping).
+        ``flight_mode`` is a pure vertical-speed classifier, so ``cruise``
+        means "not climbing or descending" -- it does NOT mean airborne and
+        en route. A vehicle parked on a pad reads ``cruise`` too, which is
+        why the terminal-zone rule below, not this filter, is what excludes
+        the pad-shared coordinate artifact.
         """
         self._ensure_node_cache(sim)
-        by_corridor: dict[str, list] = {}
+        members_by_corridor: dict[str, list] = {}
         for drone in sim.drones:
             state = drone.dynamics.true_state
             if getattr(state, "flight_mode", "") != "cruise":
@@ -666,30 +691,71 @@ class SafetyMetricsWriter:
             corridor_id = getattr(state, "corridor_id", "")
             if corridor_id:
                 dist = float(state.dist_on_path)
-                by_corridor.setdefault(corridor_id, []).append(
-                    (
+                members_by_corridor.setdefault(corridor_id, []).append(
+                    _PairMember(
                         dist,
                         float(getattr(state, "along_path_speed", state.groundspeed)),
                         self._in_terminal_zone(corridor_id, dist),
+                        drone,
                     )
                 )
+        for members in members_by_corridor.values():
+            members.sort(key=lambda member: member.dist)
+        return members_by_corridor
 
+    @staticmethod
+    def _pair_gap_is_measurable(behind: _PairMember, ahead: _PairMember) -> bool:
+        """Is the along-track gap between these two a physical separation?
+
+        No, when BOTH members are inside a derived vertiport terminal zone.
+        The vertiport model is simplified: several pads share one coordinate,
+        so vehicles legally parked or climbing on separate pads register an
+        along-track gap of ~0 m that is not a proximity event. Separation in
+        that region is governed by the pad concurrency guardrail
+        (:meth:`_update_pad_concurrency`), not by distance. The excluded
+        exposure is reported separately as ``terminal_zone_pair_*``.
+
+        A pair with one member inside a terminal zone and one outside is
+        kept: an arriving vehicle closing on a queue tail is a real event.
+
+        This is the ONE decision both pair samplers ask, so that a pair
+        cannot be measurable for one statistic and not the other.
+        """
+        return not (behind.in_terminal_zone and ahead.in_terminal_zone)
+
+    def _update_risk_precursors(
+        self, members_by_corridor: dict, sample_duration_s: float
+    ) -> None:
+        """Sample gap / DRR / TTC over consecutive cruise pairs, all corridors.
+
+        Two measurement-scope rules keep the samples meaningful:
+
+        - Pairs that :meth:`_pair_gap_is_measurable` rejects (both members
+          inside a derived vertiport terminal zone) are excluded entirely and
+          booked as ``terminal_zone_pair_*`` exposure. This sampler owns those
+          two counters; :meth:`_update_separation_metrics` applies the same
+          predicate but does not count again.
+        - Pairs where BOTH aircraft are below ``QUEUE_SPEED_MPS`` are an
+          airborne arrival queue (designed close stacking while waiting for
+          a pad or node slot), not an en-route proximity event; they are
+          counted as queue exposure instead of entering the separation
+          statistics. A fast aircraft closing on a slow queue tail still
+          counts in full.
+        """
         self._cruise_flight_seconds += sample_duration_s * sum(
-            len(members) for members in by_corridor.values()
+            len(members) for members in members_by_corridor.values()
         )
-        for members in by_corridor.values():
+        for members in members_by_corridor.values():
             if len(members) < 2:
                 continue
-            members.sort(key=lambda item: item[0])
-            for (
-                (dist_behind, speed_behind, zone_behind),
-                (dist_ahead, speed_ahead, zone_ahead),
-            ) in zip(members, members[1:]):
-                if zone_behind and zone_ahead:
+            for behind, ahead in zip(members, members[1:]):
+                if not self._pair_gap_is_measurable(behind, ahead):
                     self._terminal_zone_pair_samples += 1
                     self._terminal_zone_pair_seconds += sample_duration_s
                     continue
-                gap = dist_ahead - dist_behind
+                speed_behind = behind.speed
+                speed_ahead = ahead.speed
+                gap = ahead.dist - behind.dist
                 is_queue_pair = max(speed_behind, speed_ahead) < QUEUE_SPEED_MPS
                 self._all_pair_gap_samples.add(gap)
                 closing_speed = speed_behind - speed_ahead
@@ -729,71 +795,75 @@ class SafetyMetricsWriter:
                     self._max_pad_concurrency_excess, excess
                 )
 
-    def _update_separation_metrics(self, sim) -> None:
+    def _update_separation_metrics(self, members_by_corridor: dict) -> None:
+        """Minimum observed separation and per-episode violation counts.
+
+        Scope is the shared :meth:`_cruise_pair_members` bucketing on EVERY
+        corridor: corridors are uniform, and the retired ``priority_corridor``
+        flag no longer scopes this metric. ``dist_on_path`` restarts at each
+        corridor boundary, which the per-corridor grouping handles.
+
+        Pairs that :meth:`_pair_gap_is_measurable` rejects are skipped, the
+        same rule :meth:`_update_risk_precursors` applies, so the two never
+        report contradictory minima for one run. Note what does NOT do that
+        job: the cruise-only filter in the bucketing does not exclude vehicles
+        parked on a pad -- ``flight_mode`` classifies vertical speed, and a
+        stationary vehicle on a pad reads ``cruise``, not ``hover``. Neither
+        does the ``QUEUE_SPEED_MPS`` filter below, which is arrival-queue
+        exposure accounting and merely overlaps the pad case by accident.
+        The terminal-zone predicate is the designed protection.
+
+        ``terminal_zone_pair_*`` exposure is counted by
+        :meth:`_update_risk_precursors` only -- never a second time here.
+        """
         active_pairs = set()
         all_pair_active_pairs = set()
-        drones_by_corridor = {}
-        for drone in sim.drones:
-            state = drone.dynamics.true_state
-            # Measure separation only among steady en-route cruising drones. Pre-launch /
-            # held-at-pad (hover) and terminal climb/descend phases stack many drones at the
-            # same dist_on_path (origin pad, landing approach) and register as spurious
-            # zero-separation "violations" that are really vertiport stacking, not in-flight
-            # following loss. Restricting to cruise isolates genuine en-route following.
-            if getattr(state, "flight_mode", "") != "cruise":
-                continue
-            # Count separation on EVERY corridor: corridors are uniform, and
-            # the retired priority_corridor flag no longer scopes this metric.
-            # The cruise-only filter above still excludes the vertiport
-            # stacking artifacts; dist_on_path resets at corridor boundaries
-            # are handled by grouping pairs per corridor below.
-            if state.corridor_id:
-                drones_by_corridor.setdefault(state.corridor_id, []).append(
-                    (
-                        float(state.dist_on_path),
-                        float(getattr(state, "along_path_speed", state.groundspeed)),
-                        drone,
-                    )
-                )
 
-        for drones in drones_by_corridor.values():
-            if len(drones) < 2:
+        for members in members_by_corridor.values():
+            if len(members) < 2:
                 continue
-            drones.sort(key=lambda item: item[0])
 
-            for idx in range(len(drones) - 1):
-                first_dist, first_speed, first = drones[idx]
-                second_dist, second_speed, _ = drones[idx + 1]
+            for idx in range(len(members) - 1):
+                behind = members[idx]
+                ahead = members[idx + 1]
+                consecutive_measurable = self._pair_gap_is_measurable(behind, ahead)
                 # Raw sensitivity: include slow/queued cruise pairs, with
                 # the primary metric's network-wide cruise scope.
-                self._all_pair_min_observed_separation_m = min(
-                    self._all_pair_min_observed_separation_m,
-                    second_dist - first_dist,
-                )
-                for raw_dist, _, raw_second in drones[idx + 1:]:
-                    if raw_dist - first_dist >= self._separation_threshold_m:
+                if consecutive_measurable:
+                    self._all_pair_min_observed_separation_m = min(
+                        self._all_pair_min_observed_separation_m,
+                        ahead.dist - behind.dist,
+                    )
+                for other in members[idx + 1:]:
+                    if other.dist - behind.dist >= self._separation_threshold_m:
                         break
-                    raw_pair = tuple(sorted((first.drone_id, raw_second.drone_id)))
+                    if not self._pair_gap_is_measurable(behind, other):
+                        continue
+                    raw_pair = tuple(
+                        sorted((behind.drone.drone_id, other.drone.drone_id))
+                    )
                     all_pair_active_pairs.add(raw_pair)
                     if raw_pair not in self._active_all_pair_separation_violations:
                         self._all_pair_separation_violation_count += 1
 
                 # Both crawling => airborne arrival queue (designed close
                 # stacking), reported as queue exposure, not separation loss.
-                if max(first_speed, second_speed) < QUEUE_SPEED_MPS:
+                if max(behind.speed, ahead.speed) < QUEUE_SPEED_MPS:
                     continue
-                self._min_observed_separation_m = min(
-                    self._min_observed_separation_m,
-                    second_dist - first_dist,
-                )
+                if consecutive_measurable:
+                    self._min_observed_separation_m = min(
+                        self._min_observed_separation_m,
+                        ahead.dist - behind.dist,
+                    )
 
-                for second_dist, second_speed, second in drones[idx + 1:]:
-                    distance = second_dist - first_dist
-                    if distance >= self._separation_threshold_m:
+                for other in members[idx + 1:]:
+                    if other.dist - behind.dist >= self._separation_threshold_m:
                         break
-                    if max(first_speed, second_speed) < QUEUE_SPEED_MPS:
+                    if max(behind.speed, other.speed) < QUEUE_SPEED_MPS:
                         continue
-                    pair = tuple(sorted((first.drone_id, second.drone_id)))
+                    if not self._pair_gap_is_measurable(behind, other):
+                        continue
+                    pair = tuple(sorted((behind.drone.drone_id, other.drone.drone_id)))
                     active_pairs.add(pair)
                     if pair not in self._active_separation_violations:
                         self._separation_violation_count += 1
