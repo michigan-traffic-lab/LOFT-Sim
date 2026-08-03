@@ -87,6 +87,16 @@ local path slope; actual climb/descent uses estimated vertical speed plus
 threshold and hysteresis. Simulation Core does not insert endpoint vertical
 legs or infer them from a special corridor label.
 
+**Altitude datum.** Every altitude in the simulator — the network's node
+`altitude` tag, `separation.vertiport_clearance_altitude`, and the `z` of every
+reported state — is a height above the ground directly below the point, i.e.
+above ground level (AGL). See
+[Tag Units](../../airspace-network/#tag-units) for why, and
+`loft.core.osm_schema.ALTITUDE_DECLARATION` for the declaration the unit and
+the datum are recorded in together. There is no terrain model, so ground is a
+flat plane at 0 and AGL currently coincides with MSL; the convention is stated
+in advance so that adding terrain does not silently decide it.
+
 For every route that begins or ends at a vertiport, the simulator derives
 departure/arrival terminal zones from path distance, nominal travel time, and
 clearance altitude. Pad capacity, release, arrival sequencing, queues,

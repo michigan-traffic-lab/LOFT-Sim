@@ -138,6 +138,51 @@ LEGACY_GEOMETRY_TAGS = frozenset(
 # Altitude belongs only on node waypoints in the canonical network contract.
 WAY_ALTITUDE_TAGS = frozenset({"altitude", "corridor_altitude"})
 
+# The unit AND the datum of every altitude in this contract, declared together.
+#
+# The unit was always written down; the datum never was, and it is invisible
+# today because there is no terrain model anywhere in ``loft/``. Ground is
+# implicitly a flat plane at 0, so AGL and MSL coincide and nothing in the
+# simulator can tell them apart. The moment a terrain model is added they stop
+# coinciding, and the convention would then be decided by whoever happens to
+# write the terrain lookup. It is decided here instead, before that:
+#
+#   altitude is the height above the ground DIRECTLY BELOW the point.
+#
+# That is above ground level (AGL), and it is chosen to match the two things
+# this contract already composes with. OSM's own ``height`` is a height above
+# the ground at the object, not an elevation, and this network is authored in
+# OSM. And a building's clearance is ``building height + ground elevation`` --
+# with an AGL altitude, comparing a flight to a building is one subtraction in
+# the same datum, whereas an MSL altitude would need the ground elevation under
+# every waypoint before any comparison could be made at all.
+#
+# The consequence, stated so it is not a surprise later: over sloping ground a
+# constant-``altitude`` corridor is not level. It follows the terrain. A corridor
+# that must be level has to be authored with per-waypoint altitudes once terrain
+# exists.
+#
+# Nothing here implements terrain. This is the semantics, fixed in advance.
+ALTITUDE_UNIT = "m"
+ALTITUDE_DATUM = "AGL"
+ALTITUDE_DATUM_DESCRIPTION = (
+    "height above the ground directly below the point (above ground level). "
+    "No terrain model exists yet, so ground is a flat plane at 0 and AGL "
+    "coincides with MSL; the datum is declared now so that adding terrain "
+    "later does not silently decide it."
+)
+
+#: The ``altitude`` declaration as one record, for a documentation or schema
+#: generator that reads the vocabulary out of this module (the Airspace Network
+#: Editor's ``schema/airspace_schema.json`` names this module as its source of
+#: truth). ``unit`` and ``datum`` travel together: an altitude with a unit and
+#: no datum is not a position.
+ALTITUDE_DECLARATION = {
+    "unit": ALTITUDE_UNIT,
+    "datum": ALTITUDE_DATUM,
+    "datum_description": ALTITUDE_DATUM_DESCRIPTION,
+}
+
 # Empty means the canonical default; an explicit value must match the authored
 # OSM nd order. Reverse/bidirectional execution is not implemented by the Core.
 CANONICAL_CORRIDOR_DIRECTIONS = frozenset({"", "forward"})

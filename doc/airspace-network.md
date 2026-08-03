@@ -135,19 +135,40 @@ carry an explicit unit in its VALUE (`nominal_speed=17`, `altitude=80 m`,
 `geofencing_buffer=40 ft`); metres and metres per second are the defaults, and
 `ft`/`feet`/`foot` are converted.
 
-| Tag | Element | Unit | Default |
-| --- | --- | --- | --- |
-| `altitude` | node | m | required |
-| `pad_count` | vertiport node | count | `1` |
-| `smoothing_weight` | node | ratio | `1.0` |
-| `smoothing_anchor` | node | boolean | `false` |
-| `nominal_speed` | way | m/s | `vehicle.cruise_speed` |
-| `geofencing_buffer` | way | m | `separation.geofencing_buffer` |
-| `vehicle_access` | way | name list | all types |
-| `way_type` | way | name | `corridor` |
-| `priority_corridor` | way | boolean | `false` |
-| `corridor_type` | way | label | `""` |
-| `direction` | way | name | `forward` |
+**`altitude` is height above the ground directly below the point — above ground
+level (AGL), not above mean sea level.** `altitude=80 m` on a node means 80 m of
+clearance over whatever is under that node. The unit alone does not locate a
+point vertically, so the datum is declared alongside it, in
+`loft.core.osm_schema.ALTITUDE_DECLARATION`.
+
+AGL is chosen to compose with the two things this contract already touches. OSM's
+own `height` is a height above the ground at the object rather than an elevation,
+and this network is authored in OSM; and a building's top is `building height +
+ground elevation`, so an AGL flight altitude compares against a building in one
+subtraction within the same datum. An MSL altitude would need the ground
+elevation under every waypoint before any comparison could be made.
+
+There is no terrain model in the simulator: ground is a flat plane at 0, so AGL
+and MSL currently coincide and no output can tell them apart. The datum is stated
+now precisely because it is invisible now — when terrain is added the semantics
+are already fixed rather than being decided by whoever writes the terrain lookup.
+The consequence to expect then: over sloping ground a constant-`altitude`
+corridor follows the terrain instead of being level, and a corridor that must be
+level has to be authored with per-waypoint altitudes.
+
+| Tag | Element | Unit | Datum | Default |
+| --- | --- | --- | --- | --- |
+| `altitude` | node | m | AGL | required |
+| `pad_count` | vertiport node | count | — | `1` |
+| `smoothing_weight` | node | ratio | — | `1.0` |
+| `smoothing_anchor` | node | boolean | — | `false` |
+| `nominal_speed` | way | m/s | — | `vehicle.cruise_speed` |
+| `geofencing_buffer` | way | m | — | `separation.geofencing_buffer` |
+| `vehicle_access` | way | name list | — | all types |
+| `way_type` | way | name | — | `corridor` |
+| `priority_corridor` | way | boolean | — | `false` |
+| `corridor_type` | way | label | — | `""` |
+| `direction` | way | name | — | `forward` |
 
 ### Tag Policy
 

@@ -54,6 +54,21 @@
   wavelength given in metres is a wavelength along a meridian. A test proves
   that adding a node outside the existing extent leaves the wind at every
   existing node's position bit-unchanged.
+- **The altitude datum is written down: `altitude` is height above the ground
+  directly below the point (AGL).** It was documented with `unit: m` and no
+  datum, and the ambiguity was invisible because there is no terrain model in
+  `loft/` — ground is implicitly a flat plane at 0, so AGL and MSL coincide and
+  no output can tell them apart. They stop coinciding the moment terrain is
+  added, at which point the convention would be decided by whoever writes the
+  terrain lookup. It is decided now instead: AGL, matching OSM's own `height`
+  convention and the way building clearance composes (`building height + ground
+  elevation`, so one subtraction in one datum). Recorded as a `datum` field
+  beside the unit in `loft.core.osm_schema.ALTITUDE_DECLARATION`, as a `Datum`
+  column in the network tag table, and in the configuration docs. **No terrain
+  is implemented** — this is the semantics, fixed in advance. The consequence to
+  expect: over sloping ground a constant-`altitude` corridor follows the terrain
+  instead of being level.
+
 - **CI now executes every example script and every runnable documentation
   code block against the real simulator.** Nothing ran them, and two bugs
   shipped through the gap: `aci.vehicle.getSpeed()` read `speed_mps` and
