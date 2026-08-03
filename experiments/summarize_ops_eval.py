@@ -15,10 +15,13 @@ Usage: python experiments/summarize_ops_eval.py [--in outputs/ops_mode_compariso
 from __future__ import annotations
 
 import argparse
-import json
 import os
+import sys
 import random
 import statistics
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _results_io import load_results  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPS = [("4d", "20.0"), ("4d_opt", "20.0"), ("dcb", "20.0"), ("dcb_heur", "20.0")]
@@ -126,7 +129,7 @@ def main():
                         default=os.path.join(REPO_ROOT, "outputs", "ops_mode_comparison.json"))
     parser.add_argument("--rate", type=float, default=280.0)
     args = parser.parse_args()
-    data = json.load(open(args.inp))
+    data = load_results(args.inp)
 
     bad = check_conservation(data)
     n_rows = sum(1 for r in data["results"] if "error" not in r)

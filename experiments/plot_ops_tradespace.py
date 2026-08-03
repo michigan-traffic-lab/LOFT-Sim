@@ -14,8 +14,8 @@ Usage: python scripts/plot_ops_tradespace.py [--in outputs/ops_mode_comparison_v
 from __future__ import annotations
 
 import argparse
-import json
 import os
+import sys
 import random
 import statistics
 
@@ -23,6 +23,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _results_io import load_results  # noqa: E402
 
 plt.rcParams.update({
     "font.family": "Times New Roman",
@@ -113,7 +116,7 @@ def main():
     parser.add_argument("--rate", type=float, default=280.0)
     parser.add_argument("--out-dir", default=os.path.join(REPO_ROOT, "outputs", "figures"))
     args = parser.parse_args()
-    data = json.load(open(args.inp))
+    data = load_results(args.inp)
     os.makedirs(args.out_dir, exist_ok=True)
 
     fig, ax = plt.subplots(figsize=(3.5, 3.2))

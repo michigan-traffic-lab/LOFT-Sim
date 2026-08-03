@@ -18,14 +18,17 @@ Usage: python experiments/plot_ops_mode_paper.py [--in outputs/ops_mode_comparis
 from __future__ import annotations
 
 import argparse
-import json
 import os
+import sys
 import statistics
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _results_io import load_results  # noqa: E402
 
 # Figures are sized at their FINAL print dimensions (IEEE column 3.5 in,
 # two-column span ~6.6 in) so fonts render 1:1 at the sizes set here,
@@ -153,7 +156,7 @@ def main():
                         default=os.path.join(REPO_ROOT, "outputs", "figures"))
     args = parser.parse_args()
 
-    data = json.load(open(args.inp))
+    data = load_results(args.inp)
     os.makedirs(args.out_dir, exist_ok=True)
     figure_strategies(data, args.out_dir)
     print(f"figures written to {args.out_dir}")

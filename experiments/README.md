@@ -27,6 +27,44 @@ pip install -e .[experiments]
 | `plot_ops_tradespace.py` | Safety-efficiency trade-space figure (paper Fig. 4). |
 | `plot_ops_mode_paper.py` | Three-panel strategy-comparison figure over demand (paper Fig. 5). |
 
+## Getting the results artifact
+
+**The results artifact behind the published numbers is not in this
+repository, and never has been.** `.gitignore` excludes `outputs/`,
+`experiments/*.json` and `*.jsonl` as a deliberate policy — this is the clean
+release tree and result artifacts are developer-local — but that policy was
+never paired with a distribution channel. So a fresh clone gets the six
+scripts above and no data:
+
+| | |
+| --- | --- |
+| Artifact | `outputs/ops_mode_comparison_paper.json`, ~11 MB |
+| In git | No. Ignored by three separate rules, and never committed in any revision. |
+| Distributed elsewhere | No. No release asset, no DOI, no download script. |
+| Consequence | Paper Table V and Figures 4–5 cannot be verified or re-plotted without re-running the 2,700-run grid (hours to overnight). |
+
+Nothing in the test suite depends on it, so CI and the golden runs are
+unaffected; the gap is confined to re-deriving the published tables and
+figures. The scripts now say so when the file is missing instead of raising a
+bare `FileNotFoundError`.
+
+Closing it properly means publishing the artifact rather than committing it.
+In preference order:
+
+1. **Attach it to the tagged GitHub release.** Release assets are not part of
+   the clone, so the release tree stays clean, and the tag pins the artifact
+   to the exact code that produced it. Add a `--fetch-paper-artifact` step or
+   a one-line `curl` to this README.
+2. **Deposit it in Zenodo and cite the DOI** from `CITATION.cff` and the
+   paper. Best for archival citation; slowest to set up.
+3. **Commit a reduced artifact.** The 11 MB is per-run detail; the aggregate
+   rows behind Table V are a few hundred kB and would make the tables
+   verifiable from a clone alone. This is the only option that changes what
+   is committed, and it should not happen without an explicit decision.
+
+Committing the full 11 MB file into the release tree is deliberately *not*
+recommended, and has not been done.
+
 ## Reproducing the paper results
 
 ```bash
