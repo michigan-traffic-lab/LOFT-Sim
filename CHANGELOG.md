@@ -2,6 +2,56 @@
 
 ## Unreleased
 
+- **Correctness pass over the scale-fragility audit, and the six patterns
+  behind it.** An independent verification of a 35-finding audit confirmed nine
+  defects that fire at or near a configuration this project actually runs. All
+  nine are fixed, and each of the six recurring patterns the verification
+  identified now has one shared helper plus the equivalence, scale-invariance
+  or rate-invariance test that makes divergence fail CI rather than accumulate.
+  - *The 191.6 m/s command.* The corridor tangent had two independent
+    implementations that both fell back to a hardcoded due-East direction at
+    the corridor end, and the rate-limited estimator handed out a held estimate
+    still anchored in the corridor the vehicle had left. Together they produced
+    a 191.6 m/s airspeed command against a 30.6 m/s envelope on the frozen
+    paper run; measured on the showcase, the worst command drops from 191.20 to
+    34.09 m/s.
+  - *Cadences ran at half their configured rate.* Estimation, control and
+    communication all compared `now - last >= period` float-exactly against an
+    accumulated clock, so `update_rate = 5.0` was realized at 2.5 Hz. One
+    `loft/core/cadence.is_due` for all three.
+  - *The tactic layer* is handed `command_hold_dt`, the interval its command is
+    held for, instead of the dynamics integration sub-step.
+  - *A 360x capacity overshoot*: `set_capacity_override` wrote the overlay and
+    left the rolling admission window stale, while the ACI call returned
+    success.
+  - *The simulation frame* is anchored to the network's node extent, not to the
+    `<bounds>` display extent an editor writes.
+  - *Planned curvature* was `angle / (2 * window)` where the inter-chord angle
+    is `curvature * window`, so every corridor was planned at twice the
+    turn-feasible speed. The node turn cap is now `omega * L / theta` -- the
+    vehicle's own turn rate, continuous in the angle -- instead of one global
+    15 m radius applied as a binary cliff at 15 deg.
+  - *DCB backpressure* looks as far downstream as the controller plans
+    (`dcb_backpressure_horizon`, default `dcb_horizon`) instead of one 60 s
+    bucket, which discarded 89 % of the congestion signal; and the enforced
+    capacity is the configured capacity, with a one-event tolerance on the
+    count rather than a rounding of the rate.
+  - **Config changes.** New `<legacy>` block of reproduction pins, set only in
+    `example/scenarios/paper_case_study` and documented there. New
+    `strategic.dcb_backpressure_horizon`. `estimation.*_filter_gain` retired in
+    favour of `estimation.*_filter_time_constant` (seconds), and
+    `strategic.metering_interval` renamed to `strategic.burst_window`; both old
+    spellings are rejected with a conversion hint. Optional absolute
+    `max_airspeed` on a vehicle profile, with an envelope check that rejects
+    `max_airspeed < min_airspeed` at construction.
+  - **`tools/check_conventions.py` RULE-9**: a `min`/`max` clamp on an
+    expression rooted at `settings.active` must report, be deleted, or carry a
+    `# clamp-ok: <reason>` comment.
+  - `tests/golden/default_600s.json` is byte-unchanged: every fix that moves
+    the frozen scenario is gated by a pin.
+    `tests/golden/defaults_showcase_600s.json` moved four times, each with the
+    single cause named in its commit.
+
 - **No ACI name carries an SI unit suffix any more — fields OR arguments.**
   This is a BREAKING change to the public Python API with no compatibility
   aliases. 46 read-model field names lost their suffix first (`position_m` ->
