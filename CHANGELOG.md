@@ -2,6 +2,68 @@
 
 ## Unreleased
 
+- **CI now executes every example script and every runnable documentation
+  code block against the real simulator.** Nothing ran them, and two bugs
+  shipped through the gap: `aci.vehicle.getSpeed()` read `speed_mps` and
+  `aci.corridor.getLength()` read `length_m` while the builders emit `speed`
+  and `length`. Both raised against a real simulation, and the suite stayed
+  green because the fake simulation in the tests had drifted to the same
+  stale keys. `tools/run_doc_examples.py` runs 13 units and is the same
+  command locally and in CI; `tests/test_doc_examples.py` reports one test per
+  unit. A ` ```python ` block is executable by default — that is what makes
+  drift fail — and is excluded only by
+  `<!-- loft-example: skip - reason -->`, where the reason is mandatory.
+  `<!-- loft-example: continue -->` folds a block into the previous one so a
+  tutorial spread over several fences runs as one script. It found two real
+  doc bugs immediately: two pages submitted requests between `VERTIPORT_A`
+  and `VERTIPORT_B`, which exist in no bundled network, and the ACI tutorial
+  called a `should_accept()` that was never defined.
+- **CI runs on Linux, Windows and macOS.** Development happens on Windows,
+  the paper's experiments ran on Linux, and determinism is a headline property
+  of the simulator — but cross-platform agreement had been verified once by
+  hand and never in CI, so it could break silently and the first person to
+  notice would be an external user on a Mac. The matrix is the full Python
+  range on Linux and the newest Python on Windows and macOS; **every** OS runs
+  the golden regression, as its own first step so a determinism break is named
+  rather than buried. No tolerance was added and no platform is skipped: the
+  fingerprints are compared for exact equality everywhere. A mismatch now
+  reports which fields moved and classifies them, because "a discrete counter
+  changed" (a behaviour regression) and "a float moved in its last digits"
+  (libm or BLAS differing between platforms) have completely different causes
+  and the message should not make you guess which one you are looking at.
+- **Formal XSDs for every configuration file type**, under `schema/`:
+  `simulation_config.xsd`, `demand_config.xsd`, `additional.xsd`,
+  `operation_strategy.xsd`. Until now the only schema artifact was a bespoke
+  JSON shape on the editor side that no XML tool can consume, and validation
+  was hand-written twice. They are *generated* by `tools/generate_xsd.py`
+  from the loader's own definitions — defaults tables, key sets, numeric-rule
+  bounds and vocabularies — so there is no second source of truth to drift.
+  CI fails when a schema falls behind the loader and when any of the 32
+  shipped configs disagrees with its schema. The vocabulary rules are encoded
+  structurally: no attribute name carries an SI unit suffix, no type permits
+  element text, and grouping elements are unordered and non-repeating.
+  `<network_smoothing>` was the one section defined only by inline
+  `.get("key", literal)` calls; its keys now live in
+  `AirspaceNetwork.NETWORK_SMOOTHING_DEFAULTS`, which the runtime reads and a
+  test pins by AST.
+- **The two 14 MB base maps are one shared file.**
+  `example/basemap/ann_arbor_north_campus.osm` replaces byte-identical copies
+  in the `default` and `paper_case_study` scenarios, saving 14 MB in every
+  checkout. It is display data only — it reaches the viewers' building layer
+  and nothing the simulation computes — so both golden fingerprints are
+  unchanged.
+- **`example/scenarios/` is now exactly the two maintained scenarios**,
+  `default` (evolving) and `paper_case_study` (frozen). The `sample_demo_1`
+  editor export beside them was a test fixture wearing an example's clothes;
+  it moved to `tests/data/sample_demo_1/`, where the legacy-migration and
+  projection-frame tests that are its only users can find it.
+- **The paper results artifact is documented as absent.**
+  `outputs/ops_mode_comparison_paper.json` is git-ignored and was never
+  committed, so a fresh clone cannot re-derive Table V or Figures 4–5 without
+  re-running the 2,700-run grid. No test depends on it. The analysis scripts
+  now explain that instead of raising `FileNotFoundError`, and
+  `experiments/README.md` states the gap and the options for closing it.
+
 - **Correctness pass over the scale-fragility audit, and the six patterns
   behind it.** An independent verification of a 35-finding audit confirmed nine
   defects that fire at or near a configuration this project actually runs. All

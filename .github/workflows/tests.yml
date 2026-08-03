@@ -10,12 +10,33 @@ permissions:
   contents: read
 
 jobs:
+  # Development happens on Windows, the paper's experiments ran on Linux, and
+  # determinism is a headline property of this simulator -- so the golden
+  # fingerprints have to hold on every operating system, not just the one the
+  # baseline was captured on. Cross-platform agreement was checked by hand once
+  # and had never been in CI, which meant it could silently break and the first
+  # person to find out would be an external user on a Mac.
+  #
+  # Full Python matrix on Linux; newest Python only on Windows and macOS. Every
+  # OS runs the golden regression, because that is the guarantee being made.
   pytest:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} py${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.12", "3.13"]
+        include:
+          - os: windows-latest
+            python-version: "3.13"
+            # Short basetemp: several tests build nested scenario packages
+            # under tmp_path, and the default
+            # pytest-of-<user>/pytest-N/<long-test-name>N/ prefix can push
+            # those past the Windows path limit.
+            pytest-args: --basetemp=${{ github.workspace }}\..\pt
+          - os: macos-latest
+            python-version: "3.13"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,15 +51,28 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      - name: Run simulator tests
-        run: python -m pytest -q
+      - name: Report the platform the fingerprints are being checked on
+        run: |
+          python -c "import platform, numpy; print(platform.platform()); print('machine:', platform.machine()); print('numpy:', numpy.__version__)"
+          python -c "import numpy; numpy.show_config()"
 
-  # The unit suite mocks the simulation, which is how getSpeed()/getLength()
-  # shipped reading keys the builders no longer emit. These two jobs run the
-  # real thing. They duplicate what `pytest` already covers via
-  # tests/test_doc_examples.py and tests/test_config_schemas.py, on purpose:
-  # a named job makes the failure legible in the checks list, and each one is
-  # a single command a contributor can paste locally.
+      # Run first and on its own so a determinism break is named, immediate and
+      # not buried in 700 other results.
+      - name: Golden regression (cross-platform determinism guarantee)
+        run: python -m pytest tests/test_golden_run.py -q ${{ matrix.pytest-args }}
+
+      - name: Full test suite
+        run: >-
+          python -m pytest -q
+          --deselect tests/test_golden_run.py
+          ${{ matrix.pytest-args }}
+
+  # The two jobs below duplicate coverage the pytest matrix already has
+  # (tests/test_doc_examples.py and tests/test_config_schemas.py run on every
+  # OS above). They exist because a named job makes the failure legible in the
+  # checks list, and each is a single command a contributor can paste locally.
+  # Ubuntu only: neither is platform-sensitive, and the matrix already answers
+  # the cross-platform question.
   examples-and-docs:
     name: Examples and documentation blocks
     runs-on: ubuntu-latest

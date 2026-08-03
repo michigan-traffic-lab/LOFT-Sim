@@ -109,6 +109,90 @@ def _run_fingerprint(scenario: str, provenance: str) -> dict:
     }
 
 
+#: Fingerprint fields that are counts of discrete events. A difference in one
+#: of these is a different sequence of decisions, not arithmetic noise.
+_DISCRETE_FIELDS = frozenset(
+    {"requested", "planned", "completed", "rejected", "active", "waiting"}
+)
+
+
+def _describe_divergence(fingerprint: dict, golden: dict) -> str:
+    """A readable account of the first differences, and what they imply.
+
+    The fingerprint is ten samples of eight fields plus five counters. Dumping
+    two of them side by side is unreadable, and the question you actually need
+    answered on a cross-platform failure is one thing: did a *decision* change,
+    or did a float move in its last digits? Those have completely different
+    causes -- a behaviour regression versus libm/BLAS differing between
+    platforms -- so the message names which it is.
+    """
+    discrete: list[str] = []
+    continuous: list[tuple[str, float, float]] = []
+    other: list[str] = []
+
+    def compare(label, new, old):
+        if new == old:
+            return
+        field = label.rsplit(".", 1)[-1]
+        if isinstance(new, (int, float)) and isinstance(old, (int, float)):
+            if field in _DISCRETE_FIELDS:
+                discrete.append(f"{label}: {old} -> {new}")
+            else:
+                continuous.append((label, float(old), float(new)))
+        else:
+            other.append(f"{label}: {old!r} -> {new!r}")
+
+    for key in sorted(set(fingerprint) | set(golden)):
+        if key == "samples":
+            continue
+        compare(key, fingerprint.get(key), golden.get(key))
+
+    new_samples = fingerprint.get("samples", [])
+    old_samples = golden.get("samples", [])
+    if len(new_samples) != len(old_samples):
+        other.append(f"samples: {len(old_samples)} rows -> {len(new_samples)} rows")
+    for index, (new_row, old_row) in enumerate(zip(new_samples, old_samples)):
+        for key in sorted(set(new_row) | set(old_row)):
+            compare(f"samples[{index}].{key}", new_row.get(key), old_row.get(key))
+
+    lines = []
+    if discrete:
+        lines.append(
+            f"{len(discrete)} DISCRETE field(s) differ -- the run made "
+            "different decisions, which is a behaviour change, not "
+            "floating-point noise:"
+        )
+        lines += [f"    {item}" for item in discrete[:8]]
+    if other:
+        lines.append("Structural differences:")
+        lines += [f"    {item}" for item in other[:8]]
+    if continuous:
+        worst = max(
+            continuous,
+            key=lambda row: abs(row[2] - row[1]) / max(abs(row[1]), 1e-9),
+        )
+        label, old, new = worst
+        relative = abs(new - old) / max(abs(old), 1e-9)
+        lines.append(
+            f"{len(continuous)} continuous field(s) differ; largest relative "
+            f"change {relative:.3e} at {label} ({old} -> {new}):"
+        )
+        lines += [
+            f"    {lbl}: {o} -> {n}  (delta {n - o:+.6g})"
+            for lbl, o, n in continuous[:8]
+        ]
+        if not discrete and not other and relative < 1e-6:
+            lines.append(
+                "    Only continuous fields moved, all by a tiny relative "
+                "amount. On a cross-platform CI job this is the signature of "
+                "libm/BLAS differing between operating systems rather than a "
+                "code change. Do NOT add a tolerance or skip the platform: "
+                "identify the operation whose result differs and make it "
+                "platform-stable."
+            )
+    return "\n".join(lines) or "(no field-level difference found)"
+
+
 @pytest.mark.parametrize("scenario", sorted(GOLDEN_CASES))
 def test_golden_run(scenario):
     golden_name, provenance = GOLDEN_CASES[scenario]
@@ -126,10 +210,18 @@ def test_golden_run(scenario):
     with open(golden_path, "r", encoding="utf-8") as f:
         golden = json.load(f)
 
+    import platform
+
     assert fingerprint == golden, (
-        f"Behavioral fingerprint for {scenario!r} differs from {golden_name}. "
-        "For 'default' this is expected after an intentional default change: "
-        "regenerate with LOFT_UPDATE_GOLDEN=1. For 'paper_case_study' it is "
-        "NEVER expected -- the published results moved, so fix the cause "
-        "instead of re-baselining."
+        f"Behavioral fingerprint for {scenario!r} differs from {golden_name} "
+        f"on {platform.system()} {platform.machine()} "
+        f"(python {platform.python_version()}).\n\n"
+        f"{_describe_divergence(fingerprint, golden)}\n\n"
+        "For 'default' a difference is expected after an intentional default "
+        "change: regenerate with LOFT_UPDATE_GOLDEN=1. For 'paper_case_study' "
+        "it is NEVER expected -- the published results moved, so fix the cause "
+        "instead of re-baselining. If this passes on one operating system and "
+        "fails on another, the fingerprints are the determinism guarantee and "
+        "the divergence is the bug: neither re-baselining nor skipping the "
+        "platform is an acceptable fix."
     )
