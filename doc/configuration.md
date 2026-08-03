@@ -16,6 +16,26 @@ The maintained example lives under `example/scenarios/default/`:
 | `network/airspace_network_enriched.osm` | Simulation-ready 3D Digital Airspace Network |
 | `config/additional.xml` | Optional geometry smoothing, user-defined vehicle types, and measured corridor overrides |
 
+## Schemas
+
+Every configuration file type has a W3C XML Schema under
+[`schema/`](https://github.com/michigan-traffic-lab/LOFT-Sim/tree/main/schema):
+`simulation_config.xsd`, `demand_config.xsd`, `additional.xsd` and
+`operation_strategy.xsd`. Point an editor or `xmllint` at them for completion
+and inline errors:
+
+```bash
+xmllint --noout --schema schema/simulation_config.xsd \
+  example/scenarios/default/config/simulation_config.xml
+```
+
+They are generated from the loader's own definitions by
+`tools/generate_xsd.py`, never hand-written, and CI fails both when a schema
+falls behind the loader and when a shipped config disagrees with its schema.
+The schemas encode the three vocabulary rules structurally: SI base units are
+implicit so no attribute name carries a unit suffix, every value is an
+attribute and never element text, and nesting only groups.
+
 ## Ownership Rules
 
 | Concern | Authoritative input |

@@ -240,11 +240,14 @@ deleted automatically.
 |   |-- runtime/                   # simulation/session/request lifecycle
 |   `-- integration/               # ACI domains
 |-- example/
-|   |-- cases/
-|   `-- scenarios/default/
+|   |-- basemap/                   # shared viewer background map (not a sim input)
+|   |-- cases/                     # single-feature case configs
+|   `-- scenarios/                 # exactly two: default (evolving), paper_case_study (frozen)
+|-- schema/                        # generated XSDs for every config file type
 |-- experiments/                   # paper case-study pipeline (see its README)
 |-- doc/                           # Documentation Website source
 |-- tests/                         # pytest suite incl. golden regression run
+|-- tools/                         # convention checker, schema generator, doc/example runner
 |-- scripts/                       # maintenance tools (legacy-network migration)
 `-- outputs/                       # generated, ignored, retained locally
 ```

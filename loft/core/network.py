@@ -225,9 +225,33 @@ class AirspaceNetwork:
         if not isinstance(additional_cfg, dict):
             return
         smoothing_cfg = additional_cfg.get("network_smoothing") or {}
-        if not isinstance(smoothing_cfg, dict) or not self._cfg_bool(smoothing_cfg.get("enabled"), False):
+        if not isinstance(smoothing_cfg, dict) or not self._cfg_bool(
+            smoothing_cfg.get("enabled"), self.NETWORK_SMOOTHING_DEFAULTS["enabled"]
+        ):
             return
         self.apply_network_smoothing(smoothing_cfg)
+
+    #: Every attribute of ``<network_smoothing>`` in additional.xml, with the
+    #: value used when it is absent. This is the authoritative definition of
+    #: the section: ``apply_network_smoothing`` reads its defaults from here,
+    #: ``tools/generate_xsd.py`` generates the schema from here, and
+    #: ``tests/test_config_schemas.py`` asserts by AST that the two cannot
+    #: drift apart. ``""`` means "unset" for the one key that has no value of
+    #: its own (``legacy_samples_per_segment``).
+    NETWORK_SMOOTHING_DEFAULTS = {
+        "enabled": False,
+        "method": "catmull_rom",
+        "resolution": DEFAULT_RESOLUTION,
+        "tension": DEFAULT_TENSION,
+        "parameterization": "centripetal",
+        "chaikin_iterations": 2,
+        "smooth_z": False,
+        "clamp_smoothed_altitude": True,
+        "legacy_samples_per_segment": "",
+        "way_types": "all",
+        "preserve_vertiport_interfaces": True,
+        "blend_endpoint_tangents": False,
+    }
 
     # Removed smoothing keys, each mapped to the reason and the replacement.
     # An absolute output-point count does not scale with corridor length, so
@@ -248,15 +272,19 @@ class AirspaceNetwork:
     }
 
     def apply_network_smoothing(self, smoothing_cfg):
-        method = smoothing_cfg.get("method", "catmull_rom")
+        defaults = self.NETWORK_SMOOTHING_DEFAULTS
+        method = smoothing_cfg.get("method", defaults["method"])
         if method not in CANONICAL_SMOOTHING_METHODS:
             raise ValueError(f"Unsupported network smoothing method: {method}")
         self._reject_removed_smoothing_keys(smoothing_cfg)
 
-        resolution = float(smoothing_cfg.get("resolution", DEFAULT_RESOLUTION))
-        tension = float(smoothing_cfg.get("tension", DEFAULT_TENSION))
+        resolution = float(smoothing_cfg.get("resolution", defaults["resolution"]))
+        tension = float(smoothing_cfg.get("tension", defaults["tension"]))
         parameterization = (
-            str(smoothing_cfg.get("parameterization") or "centripetal").strip()
+            str(
+                smoothing_cfg.get("parameterization")
+                or defaults["parameterization"]
+            ).strip()
         )
         if parameterization not in CANONICAL_PARAMETERIZATIONS:
             expected = ", ".join(CANONICAL_PARAMETERIZATIONS)
@@ -264,24 +292,39 @@ class AirspaceNetwork:
                 f"Unsupported network smoothing parameterization: "
                 f"{parameterization} (expected one of: {expected})"
             )
-        chaikin_iterations = int(float(smoothing_cfg.get("chaikin_iterations", 2)))
-        smooth_z = self._cfg_bool(smoothing_cfg.get("smooth_z"), False)
-        clamp_smoothed_altitude = self._cfg_bool(
-            smoothing_cfg.get("clamp_smoothed_altitude"), True
+        chaikin_iterations = int(
+            float(
+                smoothing_cfg.get(
+                    "chaikin_iterations", defaults["chaikin_iterations"]
+                )
+            )
         )
-        legacy_samples_per_segment = smoothing_cfg.get("legacy_samples_per_segment")
+        smooth_z = self._cfg_bool(
+            smoothing_cfg.get("smooth_z"), defaults["smooth_z"]
+        )
+        clamp_smoothed_altitude = self._cfg_bool(
+            smoothing_cfg.get("clamp_smoothed_altitude"),
+            defaults["clamp_smoothed_altitude"],
+        )
+        legacy_samples_per_segment = smoothing_cfg.get(
+            "legacy_samples_per_segment", defaults["legacy_samples_per_segment"]
+        )
         if legacy_samples_per_segment in {None, ""}:
             legacy_samples_per_segment = None
         else:
             legacy_samples_per_segment = int(float(legacy_samples_per_segment))
-        way_types = self._cfg_set(smoothing_cfg.get("way_types", "all"))
+        way_types = self._cfg_set(
+            smoothing_cfg.get("way_types", defaults["way_types"])
+        )
         # Editor parity (tools/airspace_geometry.py `_should_smooth`): terminal
         # ways keep their authored vertical geometry by default.
         preserve_vertiport_interfaces = self._cfg_bool(
-            smoothing_cfg.get("preserve_vertiport_interfaces"), True
+            smoothing_cfg.get("preserve_vertiport_interfaces"),
+            defaults["preserve_vertiport_interfaces"],
         )
         blend_endpoint_tangents = self._cfg_bool(
-            smoothing_cfg.get("blend_endpoint_tangents"), False
+            smoothing_cfg.get("blend_endpoint_tangents"),
+            defaults["blend_endpoint_tangents"],
         )
 
         selected = [

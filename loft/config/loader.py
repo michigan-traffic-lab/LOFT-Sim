@@ -270,6 +270,29 @@ DEFAULT_SIMULATION_CONFIG = {
 #: ``<file kind="..." path="..." .../>`` rows.
 OUTPUT_KINDS = tuple(DEFAULT_SIMULATION_CONFIG["output"])
 
+#: Dotted simulation-config keys that must be strictly greater than the given
+#: bound, enforced by :func:`validate_simulation_config` and emitted as
+#: ``xs:minExclusive`` facets by ``tools/generate_xsd.py``.
+SIMULATION_EXCLUSIVE_MINIMUMS = {
+    "time.begin": -1.0,
+    "time.step": 0.0,
+    "vehicle.cruise_speed": 0.0,
+    "vehicle.climb_rate_threshold": 0.0,
+    "separation.safe_headway": 0.0,
+    "separation.queue_gap": 0.0,
+    "guidance.control_update_rate": 0.0,
+    "dynamics.update_rate": 0.0,
+}
+
+#: Dotted simulation-config keys that must not be negative.
+SIMULATION_NONNEGATIVE_KEYS = (
+    "vehicle.flight_mode_hysteresis",
+    "vehicle.planned_vertical_slope_threshold",
+    "separation.vertiport_terminal_distance",
+    "separation.vertiport_terminal_time",
+    "separation.vertiport_clearance_altitude",
+)
+
 _RETIRED_SIMULATION_KEYS = {
     "network_file", "demand_file", "additional_file", "gui", "random_seed",
     "time_step", "total_duration", "drone_speed", "vehicle_type",
@@ -1334,24 +1357,9 @@ def validate_simulation_config(path=None) -> dict:
             f"input.{key} attribute."
         )
 
-    for dotted, minimum in {
-        "time.begin": -1.0,
-        "time.step": 0.0,
-        "vehicle.cruise_speed": 0.0,
-        "vehicle.climb_rate_threshold": 0.0,
-        "separation.safe_headway": 0.0,
-        "separation.queue_gap": 0.0,
-        "guidance.control_update_rate": 0.0,
-        "dynamics.update_rate": 0.0,
-    }.items():
+    for dotted, minimum in SIMULATION_EXCLUSIVE_MINIMUMS.items():
         _validate_positive_number(cfg, dotted, minimum=minimum, errors=errors)
-    for dotted in (
-        "vehicle.flight_mode_hysteresis",
-        "vehicle.planned_vertical_slope_threshold",
-        "separation.vertiport_terminal_distance",
-        "separation.vertiport_terminal_time",
-        "separation.vertiport_clearance_altitude",
-    ):
+    for dotted in SIMULATION_NONNEGATIVE_KEYS:
         _validate_nonnegative_number(cfg, dotted, errors=errors)
     _validate_flight_mode_hysteresis(cfg, errors)
     _validate_simulation_time_window(cfg, errors)
