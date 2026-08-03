@@ -42,8 +42,15 @@ legally parked or climbing on separate pads of the same vertiport therefore
 register near-zero mutual distances that are an artifact of the shared
 coordinate, not proximity events. Every gap/DRR/TTC statistic accordingly
 excludes pairs whose members are both inside a derived vertiport terminal
-zone; the excluded exposure is reported as `terminal_zone_pair_samples` /
-`terminal_zone_pair_seconds`. The correct safety check inside that region is
+zone — and so do `minimum_observed_separation`,
+`separation_violation_count` and their `all_pair_*` twins, which ask the same
+one predicate; the excluded exposure is reported as
+`terminal_zone_pair_samples` / `terminal_zone_pair_seconds`. Note that the
+`cruise` flight mode does not by itself exclude those vehicles: `flight_mode`
+classifies vertical speed only, so a vehicle parked on a pad reads `cruise`.
+Neither does `queue_speed_threshold`, which is airborne arrival-queue exposure
+accounting (both vehicles crawling while waiting for a pad or node slot) and
+overlaps the pad case only by accident. The correct safety check inside that region is
 pad concurrency: `pad_overcapacity_seconds` (time any vertiport's concurrent
 resource holders exceeded its `pad_count`) and
 `max_pad_concurrency_excess` — both must be zero in a healthy run. Do not

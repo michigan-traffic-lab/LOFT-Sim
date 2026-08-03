@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+- **The two safety pair samplers now share one measurability predicate; the
+  `all_pair_*` separation fields lose a pad-shared measurement artifact.**
+  `SafetyMetricsWriter` reads one quantity twice — the along-track gap between
+  consecutive same-corridor cruise pairs — and the two independently written
+  methods disagreed: `_update_risk_precursors` excluded pairs with BOTH
+  members inside a derived vertiport terminal zone, `_update_separation_metrics`
+  did not, so one output element carried `all_pair_gap_min = 50.54` next to
+  `all_pair_minimum_observed_separation = 1.047`. The 1.047 m sample was two
+  vehicles on two DIFFERENT physical pads of one vertiport, which the model
+  collapses to a single coordinate (trailing vehicle parked with commanded
+  speed 0, leader 1.05 m along and climbing out, 2 of 3 pads used, gap opening
+  monotonically to 4.64 m in 4 s). Distance is not separation inside the
+  pad-shared terminal region; pad concurrency vs `pad_count` is, and that
+  guardrail already reported zero excess. The queue/holding logic itself was
+  verified clean: across 2 scenarios x 5 seeds every sub-50 m consecutive
+  cruise pair was a terminal-zone pair with a stationary member, the
+  non-terminal-zone residual was 0, and the tightest genuine gap equals the
+  commanded `queue_gap = min_headway = 50 m`. The fix is one decision point,
+  not two patched sites: `_cruise_pair_members` buckets the fleet per corridor
+  once (carrying the terminal-zone flag) and `_pair_gap_is_measurable` is the
+  single predicate both samplers ask; pairs straddling the zone boundary are
+  still measured, and `terminal_zone_pair_*` exposure is still counted once.
+  Two comments that claimed protection which did not exist were corrected:
+  held-at-pad vehicles are `cruise`, not `hover` (`flight_mode` classifies
+  vertical speed only, so the cruise-only filter never excluded them), and
+  `queue_speed_threshold` is airborne arrival-queue exposure accounting whose
+  immunity to the pad artifact was coincidence — on the same run the leader
+  reached 5.03 m/s inside the terminal zone while still `cruise`. On
+  `example/scenarios/case_study` (600 s, seed 4242, threshold 90 m):
+  `all_pair_minimum_observed_separation` 1.047 -> 50.538 m and
+  `all_pair_separation_violation_count` 7 -> 6, while the PRIMARY fields
+  `minimum_observed_separation` (50.538 m) and `separation_violation_count`
+  (6) are unchanged — measured unchanged across all 10 runs of the audit,
+  because the queue-speed filter had been catching the same pairs by accident.
+  Both golden fingerprints are unaffected (verified): they record
+  demand/motion aggregates and the safety writer is a passive observer.
+  **Sweep validity:** the 160-run Table V sweep deployed from `491ae43`
+  predates this change, so its `all_pair_minimum_observed_separation` /
+  `all_pair_separation_violation_count` columns still carry the artifact and
+  are not comparable with post-fix runs (and were never comparable across
+  seeds: pollution ranged 15 % to 100 %). Its primary separation fields
+  — `minimum_observed_separation`, `separation_violation_count` — are
+  bit-identical under this fix, so the sweep remains valid for the Table V
+  comparison, which gates on those.
 - **The `corridor_type` field is retired outright.** It had already been
   demoted to an inert free-form label (parse/store/write-back, no behaviour);
   the owner now removed the field itself. `Corridor` no longer carries a
@@ -31,7 +75,9 @@
   case-study scenario (600 s, seed 4242, threshold 90 m) that moves
   `minimum_observed_separation` 177.407 -> 50.538 m,
   `separation_violation_count` 0 -> 6, `all_pair_minimum_observed_separation`
-  177.407 -> 1.047 m, and `all_pair_separation_violation_count` 0 -> 7. The
+  177.407 -> 50.538 m, and `all_pair_separation_violation_count` 0 -> 6 (the
+  `all_pair_*` pair as corrected by the terminal-zone scope fix above; this
+  entry originally recorded 1.047 m and 7, the artifact values). The
   golden fingerprints do NOT move: they record demand/motion aggregates and
   the safety writer is a passive observer. Old files carrying the tag load
   with the retired-tag warn-and-ignore treatment, and the migration tool
