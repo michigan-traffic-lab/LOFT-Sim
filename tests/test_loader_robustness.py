@@ -467,10 +467,11 @@ def test_air_route_relation_loads_as_a_route(tmp_path):
 def test_a_foreign_relation_type_is_still_inert_context(tmp_path):
     """Only ``air_route`` is ingested; a genuine OSM relation is ignored.
 
-    A basemap extract carries real ``type=route`` relations. Those documents
-    are not network input, but a study-area file may still hold a foreign
-    relation of some OTHER type, and it must remain silent context rather than
-    becoming a route or an error.
+    A study-area file traced over an OSM extract may hold a foreign relation:
+    the loader ingests only ``air_route``, and everything else must stay silent
+    context rather than becoming a route or an error. (An upstream extract's own
+    ``type=route`` relations are a different matter: those are the community's
+    and are only ever a ``background_osm_file``, never network input.)
     """
     document = """<osm version="0.6">
   <bounds minlat="42" minlon="-83" maxlat="42.1" maxlon="-82.9"/>
