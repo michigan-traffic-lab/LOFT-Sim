@@ -474,7 +474,7 @@ def check_cns_abbreviations(violations: list[Violation]) -> None:
 
 _DELETED_FIELDS = {
     # (field, scope note)
-    "object_type": "retired relation gate tag; the gate is type=route",
+    "object_type": "retired relation gate tag; the gate is type=air_route",
     "priority_level": "retired way tag; drove nothing",
     "resource_type": "retired node/way tag; drove nothing",
     "comm_level": "retired way tag; the simulator never read it",
@@ -517,6 +517,17 @@ _DELETED_OSM_TAGS = {"service_class", "priority_level", "resource_type",
                      "comm_level", "nav_level", "surveillance_level",
                      "object_type", "pad_counts", "direction",
                      "priority_corridor"}
+
+# Retired tag VALUES. A retired spelling is not always a whole key: the route
+# relation gate kept the key ``type`` and changed its value. ``type=route`` is
+# OpenStreetMap's PUBLIC relation type for real-world transport routes and
+# requires a ``route=<mode>`` subtag naming the mode; a UAM corridor sequence
+# satisfies neither, so authoring it asserted a public type we do not meet and
+# JOSM reported it on every relation. The gate is ``type=air_route``, and the
+# retired value must not come back into a shipped network.
+_DELETED_OSM_TAG_VALUES = {
+    ("type", "route"): "retired route relation gate; the gate is type=air_route",
+}
 
 # Files that legitimately name removed keys.
 _MIGRATION_FILES = {
@@ -618,6 +629,17 @@ def check_deleted_fields(violations: list[Violation]) -> None:
                 "network",
             ))
 
+    for path in _authored_osm_files():
+        for line, key, value in _osm_tag_pairs(path):
+            note = _DELETED_OSM_TAG_VALUES.get((key, value))
+            if note is None:
+                continue
+            violations.append(Violation(
+                path, line, "RULE-3",
+                f"deleted OSM tag value {key}={value} is still authored in a "
+                f"shipped network ({note})",
+            ))
+
     for path in _authored_xml_files():
         for line, attr in _xml_attribute_names(path):
             if attr in _DELETED_FIELDS:
@@ -701,9 +723,11 @@ _BARE_IDENTITY = {"id", "type"}
 # Recorded exceptions.
 _IDENTITY_EXEMPT_XML_TAGS = {
     # OSM's own document grammar: <node id=...>, <way id=...>, <nd ref=...>,
-    # <member type=... ref=...>, <relation><tag k="type" v="route"/>. The gate
-    # tag ``type=route`` is upstream OSM vocabulary and is what the loader
-    # keys on; renaming it would break every OSM tool.
+    # <member type=... ref=...>, <relation><tag k="type" v="air_route"/>. The
+    # relation ``type`` KEY is upstream OSM vocabulary -- every relation in
+    # every OSM document carries it, and it is what the loader keys on -- so the
+    # key stays bare. Its VALUE is ours: see _DELETED_OSM_TAG_VALUES for why the
+    # value is ``air_route`` and not OSM's public ``route``.
     "node", "way", "relation", "member", "nd", "tag", "bounds", "osm",
 }
 
@@ -724,8 +748,9 @@ def check_identity_naming(violations: list[Violation]) -> None:
 
     for path in _authored_osm_files():
         for line, tag in _osm_tag_keys(path):
-            # ``type=route`` is the upstream OSM relation gate; everything
-            # else in our tag vocabulary must be explicit.
+            # ``type`` is OSM's own relation-kind key (our value is
+            # ``air_route``); everything else in our tag vocabulary must be
+            # explicit.
             if tag == "type":
                 continue
             if tag in _BARE_IDENTITY:
@@ -1183,6 +1208,7 @@ def _authored_osm_files() -> list[str]:
 _XML_ATTR_RE = re.compile(r'([A-Za-z_][\w.:-]*)\s*=\s*"')
 _XML_ELEMENT_RE = re.compile(r"<\s*([A-Za-z_][\w.:-]*)")
 _OSM_TAG_RE = re.compile(r'<tag\s+k="([^"]+)"')
+_OSM_TAG_PAIR_RE = re.compile(r'<tag\s+k="([^"]*)"\s+v="([^"]*)"')
 
 
 def _strip_xml_comments(source: str) -> str:
@@ -1244,6 +1270,17 @@ def _osm_tag_keys(path: str):
     for lineno, line in enumerate(_read(path).split("\n"), 1):
         for match in _OSM_TAG_RE.finditer(line):
             yield lineno, match.group(1)
+
+
+def _osm_tag_pairs(path: str):
+    """Yield ``(line, key, value)`` for every authored OSM tag.
+
+    Some retired vocabulary is a VALUE on a live key (the route relation gate),
+    so the key-only walk above cannot see it.
+    """
+    for lineno, line in enumerate(_read(path).split("\n"), 1):
+        for match in _OSM_TAG_PAIR_RE.finditer(line):
+            yield lineno, match.group(1), match.group(2)
 
 
 # ---------------------------------------------------------------------------
