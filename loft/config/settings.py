@@ -17,7 +17,9 @@ from typing import Any
 from loft.config.loader import (
     config_dir_for_path,
     ensure_default_config_files,
+    INPUT_FILE_LIST_SEPARATOR,
     load_additional_config,
+    split_input_file_list,
     load_simulation_config,
     resolve_path,
 )
@@ -120,12 +122,18 @@ def _load_runtime_tree(path: str | None = None) -> SettingsNode:
     # User-defined vehicle types live in the additional configuration, the one
     # canonical place for scenario-level additions. They must be registered
     # before anything normalizes a vehicle_type reference.
-    additional_file = str(simulation["input"].get("additional_file", "") or "").strip()
-    if additional_file:
-        additional_path = resolve_path(additional_file, base_dir=config_base_dir)
+    # input.additional_file is one file or a comma-separated list of them, so it
+    # is resolved per file rather than as a single path.
+    additional_files = split_input_file_list(simulation["input"].get("additional_file", ""))
+    if additional_files:
+        resolved_files = [
+            resolve_path(name, base_dir=config_base_dir) for name in additional_files
+        ]
         register_vehicle_types(
-            load_additional_config(additional_path).get("vehicle_types", []),
-            source=additional_path,
+            load_additional_config(
+                INPUT_FILE_LIST_SEPARATOR.join(resolved_files)
+            ).get("vehicle_types", []),
+            source=INPUT_FILE_LIST_SEPARATOR.join(resolved_files),
         )
 
     # Preserve the loader's canonical hierarchy while applying the few

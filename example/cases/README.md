@@ -78,6 +78,19 @@ traffic (9 vehicles, seed 2002), with and without the additional file:
 Defining a brand-new type instead requires the complete field set; see
 [Additional Configuration](../../doc/configuration/vehicle-profile-config.md).
 
+The same case doubles as the multi-file demonstration. Its `<input>` lists TWO
+additional files, comma separated as SUMO's `additional-files` option is:
+
+```xml
+<additional_file value="additional_vehicle_types.xml, additional_smoothing.xml"/>
+```
+
+Both are applied — the vehicle-type override and corridor smoothing — and adding
+smoothing moves the same run to `total_power` 52804.92 W and
+`total_energy_consumed` 2824533.38 J. Files are read left to right; a section
+declared in two of them, or two rows claiming the same object, is an error naming
+both files rather than one silently winning.
+
 ## Batch smoke case
 
 ```bash

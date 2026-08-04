@@ -3,7 +3,10 @@
   <input>
     <network_file value="example/scenarios/default/network/airspace_network_enriched.osm"/>
     <demand_file value="example/scenarios/default/config/demand_config.xml"/>
-    <additional_file value="additional_vehicle_types.xml"/>
+    <!-- Two additional files, read left to right, comma separated as SUMO's
+         additional-files option is: vehicle types in one, smoothing in the
+         other. -->
+    <additional_file value="additional_vehicle_types.xml, additional_smoothing.xml"/>
   </input>
   <runtime>
     <gui value="false"/>

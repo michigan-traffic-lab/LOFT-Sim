@@ -919,29 +919,165 @@ def _parse_vehicle_types(root):
 _ADDITIONAL_SINGLETON_SECTIONS = ("network_smoothing",)
 
 
-def load_additional_config(path=None, *, base_dir=None):
-    """Load an optional post-processing configuration file.
+#: The separator of a multi-valued path option, matching SUMO's own list
+#: options (``--additional-files a.add.xml,b.add.xml``: "the files must be
+#: divided using ','"). Surrounding whitespace is trimmed, so a list may be
+#: written with spaces for readability.
+INPUT_FILE_LIST_SEPARATOR = ","
 
-    Every element of the document is attribute-style. Besides the generic
-    nested-dict view, the two repeated-record containers are parsed into their
-    runtime shapes: ``corridor_overrides`` into ``{corridor_id: {metric: ...}}``
-    and ``vehicle_types`` into a list of user-defined vehicle-type records.
+#: Row containers of an additional document, mapped to the attribute that is the
+#: row's identity. Rows are UNIONED across files; two rows sharing an identity
+#: are a collision.
+_ADDITIONAL_ROW_CONTAINERS = {
+    "vehicle_types": "vehicle_type",
+    "corridor_overrides": "corridor_id",
+}
+
+
+def split_input_file_list(value) -> list[str]:
+    """Split one ``input`` path option into its files, SUMO-style.
+
+    ``<additional_file value="vehicle_types.xml, smoothing.xml"/>`` is two
+    files, read left to right. A single filename keeps working unchanged.
     """
-    if path in {None, ""}:
-        return {}
+    if value in {None, ""}:
+        return []
+    if isinstance(value, (list, tuple)):
+        # ``_coerce_scalar`` already split a comma-separated value whose parts
+        # all parsed as numbers; a path list never does, but be exact.
+        parts = [str(item) for item in value]
+    else:
+        parts = str(value).split(INPUT_FILE_LIST_SEPARATOR)
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _load_one_additional_config(path, *, base_dir=None):
+    """Load ONE additional document, naming the file in any parse failure."""
     resolved = resolve_path(path, base_dir=base_dir)
     if not os.path.exists(resolved):
         raise FileNotFoundError(f"Missing additional config file: {resolved}")
-    data = _load_structured_file(resolved)
-    data = data if isinstance(data, dict) else {}
-    if os.path.splitext(resolved)[1].lower() == ".xml":
-        root = ET.parse(resolved).getroot()
-        for tag in _ADDITIONAL_SINGLETON_SECTIONS:
-            for element in root.findall(tag):
-                _reject_child_element_values(element, f"<{tag}>")
-        data.update(_parse_corridor_overrides(root))
-        data.update(_parse_vehicle_types(root))
-    return data
+    is_xml = os.path.splitext(resolved)[1].lower() == ".xml"
+    try:
+        data = _load_structured_file(resolved)
+        data = data if isinstance(data, dict) else {}
+        if is_xml:
+            root = ET.parse(resolved).getroot()
+            for tag in _ADDITIONAL_SINGLETON_SECTIONS:
+                for element in root.findall(tag):
+                    _reject_child_element_values(element, f"<{tag}>")
+            data.update(_parse_corridor_overrides(root))
+            data.update(_parse_vehicle_types(root))
+    except (ET.ParseError, ValueError, json.JSONDecodeError) as exc:
+        # With several additional files in play, an error that does not name the
+        # file is nearly useless. Every failure names it.
+        raise ValueError(f"Could not read additional config file {resolved}: {exc}") from exc
+    return resolved, data
+
+
+def _merge_additional_documents(loaded):
+    """Merge the loaded additional documents into ONE configuration.
+
+    MERGE ORDER is document order: the files are read left to right, exactly as
+    SUMO reads ``--additional-files``.
+
+    COLLISION RULE: a collision is an ERROR naming both files, not last-wins.
+
+    * A SINGLETON section (``<network_smoothing>``) declared in two files has no
+      defensible resolution. Last-wins would silently discard a whole authored
+      block, and the two blocks are not mergeable field-by-field either, because
+      an unset field in an additional document means "take the default", not
+      "keep the other file's value" -- so a field-wise merge would invent a
+      configuration neither file describes.
+    * A ROW container (``<vehicle_types>``, ``<corridor_overrides>``) is UNIONED:
+      splitting rows across files is the entire point of accepting several. But
+      two rows sharing an identity (the same ``vehicle_type``, the same
+      ``corridor_id``) is an error, because the whole reason to split the list is
+      that the parts are about different objects. Within one document a later
+      ``<vehicle>`` row overriding an earlier one is still meaningful and still
+      allowed -- that is an authored sequence in one file, not two files
+      disagreeing about the same object.
+
+    Chosen over last-wins because last-wins is the failure this project keeps
+    paying for: a value that is authored, loaded, and then quietly discarded.
+    """
+    merged: dict = {}
+    section_source: dict[str, str] = {}
+    row_source: dict[tuple[str, str], str] = {}
+    for path, data in loaded:
+        for section, value in data.items():
+            container_key = _ADDITIONAL_ROW_CONTAINERS.get(section)
+            if container_key is None or section not in merged:
+                if section in section_source:
+                    raise ValueError(
+                        f"Additional configuration section <{section}> is declared "
+                        f"in both {section_source[section]} and {path}. A section "
+                        "belongs to exactly one additional file; there is no "
+                        "last-one-wins."
+                    )
+                section_source[section] = path
+                merged[section] = value
+                if container_key is not None:
+                    _claim_additional_rows(section, container_key, value, path, row_source)
+                continue
+            # Row containers union across files.
+            _claim_additional_rows(section, container_key, value, path, row_source)
+            existing = merged[section]
+            if isinstance(existing, list) and isinstance(value, list):
+                merged[section] = existing + value
+            elif isinstance(existing, dict) and isinstance(value, dict):
+                merged[section] = {**existing, **value}
+            else:
+                merged[section] = value
+    return merged
+
+
+def _claim_additional_rows(section, identity_key, value, path, row_source) -> None:
+    """Record each row's identity, rejecting one claimed by another file."""
+    if isinstance(value, dict):
+        identities = [str(key) for key in value]
+    elif isinstance(value, list):
+        identities = [
+            str(row.get(identity_key, "") or "")
+            for row in value
+            if isinstance(row, dict)
+        ]
+    else:
+        return
+    for identity in identities:
+        if not identity:
+            continue
+        key = (section, identity)
+        previous = row_source.get(key)
+        if previous is not None and previous != path:
+            raise ValueError(
+                f"<{section}> declares {identity_key}={identity!r} in both "
+                f"{previous} and {path}. Rows are unioned across additional "
+                "files, so each object belongs to exactly one of them."
+            )
+        row_source[key] = path
+
+
+def load_additional_config(path=None, *, base_dir=None):
+    """Load the optional additional configuration input.
+
+    *path* is one filename or, like SUMO's ``--additional-files``, a
+    comma-separated list of them. The files are read left to right and merged by
+    :func:`_merge_additional_documents`, which records the merge order and the
+    collision rule.
+
+    Every element of an additional document is attribute-style. Besides the
+    generic nested-dict view, the two repeated-record containers are parsed into
+    their runtime shapes: ``corridor_overrides`` into
+    ``{corridor_id: {metric: ...}}`` and ``vehicle_types`` into a list of
+    vehicle-type records.
+    """
+    files = split_input_file_list(path)
+    if not files:
+        return {}
+    loaded = [_load_one_additional_config(name, base_dir=base_dir) for name in files]
+    if len(loaded) == 1:
+        return loaded[0][1]
+    return _merge_additional_documents(loaded)
 
 
 def _as_list(value):
@@ -1469,9 +1605,20 @@ def unreferenced_optional_config_files(config_path, *, base_dir=None):
     findings = []
     for filename, key in sorted(_OPTIONAL_INPUT_CONVENTIONS.items()):
         candidate = os.path.join(directory, filename)
-        if not os.path.exists(candidate) or key in declared:
+        if not os.path.exists(candidate):
             continue
-        findings.append((os.path.abspath(str(resolved)), key, candidate))
+        if key not in declared:
+            findings.append((os.path.abspath(str(resolved)), key, candidate))
+            continue
+        # A multi-valued option (additional_file) may name several files, so
+        # "declared" is not enough: this particular file has to be among them.
+        # An option declared EMPTY stays the explicit "deliberately not loaded".
+        listed = split_input_file_list(declared[key])
+        if listed and not any(
+            os.path.basename(_normalize_relative_path(name)) == filename
+            for name in listed
+        ):
+            findings.append((os.path.abspath(str(resolved)), key, candidate))
     return findings
 
 
@@ -1625,7 +1772,7 @@ def validate_simulation_config(path=None) -> dict:
     _validate_referenced_file(cfg, "input.network_file", required=True, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.demand_file", required=True, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.background_osm_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
-    _validate_referenced_file(cfg, "input.additional_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
+    _validate_referenced_file_list(cfg, "input.additional_file", errors=errors, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.infrastructure_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
     _validate_referenced_file(cfg, "input.operation_strategy_file", required=False, errors=errors, warnings=warnings, base_dir=config_base_dir)
 
@@ -1697,6 +1844,20 @@ def _validate_referenced_file(
     resolved = resolve_path(str(raw), base_dir=base_dir)
     if not os.path.exists(resolved):
         errors.append(f"{dotted} does not exist: {resolved}")
+
+
+def _validate_referenced_file_list(
+    cfg: dict,
+    dotted: str,
+    *,
+    errors: list[str],
+    base_dir: str | None = None,
+) -> None:
+    """Check every file of a comma-separated path option, naming each offender."""
+    for name in split_input_file_list(_get_dotted(cfg, dotted)):
+        resolved = resolve_path(name, base_dir=base_dir)
+        if not os.path.exists(resolved):
+            errors.append(f"{dotted} does not exist: {resolved}")
 
 
 def _validate_positive_number(cfg: dict, dotted: str, *, minimum: float, errors: list[str]) -> None:

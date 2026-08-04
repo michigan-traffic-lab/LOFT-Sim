@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- **`input.additional_file` accepts several files, comma separated, like SUMO's
+  `--additional-files`.** One `additional.xml` had to carry every scenario
+  addition at once — smoothing, vehicle types and the measured
+  `corridor_overrides` table — which is why the shipped ones are long files with
+  most of their content commented out. Sections can now live in the files they
+  belong to:
+
+      <additional_file value="vehicle_types.xml, smoothing.xml"/>
+
+  SUMO's documentation is explicit that a list option's "files must be divided
+  using ','", so that is the separator; whitespace around it is trimmed so a list
+  can be written readably. A single filename is unchanged.
+
+  **Merge order** is document order, left to right, as SUMO reads the option.
+  **Collision rule:** a collision is an ERROR naming both files, never
+  last-one-wins. A SINGLETON section (`<network_smoothing>`) declared in two files
+  is rejected, because last-wins silently discards a whole authored block and a
+  field-by-field merge is not available either — an unset field in an additional
+  document means "take the default", not "keep the other file's value", so merging
+  field-wise would invent a configuration neither file describes. A ROW container
+  (`<vehicle_types>`, `<corridor_overrides>`) is UNIONED, since splitting rows
+  across files is the entire reason to accept several, but two rows claiming the
+  same object (the same `vehicle_type`, the same `corridor_id`) are rejected: the
+  premise of splitting the list is that the parts describe different objects.
+  Repeating a row inside ONE file stays allowed — that is an authored sequence in
+  one document, not two files disagreeing. Last-wins was rejected on the grounds
+  that it is the specific failure this project keeps paying for: a value that is
+  authored, loaded, and then quietly discarded.
+
+  Every failure names the offending file — a parse error, a missing file, and the
+  validator, which reports each missing entry of the list separately. With several
+  files in play, an error that does not name one is nearly useless. The
+  unreferenced-optional-input warning also got sharper: it now checks that the
+  file is actually among the listed ones, not merely that the option exists, so
+  listing `smoothing.xml` no longer suppresses the warning about an unread
+  sibling `additional.xml`.
+
+  `example/cases/config_vehicle_type_override.xml` is the shipped demonstration —
+  vehicle types in `additional_vehicle_types.xml`, smoothing in
+  `additional_smoothing.xml`, both listed and both measurably applied
+  (`total_power` 30415.83 -> 52804.92 W once smoothing joins the merge).
+
 - **The vehicle-type section now ships a worked PARTIAL-OVERRIDE example, the
   complete parameter list is generated into the docs, and an unrecognised
   parameter name is an error instead of being ignored.** The dead

@@ -77,6 +77,41 @@ Input paths are resolved relative to the selected simulation configuration.
 Keep scenario packages self-contained with sibling `config/`, `network/`, and
 `outputs/` directories.
 
+### `input.additional_file` takes a list
+
+`additional_file` accepts one filename or a **comma-separated list** of them,
+matching SUMO's `--additional-files` (whose documentation is explicit that "the
+files must be divided using ','"). Whitespace around the separator is trimmed, so
+a list can be written for readability:
+
+```xml
+<additional_file value="vehicle_types.xml, smoothing.xml"/>
+```
+
+**Merge order** is document order: the files are read left to right, exactly as
+SUMO reads the option.
+
+**Collision rule:** a collision is an **error naming both files**, never
+last-one-wins.
+
+- A **singleton** section (`<network_smoothing>`) declared in two files is
+  rejected. Last-wins would silently discard a whole authored block, and a
+  field-by-field merge is not available either: an unset field in an additional
+  document means "take the default", not "keep the other file's value", so
+  merging field-wise would invent a configuration neither file describes.
+- A **row container** (`<vehicle_types>`, `<corridor_overrides>`) is **unioned** —
+  splitting rows across files is the entire reason to accept several. But two
+  rows claiming the same object (the same `vehicle_type`, the same `corridor_id`)
+  are rejected, because the premise of splitting the list is that the parts
+  describe different objects. Repeating a row inside ONE file is still allowed:
+  that is an authored sequence in one document, not two files disagreeing.
+
+Every failure names the offending file, including a parse error and a missing
+file, because with several files in play an error that does not name one is
+nearly useless. `example/cases/config_vehicle_type_override.xml` is the shipped
+demonstration: vehicle types in `additional_vehicle_types.xml`, smoothing in
+`additional_smoothing.xml`, both listed and both applied.
+
 An empty `operation_strategy_file` is valid. It selects no strategic model,
 Newell corridor/terminal following, FCFS controlled-junction sequencing, and
 no network-level contingency model. ACI also requires no declaration here.

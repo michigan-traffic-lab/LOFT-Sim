@@ -20,9 +20,11 @@ from loft.config.loader import (
     load_additional_config,
     load_simulation_config,
     resolve_output_cfg,
+    INPUT_FILE_LIST_SEPARATOR,
     OUTPUT_PATH_KEY,
     resolve_path,
     save_xml,
+    split_input_file_list,
 )
 from loft.config import settings
 
@@ -69,13 +71,19 @@ def _resolve_input_paths(cfg: dict, *, base_dir: str) -> None:
             "network_file",
             "demand_file",
             "background_osm_file",
-            "additional_file",
             "infrastructure_file",
             "operation_strategy_file",
         ):
             raw_path = str(input_cfg.get(key, "") or "").strip()
             if raw_path:
                 input_cfg[key] = resolve_path(raw_path, base_dir=base_dir)
+        # additional_file is one file OR a comma-separated list, so it resolves
+        # per file and is rewritten in the same list form.
+        additional_files = split_input_file_list(input_cfg.get("additional_file", ""))
+        if additional_files:
+            input_cfg["additional_file"] = INPUT_FILE_LIST_SEPARATOR.join(
+                resolve_path(name, base_dir=base_dir) for name in additional_files
+            )
 
 
 def _output_path(cfg: dict, name: str) -> Path | None:

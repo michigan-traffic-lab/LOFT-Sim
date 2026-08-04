@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<additional>
+  <!-- Corridor-geometry smoothing, and nothing else.
+
+       This file is the second half of the multi-file demonstration: it holds
+       the <network_smoothing> section while additional_vehicle_types.xml holds
+       the <vehicle_types> section, and
+       example/cases/config_vehicle_type_override.xml lists BOTH under <input>:
+
+         <additional_file value="additional_vehicle_types.xml, additional_smoothing.xml"/>
+
+       input.additional_file takes a comma-separated list, read left to right,
+       the way SUMO's additional-files option does. Sections are merged across
+       the files; a section declared in two of them, or two rows claiming the
+       same object, is an error naming both files rather than one file silently
+       winning.
+
+       Values are XML attributes; nesting only groups. See
+       doc/configuration/vehicle-profile-config.md for every attribute. -->
+  <network_smoothing enabled="true"
+                     method="catmull_rom"
+                     resolution="10.0"
+                     tension="0.0"
+                     parameterization="centripetal"
+                     way_types="all"
+                     smooth_z="true"
+                     clamp_smoothed_altitude="true"
+                     preserve_vertiport_interfaces="false"
+                     blend_endpoint_tangents="false" />
+</additional>
