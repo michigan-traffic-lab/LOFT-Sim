@@ -40,9 +40,11 @@ from loft.core.osm_schema import (  # noqa: E402
     RETIRED_NETWORK_TAGS_BY_KIND,
     LEGACY_NODE_TYPE_ALIASES,
     LEGACY_OBJECT_ID_TAG,
+    LEGACY_ROUTE_RELATION_TYPE,
     LEGACY_STATIC_TAG_ALIASES,
     NODE_STRATEGY_TAG_MAP as NODE_STRATEGY_TAGS,
     OPERATION_STRATEGY_TAGS,
+    ROUTE_RELATION_TYPE,
     SEMANTIC_ID_TAG_BY_KIND,
     UNMAPPED_STRATEGY_TAG_HINTS as UNMAPPED_STRATEGY_TAGS,
     WAY_ALTITUDE_TAGS,
@@ -290,6 +292,36 @@ def _rename_static_value_aliases(element: ET.Element, report: MigrationReport) -
             break
 
 
+def _canonicalize_route_relation_type(
+    element: ET.Element,
+    report: MigrationReport,
+) -> None:
+    """Rewrite a route relation's gate tag to ``type=air_route``.
+
+    Legacy documents spell the gate ``type=route`` -- OpenStreetMap's public
+    relation type for real-world transport routes, which a UAM corridor
+    sequence is not -- or carry only the retired ``object_type=route`` alias
+    with no ``type`` tag at all. Both become the canonical ``type=air_route``
+    so the migrated document loads and validates cleanly in JOSM.
+    """
+    if str(element.tag) != "relation" or not _is_route_relation(element):
+        return
+    type_tag = next(
+        (tag for tag in element.findall("tag") if str(tag.get("k") or "") == "type"),
+        None,
+    )
+    previous = str(type_tag.get("v") or "") if type_tag is not None else ""
+    if previous == ROUTE_RELATION_TYPE:
+        return
+    if type_tag is None:
+        type_tag = ET.SubElement(element, "tag")
+        type_tag.set("k", "type")
+    type_tag.set("v", ROUTE_RELATION_TYPE)
+    report.value_aliases_renamed.append(
+        (_element_token(element), "type", previous, ROUTE_RELATION_TYPE)
+    )
+
+
 def _rename_identity_tag(element: ET.Element, report: MigrationReport) -> None:
     """Rename a legacy ``object_id`` tag to the per-kind semantic id tag."""
     canonical = SEMANTIC_ID_TAG_BY_KIND.get(str(element.tag))
@@ -330,8 +362,18 @@ def _semantic_id(element: ET.Element) -> str:
 
 
 def _is_route_relation(element: ET.Element) -> bool:
+    """True for a route relation in EITHER the canonical or a legacy spelling.
+
+    Migration inputs predate ``type=air_route``: they spell the gate with
+    OpenStreetMap's public ``type=route`` or with the retired ``object_type``
+    alias. Both are recognised here so the tool can rewrite them; only
+    ``type=air_route`` survives into the migrated document.
+    """
     tags = _tags(element)
-    return tags.get("type") == "route" or tags.get("object_type") == "route"
+    return (
+        tags.get("type") in {ROUTE_RELATION_TYPE, LEGACY_ROUTE_RELATION_TYPE}
+        or tags.get("object_type") == LEGACY_ROUTE_RELATION_TYPE
+    )
 
 
 def _network_identity_elements(
@@ -1195,7 +1237,19 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
     route_labels: set[str] = set()
     for relation in root.findall("relation"):
         tags = _tags(relation)
-        if tags.get("type") != "route" and tags.get("object_type") != "route":
+        # The OUTPUT contract is canonical-only: the rewrite pass has already
+        # turned every recognised legacy gate into type=air_route, so a relation
+        # still spelling the retired public OSM type is a migration failure
+        # rather than a route to validate.
+        if tags.get("type") == LEGACY_ROUTE_RELATION_TYPE:
+            _record_unresolved(
+                report,
+                f"{_element_token(relation)} retains the retired "
+                f"'type={LEGACY_ROUTE_RELATION_TYPE}' gate; the canonical "
+                f"route relation type is '{ROUTE_RELATION_TYPE}'",
+            )
+            continue
+        if tags.get("type") != ROUTE_RELATION_TYPE:
             continue
         label = str(tags.get("route_id") or "").strip()
         route_token = _element_token(relation)
@@ -1289,6 +1343,7 @@ def migrate_tree(
             _rename_identity_tag(element, report)
             _rename_static_aliases(element, report)
             _rename_static_value_aliases(element, report)
+            _canonicalize_route_relation_type(element, report)
             _drop_retired_tags(element, report)
 
     # Establish stable domain identities before any strategy extraction or

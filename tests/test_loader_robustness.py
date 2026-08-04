@@ -40,7 +40,7 @@ _CROSSING_OSM = """<osm version="0.6">
     <tag k="corridor_id" v="ns"/>
   </way>
   <relation id="20"><member type="way" ref="10"/>
-    <tag k="type" v="route"/><tag k="route_id" v="R1"/>
+    <tag k="type" v="air_route"/><tag k="route_id" v="R1"/>
   </relation>
 </osm>"""
 
@@ -379,7 +379,7 @@ def test_loop_route_relation_with_same_start_and_end_vertiport_loads(tmp_path):
     <tag k="corridor_id" v="back"/>
   </way>
   <relation id="20"><member type="way" ref="10"/><member type="way" ref="11"/>
-    <tag k="type" v="route"/><tag k="route_id" v="loop"/>
+    <tag k="type" v="air_route"/><tag k="route_id" v="loop"/>
   </relation>
 </osm>""",
     )
@@ -417,3 +417,71 @@ def test_parallel_corridors_are_independent_edges_and_route_by_weight(tmp_path):
     assert [node.node_id for node in path_nodes] == ["A", "B"]
     corridors = network.nodes_to_corridors(path_nodes)
     assert [corridor.corridor_id for corridor in corridors] == ["short"]
+
+
+def test_retired_public_route_relation_type_is_rejected(tmp_path):
+    """``type=route`` is OSM's public relation type, and is not accepted.
+
+    A UAM corridor sequence is not a real-world transport route, and OSM's
+    ``type=route`` requires a ``route=<mode>`` subtag naming the mode. The
+    loader therefore rejects the retired spelling outright -- no alias, no
+    warn-and-ignore -- and the message names the replacement so the fix is
+    obvious from the error alone.
+    """
+    document = """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.1" maxlon="-82.9"/>
+  <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
+  <node id="2" lat="42.01" lon="-82.99"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><tag k="corridor_id" v="ab"/></way>
+  <relation id="20"><member type="way" ref="10"/>
+    <tag k="type" v="route"/><tag k="route_id" v="R1"/>
+  </relation>
+</osm>"""
+
+    with pytest.raises(ValueError) as excinfo:
+        _load(tmp_path, document)
+
+    message = str(excinfo.value)
+    assert "type=route" in message
+    assert "type=air_route" in message
+
+
+def test_air_route_relation_loads_as_a_route(tmp_path):
+    """The canonical gate is the only spelling that ingests a relation."""
+    document = """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.1" maxlon="-82.9"/>
+  <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
+  <node id="2" lat="42.01" lon="-82.99"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><tag k="corridor_id" v="ab"/></way>
+  <relation id="20"><member type="way" ref="10"/>
+    <tag k="type" v="air_route"/><tag k="route_id" v="R1"/>
+  </relation>
+</osm>"""
+
+    network, _, _ = _load(tmp_path, document)
+
+    assert list(network.routes) == ["R1"]
+    assert [c.corridor_id for c in network.routes["R1"].corridors] == ["ab"]
+
+
+def test_a_foreign_relation_type_is_still_inert_context(tmp_path):
+    """Only ``air_route`` is ingested; a genuine OSM relation is ignored.
+
+    A basemap extract carries real ``type=route`` relations. Those documents
+    are not network input, but a study-area file may still hold a foreign
+    relation of some OTHER type, and it must remain silent context rather than
+    becoming a route or an error.
+    """
+    document = """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.1" maxlon="-82.9"/>
+  <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
+  <node id="2" lat="42.01" lon="-82.99"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><tag k="corridor_id" v="ab"/></way>
+  <relation id="20"><member type="way" ref="10"/>
+    <tag k="type" v="multipolygon"/><tag k="landuse" v="grass"/>
+  </relation>
+</osm>"""
+
+    network, _, _ = _load(tmp_path, document)
+
+    assert network.routes == {}

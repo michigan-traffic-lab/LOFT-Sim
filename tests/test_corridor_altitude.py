@@ -360,26 +360,26 @@ def test_loader_warns_and_ignores_strategy_tags_on_ingested_corridor(
     ("relation_markup", "second_way_refs", "message"),
     [
         (
-            '<relation id="20"><tag k="type" v="route"/>'
+            '<relation id="20"><tag k="type" v="air_route"/>'
             '<tag k="route_id" v="R1"/></relation>',
             ("2", "3"),
             "has no corridor members",
         ),
         (
             '<relation id="20"><member type="way" ref="99"/>'
-            '<tag k="type" v="route"/><tag k="route_id" v="R1"/></relation>',
+            '<tag k="type" v="air_route"/><tag k="route_id" v="R1"/></relation>',
             ("2", "3"),
             "missing or non-corridor",
         ),
         (
             '<relation id="20"><member type="node" ref="2"/>'
-            '<tag k="type" v="route"/><tag k="route_id" v="R1"/></relation>',
+            '<tag k="type" v="air_route"/><tag k="route_id" v="R1"/></relation>',
             ("2", "3"),
             "must reference a corridor way",
         ),
         (
             '<relation id="20"><member type="way" ref="10"/>'
-            '<member type="way" ref="11"/><tag k="type" v="route"/>'
+            '<member type="way" ref="11"/><tag k="type" v="air_route"/>'
             '<tag k="route_id" v="R1"/></relation>',
             ("1", "3"),
             "not a consecutive corridor chain",
@@ -406,7 +406,7 @@ def test_loader_requires_route_id_instead_of_deriving_it_from_osm(tmp_path):
     path = tmp_path / "missing_route_id.osm"
     relation = (
         '<relation id="20"><member type="way" ref="10"/>'
-        '<tag k="type" v="route"/></relation>'
+        '<tag k="type" v="air_route"/></relation>'
     )
     path.write_text(_route_osm(relation_markup=relation), encoding="utf-8")
 
@@ -472,7 +472,7 @@ def test_loader_ignores_disconnected_airspace_node_without_node_id(tmp_path):
             _route_osm(
                 relation_markup=(
                     '<relation id="20"><member type="way" ref="10"/>'
-                    '<tag k="type" v="route"/><tag k="route_id" v="route:20"/>'
+                    '<tag k="type" v="air_route"/><tag k="route_id" v="route:20"/>'
                     "</relation>"
                 )
             ),
@@ -504,7 +504,7 @@ def test_loaded_route_exposes_only_semantic_route_and_corridor_ids(tmp_path):
     path = tmp_path / "route.osm"
     relation = (
         '<relation id="20"><member type="way" ref="10"/>'
-        '<member type="way" ref="11"/><tag k="type" v="route"/>'
+        '<member type="way" ref="11"/><tag k="type" v="air_route"/>'
         '<tag k="route_id" v="R1"/></relation>'
     )
     path.write_text(_route_osm(relation_markup=relation), encoding="utf-8")
@@ -533,9 +533,9 @@ def test_loaded_route_exposes_only_semantic_route_and_corridor_ids(tmp_path):
         # Relation structural ids are never a resolution target, so only
         # ingested route relations participate in the uniqueness check.
         (
-            '<relation id="30"><tag k="type" v="route"/><tag k="route_id" v="RA"/>'
+            '<relation id="30"><tag k="type" v="air_route"/><tag k="route_id" v="RA"/>'
             '<member type="way" ref="10"/></relation>'
-            '<relation id="30"><tag k="type" v="route"/><tag k="route_id" v="RB"/>'
+            '<relation id="30"><tag k="type" v="air_route"/><tag k="route_id" v="RB"/>'
             '<member type="way" ref="11"/></relation>',
             "Duplicate OSM relation structural id",
         ),
@@ -632,7 +632,7 @@ def test_presplit_interior_vertiport_cannot_be_used_as_transit(tmp_path):
         (None, "corridor_id"),  # way markup handled via way_extra below
         (
             '<relation id="99"><member type="way" ref="10"/>'
-            '<tag k="type" v="route"/><tag k="route_id" v="R9"/>'
+            '<tag k="type" v="air_route"/><tag k="route_id" v="R9"/>'
             '<tag k="object_id" v="legacy"/></relation>',
             "route_id",
         ),

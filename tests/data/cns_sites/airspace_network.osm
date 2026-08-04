@@ -112,11 +112,11 @@
   <relation id='-76' action='modify'>
     <member type='way' ref='-1797' role='' />
     <tag k='route_id' v='r0' />
-    <tag k='type' v='route' />
+    <tag k='type' v='air_route' />
   </relation>
   <relation id='-77' action='modify'>
     <member type='way' ref='-1809' role='' />
     <tag k='route_id' v='r1' />
-    <tag k='type' v='route' />
+    <tag k='type' v='air_route' />
   </relation>
 </osm>

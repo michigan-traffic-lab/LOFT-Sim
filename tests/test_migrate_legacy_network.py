@@ -240,12 +240,12 @@ def test_migration_blocks_invalid_route_relations_and_duplicate_raw_ids(
     cases = {
         "missing_route_way": (
             '<relation id="20"><member type="way" ref="99"/>'
-            '<tag k="type" v="route"/></relation>',
+            '<tag k="type" v="air_route"/></relation>',
             "missing or non-corridor",
         ),
         "nonconsecutive_route": (
             '<relation id="20"><member type="way" ref="10"/>'
-            '<member type="way" ref="11"/><tag k="type" v="route"/></relation>',
+            '<member type="way" ref="11"/><tag k="type" v="air_route"/></relation>',
             "not a consecutive corridor chain",
         ),
         "duplicate_node_id": (
@@ -359,7 +359,7 @@ def test_migration_generates_stable_ids_and_clones_split_corridor_overrides(
     <tag k="corridor_type" v="access_corridor"/>
   </way>
   <relation id="20"><member type="way" ref="10"/>
-    <tag k="type" v="route"/><tag k="route_id" v="route:20"/>
+    <tag k="type" v="air_route"/><tag k="route_id" v="route:20"/>
   </relation>
 </osm>""",
         encoding="utf-8",
@@ -449,7 +449,7 @@ def test_migration_rewrites_namespaced_sidecars_without_losing_existing_strategy
     <tag k="corridor_id" v="branch_corridor"/>
   </way>
   <relation id="301"><member type="way" ref="201"/>
-    <tag k="type" v="route"/><tag k="route_id" v="route:-301"/>
+    <tag k="type" v="air_route"/><tag k="route_id" v="route:-301"/>
   </relation>
 </osm>""",
         encoding="utf-8",
@@ -801,3 +801,51 @@ def test_sample_demo_1_strategy_preserves_spacing_without_dead_access_rule() -> 
         "access_rule" not in values
         for values in strategy["tactical"]["class_defaults"].values()
     )
+
+
+def test_migration_rewrites_the_public_route_relation_type(tmp_path):
+    """``type=route`` becomes ``type=air_route`` and the output then loads.
+
+    Every network generated before the rename spells the route gate with
+    OpenStreetMap's public ``type=route``. The runtime rejects that spelling, so
+    the one-time migration tool is the supported way across, and the migrated
+    document must satisfy the strict loader boundary.
+    """
+    source = tmp_path / "legacy.osm"
+    source.write_text(
+        """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.1" maxlon="-82.9"/>
+  <node id="1" lat="42" lon="-83">
+    <tag k="node_id" v="A"/><tag k="node_type" v="vertiport"/>
+    <tag k="altitude" v="50"/>
+  </node>
+  <node id="2" lat="42.01" lon="-82.99">
+    <tag k="node_id" v="B"/><tag k="node_type" v="vertiport"/>
+    <tag k="altitude" v="50"/>
+  </node>
+  <way id="10"><nd ref="1"/><nd ref="2"/>
+    <tag k="corridor_id" v="ab"/><tag k="way_type" v="corridor"/>
+  </way>
+  <relation id="20"><member type="way" ref="10"/>
+    <tag k="type" v="route"/><tag k="route_id" v="R1"/>
+  </relation>
+</osm>""",
+        encoding="utf-8",
+    )
+
+    output = tmp_path / "migrated.osm"
+    result = _run(source, "--write", "--output", output)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    root = ET.parse(output).getroot()
+    relation = root.find("relation")
+    assert _tags(relation)["type"] == "air_route"
+    assert "route" not in {
+        value for key, value in _tags(relation).items() if key == "type"
+    }
+
+    # The migrated document is what the runtime accepts.
+    from loft.core.network import AirspaceNetwork
+
+    network, _, _ = AirspaceNetwork.load_osm(output)
+    assert list(network.routes) == ["R1"]

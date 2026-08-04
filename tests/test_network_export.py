@@ -51,7 +51,7 @@ _NETWORK_OSM = """<osm version="0.6">
     <tag k="nominal_speed" v="9"/>
   </way>
   <relation id="30"><member type="way" ref="20"/><member type="way" ref="21"/>
-    <tag k="type" v="route"/><tag k="route_id" v="R1"/>
+    <tag k="type" v="air_route"/><tag k="route_id" v="R1"/>
   </relation>
 </osm>"""
 

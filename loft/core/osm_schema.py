@@ -202,6 +202,28 @@ CANONICAL_WAY_TYPES = ("corridor", "vertiport_terminal")
 # nothing that could actually load.
 AIRSPACE_WAY_GATE_TAGS = ("way_type", "corridor_id")
 
+# Ingestion gate for a route: a relation belongs to the airspace network iff its
+# OSM ``type`` tag carries this value. Unlike the way gate this IS a value
+# branch, because ``type`` is OSM's own relation-kind discriminator and every
+# relation in a document carries one.
+#
+# The value is ``air_route`` and deliberately not ``route``. In OpenStreetMap,
+# ``type=route`` is a PUBLIC relation type with a defined meaning — a real-world
+# transport route (bus, hiking, bicycle, railway) — and it requires a
+# ``route=<mode>`` subtag naming that mode. Our relations are UAM corridor
+# sequences: claiming ``type=route`` asserts a public type we do not satisfy,
+# and JOSM reports it on every one of them. ``air_route`` reads as an aerial
+# route, is not taken upstream, and is ours to define. It is also not
+# LOFT-prefixed: a product name has no business in a public namespace either.
+ROUTE_RELATION_TYPE = "air_route"
+
+# The retired route-relation type. Previously generated networks spelled the
+# gate ``type=route``; the loader REJECTS that spelling and names the
+# replacement. There is no alias and no back-compat acceptance -- a document
+# asserting a public OSM relation type it does not satisfy is wrong input, not
+# an older dialect. The one-time migration tool rewrites the value.
+LEGACY_ROUTE_RELATION_TYPE = "route"
+
 # One-time spelling migrations for static network attributes. Runtime loading
 # accepts only the values on the right-hand side.
 LEGACY_STATIC_TAG_ALIASES = {

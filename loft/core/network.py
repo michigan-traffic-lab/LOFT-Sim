@@ -9,7 +9,9 @@ from loft.core.osm_schema import (
     AIRSPACE_WAY_GATE_TAGS,
     CANONICAL_NODE_TYPES,
     CANONICAL_WAY_TYPES,
+    LEGACY_ROUTE_RELATION_TYPE,
     LEGACY_STATIC_TAG_ALIASES,
+    ROUTE_RELATION_TYPE,
     SEMANTIC_ID_TAG_BY_KIND,
     SEMANTIC_ID_TAGS,
     WAY_ALTITUDE_TAGS,
@@ -35,7 +37,7 @@ from loft.models import normalize_vehicle_type
 class Route:
     """A user-defined path through the network: an ordered chain of
     consecutive directed corridors (typically authored as an OSM relation of
-    type=route whose members are corridor ways)."""
+    type=air_route whose members are corridor ways)."""
 
     def __init__(self, route_id, corridors):
         route_id = str(route_id)
@@ -799,6 +801,26 @@ class AirspaceNetwork:
                 f"Network file root must be <osm>, found <{root.tag}> in {filepath}"
             )
 
+        # The retired route-relation type is rejected, not read. A relation
+        # spelled type=route claims OpenStreetMap's public route relation type,
+        # which means a real-world transport route and requires a route=<mode>
+        # subtag; a UAM corridor sequence is not one. Accepting it silently
+        # would keep shipping documents JOSM flags, so the load fails and names
+        # the replacement.
+        for index, rel_elem in enumerate(root.findall("relation")):
+            if (
+                cls._osm_tags(rel_elem).get("type")
+                == LEGACY_ROUTE_RELATION_TYPE
+            ):
+                raise ValueError(
+                    f"OSM relation #{index + 1} carries the retired route type "
+                    f"'type={LEGACY_ROUTE_RELATION_TYPE}', which is "
+                    "OpenStreetMap's public relation type for real-world "
+                    "transport routes; author "
+                    f"'type={ROUTE_RELATION_TYPE}' instead or run "
+                    "scripts/migrate_legacy_network.py"
+                )
+
         # Structural-id uniqueness. <nd ref> and route <member ref> resolve
         # against DOCUMENT-WIDE maps of node and way structural ids, so a
         # duplicate node or way id anywhere in the file — even on an element
@@ -1302,7 +1324,7 @@ class AirspaceNetwork:
 
     @staticmethod
     def _is_route_relation(tags):
-        return tags.get("type") == "route"
+        return tags.get("type") == ROUTE_RELATION_TYPE
 
     @staticmethod
     def _resolve_way_type(tags, *, element):
