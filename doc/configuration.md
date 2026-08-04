@@ -65,17 +65,28 @@ silently creating compatibility aliases.
 
 ## Minimal Simulation Configuration
 
-Every element is attribute-style: nesting groups, attributes carry values.
-Keys carry no unit suffix; SI base units (s, m, m/s, kg, Hz, W, J, deg) are
-implicit and each configuration page documents the unit of every key.
+`simulation_config.xml` is LOFT-Sim's `.sumocfg`: a section groups, and every
+setting is its own element carrying a `value` attribute. Every OTHER
+configuration document is attribute-style — one record is one element and its
+values are that element's own attributes. Keys carry no unit suffix; SI base
+units (s, m, m/s, kg, Hz, W, J, deg) are implicit and each configuration page
+documents the unit of every key.
 
 ```xml
 <simulation_config>
-  <input network_file="../network/airspace_network_enriched.osm"
-         demand_file="demand_config.xml"
-         operation_strategy_file="operation_strategy.xml" />
-  <runtime gui="false" random_seed="2002" />
-  <time step="0.2" total_duration="3600" />
+  <input>
+    <network_file value="../network/airspace_network_enriched.osm"/>
+    <demand_file value="demand_config.xml"/>
+    <operation_strategy_file value="operation_strategy.xml"/>
+  </input>
+  <runtime>
+    <gui value="false"/>
+    <random_seed value="2002"/>
+  </runtime>
+  <time>
+    <step value="0.2"/>
+    <total_duration value="3600"/>
+  </time>
 </simulation_config>
 ```
 

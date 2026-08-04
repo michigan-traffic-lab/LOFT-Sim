@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from loft.config.loader import (
+    OUTPUT_PATH_KEY,
     config_dir_for_path,
     load_simulation_config,
     resolve_output_cfg,
@@ -217,8 +218,8 @@ def _add_legacy_batch_arguments(parser: argparse.ArgumentParser) -> None:
 def _get_enabled_outputs(cfg: dict, *, base_dir: str | None = None) -> dict:
     enabled = {}
     for name, section in resolve_output_cfg(cfg.get("output", {}), base_dir=base_dir).items():
-        if isinstance(section, dict) and section.get("path"):
-            enabled[name] = section["path"]
+        if isinstance(section, dict) and section.get(OUTPUT_PATH_KEY):
+            enabled[name] = section[OUTPUT_PATH_KEY]
     return enabled
 
 

@@ -1,8 +1,21 @@
 """The canonical XML shape of every configuration document.
 
-One rule everywhere (the SUMO principle): nesting GROUPS, attributes carry
-VALUES. Repeated records and singleton configuration blocks alike are
-attribute-style; no element ever holds a value as element text.
+Two shapes, with a recorded boundary between them:
+
+``simulation_config.xml``
+    LOFT-Sim's ``.sumocfg``. A section GROUPS and every setting is its own
+    option element carrying a ``value`` attribute
+    (``<network_file value="..."/>``), exactly as a ``.sumocfg`` writes
+    ``<net-file value="net.net.xml"/>``. ``<output>`` is the recorded exception
+    inside the exception: one attribute-row record per output KIND, the element
+    name being the kind, because a row carries several parameters.
+
+everything else
+    One record is one element and its values are that element's own attributes
+    (``<network_smoothing enabled="true" method="catmull_rom"/>``). No element
+    ever holds a value as element text.
+
+``tools/check_conventions.py`` RULE-10 enforces the boundary from both sides.
 """
 
 from __future__ import annotations
@@ -14,6 +27,8 @@ import pytest
 from loft.config.loader import (
     DEFAULT_SIMULATION_CONFIG,
     OUTPUT_KINDS,
+    OUTPUT_PATH_KEY,
+    OUTPUT_WINDOW_KEYS,
     load_additional_config,
     load_simulation_config,
     save_xml,
@@ -31,38 +46,166 @@ def _config(tmp_path, body, name="simulation_config.xml"):
 
 
 # ---------------------------------------------------------------------------
-# <output> is a container of attribute-style rows
+# simulation_config.xml is the ONE option-form document
 # ---------------------------------------------------------------------------
 
-def test_every_output_kind_is_reachable_as_a_file_row(tmp_path):
-    rows = "".join(f'<file kind="{kind}" path="out/{kind}.xml"/>' for kind in OUTPUT_KINDS)
+def test_settings_are_option_elements_with_a_value_attribute(tmp_path):
+    cfg = load_simulation_config(
+        _config(
+            tmp_path,
+            "<time>"
+            '<begin value="5"/><step value="0.5"/><total_duration value="60"/>'
+            "</time>"
+            '<separation><safe_headway value="120"/><queue_gap value="120"/></separation>'
+            '<uncertainty><enabled value="true"/>'
+            '<nav><position_error_std value="4"/></nav></uncertainty>',
+        )
+    )
+    assert cfg["time"] == {"begin": 5, "step": 0.5, "end": "", "total_duration": 60}
+    assert cfg["separation"]["safe_headway"] == pytest.approx(120.0)
+    assert cfg["uncertainty"]["enabled"] is True
+    assert cfg["uncertainty"]["nav"]["position_error_std"] == pytest.approx(4.0)
+
+
+def test_retired_attribute_row_section_names_the_option_form(tmp_path):
+    with pytest.raises(ValueError) as excinfo:
+        load_simulation_config(
+            _config(tmp_path, '<time begin="5" step="0.5" total_duration="60"/>')
+        )
+    message = str(excinfo.value)
+    assert "as XML attributes" in message
+    # The rejection names the replacement rather than only the rule.
+    assert '<begin value="5"/>' in message
+    assert '<step value="0.5"/>' in message
+
+
+def test_option_without_a_value_attribute_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="has no value attribute"):
+        load_simulation_config(_config(tmp_path, "<time><step/></time>"))
+
+
+def test_option_with_an_extra_attribute_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="unexpected attribute"):
+        load_simulation_config(
+            _config(tmp_path, '<time><step value="0.5" unit="s"/></time>')
+        )
+
+
+def test_option_value_as_element_text_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="element text"):
+        load_simulation_config(_config(tmp_path, "<time><step>0.5</step></time>"))
+
+
+def test_a_section_declared_twice_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="more than once"):
+        load_simulation_config(
+            _config(tmp_path, '<time><step value="0.5"/></time><time><step value="0.1"/></time>')
+        )
+
+
+# ---------------------------------------------------------------------------
+# <output>: one attribute-row record per output KIND
+# ---------------------------------------------------------------------------
+
+def test_every_output_kind_is_reachable_as_its_own_element(tmp_path):
+    rows = "".join(f'<{kind} file="out/{kind}.xml"/>' for kind in OUTPUT_KINDS)
     cfg = load_simulation_config(_config(tmp_path, f"<output>{rows}</output>"))
 
     assert set(OUTPUT_KINDS) == set(DEFAULT_SIMULATION_CONFIG["output"])
     # element_output is enumerated with the rest, so it is configurable.
     assert "element_output" in OUTPUT_KINDS
     for kind in OUTPUT_KINDS:
-        assert cfg["output"][kind]["path"] == f"out/{kind}.xml"
+        assert cfg["output"][kind][OUTPUT_PATH_KEY] == f"out/{kind}.xml"
 
 
 def test_output_row_attributes_land_on_the_kind(tmp_path):
     cfg = load_simulation_config(
         _config(
             tmp_path,
-            '<output><file kind="summary" path="out/s.xml" interval="30"/>'
-            '<file kind="safety_metrics" path="out/m.xml" separation_threshold="10"/>'
+            '<output><summary_output file="out/s.xml" interval="30"/>'
+            '<safety_metrics_output file="out/m.xml" separation_threshold="10"/>'
             "</output>",
         )
     )
-    assert cfg["output"]["summary"]["interval"] == pytest.approx(30.0)
-    assert cfg["output"]["safety_metrics"]["separation_threshold"] == pytest.approx(10.0)
+    assert cfg["output"]["summary_output"]["interval"] == pytest.approx(30.0)
+    assert cfg["output"]["safety_metrics_output"]["separation_threshold"] == pytest.approx(10.0)
     # Kinds the document does not mention keep their disabled default.
-    assert cfg["output"]["fcd"]["path"] == ""
+    assert cfg["output"]["fcd_output"][OUTPUT_PATH_KEY] == ""
 
 
-def test_output_row_without_a_kind_is_rejected(tmp_path):
-    with pytest.raises(ValueError, match="has no kind attribute"):
-        load_simulation_config(_config(tmp_path, '<output><file path="out/s.xml"/></output>'))
+def test_every_output_kind_declares_the_window_it_honours():
+    """The declaration is complete and its keys are real row attributes."""
+    assert set(OUTPUT_WINDOW_KEYS) == set(OUTPUT_KINDS)
+    for kind, window in OUTPUT_WINDOW_KEYS.items():
+        row = DEFAULT_SIMULATION_CONFIG["output"][kind]
+        assert set(window) <= set(row), kind
+        assert OUTPUT_PATH_KEY in row
+
+
+@pytest.mark.parametrize(
+    "kind,attribute",
+    [
+        ("tripinfo_output", "interval"),
+        ("safety_metrics_output", "interval"),
+        ("preflight_schedule", "interval"),
+        ("preflight_schedule", "begin"),
+    ],
+)
+def test_unsupported_sampling_window_parameter_is_rejected(tmp_path, kind, attribute):
+    """An output that cannot honour a parameter says so instead of ignoring it."""
+    with pytest.raises(ValueError) as excinfo:
+        load_simulation_config(
+            _config(
+                tmp_path,
+                f'<output><{kind} file="out/x.xml" {attribute}="10"/></output>',
+            )
+        )
+    message = str(excinfo.value)
+    assert attribute in message
+    assert "does not support" in message
+
+
+def test_supported_sampling_window_is_accepted(tmp_path):
+    cfg = load_simulation_config(
+        _config(
+            tmp_path,
+            '<output><fcd_output file="out/f.xml" begin="100" end="200" interval="2"/>'
+            '<tripinfo_output file="out/t.xml" begin="100" end="200"/></output>',
+        )
+    )
+    assert cfg["output"]["fcd_output"]["begin"] == 100
+    assert cfg["output"]["fcd_output"]["end"] == 200
+    assert cfg["output"]["tripinfo_output"]["end"] == 200
+
+
+def test_retired_file_row_names_the_kind_elements(tmp_path):
+    with pytest.raises(ValueError, match="retired <file"):
+        load_simulation_config(
+            _config(tmp_path, '<output><file kind="summary" path="out/s.xml"/></output>')
+        )
+
+
+@pytest.mark.parametrize(
+    "retired,replacement",
+    [
+        ("summary", "summary_output"),
+        ("fcd", "fcd_output"),
+        ("tripinfo", "tripinfo_output"),
+        ("safety_metrics", "safety_metrics_output"),
+    ],
+)
+def test_retired_output_kind_names_its_replacement(tmp_path, retired, replacement):
+    with pytest.raises(ValueError, match=f"rename it to <{replacement}>"):
+        load_simulation_config(
+            _config(tmp_path, f'<output><{retired} file="out/x.xml"/></output>')
+        )
+
+
+def test_retired_path_attribute_names_file(tmp_path):
+    with pytest.raises(ValueError, match="retired path attribute"):
+        load_simulation_config(
+            _config(tmp_path, '<output><summary_output path="out/s.xml"/></output>')
+        )
 
 
 def test_duplicate_output_kind_is_rejected(tmp_path):
@@ -70,8 +213,8 @@ def test_duplicate_output_kind_is_rejected(tmp_path):
         load_simulation_config(
             _config(
                 tmp_path,
-                '<output><file kind="summary" path="a.xml"/>'
-                '<file kind="summary" path="b.xml"/></output>',
+                '<output><summary_output file="a.xml"/>'
+                '<summary_output file="b.xml"/></output>',
             )
         )
 
@@ -79,27 +222,13 @@ def test_duplicate_output_kind_is_rejected(tmp_path):
 def test_unknown_output_kind_is_reported_as_an_unknown_key(tmp_path):
     with pytest.raises(ValueError, match="output.telemetry"):
         load_simulation_config(
-            _config(tmp_path, '<output><file kind="telemetry" path="a.xml"/></output>')
+            _config(tmp_path, '<output><telemetry file="a.xml"/></output>')
         )
 
 
 # ---------------------------------------------------------------------------
-# Singleton blocks are attribute-style
+# Every OTHER document keeps the attribute-row form
 # ---------------------------------------------------------------------------
-
-def test_singleton_simulation_blocks_are_attribute_style(tmp_path):
-    cfg = load_simulation_config(
-        _config(
-            tmp_path,
-            '<time begin="5" step="0.5" total_duration="60"/>'
-            '<separation safe_headway="120" queue_gap="120"/>'
-            '<uncertainty enabled="true"><nav position_error_std="4"/></uncertainty>',
-        )
-    )
-    assert cfg["time"] == {"begin": 5, "step": 0.5, "end": "", "total_duration": 60}
-    assert cfg["separation"]["safe_headway"] == pytest.approx(120.0)
-    assert cfg["uncertainty"]["nav"]["position_error_std"] == pytest.approx(4.0)
-
 
 def test_additional_singleton_block_child_elements_are_rejected(tmp_path):
     path = tmp_path / "additional.xml"
@@ -112,41 +241,54 @@ def test_additional_singleton_block_child_elements_are_rejected(tmp_path):
         load_additional_config(str(path))
 
 
+def test_option_form_does_not_leak_into_other_documents():
+    """RULE-10 fails when an attribute-row document grows an option leaf."""
+    from tools import check_conventions
+
+    violations: list = []
+    check_conventions.check_option_form_scope(violations)
+    assert violations == []
+
+
 # ---------------------------------------------------------------------------
 # Generated documents round-trip through the same shape
 # ---------------------------------------------------------------------------
 
-def test_generated_config_is_attribute_style_and_round_trips(tmp_path):
+def test_generated_config_is_option_style_and_round_trips(tmp_path):
     path = tmp_path / "generated.xml"
     save_xml(str(path), DEFAULT_SIMULATION_CONFIG, root_tag="simulation_config")
     root = ET.parse(path).getroot()
 
     time_block = root.find("time")
-    assert time_block is not None and len(list(time_block)) == 0
-    assert time_block.get("step") == "0.2"
+    assert time_block is not None
+    assert not time_block.attrib, "a section groups; it carries no values"
+    assert root.find("time/step").get("value") == "0.2"
     # An empty optional value is omitted rather than written as a placeholder:
     # time.end is mutually exclusive with time.total_duration.
-    assert time_block.get("end") is None
-    assert root.find("time/end_s") is None
+    assert root.find("time/end") is None
 
     assert load_simulation_config(str(path))["time"] == DEFAULT_SIMULATION_CONFIG["time"]
 
 
-def test_generated_config_writes_output_rows_not_nested_blocks(tmp_path):
+def test_generated_config_writes_one_element_per_output_kind(tmp_path):
     from copy import deepcopy
 
     cfg = deepcopy(DEFAULT_SIMULATION_CONFIG)
-    cfg["output"]["summary"]["path"] = "out/summary.xml"
-    cfg["output"]["element_output"]["path"] = "out/element_output.xml"
+    cfg["output"]["summary_output"][OUTPUT_PATH_KEY] = "out/summary.xml"
+    cfg["output"]["element_output"][OUTPUT_PATH_KEY] = "out/element_output.xml"
     path = tmp_path / "generated.xml"
     save_xml(str(path), cfg, root_tag="simulation_config")
 
     root = ET.parse(path).getroot()
-    rows = root.findall("output/file")
-    assert [row.get("kind") for row in rows] == ["summary", "element_output"]
+    rows = list(root.find("output"))
+    assert [row.tag for row in rows] == ["summary_output", "element_output"]
+    assert rows[0].get(OUTPUT_PATH_KEY) == "out/summary.xml"
+    # There is no kind attribute any more: the element name is the kind.
+    assert rows[0].get("kind") is None
     # Disabled kinds are simply absent.
-    assert root.find("output/summary") is None
-    assert load_simulation_config(str(path))["output"]["summary"]["path"] == "out/summary.xml"
+    assert root.find("output/fcd_output") is None
+    loaded = load_simulation_config(str(path))["output"]
+    assert loaded["summary_output"][OUTPUT_PATH_KEY] == "out/summary.xml"
 
 
 # ---------------------------------------------------------------------------

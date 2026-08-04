@@ -32,8 +32,9 @@ simulation_config elements    ``loader.DEFAULT_SIMULATION_CONFIG``
                               check, so the two cannot disagree)
 simulation_config bounds      ``loader.SIMULATION_EXCLUSIVE_MINIMUMS``,
                               ``loader.SIMULATION_NONNEGATIVE_KEYS``
-<output> rows                 ``loader.OUTPUT_KINDS`` and the per-kind
-                              attribute sets of ``DEFAULT_SIMULATION_CONFIG``
+<output> records              ``loader.OUTPUT_KINDS`` (the element NAME of
+                              each record) and the per-kind attribute sets of
+                              ``DEFAULT_SIMULATION_CONFIG``
 demand_config singletons      ``loader.DEFAULT_DEMAND_CONFIG``
 <flow> attributes             ``loader._FLOW_RESERVED_KEYS`` and the
                               arrival/parameter key sets beside it
@@ -58,22 +59,34 @@ Vocabulary rules encoded
 * **Every value lives in an attribute, never in element text.** Every
   generated complexType therefore has attributes and, where it nests,
   element-only content. No type permits mixed or simple content, so a value
-  written as element text fails validation.
+  written as element text fails validation. ``simulation_config.xml`` is the
+  one document whose settings are ``.sumocfg``-style OPTION elements
+  (``<network_file value="..."/>``) rather than attributes of their record --
+  a deliberate, scoped exception recorded in
+  ``loader.load_simulation_document`` and enforced from both sides by
+  ``tools/check_conventions.py`` RULE-10. The value still lives in an
+  attribute (``@value``, ``use="required"``), so element text remains invalid
+  there too.
 * **Nesting is only for grouping.** A nested element exists only where the
   source structure nests (``<uncertainty><nav/></uncertainty>``), and every
   group is ``xs:all`` with each member optional and non-repeating -- grouping
-  carries no order and no cardinality of its own. The two genuine
-  repeated-row containers (``<output><file/></output>``,
-  ``<flows><flow/></flows>``) are the exception and are modelled as sequences.
+  carries no order and no cardinality of its own. ``<flows><flow/></flows>``
+  is the one genuine repeated-row container and is modelled as a sequence;
+  ``<output>`` is an ``xs:all`` of at most one record per output kind, because
+  the element name IS the kind.
 
 Known limits
 ------------
 
-XSD 1.0 has no conditional attribute assignment, so ``<file>`` accepts the
-union of the attributes of all output kinds rather than only those of the
-``kind`` it declares. The loader is the authority there. This is the only
-place the schema is deliberately looser than the loader; ``--check`` reports
-it rather than hiding it.
+There is no longer a conditional-attribute limit in ``<output>``: naming each
+record after its kind means every kind declares exactly the parameters it
+honours, so the sampling window a kind cannot honour is simply absent from its
+type. (The previous ``<file kind="..."/>`` shape forced the union of every
+kind's attributes onto one row, because XSD 1.0 has no conditional attribute
+assignment.) The remaining conditional shapes -- the ``<flow>`` one-of groups,
+the ``<class>`` rule tables, and whether a ``<vehicle>`` row must be complete
+or may be a partial override -- are still loader-enforced and are called out
+where they occur.
 
 Conversely the schema is deliberately *stricter* than the loader in two
 places, because the loader only runs its closed-world check for
@@ -347,43 +360,52 @@ def build_simulation_config() -> str:
     )
     xsd.base_types()
     facets = _simulation_facet_types(xsd)
-    xsd.enumeration("outputKind", loader.OUTPUT_KINDS, allow_empty=False)
 
     defaults = loader.DEFAULT_SIMULATION_CONFIG
 
-    # <output> is the one section that is a container of rows rather than a
-    # group of attributes; every other section is generated uniformly below.
-    output_attributes: dict[str, str] = {}
+    # <output>: ONE element per output kind, the element name being the kind.
+    # Because the kind is the element name rather than an attribute value, each
+    # kind's attribute set is exact -- the XSD-1.0 "union of every kind's
+    # attributes on one <file> row" looseness the old shape forced is gone.
+    xsd.comment(
+        "<output> is a container of one attribute-style record per output "
+        "KIND, and the element name IS the kind (SUMO-style). Each kind "
+        "therefore declares exactly the parameters it honours; the sampling "
+        "window a kind does NOT honour is absent here and rejected by the "
+        "loader (loader.OUTPUT_WINDOW_KEYS)."
+    )
     for kind in loader.OUTPUT_KINDS:
-        for key, value in defaults["output"][kind].items():
-            output_attributes.setdefault(key, _type_for(value))
+        xsd.open("xs:complexType", {"name": f"output_{kind}Row"})
+        xsd.empty("xs:attribute", {
+            "name": loader.OUTPUT_PATH_KEY, "type": "xs:string", "use": "required",
+        })
+        for key in sorted(defaults["output"][kind]):
+            if key == loader.OUTPUT_PATH_KEY:
+                continue
+            xsd.attribute(key, _type_for(defaults["output"][kind][key]))
+        xsd.close("xs:complexType")
+
+    xsd.open("xs:complexType", {"name": "outputSection"})
+    xsd.open("xs:all")
+    for kind in loader.OUTPUT_KINDS:
+        xsd.empty("xs:element", {
+            "name": kind, "type": f"output_{kind}Row", "minOccurs": "0",
+        })
+    xsd.close("xs:all")
+    xsd.close("xs:complexType")
 
     xsd.comment(
-        "<output> is a container of attribute-style rows. XSD 1.0 cannot make "
-        "an attribute conditional on @kind, so every kind's attributes are "
-        "allowed on every row; the loader is the authority on which pair."
+        "Every other section is a GROUP of .sumocfg-style option elements: "
+        "<key value=\"...\"/>, one setting per element, exactly as a .sumocfg "
+        "writes <net-file value=\"net.net.xml\"/>. This is the one document in "
+        "the tree with that shape; see loader.load_simulation_document for why. "
+        "@value is required, so a bare <key/> fails validation."
     )
-    xsd.open("xs:complexType", {"name": "outputSection"})
-    xsd.open("xs:sequence")
-    xsd.open("xs:element", {
-        "name": "file", "minOccurs": "0", "maxOccurs": "unbounded",
-    })
-    xsd.open("xs:complexType")
-    xsd.empty("xs:attribute", {
-        "name": "kind", "type": "outputKind", "use": "required",
-    })
-    for key in sorted(output_attributes):
-        xsd.attribute(key, output_attributes[key])
-    xsd.close("xs:complexType")
-    xsd.close("xs:element")
-    xsd.close("xs:sequence")
-    xsd.close("xs:complexType")
-
     for section in sorted(defaults):
         if section == "output":
             continue
-        _emit_group_type(xsd, f"{section}Section", defaults[section], prefix=section,
-                         facets=facets)
+        _emit_option_group_type(xsd, f"{section}Section", defaults[section],
+                                prefix=section, facets=facets)
 
     xsd.open("xs:element", {"name": "simulation_config"})
     xsd.open("xs:complexType")
@@ -397,6 +419,46 @@ def build_simulation_config() -> str:
     xsd.close("xs:complexType")
     xsd.close("xs:element")
     return xsd.finish()
+
+
+def _emit_option_group_type(xsd: Xsd, type_name: str, mapping: dict, *, prefix: str,
+                            facets: dict[str, str] | None = None) -> None:
+    """A complexType for one ``.sumocfg``-style grouping element.
+
+    Scalars become ``<key value="..."/>`` option elements with an inline
+    complexType; nested dicts become nested grouping elements. Grouping
+    elements carry no attributes of their own -- nesting groups, and only an
+    option carries a value.
+    """
+    facets = facets or {}
+    scalars = {k: v for k, v in mapping.items() if not isinstance(v, dict)}
+    groups = {k: v for k, v in mapping.items() if isinstance(v, dict)}
+
+    for key in sorted(groups):
+        _emit_option_group_type(
+            xsd, f"{prefix}_{key}Group", groups[key], prefix=f"{prefix}_{key}",
+            facets=facets,
+        )
+
+    xsd.open("xs:complexType", {"name": type_name})
+    xsd.open("xs:all")
+    for key in sorted(groups):
+        xsd.empty("xs:element", {
+            "name": key, "type": f"{prefix}_{key}Group", "minOccurs": "0",
+        })
+    for key in sorted(scalars):
+        dotted = f"{prefix}.{key}"
+        xsd.open("xs:element", {"name": key, "minOccurs": "0"})
+        xsd.open("xs:complexType")
+        xsd.empty("xs:attribute", {
+            "name": loader.OPTION_VALUE_KEY,
+            "type": facets.get(dotted) or _type_for(scalars[key]),
+            "use": "required",
+        })
+        xsd.close("xs:complexType")
+        xsd.close("xs:element")
+    xsd.close("xs:all")
+    xsd.close("xs:complexType")
 
 
 def _emit_group_type(xsd: Xsd, type_name: str, mapping: dict, *, prefix: str,

@@ -79,9 +79,9 @@ output kind, and the row's `interval` is in seconds.
 
 ```xml
 <output>
-  <file kind="summary" path="../outputs/preflight/summary.xml" interval="60.0"/>
-  <file kind="tripinfo" path="../outputs/preflight/tripinfo.xml"/>
-  <file kind="element_output" path="../outputs/preflight/elements.xml" interval="10.0"/>
+  <summary_output file="../outputs/preflight/summary.xml" interval="60.0"/>
+  <tripinfo_output file="../outputs/preflight/tripinfo.xml"/>
+  <element_output file="../outputs/preflight/elements.xml" interval="10.0"/>
 </output>
 ```
 

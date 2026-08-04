@@ -42,6 +42,38 @@ def _ensure_dir(path: str) -> None:
         os.makedirs(parent, exist_ok=True)
 
 
+class _SamplingWindow:
+    """The ``begin`` / ``end`` sampling window of ONE output.
+
+    Both bounds are absolute simulation times and both are optional, exactly as
+    they are on a SUMO per-output definition (``<edgeData begin="..."
+    end="..."/>``): an omitted ``begin`` means "from the simulation's own
+    begin", an omitted ``end`` means "to the end of the run". A window is
+    therefore per-output and independent of ``time.begin`` / ``time.end``, which
+    bound the run itself.
+
+    Which outputs honour the window, and which honour ``interval`` as well, is
+    declared once in ``loader.OUTPUT_WINDOW_KEYS``; an output rejects the
+    parameters it cannot honour instead of accepting and ignoring them.
+    """
+
+    __slots__ = ("begin", "end")
+
+    def __init__(self, begin=None, end=None) -> None:
+        self.begin = None if begin in {"", None} else float(begin)
+        self.end = None if end in {"", None} else float(end)
+
+    def contains(self, time_s: float) -> bool:
+        if self.begin is not None and time_s < self.begin - 1e-9:
+            return False
+        if self.end is not None and time_s > self.end + 1e-9:
+            return False
+        return True
+
+    def first_write_time(self) -> float:
+        return 0.0 if self.begin is None else self.begin
+
+
 class _XMLStreamWriter:
     """Append child elements while keeping the XML file valid after each write."""
 
@@ -101,12 +133,15 @@ class SummaryWriter:
     total_energy_consumed : total energy consumed by all active vehicles since spawn [J]
     """
 
-    def __init__(self, path: str, interval_s: float = 60.0) -> None:
+    def __init__(self, path: str, interval_s: float = 60.0, begin_s=None, end_s=None) -> None:
         self._interval = max(float(interval_s), 1e-6)
-        self._next_write = 0.0
+        self._window = _SamplingWindow(begin_s, end_s)
+        self._next_write = self._window.first_write_time()
         self._xml = _XMLStreamWriter(path, "summary_output")
 
     def step(self, sim) -> None:
+        if not self._window.contains(sim.time):
+            return
         if sim.time < self._next_write - 1e-9:
             return
         drones = sim.drones
@@ -182,12 +217,15 @@ class FCDWriter:
     state           : state (TAKEOFF / CRUISE / LANDING, or WAITING during a tactical hold)
     """
 
-    def __init__(self, path: str, interval_s: float = 1.0) -> None:
+    def __init__(self, path: str, interval_s: float = 1.0, begin_s=None, end_s=None) -> None:
         self._interval = max(float(interval_s), 1e-6)
-        self._next_write = 0.0
+        self._window = _SamplingWindow(begin_s, end_s)
+        self._next_write = self._window.first_write_time()
         self._xml = _XMLStreamWriter(path, "fcd_output")
 
     def step(self, sim) -> None:
+        if not self._window.contains(sim.time):
+            return
         if sim.time < self._next_write - 1e-9:
             return
         t = round(sim.time, 3)
@@ -249,12 +287,17 @@ class TripInfoWriter:
     soc_final       : battery state of charge at arrival [0-1]
     """
 
-    def __init__(self, path: str) -> None:
+    def __init__(self, path: str, begin_s=None, end_s=None) -> None:
+        self._window = _SamplingWindow(begin_s, end_s)
         self._xml = _XMLStreamWriter(path, "tripinfo_output")
 
     def record(self, drone) -> None:
         depart = drone.depart_time or 0.0
         arrive = drone.arrive_time or 0.0
+        # A tripinfo row exists at COMPLETION, so the window selects which
+        # completions are recorded. There is no interval to sample on.
+        if not self._window.contains(arrive):
+            return
         duration = max(0.0, arrive - depart)
         dist = drone.route_length_m
         mean_speed = dist / duration if duration > 1e-9 else 0.0
@@ -307,13 +350,17 @@ class CorridorOutputWriter:
     mean_power      : mean instantaneous power draw of vehicles in the corridor [W]
     """
 
-    def __init__(self, path: str, interval_s: float = 60.0, network=None) -> None:
+    def __init__(self, path: str, interval_s: float = 60.0, network=None,
+                 begin_s=None, end_s=None) -> None:
         self._interval = max(float(interval_s), 1e-6)
-        self._next_write = 0.0
+        self._window = _SamplingWindow(begin_s, end_s)
+        self._next_write = self._window.first_write_time()
         self._network = network
         self._xml = _XMLStreamWriter(path, "corridor_output")
 
     def step(self, sim) -> None:
+        if not self._window.contains(sim.time):
+            return
         if sim.time < self._next_write - 1e-9:
             return
         t = round(sim.time, 3)
@@ -365,12 +412,15 @@ class ElementOutputWriter:
     <node .../>     : node_id, queue_length, occupied or pad usage, closed, closure_reason
     """
 
-    def __init__(self, path: str, interval_s: float = 60.0) -> None:
+    def __init__(self, path: str, interval_s: float = 60.0, begin_s=None, end_s=None) -> None:
         self._interval = max(float(interval_s), 1e-6)
-        self._next_write = 0.0
+        self._window = _SamplingWindow(begin_s, end_s)
+        self._next_write = self._window.first_write_time()
         self._xml = _XMLStreamWriter(path, "element_output")
 
     def step(self, sim) -> None:
+        if not self._window.contains(sim.time):
+            return
         if sim.time < self._next_write - 1e-9:
             return
         states = sim.netops.element_states
@@ -554,7 +604,8 @@ class SafetyMetricsWriter:
     rather than only reporting periodic snapshots.
     """
 
-    def __init__(self, path: str, separation_threshold=None) -> None:
+    def __init__(self, path: str, separation_threshold=None, begin_s=None, end_s=None) -> None:
+        self._window = _SamplingWindow(begin_s, end_s)
         self._xml = _XMLStreamWriter(path, "safety_metrics_output")
         self._separation_threshold_m = (
             float(separation_threshold)
@@ -650,7 +701,11 @@ class SafetyMetricsWriter:
     def step(self, sim) -> None:
         current_time_s = float(sim.time)
         sample_duration_s = max(0.0, current_time_s - self._last_time_s)
+        # The clock is advanced even outside the window, so the first in-window
+        # sample measures its own step and not the whole skipped prefix.
         self._last_time_s = current_time_s
+        if not self._window.contains(current_time_s):
+            return
         self._rejected_request_count = int(getattr(sim, "rejected_request_count", 0))
         # ONE bucketing of the fleet feeds BOTH pair samplers, so the two can
         # never disagree about which vehicles and which pairs are in scope.

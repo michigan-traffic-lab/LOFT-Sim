@@ -2,40 +2,59 @@
 <simulation_config>
   <!-- This file only contains explicit overrides. -->
   <!-- All omitted parameters inherit built-in defaults from loft/config/loader.py. -->
-  <!-- Values are XML attributes; nesting only groups. Units are documented in
-       doc/configuration/simulation-config.md: SI base units are implicit
-       (seconds, metres, m/s, kg, Hz, W, J, degrees), and a key spells out its
-       unit only when it is NOT the base unit (e.g. arrival_rate_per_hour). -->
+  <!-- THE ONE OPTION-STYLE DOCUMENT. This file is LOFT-Sim's .sumocfg, so it
+       follows SUMO's configuration form: a section GROUPS, and every setting is
+       its own element on its own line carrying a value attribute
+       (<network_file value="..."/>), exactly as a .sumocfg writes
+       <net-file value="net.net.xml"/>. This is a DELIBERATE, SCOPED exception
+       to the project rule that a value lives in an attribute of its record;
+       additional.xml, demand_config.xml and operation_strategy.xml keep the
+       attribute-row form. tools/check_conventions.py RULE-10 enforces both
+       sides of that boundary. <output> is the exception inside the exception:
+       an output row carries several parameters, so it is a record - the same
+       shape SUMO uses for its own richer per-output definitions.
+       Units are documented in doc/configuration/simulation-config.md: SI base
+       units are implicit (seconds, metres, m/s, kg, Hz, W, J, degrees), and a
+       key spells out its unit only when it is NOT the base unit (e.g.
+       arrival_rate_per_hour). -->
 
   <!-- operation_strategy_file: omit for no strategic model, Newell
        corridor/terminal following, FCFS junctions, and disabled
        network-level contingency management.
        background_osm_file: optional OSM context used by visualization for
        buildings, roads, trees, and map extent.
-       additional_file: optional post-processing / vehicle-type file.
+       additional_file: optional post-processing / vehicle-type file(s).
+       A comma-separated list is read left to right, the way SUMO's
+       additional-files option takes one.
        infrastructure_file: optional CNS infrastructure .osm layer. -->
   <!-- additional_file is wired up here on purpose: this scenario is the
        recommended-defaults showcase, so it runs the recommended corridor
        smoothing. example/scenarios/case_study/ deliberately leaves it
        unreferenced, because the paper's runs never loaded it. -->
-  <input network_file="../network/airspace_network_enriched.osm"
-         demand_file="demand_config.xml"
-         operation_strategy_file="operation_strategy.xml"
-         additional_file="additional.xml"
-         background_osm_file="../../../basemap/ann_arbor_north_campus.osm" />
+  <input>
+    <network_file value="../network/airspace_network_enriched.osm"/>
+    <demand_file value="demand_config.xml"/>
+    <operation_strategy_file value="operation_strategy.xml"/>
+    <additional_file value="additional.xml"/>
+    <background_osm_file value="../../../basemap/ann_arbor_north_campus.osm"/>
+  </input>
 
-  <map_context place_name="North Campus, Ann Arbor, USA"
-               building_safe_buffer="15.0"
-               building_path_buffer="30.0"
-               default_building_height="30.0" />
+  <map_context>
+    <place_name value="North Campus, Ann Arbor, USA"/>
+    <building_safe_buffer value="15.0"/>
+    <building_path_buffer value="30.0"/>
+    <default_building_height value="30.0"/>
+  </map_context>
 
   <!-- type: fallback profile for explicitly requested single-profile runs.
        Planned phase follows local 3-D path slope; actual phase follows the
        estimated vertical speed with hysteresis. -->
-  <vehicle vehicle_type="hybrid"
-           climb_rate_threshold="0.5"
-           flight_mode_hysteresis="0.1"
-           planned_vertical_slope_threshold="0.01" />
+  <vehicle>
+    <vehicle_type value="hybrid"/>
+    <climb_rate_threshold value="0.5"/>
+    <flight_mode_hysteresis value="0.1"/>
+    <planned_vertical_slope_threshold value="0.01"/>
+  </vehicle>
 
   <!-- geofencing_buffer: corridor-centerline containment radius. The
        replenisher writes this to OSM ways as geofencing_buffer, where
@@ -43,53 +62,68 @@
        vertiport_*: automatically derived endpoint terminal zones. Their
        extent is the furthest enabled distance/time/clearance-altitude
        condition. -->
-  <separation geofencing_buffer="40.0"
-              vertiport_terminal_distance="50.0"
-              vertiport_terminal_time="5.0"
-              vertiport_clearance_altitude="30.0" />
+  <separation>
+    <geofencing_buffer value="40.0"/>
+    <vertiport_terminal_distance value="50.0"/>
+    <vertiport_terminal_time value="5.0"/>
+    <vertiport_clearance_altitude value="30.0"/>
+  </separation>
 
   <!-- ================================================================
-       Output files: one attribute-style <file> row per output kind.
-       Omit a row to disable that output entirely. kind is one of
-       summary, fcd, tripinfo, corridor_output, element_output,
-       safety_metrics, preflight_schedule.
+       Output files: ONE element per output KIND, SUMO-style - the element
+       name IS the kind (<summary_output/>, <fcd_output/>,
+       <tripinfo_output/>, as a .sumocfg writes <summary-output/>), and each
+       kind is named after the root tag of the document it writes. Omit an
+       element to disable that output entirely. The path attribute is `file`,
+       which is what SUMO calls it on an output definition, and the sampling
+       window is begin / end / interval (SUMO spells the last one `period`).
+       An output honours only the window parameters listed for it below and
+       REJECTS the others by name.
        ================================================================
 
-    summary          Simulation-wide aggregates at each interval.
+    summary_output   Simulation-wide aggregates at each interval.
+                     Window: begin, end, interval.
                      time_s, loaded, running, waiting, arrived,
                      mean_speed_mps, mean_soc, total_power_w,
                      total_energy_consumed_j
-    fcd              Per-vehicle kinematic and energy snapshot at each
+    fcd_output       Per-vehicle kinematic and energy snapshot at each
                      interval. time_s, id, vehicle_type, x_m, y_m, z_m,
                      speed_mps, heading_rad, roll_rad, pitch_rad, yaw_rad,
                      roll_rate_radps, pitch_rate_radps, yaw_rate_radps,
                      airspeed_mps, vertical_speed_mps, accel_mps2,
                      energy_j, soc, power_w, flight_mode, corridor_id, state
-    tripinfo         Per-vehicle mission summary written on completion.
+    tripinfo_output  Per-vehicle mission summary written on completion.
+                     Window: begin, end (which completions are
+                     recorded); no interval.
                      id, origin, destination, depart_s, arrive_s, duration_s,
                      route_length_m, mean_speed_mps, waiting_time_s,
                      node_hold_count, energy_consumed_j, soc_final
     corridor_output  Per-corridor traffic snapshot at each interval.
+                     Window: begin, end, interval.
                      time_s, corridor_id, from_node, to_node, length_m,
                      altitude_m, vehicle_count, density_per_km,
                      mean_speed_mps, mean_power_w
-    element_output   Monitored element-state history from the network
+    element_output   (window: begin, end, interval) Monitored
+                     element-state history from the network
                      operation layer. Corridor rows: occupancy,
                      reported_count, mean_reported_speed_mps, density_per_km,
                      closed, closure_reason. Node rows: queue_length,
                      occupied or pad usage, closed, closure_reason
-    safety_metrics   End-of-run separation metrics; separation_threshold
-                     overrides the configured safe headway.
+    safety_metrics_output  End-of-run separation metrics;
+                     separation_threshold overrides the configured safe
+                     headway. Window: begin, end (what is accumulated);
+                     no interval.
     preflight_schedule  The resolved pre-flight departure schedule.
+                     Resolved before the clock advances: no window.
 
     <output>
-      <file kind="summary" path="../outputs/summary.xml" interval="60.0"/>
-      <file kind="fcd" path="../outputs/fcd.xml" interval="1.0"/>
-      <file kind="tripinfo" path="../outputs/tripinfo.xml"/>
-      <file kind="corridor_output" path="../outputs/corridors.xml" interval="60.0"/>
-      <file kind="element_output" path="../outputs/element_output.xml" interval="60.0"/>
-      <file kind="safety_metrics" path="../outputs/safety_metrics.xml"/>
-      <file kind="preflight_schedule" path="../outputs/preflight_schedule.xml"/>
+      <summary_output file="../outputs/summary.xml" interval="60.0"/>
+      <fcd_output file="../outputs/fcd.xml" interval="1.0"/>
+      <tripinfo_output file="../outputs/tripinfo.xml"/>
+      <corridor_output file="../outputs/corridors.xml" interval="60.0"/>
+      <element_output file="../outputs/element_output.xml" interval="60.0"/>
+      <safety_metrics_output file="../outputs/safety_metrics.xml"/>
+      <preflight_schedule file="../outputs/preflight_schedule.xml"/>
     </output>
   -->
 </simulation_config>

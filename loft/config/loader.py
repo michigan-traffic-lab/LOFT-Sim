@@ -194,40 +194,99 @@ DEFAULT_SIMULATION_CONFIG = {
         "building_path_buffer": 30.0,
         "default_building_height": 30.0,
     },
+    # Every row's path attribute is ``file`` and its sampling window is
+    # ``begin`` / ``end`` / ``interval``: SUMO's own per-output definition
+    # shape (``<edgeData id="..." file="..." begin="..." end="..."
+    # period="..."/>`` in an additional file).  ``interval`` is the owner's
+    # spelling of what SUMO calls ``period``.
     "output": {
-        "summary": {
-            "path": "",
+        "summary_output": {
+            "file": "",
+            "begin": "",
+            "end": "",
             "interval": 60.0,
         },
-        "fcd": {
-            "path": "",
+        "fcd_output": {
+            "file": "",
+            "begin": "",
+            "end": "",
             "interval": 1.0,
         },
-        "tripinfo": {
-            "path": "",
+        "tripinfo_output": {
+            "file": "",
+            "begin": "",
+            "end": "",
         },
         "corridor_output": {
-            "path": "",
+            "file": "",
+            "begin": "",
+            "end": "",
             "interval": 60.0,
         },
         "element_output": {
-            "path": "",
+            "file": "",
+            "begin": "",
+            "end": "",
             "interval": 60.0,
         },
-        "safety_metrics": {
-            "path": "",
+        "safety_metrics_output": {
+            "file": "",
+            "begin": "",
+            "end": "",
             "separation_threshold": "",
         },
         "preflight_schedule": {
-            "path": "",
+            "file": "",
         },
     },
 }
 
-#: The canonical ``<output>`` record kinds, in the order they are written to
-#: a generated configuration.  ``<output>`` is a container of attribute-style
-#: ``<file kind="..." path="..." .../>`` rows.
+#: The canonical ``<output>`` record kinds, in the order they are written to a
+#: generated configuration.  The element NAME **is** the kind, SUMO-style
+#: (``<summary-output .../>``, ``<fcd-output .../>``, ``<tripinfo-output .../>``
+#: in a ``.sumocfg``); there is no ``kind`` attribute.  Each kind is named after
+#: the ROOT TAG of the document it writes, which is the one rule that produces
+#: all seven names — see ``loft/output/writers.py``.
 OUTPUT_KINDS = tuple(DEFAULT_SIMULATION_CONFIG["output"])
+
+#: The path attribute of an ``<output>`` row, matching SUMO's own per-output
+#: definitions (``<edgeData file="..."/>``).  ``value`` is the ``.sumocfg``
+#: OPTION spelling and is deliberately not used here: an output row carries
+#: several parameters, so it is a record, not an option.
+OUTPUT_PATH_KEY = "file"
+
+#: The sampling-window parameters each output kind actually honours.  An output
+#: that supports only some of them REJECTS the others by name rather than
+#: accepting and ignoring them:
+#:
+#: * the four periodic writers sample the fleet, so all three apply;
+#: * ``tripinfo_output`` writes one row per completed mission, so the window
+#:   filters on completion time and there is no interval to set;
+#: * ``safety_metrics_output`` accumulates every tick and writes ONE aggregate
+#:   at close, so the window bounds what is accumulated and there is likewise
+#:   no interval;
+#: * ``preflight_schedule`` is resolved before the clock advances, so it has no
+#:   window at all.
+OUTPUT_WINDOW_KEYS = {
+    "summary_output": ("begin", "end", "interval"),
+    "fcd_output": ("begin", "end", "interval"),
+    "tripinfo_output": ("begin", "end"),
+    "corridor_output": ("begin", "end", "interval"),
+    "element_output": ("begin", "end", "interval"),
+    "safety_metrics_output": ("begin", "end"),
+    "preflight_schedule": (),
+}
+
+#: Retired ``<output>`` kind names, mapped to their replacement element name.
+#: The rename made the element name the kind, so the three that correspond to a
+#: SUMO option took SUMO's own name and ``safety_metrics`` joined the ``_output``
+#: family its own document root tag already used.
+_RETIRED_OUTPUT_KINDS = {
+    "summary": "summary_output",
+    "fcd": "fcd_output",
+    "tripinfo": "tripinfo_output",
+    "safety_metrics": "safety_metrics_output",
+}
 
 #: Dotted simulation-config keys that must be strictly greater than the given
 #: bound, enforced by :func:`validate_simulation_config` and emitted as
@@ -355,13 +414,16 @@ def _coerce_scalar(text):
 
 
 def _xml_element_to_dict(elem):
-    """Read one configuration element.
+    """Read one element of an ATTRIBUTE-ROW configuration document.
 
-    The canonical XML shape is the SUMO principle: nesting is grouping and
-    ATTRIBUTES are values.  This holds for repeated records
-    (``<flow origin="..." .../>``, ``<class name="..." .../>``) and equally
-    for singleton configuration blocks (``<time begin="0" step="0.2"/>``).
-    An element never carries a value as element text.
+    Nesting is grouping and ATTRIBUTES are values.  This holds for repeated
+    records (``<flow origin="..." .../>``, ``<class name="..." .../>``) and
+    equally for singleton blocks (``<network_smoothing enabled="true"
+    method="catmull_rom"/>``).  An element never carries a value as element
+    text.
+
+    ``simulation_config.xml`` is the ONE document that does not use this form;
+    it is read by :func:`load_simulation_document`, which records why.
     """
     children = list(elem)
     if not children:
@@ -390,6 +452,221 @@ def load_xml(path):
     return _xml_element_to_dict(root)
 
 
+# ---------------------------------------------------------------------------
+# simulation_config.xml -- the ONE document in the .sumocfg OPTION form
+# ---------------------------------------------------------------------------
+#
+# THE SCOPED EXCEPTION TO "VALUES LIVE IN ATTRIBUTES"
+# ===================================================
+# Every other document LOFT-Sim reads is an attribute-row document: one record
+# is one element and its values are that element's attributes
+# (``<network_smoothing enabled="true" method="catmull_rom"/>``,
+# ``<flow origin="..." destination="..."/>``).  ``simulation_config.xml`` is the
+# single deliberate exception: each setting is its own element carrying its
+# value in a ``value`` attribute, one per line.
+#
+#     <input>
+#       <network_file value="../network/airspace_network.osm"/>
+#       <demand_file value="demand_config.xml"/>
+#     </input>
+#
+# WHY.  This file is LOFT-Sim's ``.sumocfg``, and a ``.sumocfg`` is written
+# exactly this way -- ``<configuration><input><net-file value="net.net.xml"/>
+# </input></configuration>`` -- with the sections (``<input>``, ``<output>``,
+# ``<time>``, ``<processing>``, ``<report>``) grouping and nothing more.  These
+# are the few, top-level, frequently hand-edited settings that connect a
+# scenario; one setting per line diffs cleanly, comments attach to the setting
+# they explain, and anyone who has edited a ``.sumocfg`` already knows the form.
+# The exception is scoped to THIS document: it does not reach
+# ``additional.xml``, ``demand_config.xml`` or ``operation_strategy.xml``, whose
+# records stay attribute rows.  ``tools/check_conventions.py`` RULE-10 encodes
+# both halves of that boundary so neither side can drift.
+#
+# ``<output>`` is the one section of this document that is NOT option-style: an
+# output row carries several parameters (``file``, ``begin``, ``end``,
+# ``interval``), so it is a record, exactly as SUMO's own richer per-output
+# definitions are records in an additional file (``<edgeData id="..."
+# file="..." begin="..." end="..." period="..."/>``).
+
+#: The attribute a ``simulation_config.xml`` option carries its value in, as in
+#: a ``.sumocfg``.
+OPTION_VALUE_KEY = "value"
+
+
+def _option_form_hint(elem) -> str:
+    """The option-element spelling of an attribute-row element, for an error."""
+    return " ".join(f'<{key} value="{value}"/>' for key, value in elem.attrib.items())
+
+
+def _reject_attribute_row_section(elem, label: str) -> None:
+    """Reject the retired attribute-row form of a simulation-config section."""
+    if not elem.attrib:
+        return
+    raise ValueError(
+        f"{label} carries the value(s) "
+        + ", ".join(sorted(elem.attrib))
+        + " as XML attributes. simulation_config.xml is LOFT-Sim's .sumocfg: a "
+        "section GROUPS and every setting is its own option element carrying a "
+        f"value attribute. Write: <{elem.tag}> {_option_form_hint(elem)} "
+        f"</{elem.tag}>."
+    )
+
+
+def _simulation_group_to_dict(elem, label: str, *, root: bool = False) -> dict:
+    """Read one grouping element of the ``.sumocfg``-style simulation config.
+
+    A child is an OPTION when it carries a ``value`` attribute and no children
+    of its own, and a nested GROUP when it has children.  Anything else -- a
+    bare ``<key/>``, an option with extra attributes, a value written as element
+    text -- is rejected by name, because each is a plausible mis-spelling of an
+    option and none of them has a silent default worth guessing.
+
+    ``root=True`` reads the document element, where ``<output>`` is the one
+    section that is a container of attribute-row records rather than options.
+    """
+    _reject_attribute_row_section(elem, label)
+    text = (elem.text or "").strip()
+    if text:
+        raise ValueError(
+            f"{label} carries the element text {text[:40]!r}. A value belongs in "
+            "a value attribute: <key value=\"...\"/>."
+        )
+    result: dict = {}
+    for child in elem:
+        tag = str(child.tag)
+        child_label = f"{label}/<{tag}>"
+        if tag in result:
+            raise ValueError(f"{child_label} is declared more than once.")
+        if root and tag == "output":
+            result[tag] = _output_section_to_dict(child)
+            continue
+        if root and tag in _RETIRED_SIMULATION_KEYS:
+            # A retired top-level key has its OWN rejection message, naming the
+            # rename target or the archive branch. Structural validation would
+            # shadow it with a generic "that is not an option element", so the
+            # element is carried through unread for the retired-key check to
+            # report. See _load_config.
+            result[tag] = {} if len(child) else dict(child.attrib)
+            continue
+        if len(child):
+            result[tag] = _simulation_group_to_dict(child, child_label)
+            continue
+        child_text = (child.text or "").strip()
+        if child_text:
+            raise ValueError(
+                f"{child_label} carries the element text {child_text[:40]!r}. An "
+                f"option's value is an attribute: <{tag} value=\"{child_text}\"/>."
+            )
+        if OPTION_VALUE_KEY not in child.attrib:
+            # Attributes but no ``value``: this is the retired attribute-row
+            # form of a section, so name the option form it becomes.
+            _reject_attribute_row_section(child, child_label)
+            raise ValueError(
+                f"{child_label} has no value attribute. Every setting in "
+                f"simulation_config.xml is an option element: <{tag} "
+                'value="..."/>.'
+            )
+        extra = sorted(set(child.attrib) - {OPTION_VALUE_KEY})
+        if extra:
+            raise ValueError(
+                f"{child_label} carries the unexpected attribute(s) "
+                + ", ".join(extra)
+                + f". A simulation_config.xml option carries exactly one "
+                f"attribute, value: <{tag} value=\"...\"/>."
+            )
+        result[tag] = _coerce_scalar(child.attrib[OPTION_VALUE_KEY])
+    return result
+
+
+def _output_section_to_dict(elem) -> dict:
+    """Read ``<output>``: one attribute-row record per output KIND.
+
+    The element name IS the kind, so there is no ``kind`` attribute to read and
+    no way to declare a kind twice without declaring the element twice.
+    """
+    normalized: dict = {}
+    _reject_attribute_row_section(elem, "<output>")
+    for index, row in enumerate(elem):
+        tag = str(row.tag)
+        label = f"<output> record #{index + 1} <{tag}>"
+        if len(row):
+            raise ValueError(
+                f"{label} has child element(s); an output row is one attribute "
+                f'row: <{tag} file="..." interval="60"/>.'
+            )
+        if tag == "file":
+            raise ValueError(
+                '<output> uses the retired <file kind="..." path="..."/> row. '
+                "The element name is now the kind and there is no kind "
+                "attribute: use one of "
+                + ", ".join(f"<{kind}/>" for kind in OUTPUT_KINDS)
+                + ', each with a file="..." attribute.'
+            )
+        if tag in _RETIRED_OUTPUT_KINDS:
+            raise ValueError(
+                f"<output> declares the retired output kind <{tag}>; rename it "
+                f"to <{_RETIRED_OUTPUT_KINDS[tag]}>."
+            )
+        if tag in normalized:
+            raise ValueError(f"<output> declares <{tag}> more than once.")
+        attributes = {str(key): _coerce_scalar(value) for key, value in row.attrib.items()}
+        if "kind" in attributes:
+            raise ValueError(
+                f"{label} carries a kind attribute. The element name is the "
+                "kind now; drop it."
+            )
+        if "path" in attributes:
+            raise ValueError(
+                f"{label} uses the retired path attribute; rename it to "
+                f"{OUTPUT_PATH_KEY!r}, which is what SUMO calls the path of an "
+                "output definition."
+            )
+        supported = OUTPUT_WINDOW_KEYS.get(tag)
+        if supported is not None:
+            allowed = {OUTPUT_PATH_KEY, *supported, *DEFAULT_SIMULATION_CONFIG["output"][tag]}
+            unsupported = sorted(set(attributes) - allowed)
+            if unsupported:
+                window = ", ".join(supported) if supported else "no sampling window"
+                raise ValueError(
+                    f"<{tag}> does not support " + ", ".join(unsupported)
+                    + f"; it honours {window}. "
+                    + _OUTPUT_WINDOW_REASONS[tag]
+                )
+        normalized[tag] = attributes
+    return normalized
+
+
+#: Why each output kind honours only part of the sampling window. Quoted into
+#: the rejection message so the reader is told the reason, not just the rule.
+_OUTPUT_WINDOW_REASONS = {
+    "summary_output": "",
+    "fcd_output": "",
+    "corridor_output": "",
+    "element_output": "",
+    "tripinfo_output": (
+        "One row is written per completed mission, so begin/end select which "
+        "completions are recorded and there is no interval to sample on."
+    ),
+    "safety_metrics_output": (
+        "Every tick is accumulated into ONE aggregate written at close, so "
+        "begin/end bound what is accumulated and there is no interval to "
+        "sample on."
+    ),
+    "preflight_schedule": (
+        "The schedule is resolved before the simulation clock advances, so no "
+        "part of a sampling window applies to it."
+    ),
+}
+
+
+def load_simulation_document(path):
+    """Load a ``simulation_config.xml`` in the ``.sumocfg`` option form."""
+    if os.path.splitext(str(path))[1].lower() == ".json":
+        return load_json(path)
+    root = ET.parse(path).getroot()
+    return _simulation_group_to_dict(root, f"<{root.tag}>", root=True)
+
+
 def _attribute_text(value):
     if isinstance(value, bool):
         return str(value).lower()
@@ -399,13 +676,12 @@ def _attribute_text(value):
 
 
 def _dict_to_xml(parent, data):
-    """Write one configuration element in the canonical attribute shape.
+    """Write one element of an ATTRIBUTE-ROW configuration document.
 
     Scalar leaves become XML attributes of *parent*; nested mappings become
     child elements.  A leaf whose value is the empty string is OMITTED: an
     absent optional value takes its silent default, so an empty placeholder
-    element/attribute carries no information and only invites the
-    mutually-exclusive ``end``/``total_duration`` confusion.
+    attribute carries no information.
     """
     for key, value in data.items():
         if isinstance(value, dict):
@@ -416,20 +692,40 @@ def _dict_to_xml(parent, data):
     for key, value in data.items():
         if not isinstance(value, dict):
             continue
-        if key == "output":
-            _output_to_xml(ET.SubElement(parent, "output"), value)
-            continue
         _dict_to_xml(ET.SubElement(parent, str(key)), value)
 
 
+def _simulation_config_to_xml(parent, data):
+    """Write one grouping element of the ``.sumocfg``-style simulation config.
+
+    Scalar leaves become ``<key value="..."/>`` option elements; nested mappings
+    become grouping elements. A leaf whose value is the empty string is OMITTED:
+    an absent optional value takes its silent default, so an empty placeholder
+    carries no information and only invites the mutually-exclusive
+    ``end``/``total_duration`` confusion.
+    """
+    for key, value in data.items():
+        if isinstance(value, dict):
+            continue
+        if value == "" and not isinstance(value, bool):
+            continue
+        ET.SubElement(parent, str(key), {OPTION_VALUE_KEY: _attribute_text(value)})
+    for key, value in data.items():
+        if not isinstance(value, dict):
+            continue
+        if key == "output":
+            _output_to_xml(ET.SubElement(parent, "output"), value)
+            continue
+        _simulation_config_to_xml(ET.SubElement(parent, str(key)), value)
+
+
 def _output_to_xml(parent, output_cfg):
-    """Write ``<output>`` as attribute-style ``<file kind="..." .../>`` rows."""
+    """Write ``<output>`` as one attribute-style row per output KIND."""
     for kind in OUTPUT_KINDS:
         section = output_cfg.get(kind)
-        if not isinstance(section, dict) or not str(section.get("path", "") or ""):
+        if not isinstance(section, dict) or not str(section.get(OUTPUT_PATH_KEY, "") or ""):
             continue
-        row = ET.SubElement(parent, "file")
-        row.set("kind", str(kind))
+        row = ET.SubElement(parent, str(kind))
         for key, value in section.items():
             if value == "" and not isinstance(value, bool):
                 continue
@@ -437,12 +733,21 @@ def _output_to_xml(parent, output_cfg):
 
 
 def save_xml(path, data, root_tag="config"):
-    """Write nested dictionaries as a canonical attribute-style XML config."""
+    """Write nested dictionaries as a canonical XML configuration document.
+
+    ``root_tag`` selects the FORM, because the form is a property of the
+    document type: ``simulation_config`` is written in the ``.sumocfg`` option
+    form (``<key value="..."/>``, see ``load_simulation_document``) and every
+    other document in the attribute-row form.
+    """
     directory = os.path.dirname(path)
     if directory:
         os.makedirs(directory, exist_ok=True)
     root = ET.Element(root_tag)
-    _dict_to_xml(root, data)
+    if root_tag == "simulation_config":
+        _simulation_config_to_xml(root, data)
+    else:
+        _dict_to_xml(root, data)
     ET.indent(root)
     tree = ET.ElementTree(root)
     tree.write(path, encoding="utf-8", xml_declaration=True)
@@ -533,9 +838,9 @@ def resolve_output_cfg(output_cfg, *, base_dir=None):
             result[section] = section_cfg
             continue
         resolved = dict(section_cfg)
-        raw = resolved.get("path", "")
+        raw = resolved.get(OUTPUT_PATH_KEY, "")
         if raw:
-            resolved["path"] = resolve_output_path(raw, base_dir=base_dir)
+            resolved[OUTPUT_PATH_KEY] = resolve_output_path(raw, base_dir=base_dir)
         result[section] = resolved
     return result
 
@@ -1050,47 +1355,6 @@ def get_total_arrival_rate_from_config(cfg):
     return float(cfg["traffic"]["arrival_rate"])
 
 
-def _normalize_output_section(raw):
-    """Turn the parsed ``<output>`` container into the canonical kind map.
-
-    ``<output>`` is a container of attribute-style rows::
-
-        <output>
-          <file kind="summary" path="../outputs/summary.xml" interval="60"/>
-          <file kind="tripinfo" path="../outputs/tripinfo.xml"/>
-        </output>
-
-    The runtime view stays ``{"summary": {"path": ..., "interval": ...}}``, so
-    every consumer keeps indexing by output kind.  An unknown ``kind`` lands in
-    the map unchanged and is reported by the generic unknown-key check.
-    """
-    if not isinstance(raw, dict):
-        return {}
-    rows = raw.get("file")
-    if rows in (None, ""):
-        return {key: value for key, value in raw.items() if key != "file"}
-    normalized = {key: value for key, value in raw.items() if key != "file"}
-    for index, row in enumerate(rows if isinstance(rows, list) else [rows]):
-        if not isinstance(row, dict):
-            raise ValueError(
-                f"<output> record #{index + 1} is not an attribute-style row: "
-                '<file kind="summary" path="..." interval="60"/>.'
-            )
-        kind = str(row.get("kind", "") or "").strip()
-        if not kind:
-            raise ValueError(
-                f"<output> record #{index + 1} has no kind attribute; one of "
-                + ", ".join(OUTPUT_KINDS)
-                + " is required."
-            )
-        if kind in normalized:
-            raise ValueError(f"<output> declares kind {kind!r} more than once.")
-        normalized[kind] = {
-            key: value for key, value in row.items() if key != "kind"
-        }
-    return normalized
-
-
 def ensure_default_config_files():
     os.makedirs(CONFIG_DIR, exist_ok=True)
     defaults = {
@@ -1107,11 +1371,14 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
     cfg = deepcopy(default_data)
     path = resolve_path(path or os.path.join(CONFIG_DIR, default_filename), base_dir=base_dir)
     if os.path.exists(path):
-        updates = _load_structured_file(path)
+        updates = (
+            load_simulation_document(path)
+            if kind == "simulation"
+            else _load_structured_file(path)
+        )
         if kind == "simulation" and isinstance(updates, dict):
-            updates["output"] = _normalize_output_section(updates.get("output"))
-            if not updates["output"]:
-                del updates["output"]
+            if not updates.get("output"):
+                updates.pop("output", None)
             retired = sorted(set(updates) & _RETIRED_SIMULATION_KEYS)
             retired.extend(
                 f"{section}.{key}"
@@ -1170,9 +1437,9 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
 # by that scenario for the whole life of the published case study: no error, no
 # warning, and a simulation that behaved as if the file did not exist.
 #
-# Writing the key explicitly as an empty string (``additional_file=""``) is an
+# Writing the option explicitly empty (``<additional_file value=""/>``) is an
 # explicit "present but deliberately not loaded" and silences the warning.
-# Omitting the key entirely does not.
+# Omitting the option entirely does not.
 _OPTIONAL_INPUT_CONVENTIONS = {
     "additional.xml": "additional_file",
     "operation_strategy.xml": "operation_strategy_file",
@@ -1191,7 +1458,7 @@ def unreferenced_optional_config_files(config_path, *, base_dir=None):
     if not resolved or not os.path.exists(resolved):
         return []
     try:
-        raw = _load_structured_file(resolved)
+        raw = load_simulation_document(resolved)
     except Exception:
         # Malformed files are reported by the real loader/validator; this
         # advisory check must never be the thing that raises.
@@ -1212,9 +1479,9 @@ def _warn_unreferenced_optional_inputs(config_path) -> None:
     for config, key, unreferenced in unreferenced_optional_config_files(config_path):
         warnings.warn(
             f"{unreferenced} exists but is NOT loaded: {config} declares no "
-            f"input.{key} attribute, so the simulation runs as if that file "
-            f"were absent. Add {key}=\"{os.path.basename(unreferenced)}\" to "
-            f"<input> to load it, or set {key}=\"\" to record that it is "
+            f"input.{key} option, so the simulation runs as if that file "
+            f"were absent. Add <{key} value=\"{os.path.basename(unreferenced)}\"/> "
+            f"to <input> to load it, or <{key} value=\"\"/> to record that it is "
             "deliberately unused.",
             UserWarning,
             stacklevel=3,
@@ -1315,7 +1582,7 @@ def explicit_uncertainty_paths(path=None, *, base_dir=None):
     )
     if not resolved or not os.path.exists(resolved):
         return set()
-    data = _load_structured_file(resolved)
+    data = load_simulation_document(resolved)
     if not isinstance(data, dict):
         return set()
     uncertainty = data.get("uncertainty")
@@ -1367,7 +1634,7 @@ def validate_simulation_config(path=None) -> dict:
     for config, key, unreferenced in unreferenced_optional_config_files(resolved_path):
         warnings.append(
             f"{unreferenced} exists but is NOT loaded: {config} declares no "
-            f"input.{key} attribute."
+            f"input.{key} option."
         )
 
     for dotted, minimum in SIMULATION_EXCLUSIVE_MINIMUMS.items():

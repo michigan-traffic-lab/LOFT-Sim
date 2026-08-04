@@ -764,7 +764,10 @@ def test_sample_demo_1_references_the_migrated_strategy() -> None:
     config = ET.parse(
         REPO_ROOT / "tests/data/sample_demo_1/config/simulation_config.xml"
     ).getroot()
-    assert config.find("./input").get("operation_strategy_file") == "operation_strategy.xml"
+    assert (
+        config.find("./input/operation_strategy_file").get("value")
+        == "operation_strategy.xml"
+    )
     strategy = REPO_ROOT / "tests/data/sample_demo_1/config/operation_strategy.xml"
     assert strategy.is_file()
     assert ET.parse(strategy).getroot().get("schema_version") == "2.0"

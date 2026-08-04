@@ -707,58 +707,70 @@ class AirspaceSimulation:
             TripInfoWriter,
         )
 
-        summary_cfg = output_cfg.get("summary", {})
-        if summary_cfg.get("path", ""):
+        def _window(cfg: dict) -> dict:
+            """The per-output ``begin``/``end`` window, absent when unset."""
+            return {
+                "begin_s": cfg.get("begin", ""),
+                "end_s": cfg.get("end", ""),
+            }
+
+        summary_cfg = output_cfg.get("summary_output", {})
+        if summary_cfg.get("file", ""):
             w = SummaryWriter(
-                summary_cfg["path"],
+                summary_cfg["file"],
                 float(summary_cfg.get("interval", 60.0)),
+                **_window(summary_cfg),
             )
             self._summary_writer = w
             self._writers.append(w)
 
-        fcd_cfg = output_cfg.get("fcd", {})
-        if fcd_cfg.get("path", ""):
+        fcd_cfg = output_cfg.get("fcd_output", {})
+        if fcd_cfg.get("file", ""):
             w = FCDWriter(
-                fcd_cfg["path"],
+                fcd_cfg["file"],
                 float(fcd_cfg.get("interval", 1.0)),
+                **_window(fcd_cfg),
             )
             self._fcd_writer = w
             self._writers.append(w)
 
-        tripinfo_cfg = output_cfg.get("tripinfo", {})
-        if tripinfo_cfg.get("path", ""):
-            w = TripInfoWriter(tripinfo_cfg["path"])
+        tripinfo_cfg = output_cfg.get("tripinfo_output", {})
+        if tripinfo_cfg.get("file", ""):
+            w = TripInfoWriter(tripinfo_cfg["file"], **_window(tripinfo_cfg))
             self._tripinfo_writer = w
             self._writers.append(w)
 
         schedule_cfg = output_cfg.get("preflight_schedule", {})
-        if schedule_cfg.get("path", "") and self._scheduled_flights:
-            self._write_preflight_schedule(schedule_cfg["path"])
+        if schedule_cfg.get("file", "") and self._scheduled_flights:
+            self._write_preflight_schedule(schedule_cfg["file"])
 
         corridor_cfg = output_cfg.get("corridor_output", {})
-        if corridor_cfg.get("path", ""):
+        if corridor_cfg.get("file", ""):
             w = CorridorOutputWriter(
-                corridor_cfg["path"],
+                corridor_cfg["file"],
                 float(corridor_cfg.get("interval", 60.0)),
                 network=self.network,
+                **_window(corridor_cfg),
             )
             self._corridor_writer = w
             self._writers.append(w)
 
         element_cfg = output_cfg.get("element_output", {})
-        if isinstance(element_cfg, dict) and element_cfg.get("path", ""):
+        if isinstance(element_cfg, dict) and element_cfg.get("file", ""):
             w = ElementOutputWriter(
-                element_cfg["path"],
+                element_cfg["file"],
                 float(element_cfg.get("interval", 60.0)),
+                **_window(element_cfg),
             )
             self._element_writer = w
             self._writers.append(w)
 
-        safety_cfg = output_cfg.get("safety_metrics", {})
-        if safety_cfg.get("path", ""):
+        safety_cfg = output_cfg.get("safety_metrics_output", {})
+        if safety_cfg.get("file", ""):
             w = SafetyMetricsWriter(
-                safety_cfg["path"],
+                safety_cfg["file"],
                 safety_cfg.get("separation_threshold", None),
+                **_window(safety_cfg),
             )
             self._safety_writer = w
             self._writers.append(w)

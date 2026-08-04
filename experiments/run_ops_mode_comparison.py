@@ -518,8 +518,8 @@ def _run_one(task: dict) -> dict:
             tactical_cfg=tactical_cfg,
             contingency_cfg=contingency_cfg,
             output_cfg={
-                "tripinfo": {"path": tripinfo_path},
-                "safety_metrics": {"path": safety_path},
+                "tripinfo_output": {"file": tripinfo_path},
+                "safety_metrics_output": {"file": safety_path},
             },
             total_duration_s=simulation_horizon_s,
         )

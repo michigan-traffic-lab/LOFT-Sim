@@ -76,10 +76,23 @@ def test_every_simulation_section_and_attribute_is_in_the_schema():
                 assert f'name="{key}"' in text, f"{section}.{key}"
 
 
-def test_every_output_kind_is_an_enumerated_value():
+def test_every_output_kind_is_its_own_declared_element():
+    """The element NAME is the kind, so each kind is a declared element."""
     text = SCHEMAS["simulation_config.xsd"]
     for kind in loader.OUTPUT_KINDS:
-        assert f'<xs:enumeration value="{kind}"/>' in text, kind
+        assert f'<xs:element name="{kind}" type="output_{kind}Row"' in text, kind
+
+
+def test_each_output_kind_declares_exactly_the_window_it_honours():
+    """Naming the record after its kind removed the XSD-1.0 union looseness."""
+    text = SCHEMAS["simulation_config.xsd"]
+    for kind, window in loader.OUTPUT_WINDOW_KEYS.items():
+        start = text.index(f'<xs:complexType name="output_{kind}Row">')
+        block = text[start:text.index("</xs:complexType>", start)]
+        assert f'name="{loader.OUTPUT_PATH_KEY}"' in block, kind
+        for parameter in ("begin", "end", "interval"):
+            declared = f'name="{parameter}"' in block
+            assert declared == (parameter in window), (kind, parameter)
 
 
 # ---------------------------------------------------------------------------
@@ -107,20 +120,47 @@ def test_shipped_config_validates_against_its_schema(relative):
 
 
 _REJECTED = {
-    "unknown attribute": '<simulation_config><time step="0.2" nonsense="1"/></simulation_config>',
-    "unknown section": '<simulation_config><wibble a="1"/></simulation_config>',
+    "unknown option": (
+        '<simulation_config><time><nonsense value="1"/></time></simulation_config>'
+    ),
+    "unknown section": (
+        '<simulation_config><wibble><a value="1"/></wibble></simulation_config>'
+    ),
     "value in element text": (
         "<simulation_config><time><step>0.2</step></time></simulation_config>"
     ),
-    "SI unit suffix on a key": (
-        '<simulation_config><separation safe_headway_s="90"/></simulation_config>'
+    # The retired attribute-row form of a section: a section GROUPS.
+    "settings as section attributes": (
+        '<simulation_config><time step="0.2"/></simulation_config>'
     ),
-    "unknown output kind": (
-        '<simulation_config><output><file kind="nope" path="x.xml"/></output>'
+    # An option carries its value in @value, so a bare element is not a value.
+    "option without a value": (
+        "<simulation_config><time><step/></time></simulation_config>"
+    ),
+    "SI unit suffix on a key": (
+        '<simulation_config><separation><safe_headway_s value="90"/></separation>'
         "</simulation_config>"
     ),
-    "bound violated": '<simulation_config><time step="-1"/></simulation_config>',
-    "1 for a boolean": '<simulation_config><runtime gui="1"/></simulation_config>',
+    "unknown output kind": (
+        '<simulation_config><output><nope file="x.xml"/></output>'
+        "</simulation_config>"
+    ),
+    "retired output kind": (
+        '<simulation_config><output><summary file="x.xml"/></output>'
+        "</simulation_config>"
+    ),
+    # Each output kind now declares exactly the window it honours, so the
+    # schema itself rejects a parameter the kind cannot honour.
+    "sampling window the kind cannot honour": (
+        '<simulation_config><output><preflight_schedule file="x.xml" interval="60"/>'
+        "</output></simulation_config>"
+    ),
+    "bound violated": (
+        '<simulation_config><time><step value="-1"/></time></simulation_config>'
+    ),
+    "1 for a boolean": (
+        '<simulation_config><runtime><gui value="1"/></runtime></simulation_config>'
+    ),
     "retired flat key": '<simulation_config gui="false"/>',
 }
 
@@ -138,12 +178,14 @@ def test_simulation_schema_accepts_a_correct_document():
     xmlschema = pytest.importorskip("xmlschema")
     schema = xmlschema.XMLSchema(str(REPO_ROOT / "schema" / "simulation_config.xsd"))
     schema.validate(
-        '<simulation_config>'
-        '<input network_file="a.osm" demand_file="d.xml"/>'
-        '<runtime gui="false" random_seed="2002"/>'
-        '<time step="0.2" total_duration="60.0" end=""/>'
-        '<uncertainty enabled="true"><nav position_error_std="2.0"/></uncertainty>'
-        '<output><file kind="summary" path="s.xml" interval="60"/></output>'
+        "<simulation_config>"
+        '<input><network_file value="a.osm"/><demand_file value="d.xml"/></input>'
+        '<runtime><gui value="false"/><random_seed value="2002"/></runtime>'
+        '<time><step value="0.2"/><total_duration value="60.0"/><end value=""/></time>'
+        '<uncertainty><enabled value="true"/>'
+        '<nav><position_error_std value="2.0"/></nav></uncertainty>'
+        '<output><summary_output file="s.xml" interval="60"/>'
+        '<tripinfo_output file="t.xml" begin="10" end="50"/></output>'
         "</simulation_config>"
     )
 

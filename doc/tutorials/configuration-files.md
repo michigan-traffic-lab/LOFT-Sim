@@ -34,9 +34,11 @@ and writes configured outputs.
 ## Bind an Operation Strategy
 
 ```xml
-<input network_file="../network/airspace_network_enriched.osm"
-       demand_file="demand_config.xml"
-       operation_strategy_file="operation_strategy.xml" />
+<input>
+  <network_file value="../network/airspace_network_enriched.osm"/>
+  <demand_file value="demand_config.xml"/>
+  <operation_strategy_file value="operation_strategy.xml"/>
+</input>
 ```
 
 The operation strategy uses the V2 hierarchy:

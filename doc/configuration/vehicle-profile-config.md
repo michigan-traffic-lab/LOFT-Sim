@@ -11,9 +11,20 @@ network. A simulation configuration points at it through
 `input.additional_file`:
 
 ```xml
-<input network_file="../network/airspace_network_enriched.osm"
-       demand_file="demand_config.xml"
-       additional_file="additional.xml" />
+<input>
+  <network_file value="../network/airspace_network_enriched.osm"/>
+  <demand_file value="demand_config.xml"/>
+  <additional_file value="additional.xml"/>
+</input>
+```
+
+`input.additional_file` accepts a **comma-separated list**, read left to right,
+like SUMO's `additional-files`. Splitting the sections across files is the
+normal way to keep each one readable — vehicle types in one file, smoothing in
+another:
+
+```xml
+<additional_file value="vehicle_types.xml, smoothing.xml"/>
 ```
 
 It carries three independent sections, all optional:

@@ -1,13 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <simulation_config>
-  <input network_file="../network/airspace_network_enriched.osm" demand_file="demand_config.xml" background_osm_file="../../../basemap/ann_arbor_north_campus.osm" />
-  <runtime gui="false" random_seed="2002" randomize_seed="false" />
-  <time begin="0" total_duration="600" />
+  <input>
+    <network_file value="../network/airspace_network_enriched.osm"/>
+    <demand_file value="demand_config.xml"/>
+    <background_osm_file value="../../../basemap/ann_arbor_north_campus.osm"/>
+  </input>
+  <runtime>
+    <gui value="false"/>
+    <random_seed value="2002"/>
+    <randomize_seed value="false"/>
+  </runtime>
+  <time>
+    <begin value="0"/>
+    <total_duration value="600"/>
+  </time>
   <output>
-    <file kind="summary" path="../outputs/baseline/summary.xml" interval="60.0" />
-    <file kind="fcd" path="../outputs/baseline/fcd.xml" interval="1.0" />
-    <file kind="tripinfo" path="../outputs/baseline/tripinfo.xml" />
-    <file kind="corridor_output" path="../outputs/baseline/corridor_output.xml" interval="60.0" />
-    <file kind="safety_metrics" path="../outputs/baseline/safety_metrics.xml" />
+    <summary_output file="../outputs/baseline/summary.xml" interval="60.0"/>
+    <fcd_output file="../outputs/baseline/fcd.xml" interval="1.0"/>
+    <tripinfo_output file="../outputs/baseline/tripinfo.xml"/>
+    <corridor_output file="../outputs/baseline/corridor_output.xml" interval="60.0"/>
+    <safety_metrics_output file="../outputs/baseline/safety_metrics.xml"/>
   </output>
 </simulation_config>

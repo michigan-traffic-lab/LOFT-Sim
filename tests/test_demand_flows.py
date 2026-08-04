@@ -335,7 +335,7 @@ def test_preflight_schedule_rows_carry_the_originating_flow(tmp_path):
         _load_fixture_network(),
         demand_file=path,
         strategic_planning_cfg={"model": "4d_volume", "planning_horizon": 300.0},
-        output_cfg={"preflight_schedule": {"path": str(schedule_path)}},
+        output_cfg={"preflight_schedule": {"file": str(schedule_path)}},
         total_duration_s=300.0,
     )
     try:

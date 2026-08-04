@@ -824,6 +824,130 @@ def check_xml_element_text(violations: list[Violation]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# RULE 10 -- the .sumocfg exception is scoped to simulation_config.xml
+# ---------------------------------------------------------------------------
+#
+# Decision: the owner's configuration-format review asked for
+# ``simulation_config.xml`` to go back to nested child elements, one setting per
+# line, matching a SUMO ``.sumocfg``::
+#
+#     <input>
+#       <network_file value="../network/airspace_network.osm"/>
+#     </input>
+#
+# That is a DELIBERATE, SCOPED exception to the project rule that one record is
+# one element and its values are that element's attributes. The exception exists
+# because this file is LOFT-Sim's ``.sumocfg``: a handful of top-level,
+# frequently hand-edited settings that connect a scenario, where one setting per
+# line diffs cleanly and comments attach to the setting they explain. The owner
+# was explicit that the rule still governs ``additional.xml``,
+# ``demand_config.xml`` and ``operation_strategy.xml`` --
+# ``<network_smoothing enabled=... method=.../>`` is right as it is.
+#
+# This rule ENCODES that boundary instead of weakening RULE-6 to accommodate it,
+# so it fails in BOTH directions:
+#
+#   (a) a ``simulation_config`` document whose section carries its settings as
+#       attributes has not been converted;
+#   (b) any OTHER authored configuration document that grows an option-style
+#       ``<key value="..."/>`` leaf has let the exception leak.
+#
+# ``<output>`` is the recorded exception inside the exception: an output record
+# carries several parameters (``file``, ``begin``, ``end``, ``interval``), so it
+# is a record and not an option -- exactly the shape SUMO uses for its own
+# richer per-output definitions in an additional file
+# (``<edgeData id="..." file="..." begin="..." end="..." period="..."/>``).
+
+#: The one document type in the ``.sumocfg`` option form.
+_OPTION_FORM_ROOT = "simulation_config"
+
+#: Sections of that document that are attribute-row records, not options.
+_OPTION_FORM_RECORD_SECTIONS = {"output"}
+
+#: The attribute an option element carries its value in.
+_OPTION_VALUE_ATTR = "value"
+
+
+def _option_form_violations(path: str, root) -> list[Violation]:
+    found: list[Violation] = []
+
+    def walk(element, label: str, *, depth: int) -> None:
+        for child in element:
+            tag = str(child.tag)
+            child_label = f"{label}/<{tag}>"
+            if depth == 0 and tag in _OPTION_FORM_RECORD_SECTIONS:
+                continue
+            if len(child):
+                if child.attrib:
+                    found.append(Violation(
+                        path, 0, "RULE-10",
+                        f"{child_label} groups sub-elements AND carries the "
+                        f"attribute(s) {', '.join(sorted(child.attrib))}; in "
+                        "simulation_config.xml a section GROUPS and only an "
+                        'option element carries a value: <key value="..."/>',
+                    ))
+                walk(child, child_label, depth=depth + 1)
+                continue
+            if set(child.attrib) != {_OPTION_VALUE_ATTR}:
+                found.append(Violation(
+                    path, 0, "RULE-10",
+                    f"{child_label} is not an option element; every setting in "
+                    "simulation_config.xml carries its value in a single value "
+                    f'attribute: <{tag} value="..."/>',
+                ))
+
+    if root.attrib:
+        found.append(Violation(
+            path, 0, "RULE-10",
+            f"<{root.tag}> carries the attribute(s) "
+            f"{', '.join(sorted(root.attrib))}; the document element groups "
+            "sections and nothing else",
+        ))
+    walk(root, f"<{root.tag}>", depth=0)
+    return found
+
+
+def _attribute_row_leak_violations(path: str, root) -> list[Violation]:
+    """An attribute-row document must not grow option-style leaves."""
+    found: list[Violation] = []
+    for element in root.iter():
+        for child in element:
+            if len(child):
+                continue
+            if set(child.attrib) == {_OPTION_VALUE_ATTR}:
+                found.append(Violation(
+                    path, 0, "RULE-10",
+                    f"<{child.tag} value=\"...\"/> inside <{element.tag}> is the "
+                    "option form, which is scoped to simulation_config.xml "
+                    "alone. In this document one record is one element and its "
+                    f"values are its own attributes: <{element.tag} "
+                    f"{child.tag}=\"...\"/>",
+                ))
+    return found
+
+
+def check_option_form_scope(violations: list[Violation]) -> None:
+    for path in _authored_xml_files():
+        try:
+            root = ET.parse(path).getroot()
+        except ET.ParseError:
+            continue
+        if str(root.tag) == _OPTION_FORM_ROOT:
+            violations.extend(_option_form_violations(path, root))
+        elif str(root.tag) in _AUTHORED_CONFIG_ROOTS:
+            violations.extend(_attribute_row_leak_violations(path, root))
+
+
+#: Root elements of the authored configuration documents that keep the
+#: attribute-row form. Output documents are excluded: they are produced by
+#: ``loft/output/writers.py``, not authored, and their shape is the SUMO output
+#: analogue rather than a configuration record.
+_AUTHORED_CONFIG_ROOTS = {
+    "demand_config", "additional", "additional_config", "operation_strategy",
+}
+
+
+# ---------------------------------------------------------------------------
 # RULE 9 -- a clamp on a configured value reports
 # ---------------------------------------------------------------------------
 #
@@ -1027,6 +1151,7 @@ CHECKS = (
     ("RULE-5 uniform identity naming", check_identity_naming),
     ("RULE-6 no XML element text", check_xml_element_text),
     ("RULE-9 configured clamps report", check_configured_clamps),
+    ("RULE-10 .sumocfg option form is scoped", check_option_form_scope),
 )
 
 

@@ -2,6 +2,92 @@
 
 ## Unreleased
 
+- **`simulation_config.xml` is now a `.sumocfg`: a section groups, and every
+  setting is its own option element carrying a `value` attribute.** The file had
+  drifted to one attribute row per section
+  (`<input network_file="..." demand_file="..." additional_file="..."/>`), which
+  put five unrelated settings on one line, gave a comment nowhere to attach, and
+  made every diff a whole-section diff. SUMO's own configuration is written the
+  other way — `<configuration><input><net-file value="net.net.xml"/></input>
+  </configuration>`, one option per line, sections grouping and nothing more —
+  and this file is LOFT-Sim's `.sumocfg`, so it now matches:
+
+      <input>
+        <network_file value="../network/airspace_network.osm"/>
+        <demand_file value="demand_config.xml"/>
+      </input>
+
+  This is a **deliberate, scoped exception** to the project rule that one record
+  is one element and its values are that element's own attributes. The exception
+  is scoped to this ONE document, because it is the one document that is a small
+  set of frequently hand-edited top-level settings; `additional.xml`,
+  `demand_config.xml` and `operation_strategy.xml` keep the attribute-row form
+  (`<network_smoothing enabled="true" method="catmull_rom"/>` is right as it is).
+  The boundary is not enforced by prose: `tools/check_conventions.py` RULE-10
+  ENCODES it and fails in both directions — an unconverted section in
+  `simulation_config.xml`, or an option-style `<key value="..."/>` leaf leaking
+  into any other authored configuration document. RULE-6 was not weakened; the
+  value still lives in an attribute, and element text is still rejected
+  everywhere.
+
+  The retired spellings are rejected with the replacement, not silently
+  accepted: an attribute-row section is rejected with the option spelling of
+  every value it carried (`<time begin="5" step="0.5"/>` names
+  `<begin value="5"/> <step value="0.5"/>`), a bare `<step/>` is rejected for
+  carrying no `value`, and an option with a second attribute is rejected by
+  attribute name. Retired top-level keys keep their own messages — the `<legacy>`
+  block still names the `archive/paper-reproduction` branch rather than being
+  shadowed by a structural complaint. There is no back-compat shim.
+
+- **`<output>` is one element per output KIND, and the element name IS the
+  kind.** `<file kind="summary" path="..." interval="60"/>` is gone. SUMO names
+  its outputs `--summary-output`, `--fcd-output` and `--tripinfo-output`, so the
+  three that correspond took SUMO's own names, and the remaining four follow the
+  one rule that produces all seven: **each kind is named after the root tag of
+  the document it writes** (`loft/output/writers.py` already emitted
+  `<summary_output>`, `<fcd_output>`, `<tripinfo_output>`, `<corridor_output>`,
+  `<element_output>`, `<safety_metrics_output>` and `<preflight_schedule>`).
+
+  | Retired | Replacement |
+  | --- | --- |
+  | `<file kind="summary"/>` | `<summary_output/>` |
+  | `<file kind="fcd"/>` | `<fcd_output/>` |
+  | `<file kind="tripinfo"/>` | `<tripinfo_output/>` |
+  | `<file kind="safety_metrics"/>` | `<safety_metrics_output/>` |
+  | `<file kind="corridor_output"/>` | `<corridor_output/>` |
+  | `<file kind="element_output"/>` | `<element_output/>` |
+  | `<file kind="preflight_schedule"/>` | `<preflight_schedule/>` |
+  | `path="..."` | `file="..."` |
+
+  An output row carries several parameters, so it stays a RECORD in the
+  attribute-row form — the same shape SUMO uses for its own richer per-output
+  definitions in an additional file (`<edgeData id="..." file="..."
+  begin="..." end="..." period="..."/>`). The path attribute is therefore `file`,
+  which is what SUMO calls it there, not the `.sumocfg` option spelling `value`.
+
+  **The sampling window `begin` / `end` / `interval` is now implemented, not just
+  accepted.** `begin`/`end` were previously not read at all by any writer.
+  `begin` and `end` are absolute simulation times, both optional, per output and
+  independent of `time.begin` / `time.end`. `interval` is what SUMO spells
+  `period`. An output honours only the parameters it can, and **rejects the
+  others by name with the reason** instead of accepting and ignoring them:
+  `tripinfo_output` writes one row per completed mission, so `begin`/`end` select
+  which completions are recorded and there is no interval; `safety_metrics_output`
+  accumulates every tick into one aggregate written at close, so `begin`/`end`
+  bound what is accumulated and there is likewise no interval;
+  `preflight_schedule` is resolved before the clock advances, so no part of a
+  window applies to it. `loader.OUTPUT_WINDOW_KEYS` is the single declaration,
+  read by the loader, the generated XSD and the tests.
+
+  Naming the record after its kind also removed a real schema limitation: the
+  generated `simulation_config.xsd` now declares exactly the parameters each kind
+  honours, where the old `<file kind="..."/>` row had to allow the union of every
+  kind's attributes because XSD 1.0 cannot make an attribute conditional on
+  another attribute's value.
+
+  Both golden fingerprints are UNAFFECTED (verified): this is a format change,
+  and no shipped scenario's behaviour moved.
+
 - **The two safety pair samplers now share one measurability predicate; the
   `all_pair_*` separation fields lose a pad-shared measurement artifact.**
   `SafetyMetricsWriter` reads one quantity twice — the along-track gap between

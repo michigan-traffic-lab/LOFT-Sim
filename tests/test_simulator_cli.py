@@ -114,15 +114,15 @@ def test_demand_loader_returns_only_canonical_nested_config():
     [
         ("<time_step>0.2</time_step>", "time_step"),
         (
-            "<guidance><vertiport_interface_speed_mps>9</vertiport_interface_speed_mps></guidance>",
+            '<guidance><vertiport_interface_speed_mps value="9"/></guidance>',
             "guidance.vertiport_interface_speed_mps",
         ),
         (
-            "<separation><vertiport_control_radius_m>50</vertiport_control_radius_m></separation>",
+            '<separation><vertiport_control_radius_m value="50"/></separation>',
             "separation.vertiport_control_radius_m",
         ),
         (
-            "<vehicle><waiting_speed_threshold_mps>0.1</waiting_speed_threshold_mps></vehicle>",
+            '<vehicle><waiting_speed_threshold_mps value="0.1"/></vehicle>',
             "vehicle.waiting_speed_threshold_mps",
         ),
     ],
@@ -141,7 +141,7 @@ def test_unknown_nested_simulation_config_key_fails_loudly(tmp_path):
     path = tmp_path / "unknown.xml"
     path.write_text(
         "<?xml version='1.0'?><simulation_config>"
-        "<vehicle><cruize_speed_mps>17</cruize_speed_mps></vehicle>"
+        '<vehicle><cruize_speed_mps value="17"/></vehicle>'
         "</simulation_config>",
         encoding="utf-8",
     )
@@ -329,13 +329,22 @@ def test_config_relative_paths_validate_and_run(tmp_path):
     config_file.write_text(
         """<?xml version="1.0" encoding="utf-8"?>
 <simulation_config>
-  <input network_file="../network/airspace_network_enriched.osm"
-         demand_file="demand_config.xml"
-         background_osm_file="../network/background.osm" />
-  <runtime gui="false" random_seed="2002" randomize_seed="false" />
-  <time begin="0" total_duration="2" />
+  <input>
+    <network_file value="../network/airspace_network_enriched.osm"/>
+    <demand_file value="demand_config.xml"/>
+    <background_osm_file value="../network/background.osm"/>
+  </input>
+  <runtime>
+    <gui value="false"/>
+    <random_seed value="2002"/>
+    <randomize_seed value="false"/>
+  </runtime>
+  <time>
+    <begin value="0"/>
+    <total_duration value="2"/>
+  </time>
   <output>
-    <file kind="summary" path="../outputs/summary.xml" interval="1"/>
+    <summary_output file="../outputs/summary.xml" interval="1"/>
   </output>
 </simulation_config>
 """,

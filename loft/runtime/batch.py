@@ -20,6 +20,7 @@ from loft.config.loader import (
     load_additional_config,
     load_simulation_config,
     resolve_output_cfg,
+    OUTPUT_PATH_KEY,
     resolve_path,
     save_xml,
 )
@@ -44,7 +45,7 @@ def _disable_output_paths(cfg: dict) -> None:
         return
     for section_cfg in output_cfg.values():
         if isinstance(section_cfg, dict):
-            section_cfg["path"] = ""
+            section_cfg[OUTPUT_PATH_KEY] = ""
 
 
 def _relocate_output_paths(cfg: dict, run_dir: Path) -> None:
@@ -54,11 +55,11 @@ def _relocate_output_paths(cfg: dict, run_dir: Path) -> None:
     for name, section_cfg in output_cfg.items():
         if not isinstance(section_cfg, dict):
             continue
-        raw_path = str(section_cfg.get("path", "") or "").strip()
+        raw_path = str(section_cfg.get(OUTPUT_PATH_KEY, "") or "").strip()
         if not raw_path:
             continue
         suffix = Path(raw_path).suffix or ".xml"
-        section_cfg["path"] = str(run_dir / f"{name}{suffix}")
+        section_cfg[OUTPUT_PATH_KEY] = str(run_dir / f"{name}{suffix}")
 
 
 def _resolve_input_paths(cfg: dict, *, base_dir: str) -> None:
@@ -81,7 +82,7 @@ def _output_path(cfg: dict, name: str) -> Path | None:
     section_cfg = cfg.get("output", {}).get(name, {})
     if not isinstance(section_cfg, dict):
         return None
-    raw_path = str(section_cfg.get("path", "") or "").strip()
+    raw_path = str(section_cfg.get(OUTPUT_PATH_KEY, "") or "").strip()
     return Path(raw_path) if raw_path else None
 
 
@@ -107,10 +108,10 @@ def _mean_or_zero(values) -> float:
 def _extract_operational_metrics(cfg: dict) -> dict:
     """Extract table-oriented operational metrics from XML outputs."""
     schedule = _read_xml(_output_path(cfg, "preflight_schedule"))
-    tripinfo = _read_xml(_output_path(cfg, "tripinfo"))
+    tripinfo = _read_xml(_output_path(cfg, "tripinfo_output"))
     corridor_output = _read_xml(_output_path(cfg, "corridor_output"))
-    safety_metrics = _read_xml(_output_path(cfg, "safety_metrics"))
-    summary_output = _read_xml(_output_path(cfg, "summary"))
+    safety_metrics = _read_xml(_output_path(cfg, "safety_metrics_output"))
+    summary_output = _read_xml(_output_path(cfg, "summary_output"))
 
     rows: dict[str, float | int] = {}
 
@@ -300,7 +301,7 @@ def _run_single_replication(args: tuple) -> dict:
 
     step_s, begin_s, total_duration_s = resolve_time_window(cfg)
     fcd_interval_s = float(
-        cfg.get("output", {}).get("fcd", {}).get("interval", 1.0) or 1.0
+        cfg.get("output", {}).get("fcd_output", {}).get("interval", 1.0) or 1.0
     )
 
     start = time.perf_counter()

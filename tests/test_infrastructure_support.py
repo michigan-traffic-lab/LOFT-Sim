@@ -429,7 +429,7 @@ def test_retired_infrastructure_support_file_key_is_rejected(tmp_path):
     config_path = tmp_path / "simulation_config.xml"
     config_path.write_text(
         "<simulation_config><input>"
-        "<infrastructure_support_file>sites.json</infrastructure_support_file>"
+        '<infrastructure_support_file value="sites.json"/>'
         "</input></simulation_config>",
         encoding="utf-8",
     )
@@ -589,9 +589,9 @@ def test_explicit_uncertainty_paths_reads_only_user_keys(tmp_path):
     config_path = tmp_path / "simulation_config.xml"
     config_path.write_text(
         "<simulation_config><uncertainty>"
-        "<enabled>true</enabled>"
-        "<comm><latency_mean>2.5</latency_mean>"
-        "<latency_std></latency_std></comm>"
+        '<enabled value="true"/>'
+        '<comm><latency_mean value="2.5"/>'
+        '<latency_std value=""/></comm>'
         "</uncertainty></simulation_config>",
         encoding="utf-8",
     )
@@ -652,13 +652,13 @@ def test_session_derives_support_and_respects_explicit_uncertainty(tmp_path):
     config_path.write_text(
         "<simulation_config>"
         "<input>"
-        f"<network_file>{EXAMPLE_NETWORK}</network_file>"
-        f"<demand_file>{EXAMPLE_DEMAND}</demand_file>"
-        "<infrastructure_file>infrastructure.osm</infrastructure_file>"
+        f'<network_file value="{EXAMPLE_NETWORK}"/>'
+        f'<demand_file value="{EXAMPLE_DEMAND}"/>'
+        '<infrastructure_file value="infrastructure.osm"/>'
         "</input>"
-        "<runtime><gui>false</gui></runtime>"
+        '<runtime><gui value="false"/></runtime>'
         "<uncertainty><comm>"
-        "<latency_mean>9.9</latency_mean>"
+        '<latency_mean value="9.9"/>'
         "</comm></uncertainty>"
         "</simulation_config>",
         encoding="utf-8",
@@ -938,12 +938,12 @@ def test_session_attaches_corridor_resolved_support(tmp_path):
     config_path.write_text(
         "<simulation_config>"
         "<input>"
-        f"<network_file>{EXAMPLE_NETWORK}</network_file>"
-        f"<demand_file>{EXAMPLE_DEMAND}</demand_file>"
-        "<additional_file>additional.xml</additional_file>"
-        "<infrastructure_file>infrastructure.osm</infrastructure_file>"
+        f'<network_file value="{EXAMPLE_NETWORK}"/>'
+        f'<demand_file value="{EXAMPLE_DEMAND}"/>'
+        '<additional_file value="additional.xml"/>'
+        '<infrastructure_file value="infrastructure.osm"/>'
         "</input>"
-        "<runtime><gui>false</gui></runtime>"
+        '<runtime><gui value="false"/></runtime>'
         "</simulation_config>",
         encoding="utf-8",
     )
@@ -1018,12 +1018,12 @@ def test_session_with_owner_fixture_files_end_to_end(tmp_path):
     config_path.write_text(
         "<simulation_config>"
         "<input>"
-        f"<network_file>{FIXTURE_NETWORK}</network_file>"
-        f"<demand_file>{demand_path}</demand_file>"
-        f"<additional_file>{FIXTURE_ADDITIONAL}</additional_file>"
-        f"<infrastructure_file>{FIXTURE_INFRASTRUCTURE}</infrastructure_file>"
+        f'<network_file value="{FIXTURE_NETWORK}"/>'
+        f'<demand_file value="{demand_path}"/>'
+        f'<additional_file value="{FIXTURE_ADDITIONAL}"/>'
+        f'<infrastructure_file value="{FIXTURE_INFRASTRUCTURE}"/>'
         "</input>"
-        "<runtime><gui>false</gui></runtime>"
+        '<runtime><gui value="false"/></runtime>'
         "</simulation_config>",
         encoding="utf-8",
     )

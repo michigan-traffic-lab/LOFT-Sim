@@ -16,11 +16,13 @@ Scenarios point at it with `background_osm_file` in their
 `simulation_config.xml`:
 
 ```xml
-<input network_file="../network/airspace_network_enriched.osm"
-       background_osm_file="../../../basemap/ann_arbor_north_campus.osm" />
+<input>
+  <network_file value="../network/airspace_network_enriched.osm"/>
+  <background_osm_file value="../../../basemap/ann_arbor_north_campus.osm"/>
+</input>
 ```
 
 It lives here rather than inside each scenario because it is 14 MB and both
 maintained scenarios cover the same geography. A scenario that needs a
 different base map should ship its own next to its network and point
-`background_osm_file` at that instead; the attribute takes any path.
+`background_osm_file` at that instead; the option takes any path.

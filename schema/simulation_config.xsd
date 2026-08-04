@@ -200,167 +200,662 @@
       </xs:simpleType>
     </xs:union>
   </xs:simpleType>
-  <xs:simpleType name="outputKind">
-    <xs:restriction base="xs:string">
-      <xs:enumeration value="corridor_output"/>
-      <xs:enumeration value="element_output"/>
-      <xs:enumeration value="fcd"/>
-      <xs:enumeration value="preflight_schedule"/>
-      <xs:enumeration value="safety_metrics"/>
-      <xs:enumeration value="summary"/>
-      <xs:enumeration value="tripinfo"/>
-    </xs:restriction>
-  </xs:simpleType>
-  <!-- <output> is a container of attribute-style rows. XSD 1.0 cannot make an attribute conditional on @kind, so every kind's attributes are allowed on every row; the loader is the authority on which pair. -->
+  <!-- <output> is a container of one attribute-style record per output KIND, and the element name IS the kind (SUMO-style). Each kind therefore declares exactly the parameters it honours; the sampling window a kind does NOT honour is absent here and rejected by the loader (loader.OUTPUT_WINDOW_KEYS). -->
+  <xs:complexType name="output_summary_outputRow">
+    <xs:attribute name="file" type="xs:string" use="required"/>
+    <xs:attribute name="begin" type="xs:string" use="optional"/>
+    <xs:attribute name="end" type="xs:string" use="optional"/>
+    <xs:attribute name="interval" type="loftNumber" use="optional"/>
+  </xs:complexType>
+  <xs:complexType name="output_fcd_outputRow">
+    <xs:attribute name="file" type="xs:string" use="required"/>
+    <xs:attribute name="begin" type="xs:string" use="optional"/>
+    <xs:attribute name="end" type="xs:string" use="optional"/>
+    <xs:attribute name="interval" type="loftNumber" use="optional"/>
+  </xs:complexType>
+  <xs:complexType name="output_tripinfo_outputRow">
+    <xs:attribute name="file" type="xs:string" use="required"/>
+    <xs:attribute name="begin" type="xs:string" use="optional"/>
+    <xs:attribute name="end" type="xs:string" use="optional"/>
+  </xs:complexType>
+  <xs:complexType name="output_corridor_outputRow">
+    <xs:attribute name="file" type="xs:string" use="required"/>
+    <xs:attribute name="begin" type="xs:string" use="optional"/>
+    <xs:attribute name="end" type="xs:string" use="optional"/>
+    <xs:attribute name="interval" type="loftNumber" use="optional"/>
+  </xs:complexType>
+  <xs:complexType name="output_element_outputRow">
+    <xs:attribute name="file" type="xs:string" use="required"/>
+    <xs:attribute name="begin" type="xs:string" use="optional"/>
+    <xs:attribute name="end" type="xs:string" use="optional"/>
+    <xs:attribute name="interval" type="loftNumber" use="optional"/>
+  </xs:complexType>
+  <xs:complexType name="output_safety_metrics_outputRow">
+    <xs:attribute name="file" type="xs:string" use="required"/>
+    <xs:attribute name="begin" type="xs:string" use="optional"/>
+    <xs:attribute name="end" type="xs:string" use="optional"/>
+    <xs:attribute name="separation_threshold" type="xs:string" use="optional"/>
+  </xs:complexType>
+  <xs:complexType name="output_preflight_scheduleRow">
+    <xs:attribute name="file" type="xs:string" use="required"/>
+  </xs:complexType>
   <xs:complexType name="outputSection">
-    <xs:sequence>
-      <xs:element name="file" minOccurs="0" maxOccurs="unbounded">
+    <xs:all>
+      <xs:element name="summary_output" type="output_summary_outputRow" minOccurs="0"/>
+      <xs:element name="fcd_output" type="output_fcd_outputRow" minOccurs="0"/>
+      <xs:element name="tripinfo_output" type="output_tripinfo_outputRow" minOccurs="0"/>
+      <xs:element name="corridor_output" type="output_corridor_outputRow" minOccurs="0"/>
+      <xs:element name="element_output" type="output_element_outputRow" minOccurs="0"/>
+      <xs:element name="safety_metrics_output" type="output_safety_metrics_outputRow" minOccurs="0"/>
+      <xs:element name="preflight_schedule" type="output_preflight_scheduleRow" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+  <!-- Every other section is a GROUP of .sumocfg-style option elements: <key value="..."/>, one setting per element, exactly as a .sumocfg writes <net-file value="net.net.xml"/>. This is the one document in the tree with that shape; see loader.load_simulation_document for why. @value is required, so a bare <key/> fails validation. -->
+  <xs:complexType name="dynamicsSection">
+    <xs:all>
+      <xs:element name="attitude_damping_ratio" minOccurs="0">
         <xs:complexType>
-          <xs:attribute name="kind" type="outputKind" use="required"/>
-          <xs:attribute name="interval" type="loftNumber" use="optional"/>
-          <xs:attribute name="path" type="xs:string" use="optional"/>
-          <xs:attribute name="separation_threshold" type="xs:string" use="optional"/>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
         </xs:complexType>
       </xs:element>
-    </xs:sequence>
-  </xs:complexType>
-  <xs:complexType name="dynamicsSection">
-    <xs:attribute name="attitude_damping_ratio" type="loftNumber" use="optional"/>
-    <xs:attribute name="attitude_time_constant" type="loftNumber" use="optional"/>
-    <xs:attribute name="drag_coefficient_x" type="loftNumber" use="optional"/>
-    <xs:attribute name="drag_coefficient_y" type="loftNumber" use="optional"/>
-    <xs:attribute name="drag_coefficient_z" type="loftNumber" use="optional"/>
-    <xs:attribute name="gravity" type="loftNumber" use="optional"/>
-    <xs:attribute name="inertia_xx" type="loftNumber" use="optional"/>
-    <xs:attribute name="inertia_yy" type="loftNumber" use="optional"/>
-    <xs:attribute name="inertia_zz" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_body_rate" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_control_accel" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_pitch" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_roll" type="loftNumber" use="optional"/>
-    <xs:attribute name="reference_area" type="loftNumber" use="optional"/>
-    <xs:attribute name="update_rate" type="sim_dynamics_update_rate" use="optional"/>
+      <xs:element name="attitude_time_constant" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="drag_coefficient_x" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="drag_coefficient_y" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="drag_coefficient_z" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="gravity" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="inertia_xx" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="inertia_yy" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="inertia_zz" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_body_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_control_accel" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_pitch" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_roll" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="reference_area" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="update_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_dynamics_update_rate" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="environmentSection">
-    <xs:attribute name="base_density" type="loftNumber" use="optional"/>
-    <xs:attribute name="base_temperature" type="loftNumber" use="optional"/>
-    <xs:attribute name="comm_quality_density_penalty" type="loftNumber" use="optional"/>
-    <xs:attribute name="comm_quality_wind_penalty" type="loftNumber" use="optional"/>
-    <xs:attribute name="density_scale_height" type="loftNumber" use="optional"/>
-    <xs:attribute name="gust_amplitude_ratio" type="loftNumber" use="optional"/>
-    <xs:attribute name="gust_frequency" type="loftNumber" use="optional"/>
-    <xs:attribute name="gust_spatial_frequency_xy" type="loftNumber" use="optional"/>
-    <xs:attribute name="mean_wind_x" type="loftNumber" use="optional"/>
-    <xs:attribute name="mean_wind_y" type="loftNumber" use="optional"/>
-    <xs:attribute name="min_comm_quality" type="loftNumber" use="optional"/>
-    <xs:attribute name="min_nav_quality" type="loftNumber" use="optional"/>
-    <xs:attribute name="nav_quality_altitude_slope" type="loftNumber" use="optional"/>
-    <xs:attribute name="nav_quality_density_penalty" type="loftNumber" use="optional"/>
-    <xs:attribute name="temperature_lapse" type="loftNumber" use="optional"/>
-    <xs:attribute name="vertical_wind_amplitude" type="loftNumber" use="optional"/>
-    <xs:attribute name="vertical_wind_spatial_frequency_xy" type="loftNumber" use="optional"/>
-    <xs:attribute name="vicinity_radius" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="base_density" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="base_temperature" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="comm_quality_density_penalty" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="comm_quality_wind_penalty" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="density_scale_height" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="gust_amplitude_ratio" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="gust_frequency" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="gust_spatial_frequency_xy" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="mean_wind_x" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="mean_wind_y" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="min_comm_quality" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="min_nav_quality" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="nav_quality_altitude_slope" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="nav_quality_density_penalty" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="temperature_lapse" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vertical_wind_amplitude" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vertical_wind_spatial_frequency_xy" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vicinity_radius" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="estimationSection">
-    <xs:attribute name="altitude_bias_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="heading_filter_time_constant" type="loftNumber" use="optional"/>
-    <xs:attribute name="position_bias_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="position_filter_time_constant" type="loftNumber" use="optional"/>
-    <xs:attribute name="speed_filter_time_constant" type="loftNumber" use="optional"/>
-    <xs:attribute name="update_rate" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="altitude_bias_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="heading_filter_time_constant" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="position_bias_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="position_filter_time_constant" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="speed_filter_time_constant" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="update_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="guidanceSection">
-    <xs:attribute name="control_update_rate" type="sim_guidance_control_update_rate" use="optional"/>
-    <xs:attribute name="heading_time_constant" type="loftNumber" use="optional"/>
-    <xs:attribute name="lateral_error_gain" type="loftNumber" use="optional"/>
-    <xs:attribute name="newell_time_shift" type="loftNumber" use="optional"/>
-    <xs:attribute name="vertical_error_gain" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="control_update_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_guidance_control_update_rate" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="heading_time_constant" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="lateral_error_gain" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="newell_time_shift" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vertical_error_gain" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="inputSection">
-    <xs:attribute name="additional_file" type="xs:string" use="optional"/>
-    <xs:attribute name="background_osm_file" type="xs:string" use="optional"/>
-    <xs:attribute name="demand_file" type="xs:string" use="optional"/>
-    <xs:attribute name="infrastructure_file" type="xs:string" use="optional"/>
-    <xs:attribute name="network_file" type="xs:string" use="optional"/>
-    <xs:attribute name="operation_strategy_file" type="xs:string" use="optional"/>
+    <xs:all>
+      <xs:element name="additional_file" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="background_osm_file" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="demand_file" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="infrastructure_file" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="network_file" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="operation_strategy_file" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="map_contextSection">
-    <xs:attribute name="building_path_buffer" type="loftNumber" use="optional"/>
-    <xs:attribute name="building_safe_buffer" type="loftNumber" use="optional"/>
-    <xs:attribute name="default_building_height" type="loftNumber" use="optional"/>
-    <xs:attribute name="place_name" type="xs:string" use="optional"/>
+    <xs:all>
+      <xs:element name="building_path_buffer" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="building_safe_buffer" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="default_building_height" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="place_name" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="performanceSection">
-    <xs:attribute name="battery_capacity" type="loftNumber" use="optional"/>
-    <xs:attribute name="climb_power_coeff" type="loftNumber" use="optional"/>
-    <xs:attribute name="cubic_speed_power_coeff" type="loftNumber" use="optional"/>
-    <xs:attribute name="hover_power" type="loftNumber" use="optional"/>
-    <xs:attribute name="mass" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_accel" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_climb_rate" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_decel" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_descent_rate" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_speed_factor" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_turn_rate" type="loftNumber" use="optional"/>
-    <xs:attribute name="max_vertical_accel" type="loftNumber" use="optional"/>
-    <xs:attribute name="min_ground_speed" type="loftNumber" use="optional"/>
-    <xs:attribute name="payload" type="loftNumber" use="optional"/>
-    <xs:attribute name="quadratic_speed_power_coeff" type="loftNumber" use="optional"/>
-    <xs:attribute name="speed_response_time_constant" type="loftNumber" use="optional"/>
-    <xs:attribute name="turn_power_coeff" type="loftNumber" use="optional"/>
-    <xs:attribute name="vertical_speed_response_time_constant" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="battery_capacity" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="climb_power_coeff" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="cubic_speed_power_coeff" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="hover_power" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="mass" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_accel" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_climb_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_decel" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_descent_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_speed_factor" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_turn_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="max_vertical_accel" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="min_ground_speed" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="payload" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="quadratic_speed_power_coeff" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="speed_response_time_constant" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="turn_power_coeff" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vertical_speed_response_time_constant" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="runtimeSection">
-    <xs:attribute name="gui" type="loftBoolean" use="optional"/>
-    <xs:attribute name="random_seed" type="loftNumber" use="optional"/>
-    <xs:attribute name="randomize_seed" type="loftBoolean" use="optional"/>
+    <xs:all>
+      <xs:element name="gui" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftBoolean" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="random_seed" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="randomize_seed" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftBoolean" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="separationSection">
-    <xs:attribute name="geofencing_buffer" type="loftNumber" use="optional"/>
-    <xs:attribute name="intersection_control_radius" type="loftNumber" use="optional"/>
-    <xs:attribute name="node_occupancy_time" type="loftNumber" use="optional"/>
-    <xs:attribute name="protected_exit_distance" type="loftNumber" use="optional"/>
-    <xs:attribute name="protected_zone_timeout" type="loftNumber" use="optional"/>
-    <xs:attribute name="queue_capture_distance" type="loftNumber" use="optional"/>
-    <xs:attribute name="queue_gap" type="sim_separation_queue_gap" use="optional"/>
-    <xs:attribute name="safe_headway" type="sim_separation_safe_headway" use="optional"/>
-    <xs:attribute name="stop_distance" type="loftNumber" use="optional"/>
-    <xs:attribute name="stop_line_offset" type="loftNumber" use="optional"/>
-    <xs:attribute name="vertiport_clearance_altitude" type="sim_separation_vertiport_clearance_altitude" use="optional"/>
-    <xs:attribute name="vertiport_terminal_distance" type="sim_separation_vertiport_terminal_distance" use="optional"/>
-    <xs:attribute name="vertiport_terminal_time" type="sim_separation_vertiport_terminal_time" use="optional"/>
+    <xs:all>
+      <xs:element name="geofencing_buffer" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="intersection_control_radius" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="node_occupancy_time" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="protected_exit_distance" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="protected_zone_timeout" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="queue_capture_distance" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="queue_gap" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_separation_queue_gap" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="safe_headway" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_separation_safe_headway" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="stop_distance" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="stop_line_offset" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vertiport_clearance_altitude" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_separation_vertiport_clearance_altitude" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vertiport_terminal_distance" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_separation_vertiport_terminal_distance" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vertiport_terminal_time" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_separation_vertiport_terminal_time" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="timeSection">
-    <xs:attribute name="begin" type="sim_time_begin" use="optional"/>
-    <xs:attribute name="end" type="xs:string" use="optional"/>
-    <xs:attribute name="step" type="sim_time_step" use="optional"/>
-    <xs:attribute name="total_duration" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="begin" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_time_begin" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="end" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="step" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_time_step" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="total_duration" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="uncertainty_commGroup">
-    <xs:attribute name="latency_mean" type="loftNumber" use="optional"/>
-    <xs:attribute name="latency_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="packet_loss_prob" type="loftNumber" use="optional"/>
-    <xs:attribute name="update_rate" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="latency_mean" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="latency_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="packet_loss_prob" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="update_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="uncertainty_controlGroup">
-    <xs:attribute name="speed_noise_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="vertical_speed_noise_std" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="speed_noise_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vertical_speed_noise_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="uncertainty_navGroup">
-    <xs:attribute name="altitude_error_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="position_error_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="velocity_error_std" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="altitude_error_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="position_error_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="velocity_error_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="uncertainty_survGroup">
-    <xs:attribute name="altitude_error_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="coverage_corridor_ids" type="xs:string" use="optional"/>
-    <xs:attribute name="detection_probability" type="loftNumber" use="optional"/>
-    <xs:attribute name="enabled" type="loftBoolean" use="optional"/>
-    <xs:attribute name="latency_mean" type="loftNumber" use="optional"/>
-    <xs:attribute name="latency_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="position_error_std" type="loftNumber" use="optional"/>
-    <xs:attribute name="update_rate" type="loftNumber" use="optional"/>
-    <xs:attribute name="velocity_error_std" type="loftNumber" use="optional"/>
+    <xs:all>
+      <xs:element name="altitude_error_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="coverage_corridor_ids" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="detection_probability" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="enabled" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftBoolean" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="latency_mean" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="latency_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="position_error_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="update_rate" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="velocity_error_std" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftNumber" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="uncertaintySection">
     <xs:all>
@@ -368,18 +863,50 @@
       <xs:element name="control" type="uncertainty_controlGroup" minOccurs="0"/>
       <xs:element name="nav" type="uncertainty_navGroup" minOccurs="0"/>
       <xs:element name="surv" type="uncertainty_survGroup" minOccurs="0"/>
+      <xs:element name="enabled" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="loftBoolean" use="required"/>
+        </xs:complexType>
+      </xs:element>
     </xs:all>
-    <xs:attribute name="enabled" type="loftBoolean" use="optional"/>
   </xs:complexType>
   <xs:complexType name="vehicleSection">
-    <xs:attribute name="climb_rate_threshold" type="sim_vehicle_climb_rate_threshold" use="optional"/>
-    <xs:attribute name="cruise_speed" type="sim_vehicle_cruise_speed" use="optional"/>
-    <xs:attribute name="flight_mode_hysteresis" type="sim_vehicle_flight_mode_hysteresis" use="optional"/>
-    <xs:attribute name="planned_vertical_slope_threshold" type="sim_vehicle_planned_vertical_slope_threshold" use="optional"/>
-    <xs:attribute name="vehicle_type" type="xs:string" use="optional"/>
+    <xs:all>
+      <xs:element name="climb_rate_threshold" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_vehicle_climb_rate_threshold" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="cruise_speed" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_vehicle_cruise_speed" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="flight_mode_hysteresis" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_vehicle_flight_mode_hysteresis" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="planned_vertical_slope_threshold" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="sim_vehicle_planned_vertical_slope_threshold" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="vehicle_type" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:complexType name="visualizationSection">
-    <xs:attribute name="color_mode" type="xs:string" use="optional"/>
+    <xs:all>
+      <xs:element name="color_mode" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:all>
   </xs:complexType>
   <xs:element name="simulation_config">
     <xs:complexType>

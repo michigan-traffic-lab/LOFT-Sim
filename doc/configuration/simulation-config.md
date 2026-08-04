@@ -13,12 +13,38 @@ model selection does not belong in this file; use the optional independent
 
 ## Document Shape and Units
 
-Every configuration element is **attribute-style**: nesting only groups, and a
-value is always an XML attribute. No element carries a value as element text.
+This file is LOFT-Sim's `.sumocfg`, and it follows SUMO's configuration form: a
+section **groups**, and every setting is **its own element on its own line**
+carrying a `value` attribute.
 
 ```xml
-<time begin="0" step="0.2" total_duration="3600" />
+<time>
+  <begin value="0"/>
+  <step value="0.2"/>
+  <total_duration value="3600"/>
+</time>
 ```
+
+That is exactly how a `.sumocfg` writes `<net-file value="net.net.xml"/>` under
+`<input>`, and it is a **deliberate, scoped exception** to the rule that governs
+every other document in the tree, where one record is one element and its values
+are that element's own attributes
+(`<network_smoothing enabled="true" method="catmull_rom"/>`). The exception is
+scoped to this file because these are the few, top-level, frequently hand-edited
+settings that connect a scenario: one setting per line diffs cleanly, a comment
+attaches to the setting it explains, and anyone who has edited a `.sumocfg`
+already knows the shape. `additional.xml`, `demand_config.xml` and
+`operation_strategy.xml` keep the attribute-row form, and
+`tools/check_conventions.py` RULE-10 fails in **both** directions: an
+unconverted section here, or an option-style leaf leaking into one of those.
+
+`<output>` is the recorded exception inside the exception — see
+[Optional Outputs](#optional-outputs).
+
+Rejections name the replacement rather than only the rule. A section still
+written in the attribute-row form is rejected with the option spelling of every
+value it carried, a bare `<step/>` is rejected for having no `value`, and a value
+written as element text is rejected too.
 
 **Keys carry no unit suffix.** SI base units are implicit - seconds, metres,
 metres per second, metres per second squared, kilograms, hertz, watts, joules,
@@ -34,7 +60,7 @@ unit of every key is documented in the tables below.
 | `input.demand_file` | path | maintained scenario demand | Demand-arrival and request configuration |
 | `input.operation_strategy_file` | path | `""` | Optional V2 operation-strategy XML |
 | `input.background_osm_file` | path | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
-| `input.additional_file` | path | `""` | Optional additional configuration: network smoothing, user-defined vehicle types, and the measured `corridor_overrides` table |
+| `input.additional_file` | path | `""` | Optional additional configuration: network smoothing, user-defined vehicle types, and the measured `corridor_overrides` table. Accepts a **comma-separated list**, read left to right, like SUMO's `additional-files` |
 | `input.infrastructure_file` | path | `""` | Optional CNS infrastructure `.osm` layer: one node per site, position and device parameters together |
 | `runtime.gui` | boolean | `true` | Enable a viewer by default (the browser web viewer) |
 | `runtime.random_seed` | integer | `2002` | Repeatable stochastic seed |
@@ -329,29 +355,73 @@ waypoint `smoothing_weight` and `smoothing_anchor` metadata.
 
 ## Optional Outputs
 
-`<output>` is a container of attribute-style rows. Each row selects one output
-kind; omit a row to disable that output entirely.
+`<output>` holds **one element per output kind**, and the element **name is the
+kind** — SUMO-style, the way a `.sumocfg` writes `<summary-output/>`,
+`<fcd-output/>` and `<tripinfo-output/>`. There is no `kind` attribute. Each kind
+is named after the root tag of the document it writes, which is the one rule that
+produces all seven names. Omit an element to disable that output entirely.
+
+An output row carries several parameters, so it is a **record** and keeps the
+attribute-row form. Its path attribute is `file`, which is what SUMO calls the
+path of an output definition (`<edgeData id="..." file="..." begin="..."
+end="..." period="..."/>`), and its sampling window is `begin` / `end` /
+`interval` — SUMO spells the last one `period`.
 
 ```xml
 <output>
-  <file kind="summary" path="../outputs/summary.xml" interval="60"/>
-  <file kind="element_output" path="../outputs/element_output.xml" interval="60"/>
-  <file kind="safety_metrics" path="../outputs/safety_metrics.xml" separation_threshold="10"/>
+  <summary_output file="../outputs/summary.xml" interval="60"/>
+  <element_output file="../outputs/element_output.xml" begin="600" end="1800" interval="60"/>
+  <safety_metrics_output file="../outputs/safety_metrics.xml" separation_threshold="10"/>
 </output>
 ```
 
-| `kind` | Row attributes (unit) | Meaning |
+| Element | Parameters (unit) | Meaning |
 | --- | --- | --- |
-| `summary` | `path`, `interval` (s) | Simulation-wide aggregate rows |
-| `fcd` | `path`, `interval` (s) | Per-vehicle state rows |
-| `tripinfo` | `path` | Completed-mission summaries |
-| `preflight_schedule` | `path` | Strategic 4D schedule metadata |
-| `corridor_output` | `path`, `interval` (s) | Per-corridor state rows |
-| `element_output` | `path`, `interval` (s) | Monitored network-operation element state |
-| `safety_metrics` | `path`, `separation_threshold` (m) | Separation and queueing diagnostics; the threshold defaults to `separation.safe_headway` |
+| `summary_output` | `file`, `begin`, `end`, `interval` (s) | Simulation-wide aggregate rows |
+| `fcd_output` | `file`, `begin`, `end`, `interval` (s) | Per-vehicle state rows |
+| `tripinfo_output` | `file`, `begin`, `end` (s) | Completed-mission summaries |
+| `preflight_schedule` | `file` | Strategic 4D schedule metadata |
+| `corridor_output` | `file`, `begin`, `end`, `interval` (s) | Per-corridor state rows |
+| `element_output` | `file`, `begin`, `end`, `interval` (s) | Monitored network-operation element state |
+| `safety_metrics_output` | `file`, `begin`, `end` (s), `separation_threshold` (m) | Separation and queueing diagnostics; the threshold defaults to `separation.safe_headway` |
 
-A row without a `kind`, a duplicate `kind`, and an unknown `kind` are all hard
-errors.
+### The sampling window
+
+`begin` and `end` are absolute simulation times and both are optional: an omitted
+`begin` samples from the run's own start, an omitted `end` samples to its end. A
+window is per-output and independent of `time.begin` / `time.end`, which bound
+the run itself. `interval` is the sampling period.
+
+**An output honours only the parameters listed for it above, and rejects the
+others by name rather than accepting and ignoring them.** The reason differs per
+kind, and the rejection says which:
+
+- `tripinfo_output` writes one row per completed mission, so `begin`/`end` select
+  which completions are recorded and there is no interval to sample on.
+- `safety_metrics_output` accumulates every tick into one aggregate written at
+  close, so `begin`/`end` bound what is accumulated and there is likewise no
+  interval.
+- `preflight_schedule` is resolved before the simulation clock advances, so no
+  part of a window applies to it.
+
+Because the kind is the element name, the generated XSD declares exactly the
+parameters each kind honours — the previous `<file kind="..."/>` shape forced the
+union of every kind's attributes onto one row, since XSD 1.0 cannot make an
+attribute conditional on another attribute's value.
+
+### Rejected spellings
+
+| Retired | Replacement |
+| --- | --- |
+| `<file kind="..." path="..."/>` | the per-kind element, with `file="..."` |
+| `<summary .../>` | `<summary_output .../>` |
+| `<fcd .../>` | `<fcd_output .../>` |
+| `<tripinfo .../>` | `<tripinfo_output .../>` |
+| `<safety_metrics .../>` | `<safety_metrics_output .../>` |
+| `path="..."` | `file="..."` |
+
+A duplicate element, an unknown kind, and a parameter the kind cannot honour are
+all hard errors.
 
 Output *column* names follow the same unit convention as configuration keys:
 SI base units are implicit and carry no suffix (`x`, `speed`, `energy`), and
@@ -362,18 +432,30 @@ only a non-SI unit is named, spelled out in full (`density_per_km`). See
 
 ```xml
 <simulation_config>
-  <input network_file="../network/airspace_network_enriched.osm"
-         demand_file="demand_config.xml"
-         operation_strategy_file="operation_strategy.xml"
-         background_osm_file="../network/ann_arbor_north_campus.osm" />
-  <runtime gui="false" random_seed="2002" randomize_seed="false" />
-  <time begin="0" step="0.2" total_duration="3600" />
-  <vehicle type="hybrid"
-           climb_rate_threshold="0.5"
-           flight_mode_hysteresis="0.1"
-           planned_vertical_slope_threshold="0.01" />
+  <input>
+    <network_file value="../network/airspace_network_enriched.osm"/>
+    <demand_file value="demand_config.xml"/>
+    <operation_strategy_file value="operation_strategy.xml"/>
+    <background_osm_file value="../network/ann_arbor_north_campus.osm"/>
+  </input>
+  <runtime>
+    <gui value="false"/>
+    <random_seed value="2002"/>
+    <randomize_seed value="false"/>
+  </runtime>
+  <time>
+    <begin value="0"/>
+    <step value="0.2"/>
+    <total_duration value="3600"/>
+  </time>
+  <vehicle>
+    <vehicle_type value="hybrid"/>
+    <climb_rate_threshold value="0.5"/>
+    <flight_mode_hysteresis value="0.1"/>
+    <planned_vertical_slope_threshold value="0.01"/>
+  </vehicle>
   <output>
-    <file kind="summary" path="../outputs/summary.xml" interval="60"/>
+    <summary_output file="../outputs/summary.xml" interval="60"/>
   </output>
 </simulation_config>
 ```

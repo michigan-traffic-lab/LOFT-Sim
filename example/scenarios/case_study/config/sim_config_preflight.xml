@@ -1,15 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <simulation_config>
-  <input network_file="../network/airspace_network_enriched.osm" demand_file="demand_config.xml" operation_strategy_file="operation_strategy_4d_volume.xml" background_osm_file="../../../basemap/ann_arbor_north_campus.osm" additional_file="additional.xml" />
-  <runtime gui="false" random_seed="2002" randomize_seed="false" />
-  <time begin="0" total_duration="3600" />
-  <separation geofencing_buffer="40.0" />
+  <input>
+    <network_file value="../network/airspace_network_enriched.osm"/>
+    <demand_file value="demand_config.xml"/>
+    <operation_strategy_file value="operation_strategy_4d_volume.xml"/>
+    <background_osm_file value="../../../basemap/ann_arbor_north_campus.osm"/>
+    <additional_file value="additional.xml"/>
+  </input>
+  <runtime>
+    <gui value="false"/>
+    <random_seed value="2002"/>
+    <randomize_seed value="false"/>
+  </runtime>
+  <time>
+    <begin value="0"/>
+    <total_duration value="3600"/>
+  </time>
+  <separation>
+    <geofencing_buffer value="40.0"/>
+  </separation>
   <output>
-    <file kind="summary" path="../outputs/preflight/summary.xml" interval="60.0" />
-    <file kind="fcd" path="../outputs/preflight/fcd.xml" interval="1.0" />
-    <file kind="tripinfo" path="../outputs/preflight/tripinfo.xml" />
-    <file kind="corridor_output" path="../outputs/preflight/corridor_output.xml" interval="60.0" />
-    <file kind="safety_metrics" path="../outputs/preflight/safety_metrics.xml" separation_threshold="10.0" />
-    <file kind="preflight_schedule" path="../outputs/preflight/preflight_schedule.xml" />
+    <summary_output file="../outputs/preflight/summary.xml" interval="60.0"/>
+    <fcd_output file="../outputs/preflight/fcd.xml" interval="1.0"/>
+    <tripinfo_output file="../outputs/preflight/tripinfo.xml"/>
+    <corridor_output file="../outputs/preflight/corridor_output.xml" interval="60.0"/>
+    <safety_metrics_output file="../outputs/preflight/safety_metrics.xml" separation_threshold="10.0"/>
+    <preflight_schedule file="../outputs/preflight/preflight_schedule.xml"/>
   </output>
 </simulation_config>
