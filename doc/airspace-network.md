@@ -53,6 +53,15 @@ kind:
 | Corridor way | `corridor_id` |
 | Route relation | `route_id` |
 
+A route relation is gated by `type=air_route`, not `type=route`. In
+OpenStreetMap, `type=route` is a **public** relation type meaning a real-world
+transport route (bus, hiking, bicycle, railway) and it requires a
+`route=<mode>` subtag naming that mode; a UAM corridor sequence satisfies
+neither, so the old spelling asserted a public type we do not meet and JOSM
+reported it on every route relation. `air_route` reads as an aerial route and
+carries no product name — a private name in a public namespace is the same
+mistake one level down.
+
 This semantic ID is **the** public identity of the element: demand configs,
 operation-strategy `element_overrides`, ACI calls, and simulation outputs all
 reference elements by it. IDs share one uniqueness namespace across kinds; a
@@ -192,8 +201,8 @@ the tag load with the same warn-and-ignore treatment.
   from the file at all. They are silently ignored like any unknown tag; the
   migration tool drops them. A corridor resource is always the canonical
   `corridor` resource, and a node resource derives from its `node_type`.
-- The relation gate is `type=route` only; the retired `object_type=route`
-  alias is gone.
+- The relation gate is `type=air_route` only. `type=route` is rejected with the
+  replacement named, and the retired `object_type=route` alias is gone.
 - **Genuinely unknown tags** are silently ignored.
 - Validation applies to **ingested elements only** (nodes referenced by an
   airspace way, airspace ways, and route relations). Non-ingested elements may

@@ -175,7 +175,7 @@ ignored).
 
 ## Routes are standalone paths
 
-A route is a path, not demand: an OSM relation with `type=route` whose ordered
+A route is a path, not demand: an OSM relation with `type=air_route` whose ordered
 members are corridor ways, each starting where the previous one ends
 (head-to-tail, in the way drawing direction). It carries no arrival process, no
 vehicle type, and no schedule — those belong to the flows that reference it, and

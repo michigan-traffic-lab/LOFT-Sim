@@ -2,6 +2,54 @@
 
 ## Unreleased
 
+- **A route relation is gated by `type=air_route`; `type=route` is rejected.**
+  `type=route` is a **public** OpenStreetMap relation type with a defined
+  meaning — a real-world transport route (bus, hiking, bicycle, railway) — and
+  it requires a `route=<mode>` subtag naming that mode. Our relations are UAM
+  corridor sequences, so authoring `type=route` asserted a public type we do not
+  satisfy, and JOSM reported it on every route relation the editor generated.
+
+  The value is `air_route`. It is deliberately not `loft_route`: putting a
+  product name in a public namespace is the same mistake one level down.
+  `air_route` reads as an aerial route, is not taken upstream, and is ours to
+  define. `ROUTE_RELATION_TYPE` and `LEGACY_ROUTE_RELATION_TYPE` are new exports
+  of `loft.core.osm_schema`, the vocabulary the loader and the one-time
+  migration tool both import, so the two cannot disagree about the gate.
+
+  **The retired spelling is rejected, not accepted.** A relation carrying
+  `type=route` fails the load with `type=air_route` and
+  `scripts/migrate_legacy_network.py` named in the message. There is no alias
+  and no warn-and-ignore: a document claiming a public relation type it does not
+  meet is wrong input, not an older dialect. Every previously generated network
+  must be migrated; the tool rewrites the value, and also materializes the gate
+  for a legacy relation that carried only the retired `object_type=route` alias
+  with no `type` tag. The migration tool's strict OUTPUT contract is
+  canonical-only.
+
+  Only the relation `type` VALUE changes. `route_id` is still the route's
+  semantic identity, a flow still references a route as `route=`, `<member>`
+  roles are untouched, and no shipped scenario network changed — neither
+  `case_study` nor `default` authors a relation, and `example/basemap/` is an
+  upstream OSM extract left exactly as downloaded. Both goldens are
+  byte-unchanged.
+
+  **RULE-3 now checks retired tag VALUES, not just keys.** The gate kept its key
+  and changed its value, so the key-only walk could not have caught the public
+  spelling returning to a shipped network — and `type` is exempt from RULE-5
+  because the KEY is OSM's own, which meant nothing was watching it at all.
+  `_DELETED_OSM_TAG_VALUES` closes that gap.
+
+  **The editor must also declare the relation type in its generated JOSM
+  preset.** Measured against the installed jar, the rename alone does not
+  silence JOSM. `data/validator/relation.mapcss`'s `relation[type=route][!route]`
+  rule ("`route` relation without `route` tag", group "missing tag") does
+  disappear with the rename, but the owner's "Relation type is unknown" group is
+  a different check: `RelationChecker.RELATION_UNKNOWN`, which fires when no
+  loaded preset containing a `<roles>` block matches the relation's tags. The
+  editor's generated preset declares `<key key="type" value="route"/>` but has no
+  `<roles>` block anywhere, so the finding survives any value. Declaring roles
+  on the Route preset item is editor-side work.
+
 - **A `<flow>` row now leads with `flow_id`, and the flow's route reference is
   `route`, not `route_id`.** The editor wrote
   `<flow route_id="r0" flow_id="f0" .../>`, which puts what the row POINTS AT
