@@ -29,12 +29,12 @@ unit (`arrival_rate_per_hour`).
 | `demand_defaults.priority_rank` | integer | `0` | Default priority rank for flows |
 | `demand_defaults.begin` | s | `0` | Default flow start time |
 | `demand_defaults.end` | s | *(omitted)* | Optional default flow end time; omitted means the simulation end time |
-| `flow@flow_id` | name | `f0`, `f1`, ... | Flow identity. Optional; a blank id takes the document-order auto name. Must be unique |
+| `flow@flow_id` | name | `f0`, `f1`, ... | Flow identity, and the FIRST attribute of the row. Optional; a blank id takes the document-order auto name. Must be unique |
 | `flow@origin` | `node_id` | OD flow only | Origin vertiport semantic `node_id` |
 | `flow@destination` | `node_id` | OD flow only | Destination vertiport semantic `node_id` |
-| `flow@route_id` | `route_id` | route flow only | Semantic `route_id` of a route relation the flow follows |
+| `flow@route` | `route_id` | route flow only | The route relation the flow follows, referenced by its semantic `route_id` |
 | `flow@routing_mode` | name | `shortest_path` | OD flows only: `shortest_path`, `route`, or `route_distribution` |
-| `flow@route_ids` | list | optional | OD flows only: comma-separated route IDs; requests are distributed uniformly |
+| `flow@routes` | list | optional | OD flows only: comma-separated route references; requests are distributed uniformly |
 | `flow@route_distribution` | list | optional | OD flows only: weighted route list, e.g. `route_a:0.7,route_b:0.3` |
 | `flow@arrival_model` | name | inferred | `poisson`, `uniform`, `probability`, or `count` |
 | `flow@arrival_rate` | 1/s | one arrival source required | Expected arrivals per second |
@@ -68,6 +68,31 @@ Arrival source fields are mutually exclusive: each flow defines exactly one of
 Omitting `arrival_model` infers it from the source: a rate implies `poisson`, a
 `period` implies `uniform`, and `probability`/`count` imply themselves.
 
+## Identity leads, and a reference is not an `_id`
+
+Two naming rules govern a `<flow>` row, and both match SUMO.
+
+**`flow_id` is the FIRST attribute.** A reader scanning a demand file is looking
+for WHICH flow a row is, not what it points at. `tools/check_conventions.py`
+RULE-11 enforces the position in every authored document. The loader accepts any
+order XML hands it, deliberately: XML attribute order is not semantic, and a
+machine-written file must not be able to become unreadable-but-valid.
+
+**An attribute that DEFINES an identity is `<thing>_id`; one that REFERENCES
+another object is named after that object's TYPE, with no `_id` suffix.** This
+is SUMO's own split — `<route id="r0">` defines a route and
+`<vehicle route="r0">` references one — so a flow following an authored route
+says `route="r0"` while the route relation itself carries `route_id="r0"`, and
+the plural candidate list is `routes="r1,r2"`. The retired `route_id` /
+`route_ids` spellings on a flow are rejected with the replacement named.
+
+A row that IS ABOUT an object is the recorded exception and stays keyed by that
+object's identity: `<corridor corridor_id="c3">` in `corridor_overrides` and
+`<element element_id="c3">` in an operation strategy. There the reference IS the
+row's identity, which is the same line SUMO draws between `<edgeData id="...">`
+and `<vehicle route="...">`. `route_distribution` also keeps its name: it is a
+weighted distribution literal (`r1:0.7,r2:0.3`), not a single reference.
+
 ## How a flow declares its path
 
 A flow declares its path in exactly ONE of two ways:
@@ -75,7 +100,7 @@ A flow declares its path in exactly ONE of two ways:
 - **OD flow** — `origin` + `destination`. The simulator derives the path at
   request time (shortest travel time by default, or one of the route-choice
   modes through `routing_mode`).
-- **Route flow** — `route_id`. The flow follows that authored route exactly.
+- **Route flow** — `route`. The flow follows that authored route exactly.
 
 Neither form, or both forms on the same flow, is a hard error naming the flow:
 the path definition would be ambiguous and there is no sensible default. A
@@ -96,15 +121,15 @@ ignored).
     <flow flow_id="mair_to_mm_shortest" origin="M-Air" destination="Michigan Medicine"
           arrival_model="poisson" arrival_rate_per_hour="140"/>
     <!-- OD flow choosing between two authored routes. -->
-    <flow origin="North Campus" destination="Central Campus"
+    <flow flow_id="nc_to_cc_spread" origin="North Campus" destination="Central Campus"
           arrival_model="uniform" arrival_rate_per_hour="220" vehicle_type="hybrid"
           routing_mode="route_distribution"
           route_distribution="nc_to_cc_main:0.8,nc_to_cc_alt:0.2"/>
     <!-- Route flow: follows the authored route, no origin/destination. -->
-    <flow flow_id="mm_express_shuttle" route_id="mair_to_mm_express"
+    <flow flow_id="mm_express_shuttle" route="mair_to_mm_express"
           arrival_model="uniform" period="120" vehicle_type="quadrotor"/>
     <!-- A second flow over the SAME route, with its own arrival process. -->
-    <flow flow_id="mm_express_medical" route_id="mair_to_mm_express"
+    <flow flow_id="mm_express_medical" route="mair_to_mm_express"
           arrival_model="poisson" arrival_rate_per_hour="6"
           priority_class="medical" priority_rank="10"
           service_class="medical_delivery"/>
@@ -139,9 +164,10 @@ ignored).
   experiments with no flows configured.
 - Unknown flow attributes are rejected. Use the documented fields rather than
   ad hoc attributes.
-- Retired shared-ID demand fields are rejected with a rename hint to `origin`,
-  `destination`, or `route_id`. Values are the semantic node/route IDs from the
-  network file.
+- Retired demand fields are rejected with a rename hint naming the
+  replacement: `origin_object_id` → `origin`, `destination_object_id` →
+  `destination`, `route_object_id` / `route_id` → `route`, `route_ids` →
+  `routes`. Values are the semantic node/route IDs from the network file.
 - The retired `<od_demand>`/`<od_pair>` and `<route_demand>`/`<route>` sections
   are rejected with a pointer to `<flows>`; a child-element value anywhere in
   the document is rejected with the attribute-style spelling of the same

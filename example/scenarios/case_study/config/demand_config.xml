@@ -11,11 +11,20 @@
 
   <!-- One <flow> per demand stream. A flow declares its path EITHER as an OD
        pair (origin + destination, plus an optional routing_mode) OR as a route
-       flow (route_id) - never both, and never neither. flow_id is optional and
-       defaults to the document-order name f0, f1, ... Arrival models other
-       than poisson include uniform, probability, and count; their parameters
-       (arrival_rate / arrival_rate_per_hour / period / probability / count)
-       are mutually exclusive. -->
+       flow (route) - never both, and never neither.
+
+       route REFERENCES a route relation whose own identity attribute is
+       route_id, so the flow says route="r0" and the route says route_id="r0" -
+       SUMO's split between <route id="r0"/>, which defines, and
+       <vehicle route="r0"/>, which references. routes="r1,r2" is the plural
+       form, an OD flow's candidate set.
+
+       flow_id is optional and defaults to the document-order name f0, f1, ...
+       When it IS authored it is the FIRST attribute of the row: identity leads.
+
+       Arrival models other than poisson include uniform, probability, and
+       count; their parameters (arrival_rate / arrival_rate_per_hour / period /
+       probability / count) are mutually exclusive. -->
   <flows>
     <flow origin="M-Air" destination="North Campus" arrival_model="poisson" arrival_rate_per_hour="33"/>
     <flow origin="Central Campus" destination="North Campus" arrival_model="poisson" arrival_rate_per_hour="39"/>

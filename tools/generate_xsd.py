@@ -36,8 +36,9 @@ simulation_config bounds      ``loader.SIMULATION_EXCLUSIVE_MINIMUMS``,
                               each record) and the per-kind attribute sets of
                               ``DEFAULT_SIMULATION_CONFIG``
 demand_config singletons      ``loader.DEFAULT_DEMAND_CONFIG``
-<flow> attributes             ``loader._FLOW_RESERVED_KEYS`` and the
-                              arrival/parameter key sets beside it
+<flow> attributes             ``loader._FLOW_RESERVED_KEYS`` (exported as
+                              ``FLOW_PATH_KEYS``) and the arrival/parameter key
+                              sets beside it
 arrival_model vocabulary      ``loft.core.arrival.ARRIVAL_MODELS``
 <network_smoothing>           ``AirspaceNetwork.NETWORK_SMOOTHING_DEFAULTS``
 smoothing vocabularies        ``loft.core.smoothing.CANONICAL_*``
@@ -522,8 +523,13 @@ def build_demand_config() -> str:
     xsd.comment(
         "Exactly one arrival source (arrival_rate / arrival_rate_per_hour / "
         "period / probability / count) and exactly one path form "
-        "(origin+destination XOR route_id) are required. XSD 1.0 cannot "
-        "express either; loader._arrival_spec and _flow_path_form enforce them."
+        "(origin+destination XOR route) are required. XSD 1.0 cannot "
+        "express either; loader._arrival_spec and _flow_path_form enforce them. "
+        "@route REFERENCES a route relation, whose own identity attribute is "
+        "route_id. That is SUMO's split between <route id=\"r0\"/>, which "
+        "defines, and <vehicle route=\"r0\"/>, which references. Attribute "
+        "ORDER is not expressible in XSD either; loader.FLOW_IDENTITY_KEY must "
+        "lead an authored row and check_conventions.py RULE-11 enforces it."
     )
     xsd.open("xs:complexType", {"name": "flowRow"})
     for key in sorted(typed):

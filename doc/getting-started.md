@@ -228,7 +228,10 @@ topology.
 | Corridors | `corridor_id`, `way_type`, `nominal_speed` (m/s), `geofencing_buffer` (m), `vehicle_access` |
 
 Use readable `node_id` / `route_id` values for vertiports and routes because demand files
-and simulation outputs refer to these semantic IDs. Review the completed
+and simulation outputs refer to these semantic IDs. A demand flow REFERENCES them
+by the type it points at rather than by the `_id` name that defines them, so a
+route relation carries `route_id="r0"` and the flow following it says
+`route="r0"`. Review the completed
 attribute list for each airspace element and edit values so corridors,
 vertiports and controlled nodes carry the intended operating
 structure and stable baseline assumptions for this scenario.

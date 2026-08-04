@@ -2,7 +2,7 @@
 
 A flow is one demand stream with its own arrival process and its own identity.
 It declares its path in exactly ONE of two ways: an OD pair (origin +
-destination, the system derives the path) or a route (route_id, the flow
+destination, the system derives the path) or a route (route, the flow
 follows that authored route). A route is a standalone path concept and carries
 no flow information, so SEVERAL flows may share one route — which is why the
 flow id, not the route id, is the demand identity in diagnostics and outputs.
@@ -135,7 +135,7 @@ def test_od_flow_and_route_flow_both_compile(tmp_path):
         tmp_path,
         "<flows>"
         '<flow flow_id="od" origin="n0" destination="n1" arrival_rate_per_hour="10"/>'
-        '<flow flow_id="via_route" route_id="r0" arrival_rate_per_hour="12"/>'
+        '<flow flow_id="via_route" route="r0" arrival_rate_per_hour="12"/>'
         "</flows>",
     )
     od_streams = get_od_demand_streams(path)
@@ -160,7 +160,7 @@ def test_flow_without_a_path_definition_is_rejected(tmp_path):
 def test_flow_with_both_path_definitions_is_rejected(tmp_path):
     path = _demand_file(
         tmp_path,
-        '<flows><flow flow_id="ambiguous" origin="n0" destination="n1" route_id="r0"'
+        '<flows><flow flow_id="ambiguous" origin="n0" destination="n1" route="r0"'
         ' arrival_rate_per_hour="10"/></flows>',
     )
     with pytest.raises(ValueError, match="'ambiguous' defines both"):
@@ -179,7 +179,7 @@ def test_half_specified_od_flow_is_rejected(tmp_path):
 def test_routing_mode_on_a_route_flow_warns_and_is_ignored(tmp_path, capsys):
     path = _demand_file(
         tmp_path,
-        '<flows><flow flow_id="fixed" route_id="r0" routing_mode="shortest_path"'
+        '<flows><flow flow_id="fixed" route="r0" routing_mode="shortest_path"'
         ' arrival_rate_per_hour="10"/></flows>',
     )
     streams = get_route_demand_streams(path)
@@ -200,7 +200,7 @@ def test_flow_ids_auto_generate_in_document_order(tmp_path):
         tmp_path,
         "<flows>"
         '<flow origin="n0" destination="n1" arrival_rate_per_hour="10"/>'
-        '<flow route_id="r0" arrival_rate_per_hour="11"/>'
+        '<flow route="r0" arrival_rate_per_hour="11"/>'
         '<flow origin="n1" destination="n0" arrival_rate_per_hour="12"/>'
         "</flows>",
     )
@@ -225,7 +225,7 @@ def test_duplicate_authored_flow_ids_are_rejected(tmp_path):
         tmp_path,
         "<flows>"
         '<flow flow_id="same" origin="n0" destination="n1" arrival_rate_per_hour="10"/>'
-        '<flow flow_id="same" route_id="r0" arrival_rate_per_hour="12"/>'
+        '<flow flow_id="same" route="r0" arrival_rate_per_hour="12"/>'
         "</flows>",
     )
     with pytest.raises(ValueError, match="Duplicate demand flow id 'same'"):
@@ -254,9 +254,9 @@ def test_several_flows_share_one_route_and_stay_distinguishable(tmp_path):
     path = _demand_file(
         tmp_path,
         "<flows>"
-        '<flow flow_id="scheduled_cargo" route_id="r0" arrival_model="count" count="3"'
+        '<flow flow_id="scheduled_cargo" route="r0" arrival_model="count" count="3"'
         ' begin="0" end="200" vehicle_type="hybrid"/>'
-        '<flow flow_id="on_demand_medical" route_id="r0" arrival_model="count" count="2"'
+        '<flow flow_id="on_demand_medical" route="r0" arrival_model="count" count="2"'
         ' begin="0" end="200" vehicle_type="hybrid" priority_class="medical"'
         ' priority_rank="10"/>'
         "</flows>",
@@ -299,8 +299,8 @@ def test_route_flow_diagnostics_name_the_flow(tmp_path, capsys):
     path = _demand_file(
         tmp_path,
         "<flows>"
-        '<flow flow_id="ghost_a" route_id="no_such_route" arrival_rate_per_hour="10"/>'
-        '<flow flow_id="ghost_b" route_id="no_such_route" arrival_rate_per_hour="12"/>'
+        '<flow flow_id="ghost_a" route="no_such_route" arrival_rate_per_hour="10"/>'
+        '<flow flow_id="ghost_b" route="no_such_route" arrival_rate_per_hour="12"/>'
         "</flows>",
     )
     sim = AirspaceSimulation(
@@ -382,3 +382,79 @@ def test_public_flow_vocabulary_mirrors_the_compiler_key_sets():
     assert defaults["vehicle_type"] == "hybrid"
     assert defaults["priority_class"] == "regular"
     assert defaults["priority_rank"] == 0
+
+
+# ---------------------------------------------------------------------------
+# The flow's route reference is `route`, and identity leads the row
+# ---------------------------------------------------------------------------
+#
+# SUMO's split: <route id="r0"/> DEFINES a route's identity, <vehicle
+# route="r0"/> REFERENCES one. A flow referencing an authored route therefore
+# says route="r0" while the route relation carries route_id="r0". `route_ids`
+# became `routes` for the same reason.
+
+
+def test_a_route_flow_references_the_route_by_route(tmp_path):
+    streams = get_route_demand_streams(
+        _demand_file(tmp_path, '<flows><flow flow_id="shuttle" route="r0" '
+                          'arrival_rate_per_hour="12"/></flows>')
+    )
+    assert len(streams) == 1
+    # The AUTHORED attribute is `route`; the COMPILED stream keeps the runtime
+    # spelling route_id, which is the id of the route the flow resolved to and
+    # what the runtime, the ACI read model and the output writers publish.
+    assert streams[0]["route_id"] == "r0"
+
+
+@pytest.mark.parametrize(
+    "retired,replacement",
+    [("route_id", "route"), ("route_ids", "routes")],
+)
+def test_the_retired_id_suffixed_reference_names_its_replacement(
+    tmp_path, retired, replacement
+):
+    path = _demand_file(
+        tmp_path,
+        f'<flows><flow flow_id="f0" {retired}="r0" '
+        'arrival_rate_per_hour="10"/></flows>',
+    )
+    with pytest.raises(ValueError) as excinfo:
+        get_route_demand_streams(path)
+    message = str(excinfo.value)
+    assert f"{retired} -> {replacement}" in message
+    # The message explains the principle, not just the rename.
+    assert "REFERENCES" in message
+
+
+def test_an_od_flow_lists_candidate_routes_as_routes(tmp_path):
+    streams = get_od_demand_streams(
+        _demand_file(
+            tmp_path,
+            '<flows><flow flow_id="spread" origin="n0" destination="n1" '
+            'routes="r1,r2" arrival_rate_per_hour="10"/></flows>',
+        )
+    )
+    assert streams[0]["routing_mode"] == "route"
+    assert streams[0]["route_ids"] == "r1,r2"
+
+
+def test_the_exported_path_vocabulary_carries_the_reference_spellings():
+    """The editor's schema generator builds its flow record from this export."""
+    from loft.config import loader
+
+    assert "route" in loader.FLOW_PATH_KEYS
+    assert "routes" in loader.FLOW_PATH_KEYS
+    # The _id spellings are gone from the vocabulary entirely, not aliased.
+    assert "route_id" not in loader.FLOW_PATH_KEYS
+    assert "route_ids" not in loader.FLOW_PATH_KEYS
+    assert loader.FLOW_IDENTITY_KEY == "flow_id"
+    assert loader.FLOW_IDENTITY_KEY in loader.FLOW_PATH_KEYS
+
+
+def test_every_authored_flow_row_leads_with_its_identity():
+    """RULE-11 over the real tree: identity leads wherever flow_id is authored."""
+    from tools import check_conventions
+
+    violations: list = []
+    check_conventions.check_identity_leads(violations)
+    assert violations == []

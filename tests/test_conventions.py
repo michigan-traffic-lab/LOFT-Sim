@@ -304,3 +304,110 @@ def test_rule9_ignores_an_epsilon_and_a_clamp_with_no_literal(tmp_path):
         tmp_path,
     )
     assert found == []
+
+
+# ---------------------------------------------------------------------------
+# RULE 10 / RULE 11 -- the format boundary and the identity/reference split
+# ---------------------------------------------------------------------------
+
+def _xml_rule(check, tmp_path, name, body):
+    path = tmp_path / name
+    path.write_text(body, encoding="utf-8")
+    original = check_conventions._authored_xml_files
+    check_conventions._authored_xml_files = lambda: [str(path)]
+    try:
+        found: list = []
+        check(found)
+        return [v.message for v in found]
+    finally:
+        check_conventions._authored_xml_files = original
+
+
+def test_rule10_rejects_an_unconverted_simulation_config_section(tmp_path):
+    messages = _xml_rule(
+        check_conventions.check_option_form_scope,
+        tmp_path,
+        "simulation_config.xml",
+        '<simulation_config><time begin="0" step="0.2"/></simulation_config>',
+    )
+    assert any("only an option element carries a value" in m or "not an option element" in m
+               for m in messages), messages
+
+
+def test_rule10_accepts_the_option_form_and_the_output_records(tmp_path):
+    messages = _xml_rule(
+        check_conventions.check_option_form_scope,
+        tmp_path,
+        "simulation_config.xml",
+        "<simulation_config>"
+        '<time><begin value="0"/><step value="0.2"/></time>'
+        '<uncertainty><enabled value="true"/>'
+        '<nav><position_error_std value="2"/></nav></uncertainty>'
+        '<output><summary_output file="s.xml" interval="60"/></output>'
+        "</simulation_config>",
+    )
+    assert messages == []
+
+
+def test_rule10_rejects_the_option_form_leaking_into_another_document(tmp_path):
+    """The exception is scoped; it must not spread."""
+    messages = _xml_rule(
+        check_conventions.check_option_form_scope,
+        tmp_path,
+        "additional.xml",
+        "<additional><network_smoothing><enabled value=\"true\"/>"
+        "</network_smoothing></additional>",
+    )
+    assert any("scoped to simulation_config.xml alone" in m for m in messages), messages
+
+
+def test_rule11_requires_the_identity_attribute_to_lead(tmp_path):
+    messages = _xml_rule(
+        check_conventions.check_identity_leads,
+        tmp_path,
+        "demand_config.xml",
+        '<demand_config><flows>'
+        '<flow origin="a" destination="b" flow_id="f0" arrival_rate="1"/>'
+        "</flows></demand_config>",
+    )
+    assert any("identity leads" in m for m in messages), messages
+
+
+def test_rule11_rejects_an_id_suffixed_reference_and_names_the_replacement(tmp_path):
+    messages = _xml_rule(
+        check_conventions.check_identity_leads,
+        tmp_path,
+        "demand_config.xml",
+        '<demand_config><flows>'
+        '<flow flow_id="f0" route_id="r0" arrival_rate="1"/>'
+        "</flows></demand_config>",
+    )
+    assert any("use 'route'" in m for m in messages), messages
+
+
+def test_rule11_accepts_the_canonical_row(tmp_path):
+    messages = _xml_rule(
+        check_conventions.check_identity_leads,
+        tmp_path,
+        "demand_config.xml",
+        '<demand_config><flows>'
+        '<flow flow_id="f0" route="r0" arrival_rate="1"/>'
+        '<flow flow_id="f1" origin="a" destination="b" routes="r1,r2" arrival_rate="1"/>'
+        "</flows></demand_config>",
+    )
+    assert messages == []
+
+
+def test_rule11_ignores_a_commented_out_example(tmp_path):
+    """A header comment naming the retired spelling in order to replace it."""
+    messages = _xml_rule(
+        check_conventions.check_identity_leads,
+        tmp_path,
+        "demand_config.xml",
+        "<demand_config>\n"
+        "  <!-- Retired: <flow route_id=\"r0\" flow_id=\"f0\"/>\n"
+        "       Write instead: <flow flow_id=\"f0\" route=\"r0\"/> -->\n"
+        "  <flows/>\n"
+        "</demand_config>",
+    )
+    assert messages == []

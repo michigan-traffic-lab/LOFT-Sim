@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+- **A `<flow>` row now leads with `flow_id`, and the flow's route reference is
+  `route`, not `route_id`.** The editor wrote
+  `<flow route_id="r0" flow_id="f0" .../>`, which puts what the row POINTS AT
+  before what the row IS. Identity leads: a reader scanning a demand file is
+  looking for which flow a row is.
+
+  The naming half matches SUMO exactly. `<route id="r0">` DEFINES a route and
+  `<vehicle route="r0">` REFERENCES one, so an attribute that defines an
+  identity is `<thing>_id` and an attribute that points at another object is
+  named after that object's TYPE with no `_id` suffix. A flow following an
+  authored route therefore says `route="r0"` while the route relation itself
+  still carries `route_id="r0"`. `route_ids` became `routes` for the same
+  reason. Both retired spellings are rejected with the replacement named and the
+  principle stated; there is no alias.
+
+  **`FLOW_PATH_KEYS` changed, and the editor consumes it.** The export is now
+  `{flow_id, origin, destination, routing_mode, route, routes,
+  route_distribution}`, and the one-of path group is `route` XOR
+  (`origin` + `destination`). `FLOW_IDENTITY_KEY` is a new export naming the
+  attribute that must lead a row. The editor's schema generator builds its flow
+  record from these sets and fails generation on disagreement, so its generated
+  schema, its JOSM presets, its demand writer's attribute order and its
+  validator all move with this.
+
+  Deliberately NOT renamed, each for a recorded reason:
+
+  | Kept | Why |
+  | --- | --- |
+  | `route_distribution` | A weighted distribution literal (`r1:0.7,r2:0.3`), not a single reference. SUMO calls the same construct a `routeDistribution` |
+  | `corridor_overrides`' `<corridor corridor_id="...">` | The row IS ABOUT that corridor, so the reference is the row's own identity — SUMO's `<edgeData id="...">`. RULE-5 forbids the bare `id` SUMO uses there |
+  | `element_overrides`' `<element element_id="...">` | Same: the row is about that element |
+  | `origin` / `destination` | Already reference spellings; the `_object_id` forms were retired earlier |
+  | `flow@vehicle_type` | A vehicle type's identity attribute IS `vehicle_type` (`<vehicle vehicle_type="...">`), and a bare `type` is exactly the drift RULE-5 removed. SUMO would write `type="..."` here, so this is the one place our rule and SUMO's disagree; the conflict is recorded rather than resolved silently |
+  | output columns (`tripinfo@route_id`, `fcd@route_id`) | Output documents are the SUMO-output analogue, which uses `id` for the described object and carries no config-style reference vocabulary. RULE-5 already records outputs as a separate vocabulary |
+  | the COMPILED demand stream's `route_id` / `route_ids` keys | Runtime objects, not authored records. `route_id` there is the id of the route the flow resolved to, which the runtime, the ACI read model and the output writers already publish. The authored-to-runtime translation happens once, in the flow compiler |
+
+  `tools/check_conventions.py` RULE-11 encodes both halves over every authored
+  document: the identity attribute must be the row's FIRST attribute, and an
+  `_id`-suffixed reference on a `<flow>` is a violation naming its replacement.
+  The loader deliberately does not enforce ORDER — XML attribute order is not
+  semantic, and a machine-written file must not be able to become
+  unreadable-but-valid — so order is checked on what we author. While adding
+  RULE-11, the checker's XML comment stripping was fixed to span multiple lines;
+  it was per-line, so a header comment that showed a retired spelling in order to
+  name its replacement was reported as using it.
+
 - **`input.additional_file` accepts several files, comma separated, like SUMO's
   `--additional-files`.** One `additional.xml` had to carry every scenario
   addition at once — smoothing, vehicle types and the measured

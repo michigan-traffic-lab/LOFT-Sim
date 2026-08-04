@@ -555,7 +555,7 @@ def test_demand_loader_rejects_retired_object_id_keys(tmp_path):
         </demand_config>
         """,
     )
-    with pytest.raises(ValueError, match="retired shared-ID demand field.*origin"):
+    with pytest.raises(ValueError, match="retired demand field.*origin_object_id -> origin"):
         get_od_demand_streams(od_path)
 
     route_path = _write(
@@ -570,7 +570,7 @@ def test_demand_loader_rejects_retired_object_id_keys(tmp_path):
         </demand_config>
         """,
     )
-    with pytest.raises(ValueError, match="retired shared-ID demand field.*route_id"):
+    with pytest.raises(ValueError, match="retired demand field.*route_object_id -> route"):
         get_route_demand_streams(route_path)
 
 
@@ -603,7 +603,7 @@ def test_demand_loader_rejects_raw_derived_ids_without_echoing_them(tmp_path):
         <?xml version="1.0" encoding="utf-8"?>
         <demand_config>
           <flows>
-            <flow route_id="{raw_route_reference}" arrival_rate_per_hour="10"/>
+            <flow route="{raw_route_reference}" arrival_rate_per_hour="10"/>
           </flows>
         </demand_config>
         """,

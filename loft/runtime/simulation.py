@@ -479,9 +479,9 @@ class AirspaceSimulation:
         choices = self._parse_route_choices(stream)
         if not choices:
             print(
-                f"Warning: demand {flow} requires route_ids or route_distribution "
+                f"Warning: demand {flow} requires routes or route_distribution "
                 "for explicit routing (a flow that follows a single authored "
-                "route is a route flow: give it route_id and no origin/destination)."
+                "route is a route flow: give it route and no origin/destination)."
             )
             return None
 

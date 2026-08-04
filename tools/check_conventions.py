@@ -824,6 +824,82 @@ def check_xml_element_text(violations: list[Violation]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# RULE 11 -- identity leads, and a reference is not an _id
+# ---------------------------------------------------------------------------
+#
+# Decision: the owner's configuration-format review, on seeing
+# ``<flow route_id="..." flow_id="..." .../>``: identity leads. A reader scanning
+# a demand file is looking for WHICH flow a row is, not what it points at, so the
+# row's own identity is its FIRST attribute.
+#
+# The second half of the same decision is the naming split, which matches SUMO
+# exactly: ``<route id="r0">`` DEFINES a route and ``<vehicle route="r0">``
+# REFERENCES one. An attribute that defines an object's identity is
+# ``<thing>_id``; an attribute that points at another object is named after that
+# object's TYPE with no ``_id`` suffix. So a flow says ``route="r0"`` and
+# ``routes="r1,r2"`` while the route relation itself carries ``route_id``.
+#
+# A row that IS ABOUT an object is the recorded exception and stays keyed by that
+# object's identity attribute -- ``<corridor corridor_id="c3">``,
+# ``<element element_id="c3">`` -- because there the reference IS the row's
+# identity. SUMO draws the same line: ``<edgeData id="...">`` is about an edge,
+# ``<vehicle route="...">`` merely points at a route. RULE-5 forbids the bare
+# ``id`` SUMO would use for the first case, which is why ours reads
+# ``corridor_id`` rather than ``id``.
+#
+# The loader deliberately does NOT enforce attribute ORDER: XML attribute order
+# is not semantic, and a machine-written file must not be able to become
+# unreadable-but-valid. Order is a property of what WE author, so it is checked
+# here, over the documents in the tree.
+
+#: Record element -> the attribute that is its own identity and must come first.
+#: Only elements whose identity is genuinely their own appear here; a row that is
+#: about another object (``<corridor>``, ``<element>``) is keyed by that object's
+#: id, which is also first, and is included for the same reason.
+_ROW_IDENTITY_ATTRIBUTE = {
+    "flow": "flow_id",
+    "vehicle": "vehicle_type",
+    "corridor": "corridor_id",
+    "element": "element_id",
+    "class": "name",
+    "operation_strategy": "strategy_id",
+}
+
+#: Flow attributes that were ``_id``-suffixed references and are now named after
+#: the type they reference. Authoring the old spelling is a violation here and a
+#: hard error in the loader.
+_RETIRED_REFERENCE_ATTRIBUTES = {
+    "route_id": ("flow", "route"),
+    "route_ids": ("flow", "routes"),
+}
+
+
+def check_identity_leads(violations: list[Violation]) -> None:
+    for path in _authored_xml_files():
+        for line, element, attributes in _xml_row_attributes(path):
+            for attribute, (owner, replacement) in _RETIRED_REFERENCE_ATTRIBUTES.items():
+                if element == owner and attribute in attributes:
+                    violations.append(Violation(
+                        path, line, "RULE-11",
+                        f"<{element}> uses {attribute!r}, which claims the row "
+                        f"DEFINES that identity; a row that REFERENCES another "
+                        f"object names the attribute after its type -- use "
+                        f"{replacement!r} (SUMO: <route id=\"r0\"/> defines, "
+                        "<vehicle route=\"r0\"/> references)",
+                    ))
+            identity = _ROW_IDENTITY_ATTRIBUTE.get(element)
+            if identity is None or identity not in attributes:
+                continue
+            if attributes[0] != identity:
+                violations.append(Violation(
+                    path, line, "RULE-11",
+                    f"<{element}> puts {attributes[0]!r} before its identity "
+                    f"attribute {identity!r}; identity leads, so a reader sees "
+                    "WHICH record a row is before what it points at",
+                ))
+
+
+# ---------------------------------------------------------------------------
 # RULE 10 -- the .sumocfg exception is scoped to simulation_config.xml
 # ---------------------------------------------------------------------------
 #
@@ -1109,6 +1185,21 @@ _XML_ELEMENT_RE = re.compile(r"<\s*([A-Za-z_][\w.:-]*)")
 _OSM_TAG_RE = re.compile(r'<tag\s+k="([^"]+)"')
 
 
+def _strip_xml_comments(source: str) -> str:
+    """Blank every XML comment, keeping the line count so line numbers hold.
+
+    A commented-out example is documentation, not authored configuration -- a
+    header comment that shows the retired spelling in order to name the
+    replacement must not be reported as using it. Comments span several lines
+    routinely (every shipped config opens with one), so this cannot be a
+    per-line strip.
+    """
+    def blank(match: re.Match) -> str:
+        return "\n" * match.group(0).count("\n")
+
+    return re.sub(r"<!--.*?-->", blank, source, flags=re.DOTALL)
+
+
 def _xml_attribute_names(path: str, *, with_element: bool = False):
     """Yield (line, attribute) or (line, element, attribute) for one document.
 
@@ -1116,12 +1207,10 @@ def _xml_attribute_names(path: str, *, with_element: bool = False):
     number, and ElementTree discards them.
     """
     element = ""
-    for lineno, line in enumerate(_read(path).split("\n"), 1):
+    for lineno, line in enumerate(_strip_xml_comments(_read(path)).split("\n"), 1):
         stripped = line.strip()
-        if stripped.startswith("<!--") or stripped.startswith("<?"):
+        if stripped.startswith("<?"):
             continue
-        # Strip inline comments so commented-out examples are not checked.
-        line = re.sub(r"<!--.*?-->", "", line)
         match = _XML_ELEMENT_RE.search(line)
         if match:
             element = match.group(1)
@@ -1131,6 +1220,24 @@ def _xml_attribute_names(path: str, *, with_element: bool = False):
                 yield lineno, element, attr
             else:
                 yield lineno, attr
+
+
+def _xml_row_attributes(path: str):
+    """Yield ``(line, element, [attribute, ...])`` per authored element START tag.
+
+    Attribute ORDER is what RULE-11 checks, and ElementTree throws it away (it
+    stores attributes in a dict keyed by name), so the source text is what is
+    read. One element start tag may span several lines; the tag is accumulated
+    until its ``>`` so a multi-line row reports its attributes in order.
+    """
+    source = _strip_xml_comments(_read(path))
+    for match in re.finditer(r"<\s*([A-Za-z_][\w.:-]*)((?:[^<>\"]|\"[^\"]*\")*)>", source):
+        element = match.group(1)
+        attributes = [m.group(1) for m in _XML_ATTR_RE.finditer(match.group(2))]
+        if not attributes:
+            continue
+        line = source.count("\n", 0, match.start()) + 1
+        yield line, element, attributes
 
 
 def _osm_tag_keys(path: str):
@@ -1152,6 +1259,7 @@ CHECKS = (
     ("RULE-6 no XML element text", check_xml_element_text),
     ("RULE-9 configured clamps report", check_configured_clamps),
     ("RULE-10 .sumocfg option form is scoped", check_option_form_scope),
+    ("RULE-11 identity leads and a reference is not an _id", check_identity_leads),
 )
 
 

@@ -1235,15 +1235,35 @@ def _fixed_parameters(entry: dict, defaults: dict, reserved: set[str], *, contex
 
 # Path-definition and identity attributes of a <flow> record. Everything else
 # is an arrival-process key or a demand parameter (see the key sets above).
+#
+# NAMING: an attribute that DEFINES an object's identity is ``<thing>_id``; an
+# attribute that REFERENCES another object is named after that object's TYPE,
+# with no ``_id`` suffix. This is SUMO's own split -- ``<route id="r0">`` defines
+# and ``<vehicle route="r0">`` references -- and it is why a flow says
+# ``route="r0"`` while the route relation it points at carries ``route_id``.
+# ``flow_id`` stays ``_id`` because it is the flow's OWN identity.
+#
+# A row that IS ABOUT an object stays keyed by that object's identity attribute
+# instead (``<corridor corridor_id="c3">``, ``<element element_id="c3">``): there
+# the reference is the row's identity, which is the same distinction SUMO draws
+# between ``<edgeData id="...">`` and ``<vehicle route="...">``.
 _FLOW_RESERVED_KEYS = {
     "flow_id",
     "origin",
     "destination",
     "routing_mode",
-    "route_id",
-    "route_ids",
+    "route",
+    "routes",
     "route_distribution",
 }
+
+#: The FIRST attribute of a ``<flow>`` row. Identity leads: a reader scanning a
+#: demand file is looking for which flow a row is, not what it points at.
+#: ``tools/check_conventions.py`` RULE-11 enforces the position in every authored
+#: document; the loader accepts any order XML gives it, because XML attribute
+#: order is not semantic and a machine-written file must not be able to become
+#: unreadable-but-valid.
+FLOW_IDENTITY_KEY = "flow_id"
 
 
 # ---------------------------------------------------------------------------
@@ -1268,9 +1288,15 @@ FLOW_ARRIVAL_CONTROL_KEYS = frozenset(_ARRIVAL_CONTROL_KEYS)
 FLOW_DEMAND_PARAMETER_KEYS = frozenset(_DEMAND_PARAMETER_KEYS)
 
 #: Path-definition and identity keys: ``flow_id`` plus the path vocabulary.
-#: The path itself is a ONE-OF: ``route_id`` XOR (``origin`` + ``destination``)
-#: (see :func:`_flow_path_form`); ``routing_mode`` / ``route_ids`` /
+#: The path itself is a ONE-OF: ``route`` XOR (``origin`` + ``destination``)
+#: (see :func:`_flow_path_form`); ``routing_mode`` / ``routes`` /
 #: ``route_distribution`` refine an OD flow only.
+#:
+#: CHANGED: the one-of used to be ``route_id`` XOR (``origin`` + ``destination``)
+#: and the candidate list used to be ``route_ids``. Both were renamed to the
+#: reference spelling (see ``_FLOW_RESERVED_KEYS``). Every consumer of this
+#: export -- including the editor's schema generator, its generated schema, its
+#: JOSM presets and its demand writers -- has to move with it.
 FLOW_PATH_KEYS = frozenset(_FLOW_RESERVED_KEYS)
 
 
@@ -1289,18 +1315,26 @@ def flow_defaults() -> dict:
 _RETIRED_DEMAND_KEY_HINTS = {
     "origin_object_id": "origin",
     "destination_object_id": "destination",
-    "route_object_id": "route_id",
+    "route_object_id": "route",
+    # An ``_id`` suffix on a flow attribute claims the flow DEFINES the route's
+    # identity. It references one, so it is named after the referenced type.
+    "route_id": "route",
+    "route_ids": "routes",
 }
 
 
 def _reject_retired_demand_keys(entry: dict, context: str) -> None:
     retired = sorted(set(entry) & set(_RETIRED_DEMAND_KEY_HINTS))
     if retired:
-        targets = sorted({_RETIRED_DEMAND_KEY_HINTS[key] for key in retired})
+        renames = ", ".join(
+            f"{key} -> {_RETIRED_DEMAND_KEY_HINTS[key]}" for key in retired
+        )
         raise ValueError(
-            f"{context} uses retired shared-ID demand field(s); rename them to the "
-            f"canonical field(s) {', '.join(targets)}. Values are semantic node/route "
-            "IDs from the network file."
+            f"{context} uses retired demand field(s): {renames}. An attribute that "
+            "DEFINES an identity is <thing>_id; one that REFERENCES another object "
+            "is named after that object's type, so a flow following an authored "
+            'route says route="r0" while the route itself carries route_id="r0". '
+            "Values are semantic node/route IDs from the network file."
         )
 
 
@@ -1309,11 +1343,11 @@ def _reject_raw_derived_demand_references(entry: dict, context: str) -> None:
 
     values = [
         str(entry.get(key, "") or "").strip()
-        for key in ("origin", "destination", "route_id")
+        for key in ("origin", "destination", "route")
     ]
-    route_ids = str(entry.get("route_ids", "") or "").strip()
-    if route_ids:
-        values.extend(token.strip() for token in route_ids.replace(";", ",").split(","))
+    routes = str(entry.get("routes", "") or "").strip()
+    if routes:
+        values.extend(token.strip() for token in routes.replace(";", ",").split(","))
     if any(is_legacy_raw_derived_semantic_id(value) for value in values if value):
         raise ValueError(
             f"{context} uses a raw-derived structural reference in a canonical demand "
@@ -1364,21 +1398,21 @@ def _flow_path_form(entry: dict, context: str) -> str:
     """Classify a flow record as an ``od`` or a ``route`` flow.
 
     A flow declares its path in exactly ONE of two ways: ``origin`` +
-    ``destination`` (the system derives the path) or ``route_id`` (the flow
-    follows that authored route). Neither form, or both, is a hard error:
-    the path definition would be ambiguous and there is no sensible default.
+    ``destination`` (the system derives the path) or ``route`` (the flow follows
+    that authored route). Neither form, or both, is a hard error: the path
+    definition would be ambiguous and there is no sensible default.
     """
     origin = str(entry.get("origin", "") or "").strip()
     destination = str(entry.get("destination", "") or "").strip()
-    route_id = str(entry.get("route_id", "") or "").strip()
+    route = str(entry.get("route", "") or "").strip()
     has_od = bool(origin or destination)
-    if has_od and route_id:
+    if has_od and route:
         raise ValueError(
             f"{context} defines both an OD pair (origin/destination) and a "
-            "route_id. A flow declares its path exactly one way: origin + "
-            "destination, or route_id. A route already carries its endpoints."
+            "route. A flow declares its path exactly one way: origin + "
+            "destination, or route. A route already carries its endpoints."
         )
-    if route_id:
+    if route:
         return "route"
     if origin and destination:
         if origin == destination:
@@ -1391,11 +1425,11 @@ def _flow_path_form(entry: dict, context: str) -> str:
         missing = "destination" if origin else "origin"
         raise ValueError(
             f"{context} is missing {missing}. An OD flow needs both origin and "
-            "destination; a route flow needs route_id instead."
+            "destination; a route flow needs route instead."
         )
     raise ValueError(
         f"{context} declares no path. Give it either origin + destination "
-        "(OD flow) or route_id (route flow)."
+        "(OD flow) or route (route flow)."
     )
 
 
@@ -1428,16 +1462,21 @@ def _configured_demand_streams(cfg):
         # Blank means "auto-generate"; _assign_flow_ids fills the
         # document-order f0/f1/... name once every record is compiled.
         stream = {"flow_id": authored_id}
+        # The AUTHORED attribute is the reference spelling (``route`` /
+        # ``routes``); the COMPILED stream keeps the runtime spelling
+        # (``route_id`` / ``route_ids``), which is the id of the route the flow
+        # resolved to and is what the runtime, the ACI read model and the output
+        # writers already publish. The translation happens here, once.
         if form == "route":
             if str(entry.get("routing_mode", "") or "").strip():
                 routing_mode_on_route_flow.append(context)
-            stream["route_id"] = str(entry.get("route_id", "")).strip()
+            stream["route_id"] = str(entry.get("route", "")).strip()
         else:
             routing_mode = str(entry.get("routing_mode", "") or "").strip().lower().replace("-", "_")
             if not routing_mode:
                 if str(entry.get("route_distribution", "") or "").strip():
                     routing_mode = "route_distribution"
-                elif str(entry.get("route_ids", "") or "").strip():
+                elif str(entry.get("routes", "") or "").strip():
                     routing_mode = "route"
                 else:
                     routing_mode = "shortest_path"
@@ -1446,7 +1485,7 @@ def _configured_demand_streams(cfg):
                 "destination": str(entry.get("destination", "")).strip(),
                 "routing_mode": routing_mode,
                 "route_id": "",
-                "route_ids": str(entry.get("route_ids", "") or "").strip(),
+                "route_ids": str(entry.get("routes", "") or "").strip(),
                 "route_distribution": str(entry.get("route_distribution", "") or "").strip(),
             })
         stream.update(arrival)
@@ -1636,10 +1675,10 @@ def _warn_unreferenced_optional_inputs(config_path) -> None:
 
 
 # Retired demand sections. Demand is authored as ONE <flows> list; a flow is
-# an OD flow (origin + destination) or a route flow (route_id).
+# an OD flow (origin + destination) or a route flow (route).
 _RETIRED_DEMAND_SECTIONS = {
     "od_demand": "<flows><flow origin=\"...\" destination=\"...\" .../></flows>",
-    "route_demand": "<flows><flow route_id=\"...\" .../></flows>",
+    "route_demand": "<flows><flow flow_id=\"...\" route=\"...\" .../></flows>",
 }
 
 
@@ -1967,6 +2006,6 @@ def get_od_demand_streams(demand_file=None):
 
 
 def get_route_demand_streams(demand_file=None):
-    """The route flows (route_id) of a demand configuration."""
+    """The route flows (``route``) of a demand configuration."""
     cfg = load_demand_config(demand_file)
     return _configured_route_demand_streams(cfg)

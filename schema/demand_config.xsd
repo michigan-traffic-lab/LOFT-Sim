@@ -37,7 +37,7 @@
   <xs:complexType name="trafficSection">
     <xs:attribute name="arrival_rate" type="loftNumber" use="optional"/>
   </xs:complexType>
-  <!-- Exactly one arrival source (arrival_rate / arrival_rate_per_hour / period / probability / count) and exactly one path form (origin+destination XOR route_id) are required. XSD 1.0 cannot express either; loader._arrival_spec and _flow_path_form enforce them. -->
+  <!-- Exactly one arrival source (arrival_rate / arrival_rate_per_hour / period / probability / count) and exactly one path form (origin+destination XOR route) are required. XSD 1.0 cannot express either; loader._arrival_spec and _flow_path_form enforce them. @route REFERENCES a route relation, whose own identity attribute is route_id. That is SUMO's split between <route id="r0"/>, which defines, and <vehicle route="r0"/>, which references. Attribute ORDER is not expressible in XSD either; loader.FLOW_IDENTITY_KEY must lead an authored row and check_conventions.py RULE-11 enforces it. -->
   <xs:complexType name="flowRow">
     <xs:attribute name="arrival_model" type="arrivalModel" use="optional"/>
     <xs:attribute name="arrival_rate" type="loftNumber" use="optional"/>
@@ -52,9 +52,9 @@
     <xs:attribute name="priority_class" type="xs:string" use="optional"/>
     <xs:attribute name="priority_rank" type="xs:string" use="optional"/>
     <xs:attribute name="probability" type="loftNumber" use="optional"/>
+    <xs:attribute name="route" type="xs:string" use="optional"/>
     <xs:attribute name="route_distribution" type="xs:string" use="optional"/>
-    <xs:attribute name="route_id" type="xs:string" use="optional"/>
-    <xs:attribute name="route_ids" type="xs:string" use="optional"/>
+    <xs:attribute name="routes" type="xs:string" use="optional"/>
     <xs:attribute name="routing_mode" type="xs:string" use="optional"/>
     <xs:attribute name="service_class" type="xs:string" use="optional"/>
     <xs:attribute name="vehicle_type" type="xs:string" use="optional"/>
