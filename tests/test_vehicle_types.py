@@ -218,8 +218,20 @@ def test_the_shipped_override_example_is_a_partial_override_that_takes_effect():
 
 
 def test_the_generated_builtin_profile_table_is_current():
-    """The complete parameter list lives in the docs and is generated."""
+    """The complete parameter list lives in the docs and is generated.
+
+    It is generated from ``BUILTIN_VEHICLE_PROFILES``, not from the live
+    ``VEHICLE_PROFILES`` registry, so a scenario loaded earlier in the process
+    cannot rewrite the table that describes the simulator's own defaults. This
+    test asserts exactly that: it registers an override FIRST and the table must
+    still be current.
+    """
+    from loft.models.vehicle import BUILTIN_VEHICLE_PROFILES
     from tools import generate_doc_tables
+
+    register_vehicle_types([{"vehicle_type": "hybrid", "mass": "999"}], source="test")
+    assert get_vehicle_profile("hybrid")["performance"]["mass"] == pytest.approx(999.0)
+    assert BUILTIN_VEHICLE_PROFILES["hybrid"]["performance"]["mass"] == pytest.approx(25.0)
 
     assert generate_doc_tables.main(["--check"]) == 0
 

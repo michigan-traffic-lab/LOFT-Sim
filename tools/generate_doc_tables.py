@@ -48,10 +48,10 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from loft.models.vehicle import (  # noqa: E402
+    BUILTIN_VEHICLE_PROFILES,
     DYNAMICS_PROFILE_KEYS,
     OPTIONAL_PERFORMANCE_PROFILE_KEYS,
     PERFORMANCE_PROFILE_KEYS,
-    VEHICLE_PROFILES,
 )
 
 GENERATED_BY = "tools/generate_doc_tables.py"
@@ -138,7 +138,7 @@ def build_builtin_vehicle_profiles() -> str:
             "is the only place a reader can learn them."
         )
 
-    types = list(VEHICLE_PROFILES)
+    types = list(BUILTIN_VEHICLE_PROFILES)
     lines: list[str] = []
 
     def table(title: str, block: str, required: set[str], optional: set[str]) -> None:
@@ -154,7 +154,7 @@ def build_builtin_vehicle_profiles() -> str:
                 _VEHICLE_FIELD_UNITS[field],
                 "yes" if field in required else "no",
             ]
-            row += [_cell(VEHICLE_PROFILES[name], block, field) for name in types]
+            row += [_cell(BUILTIN_VEHICLE_PROFILES[name], block, field) for name in types]
             lines.append("| " + " | ".join(row) + " |")
         lines.append("")
 
@@ -162,7 +162,7 @@ def build_builtin_vehicle_profiles() -> str:
         "`label` is the only non-numeric field and the only one with a fallback "
         "(a title-cased `vehicle_type`); the built-ins carry "
         + ", ".join(
-            f"`{name}` = `{VEHICLE_PROFILES[name].get('label', '')}`" for name in types
+            f"`{name}` = `{BUILTIN_VEHICLE_PROFILES[name].get('label', '')}`" for name in types
         )
         + "."
     )

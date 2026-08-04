@@ -175,6 +175,20 @@ VEHICLE_PROFILES = {
 }
 
 
+#: The BUILT-IN profiles, frozen at import.
+#:
+#: ``VEHICLE_PROFILES`` is a mutable process-global registry: loading a scenario
+#: whose additional configuration carries a ``<vehicle_types>`` row REWRITES the
+#: entry it names, in place, for the rest of the process. So "what is registered
+#: right now" and "what does the built-in `hybrid` weigh" are two different
+#: questions, and code that means the second one must not ask the first.
+#:
+#: The documentation table of built-in defaults is generated from THIS, so the
+#: table describes the simulator rather than whichever scenario happened to be
+#: loaded last.
+BUILTIN_VEHICLE_PROFILES = deepcopy(VEHICLE_PROFILES)
+
+
 def canonicalize_vehicle_type(vehicle_type: str | None) -> str:
     normalized = str(vehicle_type or DEFAULT_VEHICLE_TYPE).strip().lower().replace("-", "_")
     aliases = {

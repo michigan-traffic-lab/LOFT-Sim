@@ -127,10 +127,15 @@
   ignored.
 
   The complete parameter list, with every built-in's default and every unit, is
-  now GENERATED from `loft.models.vehicle` into
+  now GENERATED from the new frozen `BUILTIN_VEHICLE_PROFILES` snapshot in
+  `loft.models.vehicle` into
   `doc/configuration/vehicle-profile-config.md` by the new
   `tools/generate_doc_tables.py` (`--check` is a CI gate and runs in the suite),
-  so it cannot drift from the registry. Because the unit convention keeps SI base
+  so it cannot drift from the registry. The snapshot exists because
+  `VEHICLE_PROFILES` is a mutable process-global that any loaded scenario's
+  `<vehicle_types>` row rewrites in place, so "what is registered right now" and
+  "what does the built-in `hybrid` weigh" are two different questions and the
+  table must ask the second. Because the unit convention keeps SI base
   units out of key names on purpose, the documentation is the only place a reader
   learns them; the generator therefore FAILS when a registry field has no
   declared unit, rather than shipping a blank cell. The two shipped scenarios'
