@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<additional>
+  <!-- A worked vehicle-type override, and nothing else.
+
+       This file exists to show the common case in the smallest honest form: a
+       row that names an EXISTING type and lists only the parameters that
+       change. Every parameter the row does not name is INHERITED from the
+       built-in profile - all 16 remaining performance fields and all 13
+       dynamics fields keep their built-in hybrid values. That is why the row is
+       two attributes long instead of thirty.
+
+       hybrid is the type chosen because it is the one that actually flies here:
+       both shipped scenarios set demand_defaults vehicle_type="hybrid" and no
+       flow overrides it, so every vehicle in a default run is a hybrid.
+
+       Values are XML attributes; nesting only groups.
+
+       Built-in hybrid: mass 25 kg, hover_power 2600 W. The override raises both,
+       so the effect is observable in a run: a heavier airframe with a higher
+       hover draw consumes more energy over the same missions.
+
+       Defining a NEW type is the other case, and there the complete field set is
+       required because there is nothing to inherit from. The complete set, with
+       every built-in default, is generated from the registry into
+       doc/configuration/vehicle-profile-config.md - it is deliberately NOT
+       copied here, where it would go stale. -->
+  <vehicle_types>
+    <vehicle vehicle_type="hybrid" mass="32.0" hover_power="3100.0" />
+  </vehicle_types>
+</additional>

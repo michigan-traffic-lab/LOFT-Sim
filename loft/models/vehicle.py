@@ -215,9 +215,20 @@ def _profile_label(vehicle_type: str) -> str:
 def register_vehicle_profile(vehicle_type: str, profile: dict, source: str = "") -> str:
     """Register or override a vehicle profile.
 
-    Existing built-in profiles may be partially overridden. New profile names
-    must provide a complete performance and dynamics block so the simulation can
-    construct both the performance and true-state models.
+    Two cases, and which fields are REQUIRED differs between them:
+
+    * **Overriding a type that already exists** (a built-in, or one an earlier
+      row registered): the profile carries only the fields that CHANGE, and every
+      parameter it does not name is INHERITED from the existing profile. This is
+      the same relationship SUMO's ``vType`` has with the ``vType`` it inherits
+      from -- state the difference, not the whole type. Nothing beyond the name is
+      required.
+    * **Defining a NEW type**: there is nothing to inherit from, so the complete
+      ``PERFORMANCE_PROFILE_KEYS`` and ``DYNAMICS_PROFILE_KEYS`` sets must be
+      present (``OPTIONAL_PERFORMANCE_PROFILE_KEYS`` stay optional). A missing
+      field is an error naming every field that is missing, because the
+      simulation builds three models out of the set: the performance envelope,
+      the energy model, and the 6-DOF true state.
     """
     if not isinstance(profile, dict):
         raise ValueError(f"Vehicle profile '{vehicle_type}' must be a mapping")
@@ -266,14 +277,21 @@ VEHICLE_TYPE_RECORD_KEYS = (
 def _vehicle_type_record_blocks(record: dict, *, label: str) -> tuple[dict, dict, str]:
     """Split one flat ``<vehicle .../>`` row into performance/dynamics blocks.
 
-    A malformed numeric value produces one warning and is dropped (so a
-    built-in override keeps its built-in value and a brand-new type reports
-    the field as missing); an unknown attribute is silently ignored.
+    A malformed numeric value produces one warning and is dropped (so an
+    override keeps the value it inherited and a brand-new type reports the field
+    as missing).
+
+    An attribute that is not a profile field is an ERROR naming the attribute.
+    It used to be ignored in silence, which is the worst available answer: a
+    typo in a parameter name produced a type that looked configured, inherited
+    the built-in value for the field the author meant to change, and ran without
+    a word.
     """
     performance: dict[str, float] = {}
     dynamics: dict[str, float] = {}
     display_label = str(record.get("label", "") or "")
     malformed: list[str] = []
+    unknown: list[str] = []
     for key, value in record.items():
         key = str(key)
         if key in {VEHICLE_TYPE_IDENTITY_KEY, "label"}:
@@ -283,6 +301,7 @@ def _vehicle_type_record_blocks(record: dict, *, label: str) -> tuple[dict, dict
         elif key in DYNAMICS_PROFILE_KEYS:
             target = dynamics
         else:
+            unknown.append(key)
             continue
         if value in {None, ""}:
             continue
@@ -290,6 +309,14 @@ def _vehicle_type_record_blocks(record: dict, *, label: str) -> tuple[dict, dict
             target[key] = float(value)
         except (TypeError, ValueError):
             malformed.append(key)
+    if unknown:
+        raise ValueError(
+            f"Vehicle type {label} carries the unrecognised attribute(s) "
+            + ", ".join(sorted(unknown))
+            + ". A <vehicle> row carries vehicle_type, an optional label, and "
+            "performance/dynamics profile fields only; see "
+            "doc/configuration/vehicle-profile-config.md for the complete set."
+        )
     if malformed:
         print(
             f"Warning: vehicle type {label} has non-numeric value(s) for "

@@ -8,6 +8,7 @@ nested profile XML format.
 
 from __future__ import annotations
 
+import os
 from copy import deepcopy
 
 import pytest
@@ -15,6 +16,8 @@ import pytest
 from loft.config.loader import load_additional_config
 from loft.models import VEHICLE_PROFILES, get_vehicle_profile, register_vehicle_types
 from loft.models.vehicle import DYNAMICS_PROFILE_KEYS, PERFORMANCE_PROFILE_KEYS
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 COMPLETE_ROW = {
@@ -131,14 +134,94 @@ def test_a_malformed_value_warns_once_and_keeps_the_builtin(tmp_path, capsys):
     assert get_vehicle_profile("quadrotor")["performance"]["mass"] == pytest.approx(10.0)
 
 
-def test_an_unknown_attribute_is_silently_ignored(tmp_path):
+def test_an_unknown_attribute_is_rejected_by_name(tmp_path):
+    """A typo in a parameter name must not produce a type that looks configured."""
     row = dict(COMPLETE_ROW, wingspan="4.2")
     path = _additional(tmp_path, f"<vehicle_types>{_row_markup(row)}</vehicle_types>")
+    with pytest.raises(ValueError, match="unrecognised attribute"):
+        register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
+
+
+# ---------------------------------------------------------------------------
+# Partial override with inheritance: the common case, and what is required
+# ---------------------------------------------------------------------------
+
+def test_a_partial_override_inherits_every_unset_parameter(tmp_path):
+    """Overriding one field leaves the whole rest of the profile intact.
+
+    This is the semantics the shipped example demonstrates: to change a built-in
+    type's mass you write only mass, and the other 30 parameters are inherited.
+    """
+    path = _additional(
+        tmp_path,
+        '<vehicle_types><vehicle vehicle_type="hybrid" mass="32.0" '
+        'hover_power="3100.0"/></vehicle_types>',
+    )
+    builtin = deepcopy(get_vehicle_profile("hybrid"))
     register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
 
-    profile = get_vehicle_profile("heavy_cargo")
-    assert "wingspan" not in profile["performance"]
-    assert "wingspan" not in profile["dynamics"]
+    profile = get_vehicle_profile("hybrid")
+    assert profile["performance"]["mass"] == pytest.approx(32.0)
+    assert profile["performance"]["hover_power"] == pytest.approx(3100.0)
+    # The field SET is unchanged -- nothing was dropped and nothing was zeroed.
+    assert set(profile["performance"]) == set(builtin["performance"])
+    assert set(profile["dynamics"]) == set(builtin["dynamics"])
+    for field, value in builtin["performance"].items():
+        if field in {"mass", "hover_power"}:
+            continue
+        assert profile["performance"][field] == pytest.approx(value), field
+    assert profile["dynamics"] == builtin["dynamics"]
+    assert profile["label"] == builtin["label"]
+
+
+def test_the_shipped_override_example_is_a_partial_override_that_takes_effect():
+    """The shipped example must stay minimal AND stay live.
+
+    ``example/cases/additional_vehicle_types.xml`` is the worked example the
+    documentation points at. It is checked here rather than only described,
+    because the failure mode this project keeps hitting is a value that is parsed
+    and then ignored.
+    """
+    import os
+
+    from loft.config import settings
+
+    path = os.path.join(
+        REPO_ROOT, "example", "cases", "additional_vehicle_types.xml"
+    )
+    rows = load_additional_config(path)["vehicle_types"]
+    assert len(rows) == 1, "the example is deliberately ONE row"
+    row = rows[0]
+    # A partial override of a BUILT-IN, not an invented type: that is the point.
+    assert row["vehicle_type"] in VEHICLE_PROFILES
+    overridden = set(row) - {"vehicle_type", "label"}
+    assert overridden, "an example that overrides nothing demonstrates nothing"
+    assert len(overridden) <= 2, "short is the point; the full set lives in the docs"
+
+    builtin = deepcopy(get_vehicle_profile(row["vehicle_type"]))
+    for field in overridden:
+        assert float(row[field]) != pytest.approx(
+            builtin["performance"].get(field, builtin["dynamics"].get(field))
+        ), f"{field} equals the built-in default, so the example proves nothing"
+
+    # Loading the scenario that references it applies the override for real.
+    config = os.path.join(
+        REPO_ROOT, "example", "cases", "config_vehicle_type_override.xml"
+    )
+    settings.activate_simulation_config(config)
+    active = get_vehicle_profile(row["vehicle_type"])
+    for field in overridden:
+        assert active["performance"][field] == pytest.approx(float(row[field]))
+    # ... and inherits the rest.
+    assert set(active["dynamics"]) == set(builtin["dynamics"])
+    assert active["dynamics"] == builtin["dynamics"]
+
+
+def test_the_generated_builtin_profile_table_is_current():
+    """The complete parameter list lives in the docs and is generated."""
+    from tools import generate_doc_tables
+
+    assert generate_doc_tables.main(["--check"]) == 0
 
 
 def test_an_additional_config_without_vehicle_types_registers_nothing(tmp_path):

@@ -2,6 +2,59 @@
 
 ## Unreleased
 
+- **The vehicle-type section now ships a worked PARTIAL-OVERRIDE example, the
+  complete parameter list is generated into the docs, and an unrecognised
+  parameter name is an error instead of being ignored.** The dead
+  `vehicle_profiles.json` sidecar is gone from the editor's samples (the
+  simulator never had one: `grep -rn "vehicle_profiles\|profile_file" loft/`
+  returns nothing, and `vehicle.profile_file` has been in
+  `check_conventions.py`'s deleted-field registry since it was retired). Its only
+  real content was the ability to define a vehicle type, and that already lives
+  in `additional.xml` — but the shipped example of it was a 30-attribute invented
+  `heavy_cargo` type, which is not the thing a user usually wants.
+
+  What a user usually wants is to change one parameter of a type that already
+  exists, and the loader already supported exactly that — **verified, not
+  assumed**: a row naming an existing type overrides only the fields it lists and
+  INHERITS every other parameter (`register_vehicle_profile` deep-merges over the
+  built-in; `_vehicle_type_record_blocks` only emits the fields the row carries).
+  That is the same relationship SUMO's `vType` has with the `vType` it inherits
+  from. The two cases are now documented as the two cases they are: overriding an
+  existing type requires nothing beyond `vehicle_type`, while defining a NEW type
+  has nothing to inherit from and must carry the complete performance and
+  dynamics field set, with a missing field named in the error.
+
+  `example/cases/additional_vehicle_types.xml` is the live worked example, and it
+  is deliberately two attributes long: it names the built-in `hybrid` — the type
+  that actually flies, since both shipped scenarios set
+  `demand_defaults vehicle_type="hybrid"` and no flow overrides it — and sets
+  `mass="32.0" hover_power="3100.0"`, inheriting the other 29 parameters.
+  `example/cases/config_vehicle_type_override.xml` runs it. The override is
+  measured rather than asserted: over the same 120 s of traffic (9 vehicles, seed
+  2002), `total_power` 26665.83 -> 30415.83 W and `total_energy_consumed`
+  1479118.17 -> 1672848.17 J. A test pins that the shipped example stays a
+  partial override of a built-in, stays at most two attributes, differs from the
+  built-in defaults it overrides, and takes effect when its scenario is loaded —
+  the failure mode that keeps recurring here is a value that is parsed and then
+  ignored.
+
+  The complete parameter list, with every built-in's default and every unit, is
+  now GENERATED from `loft.models.vehicle` into
+  `doc/configuration/vehicle-profile-config.md` by the new
+  `tools/generate_doc_tables.py` (`--check` is a CI gate and runs in the suite),
+  so it cannot drift from the registry. Because the unit convention keeps SI base
+  units out of key names on purpose, the documentation is the only place a reader
+  learns them; the generator therefore FAILS when a registry field has no
+  declared unit, rather than shipping a blank cell. The two shipped scenarios'
+  `additional.xml` comments shrank from the 30-attribute invented type to the
+  two-attribute override plus a pointer to that generated table.
+
+  Finally, an attribute on a `<vehicle>` row that is not a profile field is now
+  an error naming the attribute. It used to be ignored in silence, which is the
+  worst available answer: a typo in a parameter name produced a type that looked
+  configured, silently inherited the built-in value for the field the author
+  meant to change, and ran without a word.
+
 - **`simulation_config.xml` is now a `.sumocfg`: a section groups, and every
   setting is its own option element carrying a `value` attribute.** The file had
   drifted to one attribute row per section

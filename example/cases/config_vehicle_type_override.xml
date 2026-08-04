@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<simulation_config>
+  <input>
+    <network_file value="example/scenarios/default/network/airspace_network_enriched.osm"/>
+    <demand_file value="example/scenarios/default/config/demand_config.xml"/>
+    <additional_file value="additional_vehicle_types.xml"/>
+  </input>
+  <runtime>
+    <gui value="false"/>
+    <random_seed value="2002"/>
+    <randomize_seed value="false"/>
+  </runtime>
+  <time>
+    <begin value="0"/>
+    <step value="0.2"/>
+    <total_duration value="120.0"/>
+  </time>
+  <output>
+    <summary_output file="outputs/examples/vehicle_type_override/summary.xml" interval="30.0"/>
+    <tripinfo_output file="outputs/examples/vehicle_type_override/tripinfo.xml"/>
+  </output>
+</simulation_config>

@@ -165,102 +165,141 @@ themselves stay pinned to the authored waypoints in both cases, and the
 neighbour geometry is read before any corridor is rewritten, so the result does
 not depend on corridor order.
 
-## User-defined vehicle types
+## Vehicle types
 
 A vehicle type is ONE attribute-style row. `vehicle_type` is the identity
 attribute — the same name a demand `<flow vehicle_type="...">` or a corridor
-`vehicle_access` tag uses to reference the type. Performance and dynamics
-fields share one flat row because the two field sets are disjoint; the loader
-splits them apart on registration.
+`vehicle_access` tag uses to reference the type. Performance and dynamics fields
+share one flat row because the two field sets are disjoint; the loader splits
+them apart on registration.
+
+The section does two different jobs, and which fields are REQUIRED depends on
+which one you are doing.
+
+### Overriding a built-in type: write only what changes
+
+Naming a built-in type (`quadrotor`, `fixed_wing`, `hybrid`) — or any type
+already registered — **overrides only the fields the row lists and inherits every
+other parameter from that type's built-in profile.** This is the common case, and
+it is why the row is usually one or two attributes long:
 
 ```xml
 <vehicle_types>
-  <vehicle vehicle_type="heavy_cargo" label="Heavy Cargo VTOL"
-           mass="45" payload="12" battery_capacity="30000000" min_airspeed="0"
-           max_speed_factor="1.6" max_accel="8" max_decel="8"
-           max_climb_rate="3" max_descent_rate="2.5" max_vertical_accel="8"
-           max_turn_rate="10" speed_response_time_constant="3"
-           vertical_speed_response_time_constant="3" hover_power="4200"
-           quadratic_speed_power_coeff="7" cubic_speed_power_coeff="0.8"
-           climb_power_coeff="450" turn_power_coeff="60"
-           inertia_xx="2.0" inertia_yy="2.6" inertia_zz="3.8"
-           reference_area="1.1" drag_coefficient_x="0.4"
-           drag_coefficient_y="0.8" drag_coefficient_z="0.95"
-           max_control_accel="8" attitude_time_constant="0.8"
-           attitude_damping_ratio="0.85" max_roll="25" max_pitch="18"
-           max_body_rate="70" />
-  <!-- A row naming a built-in type overrides only the fields it lists. -->
-  <vehicle vehicle_type="quadrotor" mass="12" />
+  <!-- Every parameter this row does not name keeps its built-in hybrid value. -->
+  <vehicle vehicle_type="hybrid" mass="32.0" hover_power="3100.0"/>
 </vehicle_types>
 ```
 
-Registered types are available alongside the built-in `quadrotor`,
-`fixed_wing`, and `hybrid`. Absent the section, nothing changes.
+That row changes `mass` from `25` to `32` and `hover_power` from `2600` to
+`3100` W, and leaves the other 29 performance and dynamics parameters exactly as
+the built-in defines them. It is the same relationship SUMO's `vType` has with
+the `vType` it inherits from: state the difference, not the whole type.
 
-### Identity attributes
+Nothing is required beyond `vehicle_type` when overriding, so there is no minimum
+row. A row is not additive across parameters it does not name and it never zeroes
+an unnamed field.
 
-| Attribute | Unit | Required | Meaning |
-| --- | --- | --- | --- |
-| `vehicle_type` | name | yes | The type name flows and `vehicle_access` reference |
-| `label` | text | no | Display name; defaults to a title-cased `vehicle_type` |
+### Defining a NEW type: the field set must be complete
 
-### Performance fields
+A row naming a type that does not exist yet has nothing to inherit from, so it
+must carry **every** performance and dynamics field, and a missing one is an error
+naming the field. The simulator needs the complete set to construct three things:
+the performance envelope, the energy model, and the 6-DOF true-state model. The
+`Required for a new type` column of the tables below is the authoritative list.
 
-| Field | Unit | Meaning |
-| --- | --- | --- |
-| `mass` | kg | Empty mass |
-| `payload` | kg | Carried payload mass |
-| `battery_capacity` | J | Usable energy capacity |
-| `min_airspeed` | m/s | Stall / minimum sustainable airspeed |
-| `max_speed_factor` | ratio | Multiple of the nominal speed the type may fly |
-| `max_accel` | m/s^2 | Longitudinal acceleration limit |
-| `max_decel` | m/s^2 | Longitudinal deceleration limit |
-| `max_climb_rate` | m/s | Climb-rate limit |
-| `max_descent_rate` | m/s | Descent-rate limit |
-| `max_vertical_accel` | m/s^2 | Vertical acceleration limit |
-| `max_turn_rate` | deg/s | Heading-rate limit |
-| `speed_response_time_constant` | s | First-order speed-response time constant |
-| `vertical_speed_response_time_constant` | s | First-order vertical-speed response time constant |
-| `hover_power` | W | Power draw in hover |
-| `quadratic_speed_power_coeff` | ratio | Quadratic speed term of the power model |
-| `cubic_speed_power_coeff` | ratio | Cubic speed term of the power model |
-| `climb_power_coeff` | ratio | Climb term of the power model |
-| `turn_power_coeff` | ratio | Turn term of the power model |
+`label` is optional in both cases, and `max_airspeed` is optional even for a new
+type — see the table note.
 
-### Dynamics fields
-
-| Field | Unit | Meaning |
-| --- | --- | --- |
-| `inertia_xx`, `inertia_yy`, `inertia_zz` | kg*m^2 | Principal moments of inertia |
-| `reference_area` | m^2 | Aerodynamic reference area |
-| `drag_coefficient_x`, `drag_coefficient_y`, `drag_coefficient_z` | ratio | Body-axis drag coefficients |
-| `max_control_accel` | m/s^2 | Control-authority acceleration limit |
-| `attitude_time_constant` | s | Attitude-loop time constant |
-| `attitude_damping_ratio` | ratio | Attitude-loop damping ratio |
-| `max_roll`, `max_pitch` | deg | Attitude limits |
-| `max_body_rate` | deg/s | Body-rate limit |
+XSD 1.0 cannot express "required only when the name is new", so the schema marks
+only `vehicle_type` as required and the loader is the authority on the rest. The
+rejection names every missing field at once.
 
 ### Registration rules
 
-- A row naming a built-in type (`quadrotor`, `fixed_wing`, `hybrid`) or a type
-  already registered overrides only the fields it lists; everything else keeps
-  its previous value.
-- A row naming a NEW type must carry the complete performance and dynamics
-  field sets, so the simulator can construct the performance envelope, the
-  energy model, and the 6-DOF true-state model. A missing field is an error
-  naming the field.
+- A row naming a built-in or already-registered type overrides only the fields it
+  lists; every other parameter is inherited.
+- A row naming a NEW type must carry the complete performance and dynamics field
+  sets. A missing field is an error naming the field.
 - A row without `vehicle_type` is an error.
-- A non-numeric value produces one warning and the field is dropped: a built-in
-  override keeps the built-in value, and a new type reports the field as
-  missing.
-- An unknown attribute is silently ignored.
+- A row carrying an attribute that is not a profile field is an error naming the
+  attribute. (It used to be ignored in silence, which meant a typo in a parameter
+  name produced a type that looked configured and was not.)
+- A non-numeric value produces one warning and the field is dropped: an override
+  keeps the inherited value, and a new type reports the field as missing.
 
-Corridor-level `vehicle_access` tags reference built-in or user-defined type
-names:
+Registered types are available alongside the built-ins. Absent the section,
+nothing changes. Corridor-level `vehicle_access` tags reference built-in or
+user-defined type names:
 
 ```text
 vehicle_access=quadrotor,heavy_cargo
 ```
+
+### Identity fields
+
+| Attribute | Unit | Required | Meaning |
+| --- | --- | --- | --- |
+| `vehicle_type` | name | always | The type name flows and `vehicle_access` reference |
+| `label` | text | never | Display name; defaults to a title-cased `vehicle_type` |
+
+### The complete parameter set, with every built-in default
+
+The table below is GENERATED from `loft.models.vehicle` by
+`tools/generate_doc_tables.py`, so it cannot drift from the registry the
+simulator actually reads. Do not edit it by hand; CI fails when it is stale.
+
+`max_airspeed` is recognised but not required even for a new type: it is the
+ABSOLUTE speed ceiling, and a profile that omits it falls back to
+`max_speed_factor * cruise_speed`, which is a ratio of a scenario knob and can
+therefore fall below the profile's own `min_airspeed`. Declaring it is how a
+profile states an envelope no scenario setting can invert. No built-in declares
+one.
+
+<!-- BEGIN GENERATED: builtin-vehicle-profiles (tools/generate_doc_tables.py) -->
+`label` is the only non-numeric field and the only one with a fallback (a title-cased `vehicle_type`); the built-ins carry `quadrotor` = `Quadrotor`, `fixed_wing` = `Fixed-wing`, `hybrid` = `Hybrid VTOL`.
+
+#### Performance fields
+
+| Field | Unit | Required for a new type | `quadrotor` | `fixed_wing` | `hybrid` |
+| --- | --- | --- | --- | --- | --- |
+| `battery_capacity` | J | yes | `7200000` | `12000000` | `18000000` |
+| `climb_power_coeff` | ratio | yes | `250` | `320` | `380` |
+| `cubic_speed_power_coeff` | ratio | yes | `1.2` | `0.35` | `0.6` |
+| `hover_power` | W | yes | `1800` | `900` | `2600` |
+| `mass` | kg | yes | `10` | `18` | `25` |
+| `max_accel` | m/s^2 | yes | `10` | `10` | `10` |
+| `max_climb_rate` | m/s | yes | `4` | `3` | `3.5` |
+| `max_decel` | m/s^2 | yes | `10` | `10` | `10` |
+| `max_descent_rate` | m/s | yes | `3` | `2.5` | `3` |
+| `max_speed_factor` | ratio | yes | `1.2` | `2` | `1.8` |
+| `max_turn_rate` | deg/s | yes | `20` | `10` | `14` |
+| `max_vertical_accel` | m/s^2 | yes | `10` | `10` | `10` |
+| `min_airspeed` | m/s | yes | `0` | `12` | `0` |
+| `payload` | kg | yes | `0` | `2` | `4` |
+| `quadratic_speed_power_coeff` | ratio | yes | `8` | `4` | `5.5` |
+| `speed_response_time_constant` | s | yes | `2` | `3` | `2.5` |
+| `turn_power_coeff` | ratio | yes | `35` | `55` | `50` |
+| `vertical_speed_response_time_constant` | s | yes | `2` | `3` | `2.5` |
+| `max_airspeed` | m/s | no | *(unset)* | *(unset)* | *(unset)* |
+
+#### Dynamics fields
+
+| Field | Unit | Required for a new type | `quadrotor` | `fixed_wing` | `hybrid` |
+| --- | --- | --- | --- | --- | --- |
+| `attitude_damping_ratio` | ratio | yes | `0.9` | `0.8` | `0.85` |
+| `attitude_time_constant` | s | yes | `0.45` | `0.8` | `0.65` |
+| `drag_coefficient_x` | ratio | yes | `0.9` | `0.18` | `0.35` |
+| `drag_coefficient_y` | ratio | yes | `0.9` | `0.8` | `0.75` |
+| `drag_coefficient_z` | ratio | yes | `1.1` | `0.9` | `0.9` |
+| `inertia_xx` | kg*m^2 | yes | `0.35` | `0.9` | `1.2` |
+| `inertia_yy` | kg*m^2 | yes | `0.35` | `1.4` | `1.6` |
+| `inertia_zz` | kg*m^2 | yes | `0.65` | `2` | `2.4` |
+| `max_body_rate` | deg/s | yes | `120` | `70` | `90` |
+| `max_control_accel` | m/s^2 | yes | `10` | `10` | `10` |
+| `max_pitch` | deg | yes | `25` | `15` | `20` |
+| `max_roll` | deg | yes | `25` | `35` | `30` |
+| `reference_area` | m^2 | yes | `0.18` | `0.75` | `0.65` |
+<!-- END GENERATED: builtin-vehicle-profiles -->
 
 ## Measured corridor overrides
 

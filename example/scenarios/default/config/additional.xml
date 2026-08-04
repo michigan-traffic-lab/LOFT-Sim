@@ -40,31 +40,25 @@
                      preserve_vertiport_interfaces="false"
                      blend_endpoint_tangents="false" />
 
-  <!-- User-defined vehicle types. One attribute-style <vehicle> row per type;
-       vehicle_type is the name a demand <flow vehicle_type="..."> references.
-       A row naming a built-in type (quadrotor / fixed_wing / hybrid) overrides
-       only the fields it lists; a new type must carry the complete field set.
-       Units: mass/payload kg, battery_capacity J, speeds m/s, accelerations
-       m/s^2, rates deg/s, angles deg, time constants s, power W, inertia
-       kg*m^2, reference_area m^2.
+  <!-- Vehicle types. One attribute-style <vehicle> row per type; vehicle_type
+       is the name a demand <flow vehicle_type="..."> references.
+
+       Overriding an EXISTING type (a built-in quadrotor / fixed_wing / hybrid,
+       or one an earlier row registered) lists ONLY the parameters that change
+       and INHERITS every other parameter from that type's profile - which is
+       why the row below is two attributes long and not thirty:
 
   <vehicle_types>
-    <vehicle vehicle_type="heavy_cargo" label="Heavy Cargo VTOL"
-             mass="45" payload="12" battery_capacity="30000000" min_airspeed="0"
-             max_speed_factor="1.6" max_accel="8" max_decel="8"
-             max_climb_rate="3" max_descent_rate="2.5" max_vertical_accel="8"
-             max_turn_rate="10" speed_response_time_constant="3"
-             vertical_speed_response_time_constant="3" hover_power="4200"
-             quadratic_speed_power_coeff="7" cubic_speed_power_coeff="0.8"
-             climb_power_coeff="450" turn_power_coeff="60"
-             inertia_xx="2.0" inertia_yy="2.6" inertia_zz="3.8"
-             reference_area="1.1" drag_coefficient_x="0.4"
-             drag_coefficient_y="0.8" drag_coefficient_z="0.95"
-             max_control_accel="8" attitude_time_constant="0.8"
-             attitude_damping_ratio="0.85" max_roll="25" max_pitch="18"
-             max_body_rate="70" />
+    <vehicle vehicle_type="hybrid" mass="32.0" hover_power="3100.0" />
   </vehicle_types>
-  -->
+
+       Defining a NEW type has nothing to inherit from, so it must carry the
+       complete performance and dynamics field set; a missing field is an error
+       naming the field. That complete set, with every built-in default and every
+       unit, is GENERATED from the registry into
+       doc/configuration/vehicle-profile-config.md and is deliberately not copied
+       here, where it would go stale. A live worked example of the override above
+       ships as example/cases/additional_vehicle_types.xml. -->
 
   <!-- Measured per-corridor CNS support. Non-geographic, so it stays here
        rather than in the infrastructure .osm layer.

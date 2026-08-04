@@ -55,6 +55,29 @@ The demand file is intentionally empty and the optional Operation Strategy XML
 is omitted. ACI is a runtime override API; it is not a strategic model and does
 not need to be declared in configuration.
 
+## Vehicle-type override
+
+```bash
+loft-sim run -c example/cases/config_vehicle_type_override.xml --nogui
+```
+
+Demonstrates the common vehicle-type edit: `additional_vehicle_types.xml` names
+the EXISTING `hybrid` type and lists only `mass` and `hover_power`, so those two
+parameters are overridden and the other 29 are inherited from the built-in
+profile. `hybrid` is the type that actually flies here — both shipped scenarios
+set `demand_defaults vehicle_type="hybrid"` and no flow overrides it.
+
+The override is observable rather than merely parsed. Over the same 120 s of
+traffic (9 vehicles, seed 2002), with and without the additional file:
+
+| | `total_power` (W) | `total_energy_consumed` (J) |
+| --- | --- | --- |
+| built-in `hybrid` | 26665.83 | 1479118.17 |
+| overridden | 30415.83 | 1672848.17 |
+
+Defining a brand-new type instead requires the complete field set; see
+[Additional Configuration](../../doc/configuration/vehicle-profile-config.md).
+
 ## Batch smoke case
 
 ```bash
