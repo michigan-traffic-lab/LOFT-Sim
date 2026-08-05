@@ -405,3 +405,47 @@ def test_shipped_scenarios_declare_their_aggregate_rate_explicitly():
             "traffic.arrival_rate default; declare it explicitly"
         )
     assert checked, "no shipped demand_config.xml was found to check"
+
+
+def test_demand_document_is_closed_world():
+    """An unrecognised element in a demand document must be rejected.
+
+    A demand document used to accept any element it did not recognise, so
+    ``<flows>`` mistyped as ``<Flows>``, or a row mistyped as ``<Flow>``,
+    produced a document with zero flows and no complaint. Together with the
+    aggregate fallback that used to default to 1000 veh/h, an unnoticed typo
+    became a completed run on synthetic demand.
+
+    Each case below is a realistic typo, not a synthetic one.
+    """
+    import os
+    import tempfile
+
+    import pytest
+
+    from loft.config import loader
+
+    valid = (
+        '<demand><traffic arrival_rate="0.1"/>'
+        '<flows><flow flow_id="f1" route="r1" arrival_rate_per_hour="10"/></flows>'
+        "</demand>"
+    )
+
+    def load(document):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "demand_config.xml")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(document)
+            return loader.load_demand_config(path)
+
+    load(valid)  # the control: a conformant document still loads
+
+    for label, document in [
+        ("container mistyped", valid.replace("<flows>", "<Flows>").replace("</flows>", "</Flows>")),
+        ("row mistyped", valid.replace("<flow ", "<Flow ")),
+        ("singleton mistyped", valid.replace("<traffic", "<trafic")),
+    ]:
+        with pytest.raises(ValueError) as excinfo:
+            load(document)
+        message = str(excinfo.value)
+        assert "Unknown" in message, f"{label}: unhelpful message {message!r}"

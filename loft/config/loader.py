@@ -1706,6 +1706,12 @@ def _reject_child_element_values(element, label):
     )
 
 
+# Every element a demand document may carry at top level. Derived from what
+# the loader actually reads: the two singleton blocks in
+# ``DEFAULT_DEMAND_CONFIG`` plus the one container.
+_DEMAND_DOCUMENT_SECTIONS = frozenset(DEFAULT_DEMAND_CONFIG) | {"flows"}
+
+
 def _validate_demand_document_shape(path):
     """Reject retired demand sections and child-element values.
 
@@ -1722,6 +1728,30 @@ def _validate_demand_document_shape(path):
             + ", ".join(f"<{tag}>" for tag in retired)
             + f". Demand is authored as one <flows> list: {hints}."
         )
+    # Closed world. A demand document used to accept any element it did not
+    # recognise, so <flow> misspelled as <flows><Flow/></flows>, or <flows>
+    # written as <flow>, produced a document with zero flows and no complaint.
+    # That is the input half of the failure the aggregate fallback used to
+    # complete: an unnoticed typo, then a run.
+    unknown_sections = sorted(
+        {child.tag for child in root} - _DEMAND_DOCUMENT_SECTIONS
+    )
+    if unknown_sections:
+        raise ValueError(
+            "Unknown demand section(s) "
+            + ", ".join(f"<{tag}>" for tag in unknown_sections)
+            + ". A demand document carries "
+            + ", ".join(f"<{tag}>" for tag in sorted(_DEMAND_DOCUMENT_SECTIONS))
+            + " only, and every flow row is a <flow> inside <flows>."
+        )
+    for section in root.findall("flows"):
+        unknown_rows = sorted({child.tag for child in section} - {"flow"})
+        if unknown_rows:
+            raise ValueError(
+                "Unknown element(s) inside <flows>: "
+                + ", ".join(f"<{tag}>" for tag in unknown_rows)
+                + ". Every demand row is a <flow>."
+            )
     for tag in ("traffic", "demand_defaults"):
         for element in root.findall(tag):
             _reject_child_element_values(element, f"<{tag}>")

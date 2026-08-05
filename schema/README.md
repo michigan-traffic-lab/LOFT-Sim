@@ -80,10 +80,19 @@ rather than only those of the `kind` it declares, and `<class>` accepts the
 union of the corridor, node and vertiport rule tables. The loader is the
 authority in both cases.
 
-**Schema stricter, in two places.** The loader only runs its closed-world
-unknown-key check for `simulation_config`. Unknown sections and attributes in
-`demand_config.xml` and in `additional.xml` pass the loader silently and fail
-here. That is intentional.
+**Schema stricter, in one place.** The loader runs a closed-world check on
+`simulation_config` (unknown keys) and on `demand_config` (unknown sections,
+and unknown elements inside `<flows>`), so a typo in either is a load error,
+not a silent omission. `additional.xml` is the remaining gap: an unknown
+section there still passes the loader and fails only against this schema.
+
+That asymmetry used to be much worse and is worth remembering. A demand
+document accepted anything it did not recognise, so `<flows>` mistyped as
+`<Flows>` yielded zero flows without complaint — and `traffic.arrival_rate`
+defaulted to 1000 veh/h, so the aggregate fallback then produced a completed
+run over randomly chosen vertiport OD pairs. An unnoticed typo became
+plausible numbers rather than an error. The default is now zero and the
+document is closed-world; `tests/test_config_document_shape.py` pins both.
 
 Some constraints are not expressible in XSD 1.0 at all and remain the
 loader's: a `<flow>` needs exactly one arrival source and exactly one path
