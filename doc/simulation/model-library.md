@@ -156,7 +156,7 @@ order.
 ## Inspect the Resolved Configuration
 
 ```python
-import aci
+from loft import aci
 
 aci.start(config_file="example/scenarios/default/config/simulation_config.xml")
 try:

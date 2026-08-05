@@ -10,7 +10,7 @@ The following pattern starts the maintained scenario, submits one request,
 observes its decision state, and advances the simulation:
 
 ```python
-import aci
+from loft import aci
 
 aci.start(config_file="example/scenarios/default/config/simulation_config.xml", gui=False)
 try:

@@ -74,7 +74,7 @@ loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml --ba
 Runtime control through ACI:
 
 ```python
-import aci
+from loft import aci
 aci.start(config_file="example/scenarios/default/config/simulation_config.xml", gui=False)
 ```
 

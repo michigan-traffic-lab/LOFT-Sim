@@ -787,6 +787,22 @@ class AirspaceNetwork:
                 f"Network files must use the canonical .osm format: {filepath}. "
                 "Run scripts/migrate_legacy_network.py once for an older map."
             )
+        if not os.path.isfile(filepath):
+            # An installed wheel carries ``loft/`` only, so the repo-relative
+            # default in ``DEFAULT_SIMULATION_CONFIG["input"]["network_file"]``
+            # resolves to nothing and the caller gets here with a path built by
+            # joining a config directory onto a repository path. A bare
+            # FileNotFoundError naming that path tells the user nothing about
+            # what to do, so say it.
+            raise FileNotFoundError(
+                f"Network file not found: {filepath}\n"
+                "LOFT-Sim ships no scenario inside the installed package, so "
+                "there is no network to fall back on. Point at one explicitly:\n"
+                "  loft-sim run -c <scenario>/config/simulation_config.xml\n"
+                "The shipped scenarios (example/scenarios/case_study and "
+                "example/scenarios/default) live in the repository; clone it, or "
+                "author a scenario with the Airspace Network Editor."
+            )
         print(f"Loading network from {filepath}...")
         network, buildings, map_bounds = cls._load_osm_airspace(filepath, context_osm_file)
         print(f"Loaded {len(network.nodes)} nodes and {len(network.corridors)} corridors.")

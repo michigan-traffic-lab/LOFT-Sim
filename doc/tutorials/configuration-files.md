@@ -84,7 +84,7 @@ ACI is not a configuration mode. A normal scenario can be controlled simply by
 starting it from Python:
 
 ```python
-import aci
+from loft import aci
 
 aci.start(config_file="example/scenarios/default/config/simulation_config.xml")
 try:

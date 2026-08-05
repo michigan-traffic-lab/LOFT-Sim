@@ -16,7 +16,7 @@ Calling `aci.start()` twice without first calling `aci.close()` is an error.
 Use a `try`/`finally` block for controllers that may raise exceptions:
 
 ```python
-import aci
+from loft import aci
 
 aci.start(config_file="example/scenarios/default/config/simulation_config.xml")
 try:

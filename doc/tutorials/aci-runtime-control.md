@@ -13,7 +13,7 @@ special ACI value is needed in either configuration XML.
 ## 1. Start a Normal Scenario
 
 ```python
-import aci
+from loft import aci
 
 aci.start(
     config_file="example/scenarios/default/config/simulation_config.xml",

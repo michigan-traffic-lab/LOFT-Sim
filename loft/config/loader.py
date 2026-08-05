@@ -38,6 +38,14 @@ DEFAULT_DEMAND_CONFIG = {
     },
 }
 
+# These two default input paths are repository-relative and therefore only
+# meaningful from a source checkout. An installed wheel carries ``loft/`` and
+# nothing else -- ``example/`` is not package data -- so running with no
+# ``-c/--config`` from an installed copy cannot find them. That used to end in a
+# bare ``FileNotFoundError`` naming a path built by joining a config directory
+# onto a repo-relative path, which told the user nothing. ``_require_scenario``
+# below turns that into an actionable message; keep the two in step if these
+# paths change.
 DEFAULT_SIMULATION_CONFIG = {
     "input": {
         "network_file": "example/scenarios/default/network/airspace_network_enriched.osm",
@@ -1544,6 +1552,17 @@ def get_total_arrival_rate_from_config(cfg):
 
 
 def ensure_default_config_files():
+    """Materialise the default scenario's config files if they are missing.
+
+    This is an EXPLICIT verb, never a side effect. It used to be called at
+    import time from ``loft.config.settings`` and again from every
+    ``_load_config``, which meant importing the package wrote XML into
+    ``CONFIG_DIR`` -- and under a normal ``pip install`` that path resolves
+    inside ``site-packages``, so importing the library either mutated the
+    installation or crashed on a read-only one. The shipped repository already
+    tracks every one of these files, so the only situation this helps is a
+    checkout somebody has deleted them from.
+    """
     os.makedirs(CONFIG_DIR, exist_ok=True)
     defaults = {
         os.path.join(CONFIG_DIR, "demand_config.xml"): (DEFAULT_DEMAND_CONFIG, "demand_config"),
@@ -1555,7 +1574,8 @@ def ensure_default_config_files():
 
 
 def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
-    ensure_default_config_files()
+    # No ``ensure_default_config_files()`` here: loading a configuration must
+    # not write one. See that function's docstring.
     cfg = deepcopy(default_data)
     path = resolve_path(path or os.path.join(CONFIG_DIR, default_filename), base_dir=base_dir)
     if os.path.exists(path):

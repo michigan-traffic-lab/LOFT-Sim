@@ -16,7 +16,6 @@ from typing import Any
 
 from loft.config.loader import (
     config_dir_for_path,
-    ensure_default_config_files,
     INPUT_FILE_LIST_SEPARATOR,
     load_additional_config,
     split_input_file_list,
@@ -183,7 +182,12 @@ def apply_derived_uncertainty(uncertainty_cfg: Mapping[str, Any]) -> RuntimeSett
     return active
 
 
-ensure_default_config_files()
+# Importing this module must not touch the filesystem. It used to call
+# ``ensure_default_config_files()`` here, which writes XML into the default
+# scenario's config directory -- a path that resolves inside ``site-packages``
+# once the package is installed, so ``import loft`` either mutated the
+# installation or raised on a read-only one. The files it would write are all
+# tracked in the repository; materialising them is an explicit verb now.
 active = RuntimeSettings()
 active._replace(_load_runtime_tree(os.environ.get("LOFT_SIM_CONFIG")))
 

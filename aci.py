@@ -1,38 +1,15 @@
-"""Public module-level facade for the Airspace Control Interface (ACI)."""
+"""Root-level shim for :mod:`loft.aci`, for use from a source checkout.
 
-from loft.integration.aci_api import ACIException, aci as _aci
+The public module is ``loft.aci`` and that is what the documentation shows:
 
-simulation = _aci.simulation
-request = _aci.request
-vehicle = _aci.vehicle
-corridor = _aci.corridor
-junction = _aci.junction
-vertiport = _aci.vertiport
-environment = _aci.environment
+    from loft import aci
 
+This file exists so that ``import aci`` keeps working when you are sitting in
+a clone of the repository, which is how every ``example/`` script and the
+documentation harness run. It is deliberately NOT packaged -- a wheel exposes
+``loft.aci`` only, because a top-level ``aci`` module would squat a very
+generic name in every environment that installs LOFT-Sim.
+"""
 
-def start(*args, **kwargs):
-    return _aci.start(*args, **kwargs)
-
-
-def simulationStep(*args, **kwargs):
-    return _aci.simulationStep(*args, **kwargs)
-
-
-def close(*args, **kwargs):
-    return _aci.close(*args, **kwargs)
-
-
-__all__ = [
-    "ACIException",
-    "start",
-    "simulationStep",
-    "close",
-    "simulation",
-    "request",
-    "vehicle",
-    "corridor",
-    "junction",
-    "vertiport",
-    "environment",
-]
+from loft.aci import *  # noqa: F401,F403
+from loft.aci import ACIException, __all__  # noqa: F401
