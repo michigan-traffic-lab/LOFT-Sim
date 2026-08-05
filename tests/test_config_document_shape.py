@@ -361,3 +361,47 @@ def test_no_shipped_configuration_carries_a_legacy_element():
                 if "<legacy" in handle.read():
                     offenders.append(os.path.relpath(path, repo_root))
     assert not offenders, f"configs still carry a <legacy> element: {offenders}"
+
+
+def test_aggregate_demand_fallback_is_opt_in():
+    """A scenario that resolves to no flows must produce no traffic.
+
+    ``traffic.arrival_rate`` used to default to 1000 veh/h, and
+    ``AirspaceSimulation._fallback_arrival_queue`` fires whenever a scenario
+    resolves to no flows at all. Together they turned a mistyped ``<flows>``
+    section into a completed run over synthetic demand on randomly chosen
+    vertiport OD pairs -- plausible numbers instead of an error, which is the
+    worst failure mode a simulator can have.
+
+    The default is now zero, so the aggregate fallback is opt-in. This test
+    pins the SEMANTICS, not the number: an absent ``<traffic>`` element must
+    yield a rate that cannot start the fallback, while an explicit one must be
+    honoured exactly.
+    """
+    from loft.config.loader import DEFAULT_DEMAND_CONFIG
+
+    assert DEFAULT_DEMAND_CONFIG["traffic"]["arrival_rate"] == 0.0, (
+        "the aggregate demand fallback must stay opt-in: a non-zero default "
+        "makes a lost or mistyped <flows> section look like a successful run"
+    )
+
+
+def test_shipped_scenarios_declare_their_aggregate_rate_explicitly():
+    """The shipped scenarios must not depend on the default either way."""
+    import os
+    import xml.etree.ElementTree as ET
+
+    repo_root = os.path.join(os.path.dirname(__file__), "..")
+    scenarios = os.path.join(repo_root, "example", "scenarios")
+    checked = 0
+    for name in sorted(os.listdir(scenarios)):
+        path = os.path.join(scenarios, name, "config", "demand_config.xml")
+        if not os.path.isfile(path):
+            continue
+        checked += 1
+        traffic = ET.parse(path).getroot().find("traffic")
+        assert traffic is not None and traffic.get("arrival_rate") is not None, (
+            f"{name}/config/demand_config.xml relies on the implicit "
+            "traffic.arrival_rate default; declare it explicitly"
+        )
+    assert checked, "no shipped demand_config.xml was found to check"

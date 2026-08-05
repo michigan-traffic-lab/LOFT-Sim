@@ -12,9 +12,22 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 DEFAULT_SCENARIO_DIR = os.path.join(BASE_DIR, "example", "scenarios", "default")
 CONFIG_DIR = os.path.join(DEFAULT_SCENARIO_DIR, "config")
 
+# ``traffic.arrival_rate`` defaults to ZERO, and that is load-bearing.
+#
+# It used to default to 1000 veh/h. Combined with the aggregate fallback in
+# ``AirspaceSimulation._fallback_arrival_queue`` -- which fires when a scenario
+# resolves to no flows at all -- that turned "you mistyped ``<flows>``" into "a
+# run completed", on synthetic demand spread over randomly chosen vertiport OD
+# pairs. A typo produced plausible numbers instead of an error, which is the
+# worst possible failure mode for a simulator whose output people publish.
+#
+# Zero means the fallback is opt-in: a scenario that genuinely wants aggregate
+# demand without per-flow rows says so with an explicit
+# ``<traffic arrival_rate="..."/>``, and a scenario that meant to have flows and
+# lost them produces no traffic, which is impossible to mistake for a result.
 DEFAULT_DEMAND_CONFIG = {
     "traffic": {
-        "arrival_rate": 1000.0 / 3600.0,
+        "arrival_rate": 0.0,
     },
     "demand_defaults": {
         "vehicle_type": "hybrid",
