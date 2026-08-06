@@ -182,7 +182,7 @@ def test_simulation_schema_accepts_a_correct_document():
         '<input><network_file value="a.osm"/><demand_file value="d.xml"/></input>'
         '<runtime><gui value="false"/><random_seed value="2002"/></runtime>'
         '<time><step value="0.2"/><total_duration value="60.0"/><end value=""/></time>'
-        '<uncertainty><enabled value="true"/>'
+        '<uncertainty>'
         '<nav><position_error_std value="2.0"/></nav></uncertainty>'
         '<output><summary_output file="s.xml" interval="60"/>'
         '<tripinfo_output file="t.xml" begin="10" end="50"/></output>'

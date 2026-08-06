@@ -38,6 +38,19 @@ def activate_test_settings(tmp_path):
         settings.activate_simulation_config(previous)
 
 
+# These tests read the deterministic part of the step -- envelope projection,
+# acceleration bounds, wind triangle -- so they zero the actuator noise that
+# would otherwise sit on top of it. Sensing is always modelled now, so a test
+# that wants a noiseless channel names the standard deviations it zeroes; the
+# retired ``uncertainty.enabled`` switch used to silence the whole chain at
+# once, including the parts these tests do not touch.
+_NOISELESS_ACTUATOR = {
+    "uncertainty": {
+        "control": {"speed_noise_std": 0.0, "vertical_speed_noise_std": 0.0}
+    }
+}
+
+
 class _StraightCorridor:
     """Minimal corridor stub: a straight line along +x at z = 0."""
 
@@ -89,7 +102,7 @@ def _run(dynamics, feasible, env, *, dt=0.05, steps=1200):
 def test_zero_wind_ground_speed_converges_to_commanded_airspeed(
     activate_test_settings,
 ):
-    activate_test_settings({"uncertainty": {"enabled": False}})
+    activate_test_settings(_NOISELESS_ACTUATOR)
     dynamics = CorridorSixDofDynamics(vehicle_type="quadrotor")
     history = _run(dynamics, _feasible(15.0), EnvironmentSample())
 
@@ -103,7 +116,7 @@ def test_zero_wind_ground_speed_converges_to_commanded_airspeed(
 def test_tail_wind_shifts_ground_speed_by_wind_component(
     activate_test_settings,
 ):
-    activate_test_settings({"uncertainty": {"enabled": False}})
+    activate_test_settings(_NOISELESS_ACTUATOR)
     dynamics = CorridorSixDofDynamics(vehicle_type="quadrotor")
     env = EnvironmentSample(wind_x=3.0)  # pure tail wind along the corridor
     history = _run(dynamics, _feasible(15.0), env)
@@ -116,7 +129,7 @@ def test_tail_wind_shifts_ground_speed_by_wind_component(
 
 
 def test_acceleration_bounded_by_profile_max_accel(activate_test_settings):
-    activate_test_settings({"uncertainty": {"enabled": False}})
+    activate_test_settings(_NOISELESS_ACTUATOR)
     dynamics = CorridorSixDofDynamics(vehicle_type="quadrotor")
     max_accel = 2.0
     dt = 0.05
@@ -144,7 +157,7 @@ def test_acceleration_bounded_by_profile_max_accel(activate_test_settings):
 def test_envelope_projection_caps_speed_at_max_airspeed_plus_wind(
     activate_test_settings,
 ):
-    activate_test_settings({"uncertainty": {"enabled": False}})
+    activate_test_settings(_NOISELESS_ACTUATOR)
     dynamics = CorridorSixDofDynamics(vehicle_type="quadrotor")
     wind = 5.0
     feasible = _feasible(15.0, max_airspeed=15.0)

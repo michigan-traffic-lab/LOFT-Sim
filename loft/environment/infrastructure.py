@@ -1039,7 +1039,7 @@ def derive_support_settings(sites_document: dict, network, *, support: dict | No
     if not support:
         return {}
 
-    derived: dict = {"enabled": True}
+    derived: dict = {}
     if "base_nav_quality" in support:
         nav_quality = max(0.2, float(support["base_nav_quality"]))
         nav_metrics = support.get("nav")
@@ -1079,9 +1079,8 @@ def derive_support_settings(sites_document: dict, network, *, support: dict | No
             "velocity_error_std": float(surv_support.get("velocity_error_std", 0.5)),
             "altitude_error_std": float(surv_support.get("altitude_error_std", 3.0)),
         }
-    if len(derived) == 1:
-        # Sites existed but produced no support on any corridor: derive nothing
-        # rather than flipping uncertainty on with all-default values.
+    if not derived:
+        # Sites existed but produced no support on any corridor.
         return {}
     return derived
 
@@ -1090,8 +1089,8 @@ def merge_derived_uncertainty(uncertainty_cfg: dict, derived: dict, explicit_pat
     """Fill derived support values into an uncertainty config section.
 
     ``explicit_paths`` is the set of dotted uncertainty keys the user set in
-    their simulation config (e.g. ``{"enabled",
-    "nav.position_error_std"}``); those keys always keep the user's
+    their simulation config (e.g. ``{"nav.position_error_std"}``);
+    those keys always keep the user's
     value. Derived values only fill keys the user left unset.
     """
     effective = deepcopy(uncertainty_cfg) if isinstance(uncertainty_cfg, dict) else {}

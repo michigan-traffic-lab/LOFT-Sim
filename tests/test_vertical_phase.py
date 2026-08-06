@@ -76,10 +76,24 @@ def test_planned_target_label_does_not_drive_actual_phase():
 def test_estimator_dead_reckons_with_3d_along_path_speed(activate_test_settings):
     activate_test_settings(
         {
-            "uncertainty": {"enabled": False},
+            # Exact dead-reckoning arithmetic, so every noise source that
+            # reaches the measurement is zeroed by name. Sensing is always
+            # modelled; there is no single switch that silences it.
+            "uncertainty": {
+                "control": {"speed_noise_std": 0.0, "vertical_speed_noise_std": 0.0},
+                "nav": {
+                    "position_error_std": 0.0,
+                    "velocity_error_std": 0.0,
+                    "altitude_error_std": 0.0,
+                },
+            },
             # A time constant whose blend weight over the 1.0 s interval
             # below is 0.4: alpha = 1 - exp(-dt / tau).
-            "estimation": {"position_filter_time_constant": 1.9576151889712174},
+            "estimation": {
+                "position_filter_time_constant": 1.9576151889712174,
+                "position_bias_std": 0.0,
+                "altitude_bias_std": 0.0,
+            },
         }
     )
     estimator = VehicleEstimator()

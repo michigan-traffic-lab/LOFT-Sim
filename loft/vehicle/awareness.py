@@ -129,14 +129,6 @@ class TrafficAwareness:
         if not getattr(vehicle.environment_model, "comm_available", True):
             return None  # no cooperative communication module (e.g. onboard-only support level)
         _, _, comm_pos_err, comm_vel_err = _fusion_constants()
-        if not settings.active.uncertainty.enabled:
-            return TrafficTrack(
-                source="comm",
-                state=vehicle.estimator.estimated_state,
-                track_time_s=float(query_time),
-                latency_s=0.0,
-            )
-
         packet_loss_prob, latency_mean, latency_std = self._comm_conditions(query_time)
 
         if np.random.random() < packet_loss_prob:
@@ -221,20 +213,18 @@ class TrafficAwareness:
         max_range = self.ONBOARD_RANGE_M * vis
 
         state = tgt.copy()
-        pos_err = 0.0
         vel_err = self.ONBOARD_VEL_ERR_STD / vis
-        if settings.active.uncertainty.enabled:
-            rel = dist / max(max_range, 1e-6)
-            pos_err = self.ONBOARD_POS_ERR_STD_M * (1.0 / vis) * (0.5 + rel)
-            state.dist_on_path = float(tgt.dist_on_path) + np.random.normal(0.0, pos_err)
-            state.x += np.random.normal(0.0, pos_err)
-            state.y += np.random.normal(0.0, pos_err)
-            state.groundspeed = max(0.0, float(tgt.groundspeed) + np.random.normal(0.0, vel_err))
-            state.along_path_speed = max(
-                0.0,
-                float(tgt.along_path_speed) + np.random.normal(0.0, vel_err),
-            )
-            state.speed = state.groundspeed
+        rel = dist / max(max_range, 1e-6)
+        pos_err = self.ONBOARD_POS_ERR_STD_M * (1.0 / vis) * (0.5 + rel)
+        state.dist_on_path = float(tgt.dist_on_path) + np.random.normal(0.0, pos_err)
+        state.x += np.random.normal(0.0, pos_err)
+        state.y += np.random.normal(0.0, pos_err)
+        state.groundspeed = max(0.0, float(tgt.groundspeed) + np.random.normal(0.0, vel_err))
+        state.along_path_speed = max(
+            0.0,
+            float(tgt.along_path_speed) + np.random.normal(0.0, vel_err),
+        )
+        state.speed = state.groundspeed
         return TrafficTrack(
             source="onboard",
             state=state,

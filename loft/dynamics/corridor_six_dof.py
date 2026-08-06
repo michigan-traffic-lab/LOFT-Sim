@@ -113,14 +113,13 @@ class CorridorSixDofDynamics:
         """
         commanded_airspeed = feasible_motion.commanded_airspeed
         commanded_vertical_speed = feasible_motion.commanded_vertical_speed
-        if settings.active.uncertainty.enabled:
-            commanded_airspeed += np.random.normal(
-                0, settings.active.uncertainty.control.speed_noise_std
-            )
-            commanded_vertical_speed += np.random.normal(
-                0,
-                settings.active.uncertainty.control.vertical_speed_noise_std,
-            )
+        commanded_airspeed += np.random.normal(
+            0, settings.active.uncertainty.control.speed_noise_std
+        )
+        commanded_vertical_speed += np.random.normal(
+            0,
+            settings.active.uncertainty.control.vertical_speed_noise_std,
+        )
 
         commanded_airspeed = min(
             feasible_motion.max_airspeed,

@@ -341,7 +341,7 @@ def test_rule10_accepts_the_option_form_and_the_output_records(tmp_path):
         "simulation_config.xml",
         "<simulation_config>"
         '<time><begin value="0"/><step value="0.2"/></time>'
-        '<uncertainty><enabled value="true"/>'
+        '<uncertainty>'
         '<nav><position_error_std value="2"/></nav></uncertainty>'
         '<output><summary_output file="s.xml" interval="60"/></output>'
         "</simulation_config>",

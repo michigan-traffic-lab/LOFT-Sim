@@ -863,11 +863,6 @@
       <xs:element name="control" type="uncertainty_controlGroup" minOccurs="0"/>
       <xs:element name="nav" type="uncertainty_navGroup" minOccurs="0"/>
       <xs:element name="surv" type="uncertainty_survGroup" minOccurs="0"/>
-      <xs:element name="enabled" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftBoolean" use="required"/>
-        </xs:complexType>
-      </xs:element>
     </xs:all>
   </xs:complexType>
   <xs:complexType name="vehicleSection">

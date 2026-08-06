@@ -57,13 +57,12 @@ def test_settings_are_option_elements_with_a_value_attribute(tmp_path):
             '<begin value="5"/><step value="0.5"/><total_duration value="60"/>'
             "</time>"
             '<separation><safe_headway value="120"/><queue_gap value="120"/></separation>'
-            '<uncertainty><enabled value="true"/>'
+            '<uncertainty>'
             '<nav><position_error_std value="4"/></nav></uncertainty>',
         )
     )
     assert cfg["time"] == {"begin": 5, "step": 0.5, "end": "", "total_duration": 60}
     assert cfg["separation"]["safe_headway"] == pytest.approx(120.0)
-    assert cfg["uncertainty"]["enabled"] is True
     assert cfg["uncertainty"]["nav"]["position_error_std"] == pytest.approx(4.0)
 
 

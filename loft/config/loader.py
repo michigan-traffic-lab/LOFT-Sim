@@ -172,7 +172,6 @@ DEFAULT_SIMULATION_CONFIG = {
         "turn_power_coeff": 35.0,
     },
     "uncertainty": {
-        "enabled": True,
         "nav": {
             "position_error_std": 2.0,
             "velocity_error_std": 0.5,
@@ -368,6 +367,17 @@ _RETIRED_SIMULATION_NESTED_KEYS = {
     # drift the schema decision removed everywhere else (node_type, way_type,
     # and additional.xml's own <vehicle vehicle_type="...">).
     ("vehicle", "type"),
+    # A master switch over the whole sensing chain. Turning it off did not
+    # produce a cleaner or simpler simulation: it produced a DIFFERENT one, in
+    # which navigation error, actuator noise, communication latency and packet
+    # loss, and onboard sensing error all vanished together, while every
+    # ``uncertainty.*`` value the config still carried was silently ignored.
+    # Nothing in the two-layer model is defined for a vehicle that knows its
+    # own state exactly, so that branch was never a supported configuration --
+    # it was a second, undocumented simulator reachable by one attribute.
+    # Set the individual standard deviations to 0.0 to study a noiseless
+    # channel; each one is independent and each one still reads.
+    ("uncertainty", "enabled"),
     ("separation", "vertiport_control_radius_m"),
     ("guidance", "takeoff_landing_speed_factor"),
     ("guidance", "vertiport_interface_speed_mps"),
@@ -1609,6 +1619,14 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
                     hints.append("Rename it to input.operation_strategy_file and migrate the file to schema v2.")
                 if any(key in retired for key in ("strategic_planning", "tactical", "contingency")):
                     hints.append("Operation layers belong in the optional operation_strategy.xml input.")
+                if "uncertainty.enabled" in retired:
+                    hints.append(
+                        "Sensing is always modelled now. To study a noiseless "
+                        "channel, set the relevant standard deviations to 0.0 "
+                        "(uncertainty.nav.*, uncertainty.control.*, "
+                        "uncertainty.comm.packet_loss_prob and latency_*); "
+                        "each reads independently."
+                    )
                 if "legacy" in retired:
                     hints.append(_ARCHIVE_BRANCH_HINT)
                 migration_hint = (" " + " ".join(hints)) if hints else ""

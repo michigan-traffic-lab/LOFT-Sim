@@ -38,7 +38,6 @@ def test_cns_degraded_case_runs_headless_with_active_cns_channels():
         sim = session.sim
 
         # The uncertainty section of the case reached the active settings.
-        assert settings.active.uncertainty.enabled
         assert settings.active.uncertainty.nav.position_error_std == 6.0
         assert settings.active.uncertainty.comm.latency_mean == 2.5
         assert settings.active.uncertainty.comm.packet_loss_prob == 0.2

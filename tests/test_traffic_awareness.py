@@ -73,7 +73,6 @@ def _vehicle_stub(env_sample, *, x=0.0, history=None):
 # ----------------------------------------------------------------------
 
 def test_onboard_sensing_range_gating(activate_test_settings):
-    activate_test_settings({"uncertainty": {"enabled": True}})
     np.random.seed(7)
     env = EnvironmentSample(visibility_quality=1.0)
     ego = _vehicle_stub(env)
@@ -90,7 +89,6 @@ def test_onboard_sensing_range_gating(activate_test_settings):
 
 
 def test_onboard_range_shrinks_with_visibility(activate_test_settings):
-    activate_test_settings({"uncertainty": {"enabled": True}})
     np.random.seed(7)
     # Usable range is ONBOARD_RANGE_M x visibility: at 0.4 visibility a target
     # 50 m away (well inside the clear-air 100 m range) is not resolvable.
@@ -106,7 +104,6 @@ def test_onboard_range_shrinks_with_visibility(activate_test_settings):
 
 
 def test_onboard_position_error_grows_with_distance(activate_test_settings):
-    activate_test_settings({"uncertainty": {"enabled": True}})
     np.random.seed(7)
     env = EnvironmentSample(visibility_quality=1.0)
     ego = _vehicle_stub(env)
@@ -139,7 +136,6 @@ def _history(speed_dist=8.0, along_path_speed=5.0, t_max=10):
 def test_comm_packet_loss_with_low_comm_quality(
     activate_test_settings,
 ):
-    activate_test_settings({"uncertainty": {"enabled": True}})
     np.random.seed(99)
 
     # comm_quality 0.4 -> packet_loss_prob = 0.5 * (1 - 0.4) = 0.3.
@@ -175,7 +171,6 @@ def test_comm_track_is_delayed_and_dead_reckoned(
     activate_test_settings(
         {
             "uncertainty": {
-                "enabled": True,
                 "comm": {"latency_mean": 1.0, "latency_std": 0.0},
             }
         }
@@ -209,7 +204,6 @@ def test_comm_track_is_delayed_and_dead_reckoned(
 def test_inverse_variance_fusion_weights_lower_sigma_track(
     activate_test_settings,
 ):
-    activate_test_settings({"uncertainty": {"enabled": True}})
 
     def _track(dist, pos_err, source):
         state = VehicleState()
@@ -235,7 +229,6 @@ def test_inverse_variance_fusion_weights_lower_sigma_track(
 
 
 def test_single_track_fusion_returns_that_track(activate_test_settings):
-    activate_test_settings({"uncertainty": {"enabled": True}})
     state = VehicleState()
     state.dist_on_path = 42.0
     only = TrafficTrack(

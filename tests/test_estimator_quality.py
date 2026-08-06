@@ -69,7 +69,6 @@ def _mean_position_error(nav_quality, n_updates=300, seed=1234):
 
 
 def test_degraded_nav_quality_increases_position_error(activate_test_settings):
-    activate_test_settings({"uncertainty": {"enabled": True}})
 
     error_nominal = _mean_position_error(nav_quality=1.0)
     error_degraded = _mean_position_error(nav_quality=0.4)
@@ -102,7 +101,6 @@ def _noise_free_estimates(nav_quality, monkeypatch):
 def test_filter_gain_does_not_change_with_nav_quality(
     activate_test_settings, monkeypatch
 ):
-    activate_test_settings({"uncertainty": {"enabled": True}})
 
     nominal = _noise_free_estimates(1.0, monkeypatch)
     degraded = _noise_free_estimates(0.4, monkeypatch)
@@ -130,7 +128,6 @@ def test_filter_response_is_a_time_constant_not_a_per_sample_weight(
     5 Hz and 3.7 s at 1 Hz. Blending over the elapsed interval instead, two
     refreshes at 5 Hz must land in the same place as one refresh at 2.5 Hz.
     """
-    activate_test_settings({"uncertainty": {"enabled": True}})
     monkeypatch.setattr(np.random, "normal", lambda *args, **kwargs: 0.0)
 
     def _converged(step_s, steps):

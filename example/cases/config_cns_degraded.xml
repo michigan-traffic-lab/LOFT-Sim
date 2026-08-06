@@ -16,7 +16,6 @@
     <total_duration value="120.0"/>
   </time>
   <uncertainty>
-    <enabled value="true"/>
     <nav>
       <position_error_std value="6.0"/>
       <velocity_error_std value="1.0"/>

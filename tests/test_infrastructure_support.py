@@ -307,7 +307,7 @@ def test_infrastructure_osm_carries_position_and_parameters_on_one_node():
     document = infra.load_infrastructure_sites(FIXTURE_INFRASTRUCTURE, network)
     assert document["corridor_overrides"] == {}
     derived = infra.derive_support_settings(document, network)
-    assert derived["enabled"] is True
+    assert derived, "sites with usable support must derive something"
     assert derived["nav"]["position_error_std"] > 0.0
     assert 0.0 < derived["comm"]["packet_loss_prob"] < 1.0
     assert "surv" in derived
@@ -419,7 +419,7 @@ def test_unknown_site_tag_is_ignored(tmp_path):
     )
     document = infra.load_infrastructure_sites(path, network)
     derived = infra.derive_support_settings(document, network)
-    assert derived["enabled"] is True
+    assert derived, "sites with usable support must derive something"
     assert derived["nav"]["position_error_std"] > 0.0
 
 
@@ -499,7 +499,7 @@ def test_derive_support_settings_on_example_network():
     sites_doc = _example_sites_document(network)
     derived = infra.derive_support_settings(sites_doc, network)
 
-    assert derived["enabled"] is True
+    assert derived, "sites with usable support must derive something"
 
     nav_block = derived["nav"]
     assert 0.0 < nav_block["position_error_std"] < 20.0
@@ -1038,7 +1038,6 @@ def test_session_with_owner_fixture_files_end_to_end(tmp_path):
         sim = session.sim
         network = sim.network
         # Derived support reached the runtime settings...
-        assert settings.active.uncertainty.enabled is True
         # ...and the corridor-resolved quality channel is attached (site
         # coverage plus no-coverage pinning yields an entry per corridor).
         attached = {
