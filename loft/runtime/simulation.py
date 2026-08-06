@@ -79,7 +79,6 @@ _NO_BASELINE = object()
 
 # Identity of the aggregate arrival process used when a scenario configures no
 # demand flows at all.
-FALLBACK_FLOW_ID = "fallback_aggregate"
 
 
 def _demand_flow_id(stream) -> str:
@@ -266,11 +265,31 @@ class AirspaceSimulation:
         if self.strategic_model in PREFLIGHT_BATCH_MODES:
             self._od_arrival_queues = []
             self._route_arrival_queues = []
-            self._fallback_arrival_queue = None
         else:
+            # An aggregate rate names how many flights per second, and nothing
+            # else -- no origin, no destination, no route. The preflight batch
+            # modes above can still act on that, because their generator cycles
+            # the network's own OD pairs to place the flights. Step-by-step
+            # operation has no such generator: it releases the flows a demand
+            # document authored. Accepting a rate here would simulate an empty
+            # sky while reporting the rate back, which is the failure the
+            # retired ``<traffic>`` block used to produce.
+            explicit_aggregate = (
+                arrival_rate_per_sec is not None or demand_rate_per_hour is not None
+            )
+            if explicit_aggregate and self.arrival_rate_per_sec > 0.0:
+                raise ValueError(
+                    "An aggregate arrival rate cannot drive step-by-step operation: "
+                    f"strategic model {self.strategic_model or '(none)'} releases the "
+                    "flows of a demand document, and a rate names no origin or "
+                    "destination. Pass demand_file= with <flow> rows, or use one of "
+                    f"the preflight batch models {sorted(PREFLIGHT_BATCH_MODES)}, "
+                    "which generate a batch from an aggregate rate. Zero stays "
+                    "legal: it means no scripted demand (an ACI session authors "
+                    "its own requests)."
+                )
             self._od_arrival_queues = self._arrival_queues(self._validated_od_demand_streams)
             self._route_arrival_queues = self._arrival_queues(self._validated_route_demand_streams)
-            self._fallback_arrival_queue = self._fallback_arrival_queue()
         self.capacity_departure_controller = None
         self.dcb_controller = None
         self.strategic_compute_time_s = 0.0
@@ -546,27 +565,7 @@ class AirspaceSimulation:
             queues.append({"stream": stream, "times": times, "index": 0})
         return queues
 
-    def _fallback_arrival_queue(self):
-        if self.arrival_rate_per_sec <= 0.0:
-            return None
-        stream = {
-            "flow_id": FALLBACK_FLOW_ID,
-            "arrival_model": "poisson",
-            "arrival_rate": float(self.arrival_rate_per_sec),
-            "begin": self.simulation_begin_s,
-            "end": self.simulation_end_s,
-        }
-        return {
-            "stream": stream,
-            "times": generate_arrival_times(
-                stream,
-                self.simulation_end_s,
-                simulation_begin_s=self.simulation_begin_s,
-            ),
-            "index": 0,
-        }
-
-    def pop_due_demand_requests(self, start_s: float, end_s: float, *, include_fallback: bool = True) -> list[dict]:
+    def pop_due_demand_requests(self, start_s: float, end_s: float) -> list[dict]:
         """Pop demand requests whose arrival times fall in ``(start_s, end_s]``."""
         requests = []
         for state in self._od_arrival_queues:
@@ -585,16 +584,13 @@ class AirspaceSimulation:
                 request = self._request_from_route_stream(stream)
                 request["desired_departure_s"] = desired_departure_s
                 requests.append(request)
-        if include_fallback and not requests and not (self._od_arrival_queues or self._route_arrival_queues):
-            state = self._fallback_arrival_queue
-            if state is not None:
-                for desired_departure_s in due_arrival_times(state, start_s, end_s):
-                    if desired_departure_s >= self.simulation_end_s - 1e-9:
-                        continue
-                    request = self._request_from_fallback()
-                    if request is not None:
-                        request["desired_departure_s"] = desired_departure_s
-                        requests.append(request)
+        # No aggregate last resort. A scenario that resolves to no flows runs
+        # empty -- the network and the clock, no traffic -- which is what SUMO
+        # does and what a mistyped <flows> section should look like. The old
+        # fallback synthesised demand over randomly chosen vertiport OD pairs
+        # instead, so a typo produced a completed run on numbers nobody
+        # authored. Generating demand without authoring it belongs in a
+        # deliberate random-trip generator, not in a recovery path.
         return requests
 
     def _request_from_od_stream(self, stream) -> dict:
@@ -626,22 +622,6 @@ class AirspaceSimulation:
             "path_corridors": list(route.corridors),
             "route_id": getattr(route, "route_id", ""),
             "demand_id": _demand_flow_id(stream),
-        }
-
-    def _request_from_fallback(self):
-        if not self.vertiport_od_pairs:
-            return None
-        start_node, end_node = random.choice(self.vertiport_od_pairs)
-        priority_rank = self._demand_priority_rank({}, start_node, end_node)
-        return {
-            "start_node": start_node,
-            "end_node": end_node,
-            "vehicle_type": self._select_vehicle_type(start_node, end_node, current_time=self.time, avoid_closed=True),
-            "priority_class": "medical" if priority_rank > 0 else "regular",
-            "priority_rank": priority_rank,
-            "path_corridors": None,
-            "route_id": "",
-            "demand_id": FALLBACK_FLOW_ID,
         }
 
     @staticmethod
@@ -846,8 +826,6 @@ class AirspaceSimulation:
             _remaining_arrivals(state)
             for state in (self._od_arrival_queues + self._route_arrival_queues)
         )
-        if self._fallback_arrival_queue is not None:
-            future_arrivals += _remaining_arrivals(self._fallback_arrival_queue)
         releasable_pending = sum(
             1
             for request_id in self.request_get_pending_ids()

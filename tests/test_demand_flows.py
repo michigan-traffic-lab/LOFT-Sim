@@ -92,28 +92,42 @@ def test_retired_demand_sections_are_rejected(tmp_path, body):
         load_demand_config(path)
 
 
-def test_singleton_blocks_are_attribute_style(tmp_path):
-    path = _demand_file(
-        tmp_path,
-        '<traffic arrival_rate="0.25"/>'
-        '<demand_defaults vehicle_type="quadrotor" priority_rank="2"/>'
-        '<flows><flow origin="n0" destination="n1" arrival_rate_per_hour="10"/></flows>',
-    )
-    cfg = load_demand_config(path)
-    assert cfg["traffic"]["arrival_rate"] == pytest.approx(0.25)
-    assert cfg["demand_defaults"]["vehicle_type"] == "quadrotor"
-    # Defaults still fill the flow rows.
-    assert get_od_demand_streams(path)[0]["priority_rank"] == 2
+def test_the_two_retired_singleton_blocks_are_rejected(tmp_path):
+    """``<traffic>`` and ``<demand_defaults>`` are gone, and say what replaced them.
+
+    ``<traffic>`` fed an aggregate last resort that fired when a scenario
+    resolved to no flows, so a mistyped ``<flows>`` produced a completed run on
+    demand nobody authored. ``<demand_defaults>`` restated the flow schema's own
+    defaults, which put a second layer between a row and its value. A document
+    is a list of flows now; the defaults live in ``FLOW_ATTRIBUTE_DEFAULTS`` and
+    a document that wants a different vehicle defines a type and references it.
+    """
+    flows = '<flows><flow origin="n0" destination="n1" arrival_rate_per_hour="10"/></flows>'
+    for block, expected_hint in [
+        ('<traffic arrival_rate="0.25"/>', "no aggregate last resort"),
+        ('<demand_defaults vehicle_type="quadrotor"/>', "schema default"),
+    ]:
+        path = _demand_file(tmp_path, block + flows)
+        with pytest.raises(ValueError) as excinfo:
+            load_demand_config(path)
+        message = str(excinfo.value)
+        assert "Retired demand section" in message, message
+        assert expected_hint in message, (
+            f"the rejection must say what to write instead, got: {message}"
+        )
 
 
-def test_singleton_block_child_elements_are_rejected(tmp_path):
+def test_flow_rows_take_the_schema_defaults(tmp_path):
+    """A row that omits an attribute gets the schema default, with no middle layer."""
+    from loft.config.loader import FLOW_ATTRIBUTE_DEFAULTS
+
     path = _demand_file(
         tmp_path,
-        "<traffic><arrival_rate>0.25</arrival_rate></traffic>"
         '<flows><flow origin="n0" destination="n1" arrival_rate_per_hour="10"/></flows>',
     )
-    with pytest.raises(ValueError, match="Values are XML attributes"):
-        load_demand_config(path)
+    stream = get_od_demand_streams(path)[0]
+    assert stream["vehicle_type"] == FLOW_ATTRIBUTE_DEFAULTS["vehicle_type"]
+    assert stream["priority_rank"] == FLOW_ATTRIBUTE_DEFAULTS["priority_rank"]
 
 
 def test_unknown_flow_attribute_is_rejected(tmp_path):

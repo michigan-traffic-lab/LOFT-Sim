@@ -27,16 +27,6 @@
       <xs:enumeration value=""/>
     </xs:restriction>
   </xs:simpleType>
-  <xs:complexType name="demand_defaultsSection">
-    <xs:attribute name="begin" type="loftNumber" use="optional"/>
-    <xs:attribute name="end" type="xs:string" use="optional"/>
-    <xs:attribute name="priority_class" type="xs:string" use="optional"/>
-    <xs:attribute name="priority_rank" type="loftNumber" use="optional"/>
-    <xs:attribute name="vehicle_type" type="xs:string" use="optional"/>
-  </xs:complexType>
-  <xs:complexType name="trafficSection">
-    <xs:attribute name="arrival_rate" type="loftNumber" use="optional"/>
-  </xs:complexType>
   <!-- Exactly one arrival source (arrival_rate / arrival_rate_per_hour / period / probability / count) and exactly one path form (origin+destination XOR route) are required. XSD 1.0 cannot express either; loader._arrival_spec and _flow_path_form enforce them. @route REFERENCES a route relation, whose own identity attribute is route_id. That is SUMO's split between <route id="r0"/>, which defines, and <vehicle route="r0"/>, which references. Attribute ORDER is not expressible in XSD either; loader.FLOW_IDENTITY_KEY must lead an authored row and check_conventions.py RULE-11 enforces it. -->
   <xs:complexType name="flowRow">
     <xs:attribute name="arrival_model" type="arrivalModel" use="optional"/>
@@ -67,8 +57,6 @@
   <xs:element name="demand_config">
     <xs:complexType>
       <xs:all>
-        <xs:element name="demand_defaults" type="demand_defaultsSection" minOccurs="0"/>
-        <xs:element name="traffic" type="trafficSection" minOccurs="0"/>
         <xs:element name="flows" type="flowsSection" minOccurs="0"/>
       </xs:all>
     </xs:complexType>

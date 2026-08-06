@@ -61,6 +61,11 @@ def _node_id(node):
     return str(node.node_id)
 
 
+def _two_nodes(sim):
+    """A real OD pair of the loaded network, for injecting an OD arrival."""
+    return sim.vertiport_od_pairs[0]
+
+
 def test_static_4d_registers_scheduled_and_rejected_requests(monkeypatch, network):
     _fixed_request_generator(monkeypatch, count=2)
     sim = AirspaceSimulation(
@@ -288,11 +293,22 @@ def test_capacity_meter_preserves_due_event_departure_time(network):
         total_duration_s=30.0,
     )
     try:
-        sim._fallback_arrival_queue = {
-            "stream": {"id": "fractional-demand", "arrival_model": "number"},
-            "times": [0.25],
-            "index": 0,
-        }
+        # The aggregate fallback queue this used to poke is gone. An OD arrival
+        # queue is the lightest surviving injection point: two nodes of the
+        # loaded network and a single due time.
+        origin, destination = _two_nodes(sim)
+        sim._od_arrival_queues = [
+            {
+                "stream": {
+                    "id": "fractional-demand",
+                    "arrival_model": "number",
+                    "_start_node": origin,
+                    "_end_node": destination,
+                },
+                "times": [0.25],
+                "index": 0,
+            }
+        ]
         sim.time = 1.0
         sim.capacity_departure_controller._generate_requests(sim, dt=1.0)
 
@@ -398,11 +414,19 @@ def test_capacity_meter_max_flights_declines_all_excess_due_requests(
         total_duration_s=30.0,
     )
     try:
-        sim._fallback_arrival_queue = {
-            "stream": {"id": "same-step-demand", "arrival_model": "number"},
-            "times": [0.1, 0.2, 0.3],
-            "index": 0,
-        }
+        origin, destination = _two_nodes(sim)
+        sim._od_arrival_queues = [
+            {
+                "stream": {
+                    "id": "same-step-demand",
+                    "arrival_model": "number",
+                    "_start_node": origin,
+                    "_end_node": destination,
+                },
+                "times": [0.1, 0.2, 0.3],
+                "index": 0,
+            }
+        ]
         sim.time = 1.0
         sim.capacity_departure_controller._generate_requests(sim, dt=1.0)
 
@@ -417,7 +441,7 @@ def test_capacity_meter_max_flights_declines_all_excess_due_requests(
             "admission cap max_flights=1" in row["effective_decision"]["reason"]
             for row in declined
         )
-        assert sim._fallback_arrival_queue["index"] == 3
+        assert sim._od_arrival_queues[0]["index"] == 3
     finally:
         sim.close()
 
@@ -435,11 +459,19 @@ def test_dcb_max_flights_declines_all_excess_due_requests(network):
         total_duration_s=30.0,
     )
     try:
-        sim._fallback_arrival_queue = {
-            "stream": {"id": "same-step-dcb-demand", "arrival_model": "number"},
-            "times": [0.1, 0.2, 0.3],
-            "index": 0,
-        }
+        origin, destination = _two_nodes(sim)
+        sim._od_arrival_queues = [
+            {
+                "stream": {
+                    "id": "same-step-dcb-demand",
+                    "arrival_model": "number",
+                    "_start_node": origin,
+                    "_end_node": destination,
+                },
+                "times": [0.1, 0.2, 0.3],
+                "index": 0,
+            }
+        ]
 
         # The first step registers every due demand instance.  The next
         # policy cycle submits all three to DCB, where only one is admitted.
@@ -458,7 +490,7 @@ def test_dcb_max_flights_declines_all_excess_due_requests(network):
         assert sim.dcb_controller.admitted_count == 1
         assert sim.dcb_controller.admission_rejected_count == 2
         assert sim.rejected_request_count == 2
-        assert sim._fallback_arrival_queue["index"] == 3
+        assert sim._od_arrival_queues[0]["index"] == 3
     finally:
         sim.close()
 

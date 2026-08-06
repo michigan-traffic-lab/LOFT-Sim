@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <demand_config>
-  <traffic arrival_rate="0" />
-  <demand_defaults vehicle_type="hybrid" priority_class="regular" priority_rank="0" begin="0" />
   <flows>
     <flow flow_id="mair_to_michigan_medicine" origin="mair" destination="michigan_medicine" routing_mode="shortest_path" arrival_model="uniform" arrival_rate="0.2" begin="0" end="3600" vehicle_type="quadrotor" priority_class="medical" priority_rank="0" />
     <flow flow_id="michigan_medicine_to_mair" origin="michigan_medicine" destination="mair" routing_mode="shortest_path" arrival_model="uniform" arrival_rate="0.2" begin="0" end="3600" vehicle_type="quadrotor" priority_class="medical" priority_rank="0" />

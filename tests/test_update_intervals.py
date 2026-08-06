@@ -63,13 +63,19 @@ RANDOM_SEED = 4242
 # re-recorded against the corrected simulator. Like the goldens in
 # tests/golden/, it moves when a behaviour changes on purpose -- and a
 # movement nobody can explain is a regression, not a re-baselining exercise.
+#
+# Re-recorded once more when the aggregate demand fallback was retired. The
+# simulation used to build that fallback queue at construction, which drew
+# arrival times from the global np.random stream and then never used them, so
+# deleting it shifts every later draw. Same reason the two goldens in
+# tests/golden/ moved in the same commit; no gating decision changed.
 DEFAULT_FINGERPRINT = (
     3,                    # active drones at 60 s
     0,                    # completed
-    3517.5242729839647,   # sum x [m]
-    3469.368987814081,    # sum y [m]
-    83.61175958066497,    # sum z [m]
-    16.161486900062407,   # sum speed [m/s]
+    3516.043759697996,    # sum x [m]
+    3472.320075572895,    # sum y [m]
+    89.10223485761021,    # sum z [m]
+    15.993159980446707,   # sum speed [m/s]
 )
 
 

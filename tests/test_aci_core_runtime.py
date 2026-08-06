@@ -195,11 +195,19 @@ def test_optional_strategy_defaults_and_due_demand_is_observable_for_a_step(runt
     # A deterministic due event stands in for one event emitted by any demand
     # arrival model.  It is discovered during step 1, so it must remain a
     # request for that entire step instead of becoming a vehicle immediately.
-    sim._fallback_arrival_queue = {
-        "stream": {"id": "unit-demand", "arrival_model": "number"},
+    # The aggregate fallback queue this used to poke is gone. An OD arrival
+    # queue is the lightest surviving injection point: it needs two node
+    # names and nothing else, where a route queue needs a real Route.
+    sim._od_arrival_queues = [{
+        "stream": {
+            "id": "unit-demand",
+            "arrival_model": "number",
+            "_start_node": _nodes["A"],
+            "_end_node": _nodes["B"],
+        },
         "times": [0.0],
         "index": 0,
-    }
+    }]
     assert sim.get_min_expected_number() == 1
 
     sim.step(0.2)
@@ -365,11 +373,19 @@ def test_request_route_override_masks_internal_replans_and_replans_speed_profile
 
 def test_min_expected_counts_only_requests_that_can_still_create_a_vehicle(runtime):
     sim, _nodes, _corridors = runtime
-    sim._fallback_arrival_queue = {
-        "stream": {"id": "future-demand", "arrival_model": "number"},
+    # The aggregate fallback queue this used to poke is gone. An OD arrival
+    # queue is the lightest surviving injection point: it needs two node
+    # names and nothing else, where a route queue needs a real Route.
+    sim._od_arrival_queues = [{
+        "stream": {
+            "id": "future-demand",
+            "arrival_model": "number",
+            "_start_node": _nodes["A"],
+            "_end_node": _nodes["B"],
+        },
         "times": [5.0, 9.0],
         "index": 0,
-    }
+    }]
     assert sim.get_min_expected_number() == 2
 
     request_id = _submit(sim, requested_departure_time=20.0)
@@ -516,11 +532,19 @@ def test_dcb_terminal_aci_decision_discards_suspended_capacity(action):
 def test_runtime_horizon_and_typed_request_values_are_strict(runtime):
     sim, _nodes, _corridors = runtime
 
-    sim._fallback_arrival_queue = {
-        "stream": {"id": "mixed-horizon", "arrival_model": "number"},
+    # The aggregate fallback queue this used to poke is gone. An OD arrival
+    # queue is the lightest surviving injection point: it needs two node
+    # names and nothing else, where a route queue needs a real Route.
+    sim._od_arrival_queues = [{
+        "stream": {
+            "id": "mixed-horizon",
+            "arrival_model": "number",
+            "_start_node": _nodes["A"],
+            "_end_node": _nodes["B"],
+        },
         "times": [99.0, 100.0, 101.0],
         "index": 0,
-    }
+    }]
     assert sim.get_min_expected_number() == 1
 
     with pytest.raises(ValueError, match="before the simulation end"):

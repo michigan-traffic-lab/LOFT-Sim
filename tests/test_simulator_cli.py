@@ -106,7 +106,8 @@ def test_demand_loader_returns_only_canonical_nested_config():
         "od_demand_streams",
         "route_demand_streams",
     }.isdisjoint(cfg)
-    assert "traffic" in cfg
+    # What a demand document holds is its flow rows, and nothing else.
+    assert set(cfg) == {"flows"}
 
 
 @pytest.mark.parametrize(

@@ -4,11 +4,6 @@
        period are seconds, arrival_rate is per second, arrival_rate_per_hour
        is per hour. See doc/configuration/demand-config.md. -->
 
-  <!-- Fallback aggregate demand used only when no flows are configured. -->
-  <traffic arrival_rate="0.1388888889" />
-
-  <demand_defaults vehicle_type="hybrid" priority_class="regular" priority_rank="0" begin="0" />
-
   <!-- One <flow> per demand stream. A flow declares its path EITHER as an OD
        pair (origin + destination, plus an optional routing_mode) OR as a route
        flow (route) - never both, and never neither.

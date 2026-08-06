@@ -620,15 +620,34 @@ def test_4d_capacity_uses_peak_concurrency_not_pairwise_overlap_count():
     ])
 
 
-def test_dcb_mode_meters_demand_against_capacity_envelope(network):
+def test_dcb_mode_meters_demand_against_capacity_envelope(network, tmp_path):
     from loft.runtime.simulation import AirspaceSimulation
 
     # Tight envelope: 30 flights/h with 120 s buckets allows at most one
     # planned entry per element per bucket, so a 180 req/h Poisson demand
     # must be ground-held/rejected rather than released immediately.
+    #
+    # Step-by-step operation releases authored flows, so the 180 req/h is
+    # written as flow rows rather than passed as an aggregate rate: three OD
+    # pairs of the default network at 60 /h each. (An aggregate rate is only
+    # meaningful to the preflight batch models, which generate a batch from
+    # it; the constructor now refuses one here rather than simulating an
+    # empty sky.)
+    demand_file = tmp_path / "demand_config.xml"
+    demand_file.write_text(
+        "<demand_config><flows>"
+        '<flow origin="M-Air" destination="Michigan Medicine" '
+        'arrival_model="poisson" arrival_rate_per_hour="60"/>'
+        '<flow origin="Michigan Medicine" destination="M-Air" '
+        'arrival_model="poisson" arrival_rate_per_hour="60"/>'
+        '<flow origin="North Campus" destination="Central Campus" '
+        'arrival_model="poisson" arrival_rate_per_hour="60"/>'
+        "</flows></demand_config>",
+        encoding="utf-8",
+    )
     sim = AirspaceSimulation(
         network,
-        arrival_rate_per_sec=0.05,
+        demand_file=str(demand_file),
         strategic_planning_cfg={
             "model": "element_centric_dcb",
             "dcb_capacity_per_hour": 30.0,

@@ -18,7 +18,6 @@ def _drained_sim(**overrides):
         "_injected_requests": [],
         "_od_arrival_queues": [],
         "_route_arrival_queues": [],
-        "_fallback_arrival_queue": None,
         "_rolling_4d": None,
         "dcb_controller": None,
     }
@@ -48,10 +47,9 @@ def test_drain_requires_online_demand_queue_to_be_consumed():
     assert status["queues_exhausted"] is False
     assert status["drain_complete"] is False
 
-    # The aggregate fallback is disabled whenever configured OD queues are
-    # present, so its untouched compatibility queue must not block draining.
+    # Draining is decided by the authored queues alone. There is no second,
+    # aggregate queue that could still be holding demand back.
     sim._od_arrival_queues[0]["index"] = 2
-    sim._fallback_arrival_queue = {"times": [300.0], "index": 0}
     assert runner._drain_status(sim, "dcb")["drain_complete"] is True
 
 

@@ -12,31 +12,25 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 DEFAULT_SCENARIO_DIR = os.path.join(BASE_DIR, "example", "scenarios", "default")
 CONFIG_DIR = os.path.join(DEFAULT_SCENARIO_DIR, "config")
 
-# ``traffic.arrival_rate`` defaults to ZERO, and that is load-bearing.
+# A demand document is a list of flows and nothing else.
 #
-# It used to default to 1000 veh/h. Combined with the aggregate fallback in
-# ``AirspaceSimulation._fallback_arrival_queue`` -- which fires when a scenario
-# resolves to no flows at all -- that turned "you mistyped ``<flows>``" into "a
-# run completed", on synthetic demand spread over randomly chosen vertiport OD
-# pairs. A typo produced plausible numbers instead of an error, which is the
-# worst possible failure mode for a simulator whose output people publish.
+# Two singleton blocks used to sit beside ``<flows>``, and both are retired.
 #
-# Zero means the fallback is opt-in: a scenario that genuinely wants aggregate
-# demand without per-flow rows says so with an explicit
-# ``<traffic arrival_rate="..."/>``, and a scenario that meant to have flows and
-# lost them produces no traffic, which is impossible to mistake for a result.
-DEFAULT_DEMAND_CONFIG = {
-    "traffic": {
-        "arrival_rate": 0.0,
-    },
-    "demand_defaults": {
-        "vehicle_type": "hybrid",
-        "priority_class": "regular",
-        "priority_rank": 0,
-        "begin": 0.0,
-        "end": "",
-    },
-}
+# ``<traffic arrival_rate="...">`` fed an aggregate last resort that fired when
+# a scenario resolved to no flows, synthesising demand over randomly chosen
+# vertiport OD pairs. With its 1000 veh/h default that turned "you mistyped
+# ``<flows>``" into "a run completed" on numbers nobody authored. A scenario
+# with no flows now runs empty, which is what SUMO does and what a typo should
+# look like; generating demand without authoring it belongs in a deliberate
+# random-trip generator, not in a recovery path.
+#
+# ``<demand_defaults>`` restated the flow schema's own defaults once for the
+# whole file. A schema attribute already has a default, so the element only
+# ever expressed "the default is something else here" -- a second place to look
+# when reading a flow row. A document that wants a different vehicle defines a
+# vehicle type and references it, exactly as SUMO's ``vType`` works. The
+# defaults themselves are ``FLOW_ATTRIBUTE_DEFAULTS``.
+DEFAULT_DEMAND_CONFIG: dict = {}
 
 # These two default input paths are repository-relative and therefore only
 # meaningful from a source checkout. An installed wheel carries ``loft/`` and
@@ -1376,19 +1370,21 @@ def _reject_raw_derived_demand_references(entry: dict, context: str) -> None:
         )
 
 
+#: What a ``<flow>`` row means when it leaves an attribute out. These are the
+#: flow schema's own defaults and the only layer there is; see the note on
+#: ``DEFAULT_DEMAND_CONFIG`` for why ``<demand_defaults>`` no longer sits
+#: between a row and these values.
+FLOW_ATTRIBUTE_DEFAULTS = {
+    "vehicle_type": "hybrid",
+    "priority_class": "regular",
+    "priority_rank": 0,
+    "begin": 0.0,
+    "end": "",
+}
+
+
 def _demand_defaults(cfg):
-    defaults = cfg.get("demand_defaults", {})
-    if not isinstance(defaults, dict):
-        defaults = {}
-    result = {
-        "vehicle_type": "hybrid",
-        "priority_class": "regular",
-        "priority_rank": 0,
-        "begin": 0.0,
-        "end": "",
-    }
-    result.update({str(key): value for key, value in defaults.items()})
-    return result
+    return dict(FLOW_ATTRIBUTE_DEFAULTS)
 
 
 def _assign_flow_ids(flows):
@@ -1546,9 +1542,10 @@ def get_total_arrival_rate_from_config(cfg):
     route_streams = _configured_route_demand_streams(cfg)
     total = sum(float(rate) for rate in od_rates.values()) if od_rates else 0.0
     total += sum(expected_rate_per_sec(stream) for stream in route_streams)
-    if total > 0.0:
-        return total
-    return float(cfg["traffic"]["arrival_rate"])
+    # No <traffic> fallback: a document with no flows has an aggregate rate of
+    # zero, and a zero-rate scenario runs empty rather than being topped up
+    # with demand nobody authored.
+    return total
 
 
 def ensure_default_config_files():
@@ -1712,6 +1709,14 @@ def _warn_unreferenced_optional_inputs(config_path) -> None:
 _RETIRED_DEMAND_SECTIONS = {
     "od_demand": "<flows><flow origin=\"...\" destination=\"...\" .../></flows>",
     "route_demand": "<flows><flow flow_id=\"...\" route=\"...\" .../></flows>",
+    "traffic": (
+        "author the demand you want as <flow> rows; there is no aggregate "
+        "last resort, and a scenario with no flows runs empty"
+    ),
+    "demand_defaults": (
+        "a <flow> attribute already has a schema default; define a vehicle "
+        "type and reference it from the rows that need it"
+    ),
 }
 
 
@@ -1772,9 +1777,6 @@ def _validate_demand_document_shape(path):
                 + ", ".join(f"<{tag}>" for tag in unknown_rows)
                 + ". Every demand row is a <flow>."
             )
-    for tag in ("traffic", "demand_defaults"):
-        for element in root.findall(tag):
-            _reject_child_element_values(element, f"<{tag}>")
     for section in root.findall("flows"):
         for index, record in enumerate(section.findall("flow")):
             _reject_child_element_values(record, f"<flow> #{index + 1}")
