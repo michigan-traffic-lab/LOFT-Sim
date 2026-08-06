@@ -279,6 +279,16 @@ def register_vehicle_profile(vehicle_type: str, profile: dict, source: str = "")
 # One user-defined vehicle type is ONE attribute-style record. Performance
 # and dynamics fields share a single flat row because the two key sets are
 # disjoint; the loader splits them back apart on registration.
+#
+# The element is SUMO's ``<vType>``; the identity attribute is NOT SUMO's bare
+# ``id``. This project spells identities after the thing they identify
+# (node_id, corridor_id, route_id, flow_id), a decision RULE-5 of
+# tools/check_conventions.py enforces, and it already diverges from SUMO the
+# same way for routes: ``<route route_id="r0"/>`` where SUMO writes
+# ``<route id="r0"/>``. A definition and its reference therefore share one
+# spelling here -- ``<vType vehicle_type="hybrid">`` defines,
+# ``<flow vehicle_type="hybrid">`` references -- rather than SUMO's id/type
+# split.
 VEHICLE_TYPE_IDENTITY_KEY = "vehicle_type"
 VEHICLE_TYPE_RECORD_KEYS = (
     frozenset({VEHICLE_TYPE_IDENTITY_KEY, "label"})
@@ -340,13 +350,13 @@ def _vehicle_type_record_blocks(record: dict, *, label: str) -> tuple[dict, dict
 
 
 def register_vehicle_types(records, source: str = "") -> list[str]:
-    """Register the ``<vehicle_types>`` records of an additional config.
+    """Register the ``<vTypes>`` records of a demand configuration.
 
     ``records`` is the list of attribute-style rows::
 
-        <vehicle_types>
-          <vehicle vehicle_type="heavy_cargo" mass="45" .../>
-        </vehicle_types>
+        <vTypes>
+          <vType vehicle_type="heavy_cargo" mass="45" .../>
+        </vTypes>
 
     A row naming a built-in type (``quadrotor`` / ``fixed_wing`` / ``hybrid``)
     overrides only the fields it lists; a row naming a new type must carry the
@@ -357,7 +367,7 @@ def register_vehicle_types(records, source: str = "") -> list[str]:
         if not isinstance(record, dict):
             raise ValueError(
                 f"vehicle type record #{index + 1} is not an attribute-style row: "
-                '<vehicle vehicle_type="..." mass="..." .../>.'
+                '<vType vehicle_type="..." mass="..." .../>.'
             )
         vehicle_type = str(record.get(VEHICLE_TYPE_IDENTITY_KEY, "") or "").strip()
         if not vehicle_type:

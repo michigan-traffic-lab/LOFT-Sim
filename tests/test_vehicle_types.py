@@ -1,9 +1,11 @@
-"""User-defined vehicle types live in the additional configuration.
+"""User-defined vehicle types live in the demand configuration.
 
-``additional.xml`` is the ONE canonical place for scenario-level additions, so
-new vehicle types are attribute-style ``<vehicle vehicle_type="..." .../>`` rows
-in a ``<vehicle_types>`` container. There is no separate profile file and no
-nested profile XML format.
+A type is defined beside the flows that reference it: attribute-style
+``<vType vehicle_type="..." .../>`` rows in a ``<vTypes>`` container of
+``demand_config.xml``. There is no separate profile file and no nested profile
+XML format. The element is SUMO's ``<vType>``; the identity attribute is this
+project's spelling, the same divergence ``<route route_id="r0"/>`` already
+makes from SUMO's bare ``id``.
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from copy import deepcopy
 
 import pytest
 
-from loft.config.loader import load_additional_config
+from loft.config.loader import get_vehicle_types
 from loft.models import VEHICLE_PROFILES, get_vehicle_profile, register_vehicle_types
 from loft.models.vehicle import DYNAMICS_PROFILE_KEYS, PERFORMANCE_PROFILE_KEYS
 
@@ -65,11 +67,11 @@ def restore_profiles():
     VEHICLE_PROFILES.update(snapshot)
 
 
-def _additional(tmp_path, body, name="additional.xml"):
+def _demand(tmp_path, body, name="demand_config.xml"):
     path = tmp_path / name
     path.write_text(
         '<?xml version="1.0" encoding="utf-8"?>'
-        f"<additional_config>{body}</additional_config>",
+        f"<demand_config>{body}</demand_config>",
         encoding="utf-8",
     )
     return str(path)
@@ -77,14 +79,13 @@ def _additional(tmp_path, body, name="additional.xml"):
 
 def _row_markup(row):
     attributes = " ".join(f'{key}="{value}"' for key, value in row.items())
-    return f"<vehicle {attributes}/>"
+    return f"<vType {attributes}/>"
 
 
 def test_one_flat_row_defines_a_complete_new_vehicle_type(tmp_path):
-    path = _additional(tmp_path, f"<vehicle_types>{_row_markup(COMPLETE_ROW)}</vehicle_types>")
+    path = _demand(tmp_path, f"<vTypes>{_row_markup(COMPLETE_ROW)}</vTypes>")
 
-    cfg = load_additional_config(path)
-    assert register_vehicle_types(cfg["vehicle_types"], source=path) == ["heavy_cargo"]
+    assert register_vehicle_types(get_vehicle_types(path), source=path) == ["heavy_cargo"]
 
     profile = get_vehicle_profile("heavy_cargo")
     assert profile["label"] == "Heavy Cargo VTOL"
@@ -96,11 +97,11 @@ def test_one_flat_row_defines_a_complete_new_vehicle_type(tmp_path):
 
 
 def test_a_row_naming_a_builtin_overrides_only_the_listed_fields(tmp_path):
-    path = _additional(
+    path = _demand(
         tmp_path,
-        '<vehicle_types><vehicle vehicle_type="quadrotor" mass="12"/></vehicle_types>',
+        '<vTypes><vType vehicle_type="quadrotor" mass="12"/></vTypes>',
     )
-    register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
+    register_vehicle_types(get_vehicle_types(path), source=path)
 
     profile = get_vehicle_profile("quadrotor")
     assert profile["performance"]["mass"] == pytest.approx(12.0)
@@ -109,26 +110,26 @@ def test_a_row_naming_a_builtin_overrides_only_the_listed_fields(tmp_path):
 
 
 def test_an_incomplete_new_type_is_rejected(tmp_path):
-    path = _additional(
+    path = _demand(
         tmp_path,
-        '<vehicle_types><vehicle vehicle_type="half_built" mass="20"/></vehicle_types>',
+        '<vTypes><vType vehicle_type="half_built" mass="20"/></vTypes>',
     )
     with pytest.raises(ValueError, match="missing required keys"):
-        register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
+        register_vehicle_types(get_vehicle_types(path), source=path)
 
 
 def test_a_row_without_a_vehicle_type_is_rejected(tmp_path):
-    path = _additional(tmp_path, '<vehicle_types><vehicle mass="20"/></vehicle_types>')
+    path = _demand(tmp_path, '<vTypes><vType mass="20"/></vTypes>')
     with pytest.raises(ValueError, match="requires a vehicle_type attribute"):
-        register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
+        register_vehicle_types(get_vehicle_types(path), source=path)
 
 
 def test_a_malformed_value_warns_once_and_keeps_the_builtin(tmp_path, capsys):
-    path = _additional(
+    path = _demand(
         tmp_path,
-        '<vehicle_types><vehicle vehicle_type="quadrotor" mass="heavy"/></vehicle_types>',
+        '<vTypes><vType vehicle_type="quadrotor" mass="heavy"/></vTypes>',
     )
-    register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
+    register_vehicle_types(get_vehicle_types(path), source=path)
 
     assert "non-numeric value(s) for mass" in capsys.readouterr().out
     assert get_vehicle_profile("quadrotor")["performance"]["mass"] == pytest.approx(10.0)
@@ -137,9 +138,9 @@ def test_a_malformed_value_warns_once_and_keeps_the_builtin(tmp_path, capsys):
 def test_an_unknown_attribute_is_rejected_by_name(tmp_path):
     """A typo in a parameter name must not produce a type that looks configured."""
     row = dict(COMPLETE_ROW, wingspan="4.2")
-    path = _additional(tmp_path, f"<vehicle_types>{_row_markup(row)}</vehicle_types>")
+    path = _demand(tmp_path, f"<vTypes>{_row_markup(row)}</vTypes>")
     with pytest.raises(ValueError, match="unrecognised attribute"):
-        register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
+        register_vehicle_types(get_vehicle_types(path), source=path)
 
 
 # ---------------------------------------------------------------------------
@@ -152,13 +153,13 @@ def test_a_partial_override_inherits_every_unset_parameter(tmp_path):
     This is the semantics the shipped example demonstrates: to change a built-in
     type's mass you write only mass, and the other 30 parameters are inherited.
     """
-    path = _additional(
+    path = _demand(
         tmp_path,
-        '<vehicle_types><vehicle vehicle_type="hybrid" mass="32.0" '
-        'hover_power="3100.0"/></vehicle_types>',
+        '<vTypes><vType vehicle_type="hybrid" mass="32.0" '
+        'hover_power="3100.0"/></vTypes>',
     )
     builtin = deepcopy(get_vehicle_profile("hybrid"))
-    register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
+    register_vehicle_types(get_vehicle_types(path), source=path)
 
     profile = get_vehicle_profile("hybrid")
     assert profile["performance"]["mass"] == pytest.approx(32.0)
@@ -177,7 +178,7 @@ def test_a_partial_override_inherits_every_unset_parameter(tmp_path):
 def test_the_shipped_override_example_is_a_partial_override_that_takes_effect():
     """The shipped example must stay minimal AND stay live.
 
-    ``example/cases/additional_vehicle_types.xml`` is the worked example the
+    ``example/cases/demand_vehicle_type_override.xml`` is the worked example the
     documentation points at. It is checked here rather than only described,
     because the failure mode this project keeps hitting is a value that is parsed
     and then ignored.
@@ -187,9 +188,9 @@ def test_the_shipped_override_example_is_a_partial_override_that_takes_effect():
     from loft.config import settings
 
     path = os.path.join(
-        REPO_ROOT, "example", "cases", "additional_vehicle_types.xml"
+        REPO_ROOT, "example", "cases", "demand_vehicle_type_override.xml"
     )
-    rows = load_additional_config(path)["vehicle_types"]
+    rows = get_vehicle_types(path)
     assert len(rows) == 1, "the example is deliberately ONE row"
     row = rows[0]
     # A partial override of a BUILT-IN, not an invented type: that is the point.
@@ -236,11 +237,10 @@ def test_the_generated_builtin_profile_table_is_current():
     assert generate_doc_tables.main(["--check"]) == 0
 
 
-def test_an_additional_config_without_vehicle_types_registers_nothing(tmp_path):
-    path = _additional(tmp_path, '<network_smoothing enabled="false"/>')
-    cfg = load_additional_config(path)
-    assert cfg.get("vehicle_types", []) == []
-    assert register_vehicle_types(cfg.get("vehicle_types", []), source=path) == []
+def test_a_demand_config_without_vtypes_registers_nothing(tmp_path):
+    path = _demand(tmp_path, "<flows />")
+    assert get_vehicle_types(path) == []
+    assert register_vehicle_types(get_vehicle_types(path), source=path) == []
 
 
 def test_the_retired_vehicle_profile_file_input_is_gone():
@@ -255,7 +255,7 @@ def test_the_retired_vehicle_profile_file_input_is_gone():
 def test_a_flow_may_reference_a_registered_vehicle_type(tmp_path):
     from loft.models import normalize_vehicle_type
 
-    path = _additional(tmp_path, f"<vehicle_types>{_row_markup(COMPLETE_ROW)}</vehicle_types>")
-    register_vehicle_types(load_additional_config(path)["vehicle_types"], source=path)
+    path = _demand(tmp_path, f"<vTypes>{_row_markup(COMPLETE_ROW)}</vTypes>")
+    register_vehicle_types(get_vehicle_types(path), source=path)
 
     assert normalize_vehicle_type("heavy_cargo") == "heavy_cargo"

@@ -916,24 +916,30 @@ def _parse_corridor_overrides(root):
 
 
 def _parse_vehicle_types(root):
-    """Parse the ``<vehicle_types>`` section of an additional configuration.
+    """Parse the ``<vTypes>`` section of a demand configuration.
 
-    Canonical shape — repeated attribute-style rows keyed by ``vehicle_type``,
-    the same name a demand ``<flow>`` uses to reference the type::
+    Canonical shape — repeated attribute-style rows keyed by ``id``, the name a
+    ``<flow vehicle_type="...">`` in the same document references::
 
-        <vehicle_types>
-          <vehicle vehicle_type="heavy_cargo" mass="45" hover_power="4200" .../>
-        </vehicle_types>
+        <vTypes>
+          <vType vehicle_type="heavy_cargo" mass="45" hover_power="4200" .../>
+        </vTypes>
 
     Performance and dynamics fields share one flat row (the two field sets are
     disjoint). A row naming a built-in type overrides only the fields it lists.
+
+    A type definition sits beside the flows that reference it because that is
+    the pair a reader needs together: which vehicles exist, and how many of
+    each fly. It used to live in ``additional.xml``, a file a scenario may
+    legitimately not load at all, which put the definition and its reference in
+    two documents with different lifetimes.
     """
-    section = root.find("vehicle_types")
+    section = root.find("vTypes")
     if section is None:
         return {}
     return {
-        "vehicle_types": [
-            _element_attributes(record) for record in section.findall("vehicle")
+        "vTypes": [
+            _element_attributes(record) for record in section.findall("vType")
         ]
     }
 
@@ -942,6 +948,16 @@ def _parse_vehicle_types(root):
 # element text. ``corridor_overrides`` and ``vehicle_types`` are containers of
 # repeated rows and are validated by their own parsers.
 _ADDITIONAL_SINGLETON_SECTIONS = ("network_smoothing",)
+
+#: Sections an additional document no longer carries, mapped to what replaced
+#: them. A file that still declares one is an error naming the replacement.
+_RETIRED_ADDITIONAL_SECTIONS = {
+    "vehicle_types": (
+        "vehicle types are defined in the demand configuration now, beside the "
+        "flows that reference them: "
+        '<vTypes><vType vehicle_type="heavy_cargo" mass="45" .../></vTypes>'
+    ),
+}
 
 
 #: The separator of a multi-valued path option, matching SUMO's own list
@@ -954,7 +970,6 @@ INPUT_FILE_LIST_SEPARATOR = ","
 #: row's identity. Rows are UNIONED across files; two rows sharing an identity
 #: are a collision.
 _ADDITIONAL_ROW_CONTAINERS = {
-    "vehicle_types": "vehicle_type",
     "corridor_overrides": "corridor_id",
 }
 
@@ -987,11 +1002,22 @@ def _load_one_additional_config(path, *, base_dir=None):
         data = data if isinstance(data, dict) else {}
         if is_xml:
             root = ET.parse(resolved).getroot()
+            retired = [
+                tag for tag in _RETIRED_ADDITIONAL_SECTIONS if root.find(tag) is not None
+            ]
+            if retired:
+                hints = "; ".join(
+                    f"<{tag}> -> {_RETIRED_ADDITIONAL_SECTIONS[tag]}" for tag in retired
+                )
+                raise ValueError(
+                    "Retired additional section(s) "
+                    + ", ".join(f"<{tag}>" for tag in retired)
+                    + f". {hints}."
+                )
             for tag in _ADDITIONAL_SINGLETON_SECTIONS:
                 for element in root.findall(tag):
                     _reject_child_element_values(element, f"<{tag}>")
             data.update(_parse_corridor_overrides(root))
-            data.update(_parse_vehicle_types(root))
     except (ET.ParseError, ValueError, json.JSONDecodeError) as exc:
         # With several additional files in play, an error that does not name the
         # file is nearly useless. Every failure names it.
@@ -1749,10 +1775,17 @@ def _reject_child_element_values(element, label):
     )
 
 
-# Every element a demand document may carry at top level. Derived from what
-# the loader actually reads: the two singleton blocks in
-# ``DEFAULT_DEMAND_CONFIG`` plus the one container.
-_DEMAND_DOCUMENT_SECTIONS = frozenset(DEFAULT_DEMAND_CONFIG) | {"flows"}
+#: Row containers of a demand document, mapped to the row element each holds.
+#: ``<vTypes>`` DEFINES the types; ``<flows>`` references them by name. Both are
+#: attribute-style rows, and both are optional: a document may define types
+#: without flows (a library file listed alongside another demand file) or fly
+#: only built-in types.
+_DEMAND_ROW_CONTAINERS = {"flows": "flow", "vTypes": "vType"}
+
+# Every element a demand document may carry at top level. Derived from what the
+# loader actually reads: whatever singleton blocks ``DEFAULT_DEMAND_CONFIG``
+# declares, plus the row containers.
+_DEMAND_DOCUMENT_SECTIONS = frozenset(DEFAULT_DEMAND_CONFIG) | set(_DEMAND_ROW_CONTAINERS)
 
 
 def _validate_demand_document_shape(path):
@@ -1787,17 +1820,17 @@ def _validate_demand_document_shape(path):
             + ", ".join(f"<{tag}>" for tag in sorted(_DEMAND_DOCUMENT_SECTIONS))
             + " only, and every flow row is a <flow> inside <flows>."
         )
-    for section in root.findall("flows"):
-        unknown_rows = sorted({child.tag for child in section} - {"flow"})
-        if unknown_rows:
-            raise ValueError(
-                "Unknown element(s) inside <flows>: "
-                + ", ".join(f"<{tag}>" for tag in unknown_rows)
-                + ". Every demand row is a <flow>."
-            )
-    for section in root.findall("flows"):
-        for index, record in enumerate(section.findall("flow")):
-            _reject_child_element_values(record, f"<flow> #{index + 1}")
+    for container, row in _DEMAND_ROW_CONTAINERS.items():
+        for section in root.findall(container):
+            unknown_rows = sorted({child.tag for child in section} - {row})
+            if unknown_rows:
+                raise ValueError(
+                    f"Unknown element(s) inside <{container}>: "
+                    + ", ".join(f"<{tag}>" for tag in unknown_rows)
+                    + f". Every row of <{container}> is a <{row}>."
+                )
+            for index, record in enumerate(section.findall(row)):
+                _reject_child_element_values(record, f"<{row}> #{index + 1}")
 
 
 def load_demand_config(path=None, *, base_dir=None):
@@ -1806,6 +1839,18 @@ def load_demand_config(path=None, *, base_dir=None):
         path or os.path.join(CONFIG_DIR, "demand_config.xml"),
         base_dir=base_dir,
     )
+    # A NAMED file that is not there is a typo, not an empty demand. Since a
+    # document with no flows now runs empty by design, a silently missing file
+    # would produce a completed run on no demand and no complaint -- the input
+    # half of the failure the retired <traffic> block used to complete. The
+    # default path staying absent is legitimate (an ACI session authors its
+    # own requests), so only an explicit path is checked.
+    if path and not os.path.exists(resolved):
+        raise FileNotFoundError(
+            f"Missing demand config file: {resolved}. A demand document is a "
+            "list of <flow> rows; write one, or leave input.demand_file empty "
+            "to run with no scripted demand."
+        )
     if (
         resolved
         and os.path.splitext(str(resolved))[1].lower() == ".xml"
@@ -1819,10 +1864,24 @@ def load_demand_config(path=None, *, base_dir=None):
         "demand",
         base_dir=base_dir,
     )
+    # <vTypes> is a list of rows, not a keyed section, so it is parsed from the
+    # document rather than merged out of the defaults tree.
+    if (
+        resolved
+        and os.path.splitext(str(resolved))[1].lower() == ".xml"
+        and os.path.exists(resolved)
+    ):
+        cfg.update(_parse_vehicle_types(ET.parse(resolved).getroot()))
     # Compile once for schema/row validation, but never inject the derived
     # runtime views back into the canonical user configuration tree.
     _configured_demand_streams(cfg)
     return cfg
+
+
+def get_vehicle_types(demand_file=None, *, base_dir=None):
+    """The ``<vTypes>`` rows of a demand configuration, in document order."""
+    cfg = load_demand_config(demand_file, base_dir=base_dir)
+    return list(cfg.get("vTypes", []))
 
 
 def load_simulation_config(path=None):

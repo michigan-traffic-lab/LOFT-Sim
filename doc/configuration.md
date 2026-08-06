@@ -60,7 +60,7 @@ silently creating compatibility aliases.
 | Add an exact local rule | `tactical.element_overrides` keyed by the element's semantic `element_id` (a `node_id` or `corridor_id`) |
 | Add a reusable class rule | `tactical.class_defaults`, as a `<class name="..."/>` row |
 | Change vehicle/environment/physics/output settings | `simulation_config.xml` |
-| Add a custom vehicle type | `additional.xml`, in `<vehicle_types>` |
+| Add a custom vehicle type | `demand_config.xml`, in `<vTypes>` |
 | Implement a real-time custom controller | Python ACI script |
 
 ## Minimal Simulation Configuration

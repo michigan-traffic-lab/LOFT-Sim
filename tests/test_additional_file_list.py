@@ -3,7 +3,7 @@
 SUMO's ``--additional-files`` takes a comma-separated list ("the files must be
 divided using ','"), and so does ``input.additional_file``:
 
-    <additional_file value="vehicle_types.xml, smoothing.xml"/>
+    <additional_file value="corridor_overrides.xml, smoothing.xml"/>
 
 MERGE ORDER is document order -- left to right, exactly as SUMO reads the option.
 
@@ -15,7 +15,7 @@ COLLISION RULE is an ERROR naming both files, never last-one-wins:
   additional document means "take the default" rather than "keep the other
   file's value" -- merging field-wise would invent a configuration neither file
   describes;
-* a ROW container (``<vehicle_types>``, ``<corridor_overrides>``) is UNIONED,
+* a ROW container (``<corridor_overrides>``) is UNIONED,
   since splitting rows across files is the whole point of accepting several, but
   two rows claiming the same object are an error.
 
@@ -78,56 +78,56 @@ def test_a_single_filename_still_works(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_sections_split_across_files_are_all_read(tmp_path):
-    types = _write(
+    overrides = _write(
         tmp_path,
-        "types.xml",
-        '<vehicle_types><vehicle vehicle_type="hybrid" mass="32"/></vehicle_types>',
+        "overrides.xml",
+        '<corridor_overrides><corridor corridor_id="c1" comm_quality="0.9"/>'
+        "</corridor_overrides>",
     )
     smoothing = _write(
         tmp_path, "smoothing.xml", '<network_smoothing enabled="true" tension="0.4"/>'
     )
 
-    cfg = load_additional_config(f"{types},{smoothing}")
+    cfg = load_additional_config(f"{overrides},{smoothing}")
 
     assert cfg["network_smoothing"]["tension"] == pytest.approx(0.4)
-    assert cfg["vehicle_types"] == [{"vehicle_type": "hybrid", "mass": 32}]
+    assert set(cfg["corridor_overrides"]) == {"c1"}
 
 
 def test_row_containers_are_unioned_in_document_order(tmp_path):
     first = _write(
         tmp_path,
         "a.xml",
-        '<vehicle_types><vehicle vehicle_type="hybrid" mass="32"/></vehicle_types>',
+        '<corridor_overrides><corridor corridor_id="c1" comm_quality="0.9"/>'
+        "</corridor_overrides>",
     )
     second = _write(
         tmp_path,
         "b.xml",
-        '<vehicle_types><vehicle vehicle_type="quadrotor" mass="12"/></vehicle_types>'
-        '<corridor_overrides><corridor corridor_id="c3" comm_quality="0.9"/>'
-        "</corridor_overrides>",
+        '<corridor_overrides><corridor corridor_id="c3" comm_quality="0.8"/>'
+        "</corridor_overrides>"
+        '<network_smoothing enabled="true"/>',
     )
 
     cfg = load_additional_config(f"{first},{second}")
 
     # Left to right, like SUMO reads --additional-files.
-    assert [row["vehicle_type"] for row in cfg["vehicle_types"]] == [
-        "hybrid",
-        "quadrotor",
-    ]
-    assert set(cfg["corridor_overrides"]) == {"c3"}
+    assert list(cfg["corridor_overrides"]) == ["c1", "c3"]
+    assert cfg["network_smoothing"]["enabled"] is True
 
 
 def test_reversing_the_order_reverses_the_rows(tmp_path):
     first = _write(
-        tmp_path, "a.xml", '<vehicle_types><vehicle vehicle_type="hybrid"/></vehicle_types>'
+        tmp_path, "a.xml",
+        '<corridor_overrides><corridor corridor_id="c1"/></corridor_overrides>',
     )
     second = _write(
-        tmp_path, "b.xml", '<vehicle_types><vehicle vehicle_type="quadrotor"/></vehicle_types>'
+        tmp_path, "b.xml",
+        '<corridor_overrides><corridor corridor_id="c3"/></corridor_overrides>',
     )
-    assert [
-        row["vehicle_type"]
-        for row in load_additional_config(f"{second},{first}")["vehicle_types"]
-    ] == ["quadrotor", "hybrid"]
+    assert list(
+        load_additional_config(f"{second},{first}")["corridor_overrides"]
+    ) == ["c3", "c1"]
 
 
 # ---------------------------------------------------------------------------
@@ -148,25 +148,19 @@ def test_a_singleton_section_in_two_files_is_an_error_naming_both(tmp_path):
     assert "last-one-wins" in message
 
 
-def test_two_files_claiming_the_same_vehicle_type_is_an_error(tmp_path):
-    first = _write(
+def test_the_retired_vehicle_types_section_names_its_new_home(tmp_path):
+    """Vehicle types moved to the demand configuration, beside their flows."""
+    path = _write(
         tmp_path,
         "a.xml",
         '<vehicle_types><vehicle vehicle_type="hybrid" mass="32"/></vehicle_types>',
     )
-    second = _write(
-        tmp_path,
-        "b.xml",
-        '<vehicle_types><vehicle vehicle_type="hybrid" mass="40"/></vehicle_types>',
-    )
-
     with pytest.raises(ValueError) as excinfo:
-        load_additional_config(f"{first},{second}")
-
+        load_additional_config(path)
     message = str(excinfo.value)
-    assert "vehicle_type='hybrid'" in message
-    assert os.path.basename(first) in message
-    assert os.path.basename(second) in message
+    assert "Retired additional section(s) <vehicle_types>" in message
+    assert "<vTypes>" in message, "the rejection must name the replacement"
+    assert os.path.basename(path) in message
 
 
 def test_two_files_claiming_the_same_corridor_override_is_an_error(tmp_path):
@@ -191,11 +185,11 @@ def test_repeating_a_row_within_ONE_file_stays_allowed(tmp_path):
     path = _write(
         tmp_path,
         "a.xml",
-        '<vehicle_types><vehicle vehicle_type="hybrid" mass="32"/>'
-        '<vehicle vehicle_type="hybrid" mass="40"/></vehicle_types>',
+        '<corridor_overrides><corridor corridor_id="c3" comm_quality="0.9"/>'
+        '<corridor corridor_id="c3" comm_quality="0.4"/></corridor_overrides>',
     )
-    rows = load_additional_config(path)["vehicle_types"]
-    assert [row["mass"] for row in rows] == [32, 40]
+    overrides = load_additional_config(path)["corridor_overrides"]
+    assert overrides["c3"]["comm_quality"] == pytest.approx(0.4)
 
 
 # ---------------------------------------------------------------------------
@@ -205,7 +199,7 @@ def test_repeating_a_row_within_ONE_file_stays_allowed(tmp_path):
 def test_a_malformed_file_is_named(tmp_path):
     good = _write(tmp_path, "good.xml", '<network_smoothing enabled="true"/>')
     bad = tmp_path / "broken.xml"
-    bad.write_text("<additional><vehicle_types>", encoding="utf-8")
+    bad.write_text("<additional><corridor_overrides>", encoding="utf-8")
 
     with pytest.raises(ValueError) as excinfo:
         load_additional_config(f"{good},{bad}")
@@ -255,6 +249,6 @@ def test_the_shipped_case_lists_two_additional_files_and_both_take_effect():
     )
     # One section came from each file, and both are present in the merge.
     assert cfg["network_smoothing"]["enabled"] is True
-    assert [row["vehicle_type"] for row in cfg["vehicle_types"]] == ["hybrid"]
+    assert set(cfg["corridor_overrides"]) == {"corridor_001"}
 
     assert validate_simulation_config(config)["ok"]

@@ -40,25 +40,9 @@
                      preserve_vertiport_interfaces="false"
                      blend_endpoint_tangents="false" />
 
-  <!-- Vehicle types. One attribute-style <vehicle> row per type; vehicle_type
-       is the name a demand <flow vehicle_type="..."> references.
-
-       Overriding an EXISTING type (a built-in quadrotor / fixed_wing / hybrid,
-       or one an earlier row registered) lists ONLY the parameters that change
-       and INHERITS every other parameter from that type's profile - which is
-       why the row below is two attributes long and not thirty:
-
-  <vehicle_types>
-    <vehicle vehicle_type="hybrid" mass="32.0" hover_power="3100.0" />
-  </vehicle_types>
-
-       Defining a NEW type has nothing to inherit from, so it must carry the
-       complete performance and dynamics field set; a missing field is an error
-       naming the field. That complete set, with every built-in default and every
-       unit, is GENERATED from the registry into
-       doc/configuration/vehicle-profile-config.md and is deliberately not copied
-       here, where it would go stale. A live worked example of the override above
-       ships as example/cases/additional_vehicle_types.xml. -->
+  <!-- Vehicle types are NOT here: they are defined in the demand
+       configuration, beside the flows that reference them.
+       See <vTypes> in config/demand_config.xml. -->
 
   <!-- Measured per-corridor CNS support. Non-geographic, so it stays here
        rather than in the infrastructure .osm layer.

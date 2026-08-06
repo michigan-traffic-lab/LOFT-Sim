@@ -2,11 +2,13 @@
 <simulation_config>
   <input>
     <network_file value="example/scenarios/default/network/airspace_network_enriched.osm"/>
-    <demand_file value="example/scenarios/default/config/demand_config.xml"/>
+    <!-- The demand file carries both halves of the edit: the <vType> row that
+         redefines hybrid, and the flows that fly it. -->
+    <demand_file value="demand_vehicle_type_override.xml"/>
     <!-- Two additional files, read left to right, comma separated as SUMO's
-         additional-files option is: vehicle types in one, smoothing in the
-         other. -->
-    <additional_file value="additional_vehicle_types.xml, additional_smoothing.xml"/>
+         additional-files option is: smoothing in one, corridor overrides in
+         the other. -->
+    <additional_file value="additional_smoothing.xml, additional_corridor_overrides.xml"/>
   </input>
   <runtime>
     <gui value="false"/>

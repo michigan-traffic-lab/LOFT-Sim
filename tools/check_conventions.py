@@ -883,7 +883,10 @@ def check_xml_element_text(violations: list[Violation]) -> None:
 #: id, which is also first, and is included for the same reason.
 _ROW_IDENTITY_ATTRIBUTE = {
     "flow": "flow_id",
-    "vehicle": "vehicle_type",
+    # SUMO's element name, this project's identity spelling: a bare ``id``
+    # would violate RULE-5, and routes already diverge the same way
+    # (<route route_id="r0"/> where SUMO writes <route id="r0"/>).
+    "vType": "vehicle_type",
     "corridor": "corridor_id",
     "element": "element_id",
     "class": "name",

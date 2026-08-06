@@ -176,7 +176,7 @@ def build_builtin_vehicle_profiles() -> str:
 #: ``name -> (page, builder)``.
 TABLES = {
     "builtin-vehicle-profiles": (
-        os.path.join("doc", "configuration", "vehicle-profile-config.md"),
+        os.path.join("doc", "configuration", "demand-config.md"),
         build_builtin_vehicle_profiles,
     ),
 }

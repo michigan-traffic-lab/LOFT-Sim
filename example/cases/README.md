@@ -61,19 +61,22 @@ not need to be declared in configuration.
 loft-sim run -c example/cases/config_vehicle_type_override.xml --nogui
 ```
 
-Demonstrates the common vehicle-type edit: `additional_vehicle_types.xml` names
-the EXISTING `hybrid` type and lists only `mass` and `hover_power`, so those two
-parameters are overridden and the other 29 are inherited from the built-in
-profile. `hybrid` is the type that actually flies here — both shipped scenarios
-set `demand_defaults vehicle_type="hybrid"` and no flow overrides it.
+Demonstrates the common vehicle-type edit: the `<vTypes>` block of
+`demand_vehicle_type_override.xml` names the EXISTING `hybrid` type and lists
+only `mass` and `hover_power`, so those two parameters are overridden and the
+other 29 are inherited from the built-in profile. The definition sits in the
+demand file, beside the flows that reference it: `<vType vehicle_type="hybrid">` defines,
+`<flow vehicle_type="hybrid">` references. `hybrid` is the type that actually
+flies here — it is the schema default for a flow's `vehicle_type` and no flow
+overrides it.
 
 The override is observable rather than merely parsed. Over the same 120 s of
-traffic (9 vehicles, seed 2002), with and without the additional file:
+traffic (9 vehicles, seed 2002), with and without the `<vTypes>` block:
 
 | | `total_power` (W) | `total_energy_consumed` (J) |
 | --- | --- | --- |
-| built-in `hybrid` | 26665.83 | 1479118.17 |
-| overridden | 30415.83 | 1672848.17 |
+| built-in `hybrid` | 26735.54 | 1491643.03 |
+| overridden | 30485.54 | 1685988.03 |
 
 Defining a brand-new type instead requires the complete field set; see
 [Additional Configuration](../../doc/configuration/vehicle-profile-config.md).
@@ -82,12 +85,13 @@ The same case doubles as the multi-file demonstration. Its `<input>` lists TWO
 additional files, comma separated as SUMO's `additional-files` option is:
 
 ```xml
-<additional_file value="additional_vehicle_types.xml, additional_smoothing.xml"/>
+<additional_file value="additional_smoothing.xml, additional_corridor_overrides.xml"/>
 ```
 
-Both are applied — the vehicle-type override and corridor smoothing — and adding
-smoothing moves the same run to `total_power` 52804.92 W and
-`total_energy_consumed` 2824533.38 J. Files are read left to right; a section
+Both are applied — corridor smoothing and the measured per-corridor CNS
+support — and the shipped case as configured runs at `total_power` 52943.13 W
+and `total_energy_consumed` 2833017.81 J. Files are read left to right, and a
+section
 declared in two of them, or two rows claiming the same object, is an error naming
 both files rather than one silently winning.
 

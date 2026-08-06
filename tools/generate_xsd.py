@@ -42,7 +42,7 @@ demand_config singletons      ``loader.DEFAULT_DEMAND_CONFIG``
 arrival_model vocabulary      ``loft.core.arrival.ARRIVAL_MODELS``
 <network_smoothing>           ``AirspaceNetwork.NETWORK_SMOOTHING_DEFAULTS``
 smoothing vocabularies        ``loft.core.smoothing.CANONICAL_*``
-<vehicle> rows                ``loft.models.vehicle.VEHICLE_TYPE_RECORD_KEYS``
+<vType> rows                  ``loft.models.vehicle.VEHICLE_TYPE_RECORD_KEYS``
 <corridor> rows               ``infrastructure.CORRIDOR_OVERRIDE_KEYS``
 operation_strategy structure  ``operation_strategy._ROOT_KEYS`` and the
                               ``_*_MODULE_KEYS`` / ``*_RULE_ATTRS`` tables
@@ -498,7 +498,8 @@ def _emit_group_type(xsd: Xsd, type_name: str, mapping: dict, *, prefix: str,
 def build_demand_config() -> str:
     xsd = Xsd(
         "LOFT-Sim demand configuration (demand_config.xml).",
-        "loft.config.loader.DEFAULT_DEMAND_CONFIG and the flow key sets beside it",
+        "loft.config.loader.DEFAULT_DEMAND_CONFIG, the flow key sets beside it, "
+        "and loft.models.vehicle.VEHICLE_TYPE_RECORD_KEYS",
     )
     xsd.base_types()
     xsd.enumeration("arrivalModel", ARRIVAL_MODELS)
@@ -545,6 +546,30 @@ def build_demand_config() -> str:
     xsd.close("xs:sequence")
     xsd.close("xs:complexType")
 
+    xsd.comment(
+        "A user vehicle type. vehicle_type is the identity; every other "
+        "attribute is a performance or dynamics profile field. A "
+        "<flow vehicle_type=\"...\"> in the same document REFERENCES it. The "
+        "element is SUMO's <vType>; the identity attribute is not SUMO's bare "
+        "id, the same divergence <route route_id=\"r0\"/> already makes."
+    )
+    xsd.open("xs:complexType", {"name": "vTypeRow"})
+    xsd.empty("xs:attribute", {
+        "name": VEHICLE_TYPE_IDENTITY_KEY, "type": "xs:string", "use": "required",
+    })
+    for key in sorted(VEHICLE_TYPE_RECORD_KEYS - {VEHICLE_TYPE_IDENTITY_KEY}):
+        xsd.attribute(key, "xs:string" if key == "label" else "loftNumber")
+    xsd.close("xs:complexType")
+
+    xsd.open("xs:complexType", {"name": "vTypesSection"})
+    xsd.open("xs:sequence")
+    xsd.empty("xs:element", {
+        "name": "vType", "type": "vTypeRow", "minOccurs": "0",
+        "maxOccurs": "unbounded",
+    })
+    xsd.close("xs:sequence")
+    xsd.close("xs:complexType")
+
     xsd.open("xs:element", {"name": "demand_config"})
     xsd.open("xs:complexType")
     xsd.open("xs:all")
@@ -554,6 +579,9 @@ def build_demand_config() -> str:
         })
     xsd.empty("xs:element", {
         "name": "flows", "type": "flowsSection", "minOccurs": "0",
+    })
+    xsd.empty("xs:element", {
+        "name": "vTypes", "type": "vTypesSection", "minOccurs": "0",
     })
     xsd.close("xs:all")
     xsd.close("xs:complexType")
@@ -569,8 +597,7 @@ def build_demand_config() -> str:
 def build_additional() -> str:
     xsd = Xsd(
         "LOFT-Sim optional network post-processing (additional.xml).",
-        "AirspaceNetwork.NETWORK_SMOOTHING_DEFAULTS, "
-        "VEHICLE_TYPE_RECORD_KEYS and CORRIDOR_OVERRIDE_KEYS",
+        "AirspaceNetwork.NETWORK_SMOOTHING_DEFAULTS and CORRIDOR_OVERRIDE_KEYS",
     )
     xsd.base_types()
     xsd.enumeration("smoothingMethod", smoothing.CANONICAL_SMOOTHING_METHODS)
@@ -588,27 +615,6 @@ def build_additional() -> str:
     xsd.open("xs:complexType", {"name": "networkSmoothing"})
     for key in sorted(smoothing_defaults):
         xsd.attribute(key, overrides.get(key) or _type_for(smoothing_defaults[key]))
-    xsd.close("xs:complexType")
-
-    xsd.comment(
-        "A user vehicle type. vehicle_type is the identity; every other "
-        "attribute is a performance or dynamics profile field."
-    )
-    xsd.open("xs:complexType", {"name": "vehicleRow"})
-    xsd.empty("xs:attribute", {
-        "name": VEHICLE_TYPE_IDENTITY_KEY, "type": "xs:string", "use": "required",
-    })
-    for key in sorted(VEHICLE_TYPE_RECORD_KEYS - {VEHICLE_TYPE_IDENTITY_KEY}):
-        xsd.attribute(key, "xs:string" if key == "label" else "loftNumber")
-    xsd.close("xs:complexType")
-
-    xsd.open("xs:complexType", {"name": "vehicleTypesSection"})
-    xsd.open("xs:sequence")
-    xsd.empty("xs:element", {
-        "name": "vehicle", "type": "vehicleRow", "minOccurs": "0",
-        "maxOccurs": "unbounded",
-    })
-    xsd.close("xs:sequence")
     xsd.close("xs:complexType")
 
     xsd.open("xs:complexType", {"name": "corridorOverrideRow"})
@@ -632,9 +638,6 @@ def build_additional() -> str:
     xsd.open("xs:all")
     xsd.empty("xs:element", {
         "name": "network_smoothing", "type": "networkSmoothing", "minOccurs": "0",
-    })
-    xsd.empty("xs:element", {
-        "name": "vehicle_types", "type": "vehicleTypesSection", "minOccurs": "0",
     })
     xsd.empty("xs:element", {
         "name": "corridor_overrides", "type": "corridorOverridesSection",

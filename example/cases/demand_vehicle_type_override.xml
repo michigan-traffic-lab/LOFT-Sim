@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<demand_config>
+  <!-- A worked vehicle-type override, and the flows that fly it.
+
+       The two halves are in one document on purpose: <vTypes> says which
+       vehicles exist, <flows> says how many of each fly, and a reader needs
+       both together. The type definition used to live in additional.xml, a
+       file a scenario may legitimately not load at all, which put the
+       definition and its reference in two documents with different lifetimes.
+
+       The row below names an EXISTING type and lists only the parameters that
+       change. Every parameter it does not name is INHERITED from the built-in
+       profile: all 16 remaining performance fields and all 13 dynamics fields
+       keep their built-in hybrid values. That is why the row is two attributes
+       long instead of thirty.
+
+       hybrid is the type chosen because it is the one that actually flies here:
+       hybrid is the schema default for a flow's vehicle_type, and no flow below
+       overrides it, so every vehicle in this run is a hybrid.
+
+       Built-in hybrid: mass 25 kg, hover_power 2600 W. The override raises both,
+       so the effect is observable in a run: a heavier airframe with a higher
+       hover draw consumes more energy over the same missions.
+
+       Defining a NEW type is the other case, and there the complete field set is
+       required because there is nothing to inherit from. The complete set, with
+       every built-in default, is generated from the registry into
+       doc/configuration/vehicle-profile-config.md - it is deliberately NOT
+       copied here, where it would go stale.
+
+       Values are XML attributes; nesting only groups. -->
+  <vTypes>
+    <vType vehicle_type="hybrid" mass="32.0" hover_power="3100.0"/>
+  </vTypes>
+
+  <!-- The default scenario's demand, unchanged. -->
+  <flows>
+    <flow origin="M-Air" destination="North Campus" arrival_model="poisson" arrival_rate_per_hour="33"/>
+    <flow origin="Central Campus" destination="North Campus" arrival_model="poisson" arrival_rate_per_hour="39"/>
+    <flow origin="North Campus" destination="Central Campus" arrival_model="poisson" arrival_rate_per_hour="33"/>
+    <flow origin="M-Air" destination="Michigan Medicine" arrival_model="poisson" arrival_rate_per_hour="55"/>
+    <flow origin="Michigan Medicine" destination="M-Air" arrival_model="poisson" arrival_rate_per_hour="55"/>
+  </flows>
+</demand_config>

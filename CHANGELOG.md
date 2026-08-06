@@ -2,6 +2,54 @@
 
 ## Unreleased
 
+- **Three demand-vocabulary blocks are retired, and vehicle types moved to the
+  demand document.** Each was a way for a run to produce numbers nobody
+  authored, or a value to be parsed and then ignored.
+
+  `<traffic arrival_rate=>` was an aggregate last resort that fired whenever a
+  scenario resolved to no flows — a mistyped `<flows>`, a demand file that
+  failed to load, a flow whose origin left the network. The run completed, on
+  demand nobody wrote, at a rate the result row then reported back as if it had
+  been requested. A scenario with no flows runs empty now, which is what SUMO
+  does. A demand file that is NAMED and missing is an error rather than an
+  empty document, closing the input half of the same failure. Generating random
+  trips to fill an empty network is a separate, explicit step.
+
+  `<demand_defaults>` restated the flow schema's own defaults one layer above
+  the rows, so a row's value depended on a block elsewhere in the document. The
+  defaults live in `loader.FLOW_ATTRIBUTE_DEFAULTS`; a document that wants a
+  different vehicle defines a type and references it.
+
+  `<uncertainty enabled=>` was a master switch over the whole sensing chain.
+  Turning it off did not produce a simpler simulation, it produced a different
+  one: navigation error, actuator noise, communication latency and packet loss,
+  and onboard sensing error all vanished together while every `uncertainty.*`
+  value the config still carried was silently ignored. Eight branch sites are
+  gone and the code below each runs unconditionally. To study a noiseless
+  channel, set the standard deviations to `0.0` by name; each reads
+  independently. Behaviour is unchanged — the flag defaulted to true and no
+  shipped scenario overrode it, so the goldens did not move.
+
+  **Vehicle types moved from `additional.xml` to `demand_config.xml`**, as
+  `<vTypes><vType vehicle_type="..." .../></vTypes>`. A definition and its
+  `<flow vehicle_type="...">` reference used to sit in two documents with
+  different lifetimes — a scenario may legitimately not load an additional file
+  at all. The element name is SUMO's `<vType>`; the identity attribute is not
+  SUMO's bare `id`, the same divergence `<route route_id="r0"/>` already makes.
+  `example/cases/additional_vehicle_types.xml` is now
+  `example/cases/demand_vehicle_type_override.xml`, and
+  `example/cases/additional_corridor_overrides.xml` takes over as the second
+  file of the shipped multi-file demonstration.
+
+  Every retired spelling is rejected with the replacement named. A demand
+  document is closed-world: `<flows>`, `<vTypes>`, and nothing else.
+
+  The two goldens and `DEFAULT_FINGERPRINT` were re-recorded for the `<traffic>`
+  removal alone: the simulation built the aggregate fallback queue at
+  construction, drawing arrival times from the global `np.random` stream and
+  discarding them, so deleting it shifts every later draw (`case_study`
+  completed 14 -> 15). No gating decision changed.
+
 - **A route relation is gated by `type=air_route`; `type=route` is rejected.**
   `type=route` is a **public** OpenStreetMap relation type with a defined
   meaning — a real-world transport route (bus, hiking, bicycle, railway) — and

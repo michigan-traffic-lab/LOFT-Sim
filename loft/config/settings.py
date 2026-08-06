@@ -16,9 +16,7 @@ from typing import Any
 
 from loft.config.loader import (
     config_dir_for_path,
-    INPUT_FILE_LIST_SEPARATOR,
-    load_additional_config,
-    split_input_file_list,
+    get_vehicle_types,
     load_simulation_config,
     resolve_path,
 )
@@ -118,21 +116,14 @@ def _load_runtime_tree(path: str | None = None) -> SettingsNode:
     simulation = load_simulation_config(path)
     config_base_dir = config_dir_for_path(path)
 
-    # User-defined vehicle types live in the additional configuration, the one
-    # canonical place for scenario-level additions. They must be registered
-    # before anything normalizes a vehicle_type reference.
-    # input.additional_file is one file or a comma-separated list of them, so it
-    # is resolved per file rather than as a single path.
-    additional_files = split_input_file_list(simulation["input"].get("additional_file", ""))
-    if additional_files:
-        resolved_files = [
-            resolve_path(name, base_dir=config_base_dir) for name in additional_files
-        ]
+    # User-defined vehicle types live in the demand configuration, beside the
+    # flows that reference them by name. They must be registered before
+    # anything normalizes a vehicle_type reference.
+    demand_file = str(simulation["input"].get("demand_file", "") or "").strip()
+    if demand_file:
+        resolved_demand = resolve_path(demand_file, base_dir=config_base_dir)
         register_vehicle_types(
-            load_additional_config(
-                INPUT_FILE_LIST_SEPARATOR.join(resolved_files)
-            ).get("vehicle_types", []),
-            source=INPUT_FILE_LIST_SEPARATOR.join(resolved_files),
+            get_vehicle_types(resolved_demand), source=resolved_demand
         )
 
     # Preserve the loader's canonical hierarchy while applying the few

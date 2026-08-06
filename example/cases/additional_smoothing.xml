@@ -2,12 +2,12 @@
 <additional>
   <!-- Corridor-geometry smoothing, and nothing else.
 
-       This file is the second half of the multi-file demonstration: it holds
-       the <network_smoothing> section while additional_vehicle_types.xml holds
-       the <vehicle_types> section, and
+       This file is one half of the multi-file demonstration: it holds the
+       <network_smoothing> section while additional_corridor_overrides.xml
+       holds <corridor_overrides>, and
        example/cases/config_vehicle_type_override.xml lists BOTH under <input>:
 
-         <additional_file value="additional_vehicle_types.xml, additional_smoothing.xml"/>
+         <additional_file value="additional_smoothing.xml, additional_corridor_overrides.xml"/>
 
        input.additional_file takes a comma-separated list, read left to right,
        the way SUMO's additional-files option does. Sections are merged across

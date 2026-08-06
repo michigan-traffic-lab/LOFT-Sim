@@ -4,7 +4,28 @@
        period are seconds, arrival_rate is per second, arrival_rate_per_hour
        is per hour. See doc/configuration/demand-config.md. -->
 
-  <!-- Fallback aggregate demand used only when no flows are configured. -->
+  <!-- Vehicle types. One attribute-style <vType> row per type; id is the name
+       a <flow vehicle_type="..."> below references. The element is SUMO's
+       <vType>; the identity attribute is this project's own spelling, the same
+       divergence <route route_id="r0"/> already makes from SUMO's <route id=>.
+
+       Overriding an EXISTING type (a built-in quadrotor / fixed_wing / hybrid,
+       or one an earlier row registered) lists ONLY the parameters that change
+       and INHERITS every other parameter from that type's profile, which is why
+       a row can be two attributes long instead of thirty:
+
+  <vTypes>
+    <vType vehicle_type="hybrid" mass="32.0" hover_power="3100.0"/>
+  </vTypes>
+
+       Defining a NEW type has nothing to inherit from, so it must carry the
+       complete performance and dynamics field set; a missing field is an error
+       naming the field. That complete set, with every built-in default and every
+       unit, is GENERATED from the registry into
+       doc/configuration/vehicle-profile-config.md and is deliberately not copied
+       here, where it would go stale. A live worked example ships as
+       example/cases/demand_vehicle_type_override.xml. -->
+
   <!-- One <flow> per demand stream. A flow declares its path EITHER as an OD
        pair (origin + destination, plus an optional routing_mode) OR as a route
        flow (route) - never both, and never neither.

@@ -85,7 +85,7 @@ files must be divided using ','"). Whitespace around the separator is trimmed, s
 a list can be written for readability:
 
 ```xml
-<additional_file value="vehicle_types.xml, smoothing.xml"/>
+<additional_file value="smoothing.xml, corridor_overrides.xml"/>
 ```
 
 **Merge order** is document order: the files are read left to right, exactly as
@@ -99,7 +99,7 @@ last-one-wins.
   field-by-field merge is not available either: an unset field in an additional
   document means "take the default", not "keep the other file's value", so
   merging field-wise would invent a configuration neither file describes.
-- A **row container** (`<vehicle_types>`, `<corridor_overrides>`) is **unioned** —
+- A **row container** (`<corridor_overrides>`) is **unioned** —
   splitting rows across files is the entire reason to accept several. But two
   rows claiming the same object (the same `vehicle_type`, the same `corridor_id`)
   are rejected, because the premise of splitting the list is that the parts
@@ -109,8 +109,8 @@ last-one-wins.
 Every failure names the offending file, including a parse error and a missing
 file, because with several files in play an error that does not name one is
 nearly useless. `example/cases/config_vehicle_type_override.xml` is the shipped
-demonstration: vehicle types in `additional_vehicle_types.xml`, smoothing in
-`additional_smoothing.xml`, both listed and both applied.
+demonstration: smoothing in `additional_smoothing.xml`, per-corridor CNS
+support in `additional_corridor_overrides.xml`, both listed and both applied.
 
 An empty `operation_strategy_file` is valid. It selects no strategic model,
 Newell corridor/terminal following, FCFS controlled-junction sequencing, and
