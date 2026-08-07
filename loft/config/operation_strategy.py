@@ -66,12 +66,8 @@ DEFAULT_STRATEGIC_CONFIG = {
     "fourd_optimize_iterations": 240,
     "fourd_optimize_patience": 60,
     "dcb_capacity_per_hour": "auto",
-    "dcb_bucket": 60.0,
     "dcb_capacity_window": 300.0,
     "dcb_horizon": 900.0,
-    # Empty means "the projection horizon". Backpressure used to be gated on
-    # dcb_bucket, which discarded 89 % of the congestion signal.
-    "dcb_backpressure_horizon": "",
     "dcb_release_step": 1.0,
     "dcb_metering_interval": 5.0,
     "dcb_default_speed": 10.0,
@@ -201,10 +197,8 @@ _STRATEGIC_MODULE_KEYS = {
     "corridor_capacity_per_hour",
     "node_capacity_per_hour",
     "dcb_capacity_per_hour",
-    "dcb_bucket",
     "dcb_capacity_window",
     "dcb_horizon",
-    "dcb_backpressure_horizon",
     "dcb_release_step",
     "dcb_metering_interval",
     "dcb_default_speed",
@@ -258,10 +252,8 @@ _STRATEGIC_NUMERIC_RULES = {
     "default_capacity_per_hour": (0.0, True, None, False),
     "burst_window": (0.0, False, None, False),
     "max_ground_delay": (0.0, True, None, False),
-    "dcb_bucket": (0.0, False, None, False),
     "dcb_capacity_window": (0.0, False, None, False),
     "dcb_horizon": (0.0, False, None, False),
-    "dcb_backpressure_horizon": (0.0, False, None, False),
     "dcb_release_step": (0.0, False, None, False),
     "dcb_metering_interval": (0.0, False, None, False),
     "dcb_default_speed": (0.0, False, None, False),
@@ -386,6 +378,26 @@ def _default_operation_configs():
 #: Retired operation-strategy keys and what replaced them. Naming a dead key
 #: in order to reject it is the point of this table.
 _RENAMED_STRATEGY_KEYS = {
+    # Both retired in the same change, for the same reason: a fixed distance
+    # decided which elements got checked, and every fixed distance is wrong on
+    # a long enough mission.
+    "dcb_backpressure_horizon": (
+        "nothing -- it is gone. It capped how far downstream a congested "
+        "element could be and still defer an admission, first at one capacity "
+        "bucket (60 s, which discarded 89 % of the congestion signal) and then "
+        "at the projection horizon (900 s, which a 30-minute mission outruns). "
+        "EVERY element on a request's path is checked now, however far along "
+        "it sits: the path is finite, it is exactly the set of elements the "
+        "flight enters, and it needs no tuning as missions get longer"
+    ),
+    "dcb_bucket": (
+        "nothing -- it is gone. Capacity has been a rolling window "
+        "(dcb_capacity_window, 300 s by default) since the count-based "
+        "envelope replaced fixed buckets, and this key's only remaining "
+        "effect was to floor dcb_horizon, which the shipped default never "
+        "reached. Set dcb_capacity_window to size the envelope window and "
+        "dcb_horizon to set how far ahead releases are searched"
+    ),
     "metering_interval": (
         "burst_window -- it was never a cadence. step() runs every simulation "
         "step with no interval gate; the value is the token bucket's window "

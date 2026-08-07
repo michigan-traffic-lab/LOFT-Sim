@@ -848,25 +848,54 @@ def test_max_window_tracks_the_override(network):
 # away because the constrained element was more than one bucket ahead.
 
 
-def test_backpressure_horizon_defaults_to_the_projection_horizon():
+def test_no_setting_decides_how_far_along_a_path_is_checked():
+    """The scope is the request's path. There is no distance, so none is stored.
+
+    A fixed distance was wrong twice: first one capacity bucket (60 s), then
+    the projection horizon (900 s). Both are numbers chosen against one
+    network's mission lengths, and both silently stop checking when missions
+    get longer -- a 30-minute flight spends most of its path beyond 900 s.
+    """
     from loft.netops.dcb import DemandCapacityBalancingPolicy
 
-    policy = DemandCapacityBalancingPolicy({"dcb_bucket": 60.0, "dcb_horizon": 900.0})
-    assert policy.backpressure_horizon_s == pytest.approx(900.0)
-    assert policy.backpressure_horizon_s != policy.bucket_s
+    policy = DemandCapacityBalancingPolicy({"dcb_horizon": 900.0})
+    assert not hasattr(policy, "backpressure_horizon_s")
+    assert not hasattr(policy, "bucket_s")
+    # dcb_horizon survives, and means only how far ahead a RELEASE is searched.
+    assert policy.horizon_s == pytest.approx(900.0)
 
 
-def test_backpressure_horizon_is_separately_configurable():
-    from loft.netops.dcb import DemandCapacityBalancingPolicy
+@pytest.mark.parametrize(
+    "key, must_name",
+    [
+        ("dcb_backpressure_horizon", "EVERY element"),
+        ("dcb_bucket", "dcb_capacity_window"),
+    ],
+)
+def test_the_retired_dcb_distance_keys_name_what_replaced_them(key, must_name):
+    """Both are rejected, and the message says what to do instead."""
+    from loft.config.operation_strategy import _validate_strategy_structure
 
-    policy = DemandCapacityBalancingPolicy(
-        {"dcb_bucket": 60.0, "dcb_horizon": 900.0, "dcb_backpressure_horizon": 120.0}
-    )
-    assert policy.backpressure_horizon_s == pytest.approx(120.0)
+    document = {
+        "strategy_id": "retired_key_probe",
+        "schema_version": "2.0",
+        "strategic": {"model": "element_centric_dcb", "parameters": {key: 60.0}},
+    }
+    with pytest.raises(ValueError) as excinfo:
+        _validate_strategy_structure(document)
+    message = str(excinfo.value)
+    assert key in message
+    assert must_name in message, message
 
 
-def test_backpressure_defers_a_congested_element_beyond_one_bucket(network):
-    """A congested element 200 s downstream must still defer an admission."""
+def test_a_congested_element_defers_however_far_along_the_path_it_is(network):
+    """Distance along the path must not decide whether an element is checked.
+
+    The two ETAs below sit 200 s and 5000 s downstream. Under the retired
+    gates the first was skipped at a 60 s setting and the second was skipped
+    at every setting; the element is congested in both cases and the request
+    enters it in both cases, so both must defer.
+    """
     from loft.netops.dcb import DemandCapacityBalancingPolicy
     from loft.netops.travel_time import ElementEta
 
@@ -879,27 +908,27 @@ def test_backpressure_defers_a_congested_element_beyond_one_bucket(network):
             "flow_window_s": 300.0,
         }
     }
-    far_eta = [ElementEta(element_id, "corridor", 200.0, 260.0)]
 
-    within_bucket = DemandCapacityBalancingPolicy(
-        {"dcb_bucket": 60.0, "dcb_horizon": 900.0, "dcb_backpressure_horizon": 60.0}
+    policy = DemandCapacityBalancingPolicy({"dcb_horizon": 900.0})
+    policy.bind_network(network)
+    policy.set_capacity_override(element_id, 90.0)
+
+    for entry_s, exit_s, label in [
+        (30.0, 90.0, "near"),
+        (200.0, 260.0, "beyond the retired 60 s bucket gate"),
+        (5000.0, 5060.0, "beyond the 900 s projection horizon"),
+    ]:
+        etas = [ElementEta(element_id, "corridor", entry_s, exit_s)]
+        assert not policy._fits(etas, 0.0, congested), label
+
+    # And an element that is NOT congested still fits at any distance, so the
+    # rule above is the congestion signal doing the work rather than a blanket
+    # refusal.
+    quiet = {element_id: {"closed": False, "entry_flow_per_hour": 0.0,
+                          "flow_window_s": 300.0}}
+    assert policy._fits(
+        [ElementEta(element_id, "corridor", 5000.0, 5060.0)], 0.0, quiet
     )
-    within_bucket.bind_network(network)
-    within_bucket.set_capacity_override(element_id, 90.0)
-
-    full_horizon = DemandCapacityBalancingPolicy(
-        {"dcb_bucket": 60.0, "dcb_horizon": 900.0}
-    )
-    full_horizon.bind_network(network)
-    full_horizon.set_capacity_override(element_id, 90.0)
-
-    # The old 60 s gate silently accepts it; the projection horizon does not.
-    assert within_bucket._fits(far_eta, 0.0, congested)
-    assert not full_horizon._fits(far_eta, 0.0, congested)
-
-    # An element beyond the projection horizon is still out of scope.
-    beyond = [ElementEta(element_id, "corridor", 5000.0, 5060.0)]
-    assert full_horizon._fits(beyond, 0.0, congested)
 
 
 # ---------------------------------------------------------------------------

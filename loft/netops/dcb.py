@@ -20,9 +20,11 @@ pad allocation remain responsible for instantaneous separation/concurrency.
 Closed-loop couplings to the network operation layer:
 
 - monitored element closures block release along the path;
-- when the monitored realized entry flow of an element already exceeds its
-  envelope, admissions with near-term ETAs at that element are deferred
-  (backpressure) instead of being ignored.
+- the admission test reads the element's MEASURED entry flow as well as the
+  planned ledger, so an element already over its envelope defers admissions
+  that would enter it. This is the same demand-capacity test with a different
+  input signal, not a second mechanism, and it applies to every element on the
+  request's path regardless of how far along the path that element sits.
 
 Capacity envelopes (per element, flights/hour):
 
@@ -131,24 +133,30 @@ class DemandCapacityBalancingPolicy:
     def __init__(self, strategic_cfg: dict | None = None):
         cfg = strategic_cfg or {}
         self.capacity_spec = cfg.get("dcb_capacity_per_hour", "auto")
-        self.bucket_s = max(1.0, float(cfg.get("dcb_bucket", 60.0) or 60.0))
-        self.horizon_s = max(self.bucket_s, float(cfg.get("dcb_horizon", 900.0) or 900.0))
-        # How far downstream a congested element may be and still defer an
-        # admission.  This used to be ``bucket_s`` -- the width of one capacity
-        # bucket, 60 s by default -- which has nothing to do with how far ahead
-        # the controller can see.  Measured in the published sweep's own
-        # configuration (280 req/h, 1800 s), the flow-exceeds-capacity
-        # condition fired 776 times and the 60 s gate discarded 506 of the 567
-        # (element, candidate) pairs it flagged, a median 188.5 s downstream:
-        # 89 % of the congestion signal thrown away because the constrained
-        # element was more than one bucket away.  It defaults to the projection
-        # horizon, which is the distance the controller actually plans over.
-        backpressure_horizon = cfg.get("dcb_backpressure_horizon", "")
-        self.backpressure_horizon_s = (
-            self.horizon_s
-            if backpressure_horizon in {None, ""}
-            else max(0.0, float(backpressure_horizon))
-        )
+        # How far ahead a release is searched. Unrelated to which elements
+        # get checked -- that is the request's whole path, always.
+        self.horizon_s = max(1.0, float(cfg.get("dcb_horizon", 900.0) or 900.0))
+        # NOTE: there is no "how far downstream may a congested element be"
+        # setting, and there must not be one. EVERY element on a request's
+        # path is checked against its own measured entry flow, however far
+        # along the path it sits.
+        #
+        # This was a fixed distance twice over. It began as ``bucket_s`` -- the
+        # width of one capacity bucket, 60 s -- which has nothing to do with
+        # how far ahead the controller can see: measured in the published
+        # sweep's own configuration (280 req/h, 1800 s), the
+        # flow-exceeds-capacity condition fired 776 times and the 60 s gate
+        # discarded 506 of the 567 (element, candidate) pairs it flagged, a
+        # median 188.5 s downstream -- 89 % of the congestion signal thrown
+        # away because the constrained element was more than one bucket ahead.
+        # It then became the projection horizon (900 s), which is better but
+        # still a fixed number: a 30-minute mission spends most of its path
+        # beyond it, and the same class of silent omission returns for anyone
+        # who builds a larger network than the one this default was chosen on.
+        #
+        # A request's own path is the correct scope. It is finite, it is
+        # exactly the set of elements the flight will actually enter, and it
+        # needs no tuning to stay correct as missions get longer.
         capacity_window = cfg.get("dcb_capacity_window", 300.0)
         if capacity_window in {None, ""}:
             capacity_window = 300.0
@@ -410,14 +418,17 @@ class DemandCapacityBalancingPolicy:
             if not math.isfinite(capacity_per_hour) or capacity_per_hour <= 0.0:
                 return False
 
-            # Closed-loop backpressure: when the monitored realized entry
-            # count exceeds what a closed observation window can legally
-            # contain, defer near-term admissions.  A direct ``flow > cap``
-            # comparison falsely flags the one-event boundary quantum.
-            if (
-                eta.element_kind == "corridor"
-                and self._monitored_flow_exceeds_capacity(monitored, capacity_per_hour)
-                and eta.entry_time_s <= now + self.backpressure_horizon_s
+            # The same demand-capacity test, against the MEASURED entry flow
+            # instead of the planned ledger above. Both ask whether this
+            # element's demand exceeds its envelope; they differ only in which
+            # signal answers, so neither needs a name of its own.
+            #
+            # No distance gate: an element is checked because it is on this
+            # request's path, not because it is close. A direct ``flow > cap``
+            # comparison falsely flags the one-event boundary quantum, which is
+            # what _monitored_flow_exceeds_capacity exists to avoid.
+            if eta.element_kind == "corridor" and self._monitored_flow_exceeds_capacity(
+                monitored, capacity_per_hour
             ):
                 return False
 

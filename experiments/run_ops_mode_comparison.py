@@ -440,7 +440,11 @@ def _run_one(task: dict) -> dict:
         # corridors only; crossing nodes follow node_window = beta above
         # and vertiports keep their physical pad envelope).
         strategic_cfg["dcb_capacity_per_hour"] = 3600.0 / beta_s
-        strategic_cfg["dcb_bucket"] = 60.0
+        # dcb_horizon is how far ahead a RELEASE is searched. It does not
+        # decide which elements are checked -- every element on a request's
+        # path is, however far along it sits. dcb_bucket is retired: capacity
+        # has been a rolling window (dcb_capacity_window) since the
+        # count-based envelope replaced fixed buckets.
         strategic_cfg["dcb_horizon"] = 900.0
         # Capacity means an entry-count quota in a rolling window.  The
         # controller rounds that quota to an integer and adjusts each

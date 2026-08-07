@@ -206,34 +206,6 @@
       </xs:simpleType>
     </xs:union>
   </xs:simpleType>
-  <xs:simpleType name="strategic_dcb_backpressure_horizon">
-    <xs:union>
-      <xs:simpleType>
-        <xs:restriction base="xs:double">
-          <xs:minExclusive value="0.0"/>
-        </xs:restriction>
-      </xs:simpleType>
-      <xs:simpleType>
-        <xs:restriction base="xs:string">
-          <xs:length value="0"/>
-        </xs:restriction>
-      </xs:simpleType>
-    </xs:union>
-  </xs:simpleType>
-  <xs:simpleType name="strategic_dcb_bucket">
-    <xs:union>
-      <xs:simpleType>
-        <xs:restriction base="xs:double">
-          <xs:minExclusive value="0.0"/>
-        </xs:restriction>
-      </xs:simpleType>
-      <xs:simpleType>
-        <xs:restriction base="xs:string">
-          <xs:length value="0"/>
-        </xs:restriction>
-      </xs:simpleType>
-    </xs:union>
-  </xs:simpleType>
   <xs:simpleType name="strategic_dcb_capacity_window">
     <xs:union>
       <xs:simpleType>
@@ -673,8 +645,6 @@
     <xs:attribute name="burst_window" type="strategic_burst_window" use="optional"/>
     <xs:attribute name="capacity_scope" type="capacityScope" use="optional"/>
     <xs:attribute name="corridor_capacity_per_hour" type="xs:string" use="optional"/>
-    <xs:attribute name="dcb_backpressure_horizon" type="strategic_dcb_backpressure_horizon" use="optional"/>
-    <xs:attribute name="dcb_bucket" type="strategic_dcb_bucket" use="optional"/>
     <xs:attribute name="dcb_capacity_per_hour" type="xs:string" use="optional"/>
     <xs:attribute name="dcb_capacity_window" type="strategic_dcb_capacity_window" use="optional"/>
     <xs:attribute name="dcb_default_speed" type="strategic_dcb_default_speed" use="optional"/>
