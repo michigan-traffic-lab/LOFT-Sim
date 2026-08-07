@@ -902,6 +902,12 @@ _RETIRED_REFERENCE_ATTRIBUTES = {
 }
 
 
+#: Names that hold runtime configuration, for RULE-9's root test. Any NEW way
+#: of naming the settings view belongs here the moment it is introduced, or the
+#: rule stops seeing clamps reached through it.
+_CONFIGURED_SETTINGS_NAMES = frozenset({"settings", "active_settings"})
+
+
 def check_identity_leads(violations: list[Violation]) -> None:
     for path in _authored_xml_files():
         for line, element, attributes in _xml_row_attributes(path):
@@ -1120,15 +1126,27 @@ class _ClampVisitor(ast.NodeVisitor):
         for child in ast.walk(node):
             if not isinstance(child, ast.Attribute):
                 continue
-            # ``settings.active.<section>.<key>`` -- the global proxy read.
-            if child.attr == "active" and getattr(child.value, "id", "") == "settings":
-                return True
             # ``self.settings.<section>.<key>`` -- a stored explicit view.
             if child.attr == "settings":
                 return True
-            # ``settings.<section>.<key>`` -- an explicit view in scope, the
-            # form a constructor's ``settings`` argument takes.
-            if getattr(child.value, "id", "") == "settings":
+            base = getattr(child.value, "id", "")
+            # ``settings.active.<section>.<key>``  the global proxy read;
+            # ``settings.<section>.<key>``          an explicit view in scope,
+            #                                      the form a constructor's
+            #                                      ``settings`` argument takes;
+            # ``active_settings.<section>.<key>``   the alias this module uses
+            #                                      for the proxy when the name
+            #                                      ``settings`` is not free.
+            #
+            # The alias is in the list because leaving it out reopened the exact
+            # hole this rule exists to close. Widening the rule from the single
+            # literal ``settings.active.*`` and then introducing a fourth
+            # spelling in the same change left ``active_settings.x = max(0.1,
+            # ...)`` unenforced -- verified by planting one and watching the
+            # checker pass. A rule escaped by renaming the way you reach the
+            # value is not enforcing anything, which is the argument for
+            # widening it in the first place.
+            if base in _CONFIGURED_SETTINGS_NAMES:
                 return True
         return False
 
