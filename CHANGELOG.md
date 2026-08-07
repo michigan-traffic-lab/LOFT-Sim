@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- **Configuration reaches a component by argument, not by global reach-back.**
+  `AirspaceSimulation`, `ThresholdClosurePolicy` and `Preflight4DScheduler`
+  take a `settings=` argument carrying the runtime configuration view they
+  read. `loft.config.settings.load_settings(path)` builds such a view without
+  activating it.
+
+  What this fixes: `settings.active` is a process-global proxy, so two
+  simulations in one process shared one configuration. The instance fields
+  each read at construction were fine, but every value read LATER — the
+  scheduler's nominal cruise speed, for one — came from whichever scenario was
+  activated last. Two differently-configured simulations compared in one
+  process silently compared one configuration against itself. Constructing a
+  contingency policy had the same shape: its `evaluate` was already free of
+  global state, so the policy looked pure while ten of its thresholds
+  defaulted from whatever was activated in the process rather than from what
+  its caller asked for.
+
+  `settings.active` remains the fallback when nothing is passed, so every
+  existing call site resolves exactly the values it did before. Behaviour is
+  unchanged: the two goldens and `DEFAULT_FINGERPRINT` did not move. The
+  remaining global reads elsewhere in the codebase are untouched, and RNG
+  seeding and draw order are deliberately not part of this change.
+
+  `tools/check_conventions.py` RULE-9 (a clamp on a configured value must
+  report) was widened at the same time. It matched the literal spelling
+  `settings.active.*`, so the clamps that moved to `settings.contingency.*`
+  and `self.settings.vehicle.*` would have escaped it — a rule you can escape
+  by renaming the way you reach the value is not enforcing anything. It now
+  matches all three spellings; the same two clamps per file are checked before
+  and after.
+
 - **Three demand-vocabulary blocks are retired, and vehicle types moved to the
   demand document.** Each was a way for a run to produce numbers nobody
   authored, or a value to be parsed and then ignored.
