@@ -4,7 +4,11 @@ import math
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 
-from loft.config import settings
+# The proxy object itself, not the module: ``active`` is a stable proxy whose
+# ROOT is swapped by ``activate_simulation_config``, so a module-level binding
+# keeps observing later activations. It is only the fallback for a simulation
+# built without an explicit settings view.
+from loft.config.settings import active as active_settings
 from loft.config.loader import (
     get_arrival_rate_per_sec,
     get_od_arrival_rates,
@@ -145,7 +149,17 @@ class AirspaceSimulation:
         uncertainty_cfg=None,
         total_duration_s=None,
         begin_time_s=0.0,
+        settings=None,
     ):
+        # The runtime configuration this simulation reads. Configuration used
+        # to be reachable only through the process-global ``settings.active``
+        # proxy, so building a second simulation in the same process meant the
+        # two shared one configuration: whichever scenario was activated last
+        # silently redefined the settings of every simulation already built.
+        # A view passed here belongs to this instance alone (see
+        # ``loft.config.settings.load_settings``); ``settings.active`` remains
+        # the fallback, so callers that pass nothing behave exactly as before.
+        self.settings = active_settings if settings is None else settings
         self.network = network
         self.strategic_planning_cfg = strategic_planning_cfg or {}
         self.tactical_cfg = tactical_cfg or {}
@@ -162,7 +176,7 @@ class AirspaceSimulation:
         # runtime override channel and therefore never appears in this field.
         self.strategy_id = str(self.strategic_planning_cfg.get("strategy_id", "") or "")
         self.model_config["strategy_id"] = self.strategy_id
-        self.resolved_configuration = settings.active.as_dict()
+        self.resolved_configuration = self.settings.as_dict()
         self.resolved_configuration["operation_strategy"] = {
             "strategy_id": self.strategy_id,
             "strategic": deepcopy(self.strategic_planning_cfg),
@@ -171,7 +185,7 @@ class AirspaceSimulation:
         }
         self.vehicle_type = normalize_vehicle_type(
             self.strategic_planning_cfg.get("vehicle_type")
-            or settings.active.vehicle.vehicle_type
+            or self.settings.vehicle.vehicle_type
         )
         self.regular_vehicle_type = normalize_vehicle_type(
             self.strategic_planning_cfg.get("regular_vehicle_type") or self.vehicle_type
@@ -196,7 +210,9 @@ class AirspaceSimulation:
             if isinstance(self.uncertainty_cfg, dict)
             else {}
         )
-        contingency_policy = ThresholdClosurePolicy(self.contingency_cfg)
+        contingency_policy = ThresholdClosurePolicy(
+            self.contingency_cfg, settings=self.settings
+        )
         self.netops = NetworkOperationLayer(
             network,
             contingency_policies=[contingency_policy] if contingency_policy.enabled else [],
@@ -2243,6 +2259,7 @@ class AirspaceSimulation:
             priority_vehicle_type=self.priority_vehicle_type,
             priority_node_ids=self._priority_node_ids(),
             medical_priority_od_node_ids=self.medical_priority_od_node_ids,
+            settings=self.settings,
         )
 
     def _build_rolling_4d_scheduler(self, total_duration_s=None):
@@ -2438,6 +2455,7 @@ class AirspaceSimulation:
             priority_vehicle_type=self.priority_vehicle_type,
             priority_node_ids=self._priority_node_ids(),
             medical_priority_od_node_ids=self.medical_priority_od_node_ids,
+            settings=self.settings,
         )
         schedule = scheduler.build_schedule(
             arrival_rate_per_sec=self.arrival_rate_per_sec,

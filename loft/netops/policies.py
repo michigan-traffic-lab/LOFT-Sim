@@ -18,7 +18,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from loft.config import settings
+# The proxy object itself, not the module: ``active`` is a stable proxy whose
+# ROOT is swapped by ``activate_simulation_config``, so a module-level binding
+# keeps observing later activations. It is only the fallback here -- a policy
+# handed a settings view uses that view instead.
+from loft.config.settings import active as active_settings
 from loft.core.infrastructure import NodeType
 from loft.netops.density import (
     corridor_vicinity_density_vehpkm,
@@ -84,8 +88,22 @@ class ThresholdClosurePolicy(ContingencyPolicy):
 
     name = "threshold_closure"
 
-    def __init__(self, config: dict | None = None) -> None:
+    def __init__(self, config: dict | None = None, *, settings=None) -> None:
+        """Resolve every threshold at construction from *config* and *settings*.
+
+        ``config`` is the operation-strategy contingency section; *settings* is
+        the runtime configuration view supplying the defaults for whatever
+        ``config`` left unspecified. The runtime interface of a policy was
+        already clean (``evaluate(context) -> decisions``, no global reads),
+        but construction reached ``settings.active`` in ten places, so which
+        policy you got depended on which scenario happened to be activated in
+        the process rather than on what the caller asked for. The caller that
+        builds the policy now supplies that view; ``settings.active`` remains
+        only as the fallback for callers that pass nothing, so the resolved
+        values are unchanged for every existing call site.
+        """
         cfg = config or {}
+        settings = active_settings if settings is None else settings
         model = str(cfg.get("model", "") or "").strip().lower()
         if model:
             enabled = self._cfg_bool(cfg.get("enabled"), True) and model not in {
@@ -95,10 +113,10 @@ class ThresholdClosurePolicy(ContingencyPolicy):
             }
         elif cfg.get("enabled") not in {None, ""}:
             enabled = self._cfg_bool(
-                cfg.get("enabled"), settings.active.contingency.enabled
+                cfg.get("enabled"), settings.contingency.enabled
             )
         else:
-            enabled = settings.active.contingency.enabled
+            enabled = settings.contingency.enabled
         self.enabled = enabled
         # clamp-ok: an evaluation interval of zero would re-evaluate every
         # policy on every step of every sub-step; a domain guard, not a bound.
@@ -106,7 +124,7 @@ class ThresholdClosurePolicy(ContingencyPolicy):
             0.1,
             self._cfg_float(
                 cfg.get("evaluation_interval"),
-                settings.active.contingency.evaluation_interval,
+                settings.contingency.evaluation_interval,
             ),
         )
         # clamp-ok: a consecutive-degradation count below one would close an
@@ -116,7 +134,7 @@ class ThresholdClosurePolicy(ContingencyPolicy):
             int(
                 self._cfg_float(
                     cfg.get("contingency_count_threshold"),
-                    settings.active.contingency.contingency_count_threshold,
+                    settings.contingency.contingency_count_threshold,
                 )
             ),
         )
@@ -124,26 +142,26 @@ class ThresholdClosurePolicy(ContingencyPolicy):
             0.0,
             self._cfg_float(
                 cfg.get("closure_duration"),
-                settings.active.contingency.closure_duration,
+                settings.contingency.closure_duration,
             ),
         )
         self.nav_quality_min = self._cfg_float(
-            cfg.get("nav_quality_min"), settings.active.contingency.nav_quality_min
+            cfg.get("nav_quality_min"), settings.contingency.nav_quality_min
         )
         self.comm_quality_min = self._cfg_float(
-            cfg.get("comm_quality_min"), settings.active.contingency.comm_quality_min
+            cfg.get("comm_quality_min"), settings.contingency.comm_quality_min
         )
         self.wind_speed_max = self._cfg_float(
             cfg.get("wind_speed_max"),
-            settings.active.contingency.wind_speed_max,
+            settings.contingency.wind_speed_max,
         )
         self.vertical_wind_max = self._cfg_float(
             cfg.get("vertical_wind_max"),
-            settings.active.contingency.vertical_wind_max,
+            settings.contingency.vertical_wind_max,
         )
         self.temperature_max = self._cfg_float(
             cfg.get("temperature_max"),
-            settings.active.contingency.temperature_max,
+            settings.contingency.temperature_max,
         )
         self.last_evaluation_time = None
         # Policy-owned algorithm memory: consecutive degraded samples per

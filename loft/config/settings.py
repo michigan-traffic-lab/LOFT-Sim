@@ -146,6 +146,30 @@ def _load_runtime_tree(path: str | None = None) -> SettingsNode:
     return SettingsNode(runtime)
 
 
+def load_settings(path: str | None = None) -> RuntimeSettings:
+    """Load *path* into a standalone runtime view WITHOUT activating it.
+
+    The configuration CONTENT was already centralised (one loader, one nested
+    schema, closed-world validation); the remaining problem was that it could
+    only be REACHED through the process-global ``active`` proxy, so two
+    simulations in one process necessarily shared one configuration and the
+    second one built silently redefined the first one's settings. Components
+    that take an explicit ``settings`` argument (``AirspaceSimulation``, the
+    policy and scheduler constructors) accept a view built here, which is what
+    makes differently-configured instances able to coexist.
+
+    Caveat, deliberately not papered over: vehicle-type REGISTRATION is a
+    process-global registry (:func:`loft.models.register_vehicle_types`), so
+    loading a view still registers that scenario's vehicle types globally.
+    Two views may therefore disagree about which type is selected but not
+    about which types exist.
+    """
+    resolved = resolve_path(path) if path else None
+    view = RuntimeSettings()
+    view._replace(_load_runtime_tree(resolved))
+    return view
+
+
 def activate_simulation_config(path: str | None = None) -> RuntimeSettings:
     """Atomically activate *path* and return the hierarchical runtime view."""
     resolved = resolve_path(path) if path else None
@@ -189,4 +213,5 @@ __all__ = [
     "active",
     "activate_simulation_config",
     "apply_derived_uncertainty",
+    "load_settings",
 ]

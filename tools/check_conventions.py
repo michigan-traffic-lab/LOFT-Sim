@@ -902,6 +902,12 @@ _RETIRED_REFERENCE_ATTRIBUTES = {
 }
 
 
+#: Names that hold runtime configuration, for RULE-9's root test. Any NEW way
+#: of naming the settings view belongs here the moment it is introduced, or the
+#: rule stops seeing clamps reached through it.
+_CONFIGURED_SETTINGS_NAMES = frozenset({"settings", "active_settings"})
+
+
 def check_identity_leads(violations: list[Violation]) -> None:
     for path in _authored_xml_files():
         for line, element, attributes in _xml_row_attributes(path):
@@ -1062,9 +1068,20 @@ _AUTHORED_CONFIG_ROOTS = {
 # must remember to report" into "CI says no".
 #
 # The rule: a ``min(`` or ``max(`` whose arguments include BOTH a literal
-# number and an expression rooted at ``settings.active.*`` is a clamp on a
+# number and an expression rooted at a CONFIGURED value is a clamp on a
 # configured value, and the enclosing statement must either call
 # ``report_saturation`` or carry an explicit waiver comment.
+#
+# "Rooted at a configured value" used to mean literally ``settings.active.*``.
+# That spelling stopped being the only one when boundary components (the
+# simulation, the policy and scheduler constructors) started receiving their
+# configuration as an explicit ``settings`` argument instead of reaching the
+# global proxy: the same clamps on the same configured quantities became
+# ``settings.contingency.*`` and ``self.settings.vehicle.*``, and this rule
+# silently stopped seeing them. A rule that is escaped by renaming the way you
+# reach the value is not enforcing anything, so the root test now covers all
+# three spellings: the global read, a ``settings`` name in scope (parameter or
+# local), and a ``.settings`` attribute (``self.settings``).
 #
 # Why the statement and not the function: a clamp reports where it binds, and
 # ``report_saturation`` is documented as returning None and never computing a
@@ -1095,7 +1112,7 @@ _REPORT_CALL = "report_saturation"
 
 
 class _ClampVisitor(ast.NodeVisitor):
-    """Find ``min``/``max`` clamps on ``settings.active.*`` that do not report."""
+    """Find ``min``/``max`` clamps on configured values that do not report."""
 
     def __init__(self, path: str, violations: list[Violation]) -> None:
         self.path = path
@@ -1104,12 +1121,33 @@ class _ClampVisitor(ast.NodeVisitor):
         self.reporting_lines: set[int] = set()
 
     @staticmethod
-    def _mentions_active_settings(node: ast.AST) -> bool:
+    def _mentions_configured_settings(node: ast.AST) -> bool:
+        """True if *node* reads configuration, however it reaches it."""
         for child in ast.walk(node):
-            if isinstance(child, ast.Attribute) and child.attr == "active":
-                value = child.value
-                if getattr(value, "id", "") == "settings":
-                    return True
+            if not isinstance(child, ast.Attribute):
+                continue
+            # ``self.settings.<section>.<key>`` -- a stored explicit view.
+            if child.attr == "settings":
+                return True
+            base = getattr(child.value, "id", "")
+            # ``settings.active.<section>.<key>``  the global proxy read;
+            # ``settings.<section>.<key>``          an explicit view in scope,
+            #                                      the form a constructor's
+            #                                      ``settings`` argument takes;
+            # ``active_settings.<section>.<key>``   the alias this module uses
+            #                                      for the proxy when the name
+            #                                      ``settings`` is not free.
+            #
+            # The alias is in the list because leaving it out reopened the exact
+            # hole this rule exists to close. Widening the rule from the single
+            # literal ``settings.active.*`` and then introducing a fourth
+            # spelling in the same change left ``active_settings.x = max(0.1,
+            # ...)`` unenforced -- verified by planting one and watching the
+            # checker pass. A rule escaped by renaming the way you reach the
+            # value is not enforcing anything, which is the argument for
+            # widening it in the first place.
+            if base in _CONFIGURED_SETTINGS_NAMES:
+                return True
         return False
 
     @staticmethod
@@ -1136,12 +1174,12 @@ class _ClampVisitor(ast.NodeVisitor):
         if name in {"min", "max"} and len(node.args) >= 2:
             literal = self._bounding_literal(node)
             if literal is not None and any(
-                self._mentions_active_settings(arg) for arg in node.args
+                self._mentions_configured_settings(arg) for arg in node.args
             ):
                 self.violations.append(Violation(
                     self.path, node.lineno, "RULE-9",
                     f"{name}({literal:g}, ...) clamps an expression rooted at "
-                    "settings.active; a clamp on a CONFIGURED value must call "
+                    "runtime settings; a clamp on a CONFIGURED value must call "
                     "report_saturation on the branch where it binds, be deleted "
                     "if it shadows a minimum the configuration already exposes, "
                     "or carry a '# clamp-ok: <reason>' comment saying why it is "
@@ -1153,7 +1191,7 @@ class _ClampVisitor(ast.NodeVisitor):
 def check_configured_clamps(violations: list[Violation]) -> None:
     for path in _authored_python_files():
         source = _read(path)
-        if "settings.active" not in source:
+        if "settings" not in source:
             continue
         tree = ast.parse(source, path)
         found: list[Violation] = []

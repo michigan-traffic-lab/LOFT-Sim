@@ -5,7 +5,11 @@ from dataclasses import dataclass
 import random
 import time
 
-from loft.config import settings
+# The proxy object itself, not the module: ``active`` is a stable proxy whose
+# ROOT is swapped by ``activate_simulation_config``, so a module-level binding
+# keeps observing later activations. It is only the fallback for a scheduler
+# built without an explicit settings view.
+from loft.config.settings import active as active_settings
 from loft.core.arrival import generate_arrival_times
 from loft.models import (
     VEHICLE_TYPE_FIXED_WING,
@@ -74,9 +78,20 @@ class Preflight4DScheduler:
         priority_vehicle_type: str | None = None,
         priority_node_ids=None,
         medical_priority_od_node_ids=None,
+        settings=None,
     ):
         self.network = network
         self.od_pairs = list(od_pairs)
+        # The runtime configuration view this scheduler reads. It supplies the
+        # nominal cruise speed used when a corridor carries no speed of its
+        # own; that used to be read from the process-global ``settings.active``
+        # at estimate time, which made a scheduler's traversal estimates depend
+        # on whichever scenario was activated last rather than on the
+        # simulation that built it. Store the VIEW, not the extracted number:
+        # the previous read was late-bound, so a config activated between
+        # construction and use was observed, and freezing the value here would
+        # be a behaviour change.
+        self.settings = active_settings if settings is None else settings
         self.separation_time = max(0.0, float(separation_time))
         self.node_separation_time = max(0.0, float(node_separation_time))
         self.departure_search_step = max(0.1, float(departure_search_step))
@@ -735,7 +750,7 @@ class Preflight4DScheduler:
                     0.1,
                     float(
                         getattr(corridor, "speed_mps", None)
-                        or settings.active.vehicle.cruise_speed
+                        or self.settings.vehicle.cruise_speed
                     ),
                 )
                 duration_s = float(corridor.length) / speed_mps
@@ -903,7 +918,7 @@ class Preflight4DScheduler:
                 0.1,
                 float(
                     getattr(corridor, "speed_mps", None)
-                    or settings.active.vehicle.cruise_speed
+                    or self.settings.vehicle.cruise_speed
                 ),
             )
         return max(buffer_s, float(min_headway) / max(cruise_speed, 0.1))
