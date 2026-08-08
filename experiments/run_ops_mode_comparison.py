@@ -499,7 +499,23 @@ def _run_one(task: dict) -> dict:
             # DRR/T_gap improved, total delay ~unchanged (waiting moves from
             # air to bounded ground hold). Task keys override for variants.
             spread_target = task.get("spread_target", 1.0)
-            spread_tolerance = task.get("spread_tolerance_s", 60.0)
+            # The spreading budget is how much delay the rule may ADD, on top
+            # of whatever the quota already requires, to reach the uniform
+            # spacing target. It is not a rejection threshold: a request that
+            # exhausts it is still admitted, just less evenly spaced.
+            #
+            # 240 s. Returns saturate there -- 480 s changes the resulting
+            # fifth-percentile gap by under 2 % at every beta -- so it is the
+            # point where the rule stops being budget-limited rather than a
+            # value picked for its outcome. It remains well inside the
+            # max_departure_delay both families share (900 s), which is the
+            # constraint that actually decides whether a flight is served.
+            #
+            # A wider budget also costs LESS compute, not more: _spread_release
+            # solves an exact interval sweep, and a narrow window forces it into
+            # the enumerate-every-cone-crossing fallback far more often
+            # (measured: 10.7 -> 4.6 ms/request at beta = 40 s).
+            spread_tolerance = task.get("spread_tolerance_s", 240.0)
             strategic_cfg["dcb_opt_spread_target"] = float(spread_target or 0.0)
             strategic_cfg["dcb_opt_spread_tolerance_s"] = float(spread_tolerance or 0.0)
 
@@ -923,7 +939,11 @@ def _parse_safety(path: str) -> dict:
 # 35/40 densify the sweep across the crossing-point saturation
 # (3600/beta falls below the through-crossing flow near beta=39 s
 # at 280 requests/h), so the trade-space curves resolve the knee.
-BETA_GRID = [10.0, 15.0, 20.0, 30.0, 35.0, 40.0, 45.0, 60.0]
+# Uniform 5 s steps through the operationally relevant range. 20 -> 30 used
+# to be a single 10 s step, and it sat exactly where the two families part:
+# one step there moves the 4-D margin from 75 to 249 m while the DCB curves do
+# not move at all, a transition the coarse grid hid completely.
+BETA_GRID = [10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 60.0]
 REP_BETA = 20.0
 
 
