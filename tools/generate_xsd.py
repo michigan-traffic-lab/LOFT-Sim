@@ -955,14 +955,31 @@ def shipped_config_files() -> list[str]:
                 if not name.endswith(".xml"):
                     continue
                 path = os.path.join(dirpath, name)
+                relative = os.path.relpath(path, REPO_ROOT).replace(os.sep, "/")
                 try:
                     tag = ET.parse(path).getroot().tag
-                except ET.ParseError:
-                    continue
+                except ET.ParseError as exc:
+                    # A file too broken to PARSE used to be skipped here, which
+                    # made "N shipped configuration files validate" true while a
+                    # shipped file was unreadable: the count was of files that
+                    # passed, not of files that exist, so a malformed one simply
+                    # left the population. That is how
+                    # example/scenarios/case_study/config/additional.xml sat for
+                    # 40+ commits with an illegal `--` inside an XML comment,
+                    # unparseable by ElementTree and by the simulator's own
+                    # load_additional_config, while this check reported success.
+                    #
+                    # An authored .xml under a config root is claimed to be a
+                    # configuration. If it cannot be parsed, that is the loudest
+                    # possible defect, not a reason to look away.
+                    raise SystemExit(
+                        f"error: shipped configuration file {relative} is not "
+                        f"well-formed XML: {exc}\n"
+                        "Every .xml under a configuration root is authored "
+                        "input and must parse. Fix the file; do not exclude it."
+                    ) from exc
                 if tag in ROOT_TO_SCHEMA:
-                    found.append(
-                        os.path.relpath(path, REPO_ROOT).replace(os.sep, "/")
-                    )
+                    found.append(relative)
     return sorted(found)
 
 
