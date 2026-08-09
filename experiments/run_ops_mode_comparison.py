@@ -514,7 +514,14 @@ def _run_one(task: dict) -> dict:
             # (measured: 10.7 -> 4.6 ms/request at beta = 40 s).
             spread_tolerance = task.get("spread_tolerance_s", 240.0)
             strategic_cfg["dcb_opt_spread_target"] = float(spread_target or 0.0)
-            strategic_cfg["dcb_opt_spread_tolerance_s"] = float(spread_tolerance or 0.0)
+            # These three keys are authorable in operation_strategy.xml as of
+            # the commit that added them to DEFAULT_STRATEGIC_CONFIG. Until
+            # then they existed only here: the simulation read them out of the
+            # strategic_planning_cfg dict this script hands it in-process, and
+            # the same names in an XML file were rejected as unknown keys. The
+            # published DCB Heur. configuration could not be written down by
+            # anyone who was not running this script.
+            strategic_cfg["dcb_opt_spread_tolerance"] = float(spread_tolerance or 0.0)
 
     # Seed AFTER network load / strategy binding so every strategy consumes the
     # demand stream from an identical state (request-level paired demand).
@@ -591,6 +598,21 @@ def _run_one(task: dict) -> dict:
             "drain_complete": drain_complete,
             "unresolved_requests": drain["unresolved_requests"],
             "unspawned_accepted": drain["unspawned_accepted"],
+            # The simulation step is an INPUT to any count-to-seconds
+            # conversion downstream (a sample count is proportional to 1/dt),
+            # so it travels with the row rather than being re-declared as a
+            # literal in the summariser.
+            #
+            # It is a property of the RUN, not of the strategy, and it belongs
+            # in the unconditional part of the row for that reason. It used to
+            # be written inside the ``else:`` arm below, which excluded every
+            # ``dcb`` row: 590 of the 2950 rows in ops_mode_comparison_v20.json
+            # carry no step, and they are exactly the dcb rows. That is enough
+            # to make summarize_ops_eval.py refuse the sweep's own artifact --
+            # it hard-requires the field on every non-error row and exits
+            # before printing the table -- so the paper's table script could
+            # not be run on the paper's own results.
+            "time_step_s": float(STEP_S),
             # Fast-time loop cost.
             "step_wall_mean_ms": round(1000.0 * statistics.mean(step_times), 4),
             "step_wall_p95_ms": round(
@@ -639,11 +661,6 @@ def _run_one(task: dict) -> dict:
             result["total_ground_delay_s"] = round(sum(delays), 3)
             result["still_held"] = drain["still_held"]
             result["ground_delay_cohort_count"] = len(released_flights)
-            # The simulation step is an INPUT to any count-to-seconds
-            # conversion downstream (a sample count is proportional to 1/dt),
-            # so it travels with the row rather than being re-declared as a
-            # literal in the summariser.
-            result["time_step_s"] = float(STEP_S)
             result["strategic_compute_s"] = round(sim.strategic_compute_time_s, 6)
             # The order-search budget is a fixed constant against a search
             # space that grows with the request count, so the row states what
@@ -667,8 +684,15 @@ def _run_one(task: dict) -> dict:
                 result["dcb_opt_spread_target"] = float(
                     strategic_cfg.get("dcb_opt_spread_target", 0.0) or 0.0
                 )
+                # The RESULT column keeps its ``_s``. It is an artifact column,
+                # not a config key: ops_mode_comparison_v20.json already ships
+                # with this name and the plotting/merge scripts outside this
+                # repository read it. Renaming it would silently produce rows
+                # those scripts cannot join against the published ones, which
+                # costs more than the inconsistency with the config key it is
+                # read from.
                 result["dcb_opt_spread_tolerance_s"] = float(
-                    strategic_cfg.get("dcb_opt_spread_tolerance_s", 0.0) or 0.0
+                    strategic_cfg.get("dcb_opt_spread_tolerance", 0.0) or 0.0
                 )
             reference = getattr(sim, "dcb_capacity_reference", None)
             if strategy in {"dcb_opt", "dcb_heur"} and reference is not None:

@@ -71,6 +71,33 @@ DEFAULT_STRATEGIC_CONFIG = {
     "dcb_release_step": 1.0,
     "dcb_metering_interval": 5.0,
     "dcb_default_speed": 10.0,
+    # Batch element-centric DCB with order optimization (``dcb_heur``/
+    # ``dcb_opt``). All three are read by
+    # AirspaceSimulation._build_preflight_dcb_schedule and were reachable ONLY
+    # by handing the simulation a strategic_planning_cfg dict in-process, which
+    # is what the published sweep does. Authoring any of them in
+    # operation_strategy.xml was rejected as an unknown key, so a 1.0 user
+    # could not write down the DCB Heur. configuration the paper reports. That
+    # is also why nobody noticed: the one caller that uses them never crosses
+    # the input boundary.
+    #
+    # Both spreading keys default to the values that leave the run identical to
+    # one that never mentions them: the target is the switch, and 0 disables
+    # spreading outright (_spread_release returns the earliest quota-feasible
+    # release when either the target or the budget is 0).
+    "dcb_opt_smoothing_weight": 0.0,
+    "dcb_opt_spread_target": 0.0,
+    # 240 s is the live default, and it is a budget rather than a threshold:
+    # the delay the spreading rule may ADD on top of what the quota already
+    # requires. A request that exhausts it is still admitted, just less evenly
+    # spaced. Returns saturate there -- 480 s moves the resulting
+    # fifth-percentile gap by under 2 % at every beta -- and it sits well
+    # inside the 900 s max_departure_delay, which is the constraint that
+    # actually decides whether a flight is served. See commit 66d8b2a.
+    #
+    # It has no effect at all unless dcb_opt_spread_target is positive, so this
+    # non-zero default cannot move a run that does not ask for spreading.
+    "dcb_opt_spread_tolerance": 240.0,
 }
 
 DEFAULT_TACTICAL_CONFIG = {
@@ -202,6 +229,9 @@ _STRATEGIC_MODULE_KEYS = {
     "dcb_release_step",
     "dcb_metering_interval",
     "dcb_default_speed",
+    "dcb_opt_smoothing_weight",
+    "dcb_opt_spread_target",
+    "dcb_opt_spread_tolerance",
     "fourd_optimize_iterations",
     "fourd_optimize_patience",
     "fourd_rolling",
@@ -242,21 +272,47 @@ _LOCAL_POSITIVE_PARAMETERS = {
 _LOCAL_NONNEGATIVE_PARAMETERS = {"reservation_buffer"}
 
 # key -> (minimum, minimum_is_inclusive, maximum, integer_only)
+#
+# Seven minimums here -- departure_search_step, burst_window and the five
+# dcb_* keys -- are the floor the RUNTIME was already enforcing with a silent
+# ``max(floor, ...)`` while this table accepted anything positive, so
+# authoring ``dcb_release_step = 0.25`` was accepted here
+# and run as 1.0 -- the authored strategy was not the effective strategy, which
+# is the one thing this table exists to guarantee.  The numbers are copied from
+# those clamps rather than chosen: no configuration that loaded before this
+# change loads differently after it, and no run moves.  The same argument as
+# ``fourd_optimize_patience`` below, which has carried it since the day the
+# search loop's ``max(1, patience)`` was found.
 _STRATEGIC_NUMERIC_RULES = {
     "planning_horizon": (0.0, False, None, False),
     "separation_time": (0.0, True, None, False),
     "node_separation_time": (0.0, True, None, False),
-    "departure_search_step": (0.0, False, None, False),
+    # PreflightScheduler: ``self.departure_search_step = max(0.1, ...)``.
+    "departure_search_step": (0.1, True, None, False),
     "max_departure_delay": (0.0, True, None, False),
     "max_flights": (0.0, True, None, True),
     "default_capacity_per_hour": (0.0, True, None, False),
-    "burst_window": (0.0, False, None, False),
+    # CapacityMeteringPolicy: ``self.burst_window_s = max(0.2, ...)``.
+    "burst_window": (0.2, True, None, False),
     "max_ground_delay": (0.0, True, None, False),
-    "dcb_capacity_window": (0.0, False, None, False),
-    "dcb_horizon": (0.0, False, None, False),
-    "dcb_release_step": (0.0, False, None, False),
-    "dcb_metering_interval": (0.0, False, None, False),
-    "dcb_default_speed": (0.0, False, None, False),
+    # DemandCapacityBalancingPolicy clamped all five of these in __init__.
+    "dcb_capacity_window": (1.0, True, None, False),
+    "dcb_horizon": (1.0, True, None, False),
+    "dcb_release_step": (1.0, True, None, False),
+    "dcb_metering_interval": (0.5, True, None, False),
+    "dcb_default_speed": (0.5, True, None, False),
+    # The batch DCB optimizer's three levers. 0 is meaningful and authorable
+    # for all three -- it is how each is switched off -- so the minimum is
+    # inclusive, as with fourd_optimize_iterations below.
+    #
+    # No maximum on the target. It is a fraction of an element's ideal uniform
+    # headway W_e / q_e, and 1.0 is "one full headway from the nearest
+    # committed neighbour", not a ceiling: a value above 1 asks for spacing
+    # stricter than uniform, which the solver honours or gives up on within the
+    # budget. Rejecting it would be inventing a bound the model does not have.
+    "dcb_opt_smoothing_weight": (0.0, True, None, False),
+    "dcb_opt_spread_target": (0.0, True, None, False),
+    "dcb_opt_spread_tolerance": (0.0, True, None, False),
     # 0 is a meaningful, authorable value: "order search disabled, book in the
     # sequential FCFS order".  It used to be rejected here and silently
     # promoted to 240 by the runtime's ``or 240`` fallback; the runtime now

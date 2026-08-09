@@ -160,17 +160,84 @@ def test_curvature_cap_is_omega_times_the_true_arc_radius(radius_m):
     )
 
 
-def test_planned_curvature_agrees_with_the_projects_own_menger_curvature():
+#: Bound on ``menger / windowed`` -- the planner reading LOW.
+#:
+#: Measured maximum on both shipped networks: 0.863 (access_corridor_001), so
+#: the planner never reads below Menger anywhere today.  The historical
+#: ``angle / (2 * w)`` bug halved the windowed estimate, which puts this
+#: statistic at 1.73; 1.6 is between the two, so the bug is caught and the
+#: correct code passes with room.
+_MENGER_OVER_WINDOWED_MAX = 1.6
+
+#: Bound on ``windowed / menger`` -- the planner reading HIGH.
+#:
+#: Measured maximum on both shipped networks: 13.006 (corridor_002).  That is
+#: not a defect; see the test docstring.  A formula error that DOUBLED the
+#: windowed estimate would put it at 26.0, so 20.0 catches a 2x error while
+#: leaving the legitimate 13.006 a 1.5x margin.  This bound is loose in
+#: absolute terms and the docstring says what that costs.
+_WINDOWED_OVER_MENGER_MAX = 20.0
+
+
+@pytest.mark.parametrize("scenario", ["default", "case_study"])
+def test_planned_curvature_stays_in_scale_with_the_projects_own_menger_curvature(
+    scenario,
+):
     """Pattern 1: two curvature implementations that must not disagree 2x.
 
     ``smoothing.max_plan_curvature`` is the exact Menger curvature of the
-    smoothed polyline and is what the loader's turn-radius warning prints. The
-    speed profile's windowed finite difference is a different estimator -- it
-    averages the turn over ``2 * w`` of arc, so on a short sharp corner it
-    reads lower than a pointwise maximum -- but the two must agree in scale.
-    Measured on the shipped smoothed network they disagreed by 1.96x to 3.02x,
-    a factor of two plus estimator spread; they now agree to within 1.51x, and
-    the residual is entirely the window average.
+    smoothed polyline and is what the loader's turn-radius warning prints.  The
+    speed profile's windowed finite difference is a different estimator.  Both
+    average the turn over an arc, but over DIFFERENT arcs, and that is the whole
+    story of the numbers below:
+
+    * Menger averages over the polyline's own vertex spacing -- for a corner of
+      angle ``theta`` between legs ``a`` and ``b`` it returns about
+      ``2 * theta / (a + b)``;
+    * the windowed estimator averages over the fixed ``w = 25 m`` chord pair and
+      returns ``theta / w``.
+
+    So wherever the authored vertices are far apart the windowed estimator
+    legitimately reads HIGHER, by roughly the ratio of the two scales.  Measured
+    on both shipped networks (their geometry is identical; they differ only in
+    comm/nav tags), worst corridor first::
+
+        corridor_002           w/m = 13.006   4 pts,  ~400 m vertex spacing
+        priority_corridor_001  w/m =  7.596   7 pts,  up to 1486 m spacing
+        corridor_001           w/m =  4.137   7 pts,  ~150 m spacing
+        arterial_corridor_002  w/m =  2.974
+        priority_corridor_002  w/m =  2.222
+        access_corridor_002    w/m =  1.876
+        access_corridor_001    w/m =  1.158  13 pts,  ~45 m spacing
+
+    The ordering is the vertex-spacing ordering.  ``access_corridor_001``, whose
+    45 m spacing is closest to the 25 m window, is the one where the two
+    estimators nearly coincide.
+
+    The docstring here used to claim the windowed estimator "reads lower than a
+    pointwise maximum" and that the two "agree to within 1.51x".  Both are false
+    in the measured direction, and the test asserted only ``menger / windowed``,
+    whose maximum is 0.863 -- comfortably under its 1.6 bound and unable to
+    move much, because it is bounded below by nothing the code does.  The
+    estimator drifts UPWARD (that is where ``theta / w`` lives), and in that
+    direction nothing was guarded at all.  This test exists to catch the class
+    of defect that produced the ``angle / (2 * w)`` bug, so leaving the live
+    direction unasserted made it inoperative for its own purpose.
+
+    What the two-sided form catches: any change that scales the windowed
+    estimator by 2x or more in either direction, which is the shape of every
+    curvature-formula error this module has actually had (wrong denominator,
+    half-angle vs full-angle, chord length vs arc length).
+
+    What it CANNOT catch, and why the upper bound is 20 and not 2: the
+    legitimate spread between the two estimators is already 13x on this network,
+    set by how coarsely the corridors happen to be drawn rather than by either
+    formula.  A defect that scales the estimator by less than about 1.5x
+    upward, or that only affects corridors other than ``corridor_002``, passes.
+    Tightening the bound would require normalising each corridor by its own
+    vertex spacing -- a different, better test that nobody has written.  Until
+    then this is a scale check, not an agreement check, and it is named that
+    way so nobody re-reads it as one.
     """
     import numpy as np
 
@@ -180,7 +247,7 @@ def test_planned_curvature_agrees_with_the_projects_own_menger_curvature():
     import os
 
     network_path = os.path.join(
-        os.path.dirname(__file__), "..", "example", "scenarios", "default",
+        os.path.dirname(__file__), "..", "example", "scenarios", scenario,
         "network", "airspace_network_enriched.osm",
     )
     network, _, _ = AirspaceNetwork.load_osm(network_path)
@@ -208,11 +275,25 @@ def test_planned_curvature_agrees_with_the_projects_own_menger_curvature():
             dist += step
         menger = max_plan_curvature(corridor.path_points)
         if best > 0.0 and menger > 0.0:
-            ratios.append((corridor.corridor_id, menger / best))
+            ratios.append((corridor.corridor_id, menger, best))
 
     assert len(ratios) >= 5, "too few curved corridors to be meaningful"
-    worst_id, worst = max(ratios, key=lambda item: item[1])
-    assert worst < 1.6, (
-        f"{worst_id}: the planner reads curvature {worst:.2f}x lower than the "
-        "project's own Menger curvature of the same geometry"
+
+    low_id, low_menger, low_windowed = max(
+        ratios, key=lambda item: item[1] / item[2]
+    )
+    assert low_menger / low_windowed < _MENGER_OVER_WINDOWED_MAX, (
+        f"{low_id}: the planner reads curvature "
+        f"{low_menger / low_windowed:.3f}x LOWER than the project's own Menger "
+        "curvature of the same geometry, past what the window average explains"
+    )
+
+    high_id, high_menger, high_windowed = max(
+        ratios, key=lambda item: item[2] / item[1]
+    )
+    assert high_windowed / high_menger < _WINDOWED_OVER_MENGER_MAX, (
+        f"{high_id}: the planner reads curvature "
+        f"{high_windowed / high_menger:.3f}x HIGHER than the project's own "
+        "Menger curvature of the same geometry; the window-scale ratio on this "
+        "network explains up to 13.0x, so this is a formula error, not spread"
     )

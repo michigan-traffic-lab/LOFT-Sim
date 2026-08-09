@@ -907,6 +907,66 @@ _RETIRED_REFERENCE_ATTRIBUTES = {
 #: rule stops seeing clamps reached through it.
 _CONFIGURED_SETTINGS_NAMES = frozenset({"settings", "active_settings"})
 
+#: The operation-strategy defaults, whose keys name the OTHER delivery form for
+#: configuration: a plain ``dict``. Strategic, tactical and contingency
+#: parameters do not reach their consumers through the ``settings`` view at all
+#: -- they arrive as ``strategic_cfg`` / ``tactical_cfg`` / ``contingency_cfg``
+#: dicts, or as constructor keyword arguments named for the key.
+#:
+#: Read out of the source rather than imported: this checker is a static
+#: analyser with no runtime dependency on ``loft``, and adding one so a
+#: convention rule can run would be a worse trade than parsing one dict
+#: literal. Adding a key to those dicts extends this rule automatically, which
+#: is the property that matters.
+_CONFIG_DEFAULT_DICTS = (
+    "DEFAULT_STRATEGIC_CONFIG",
+    "DEFAULT_TACTICAL_CONFIG",
+    "DEFAULT_CONTINGENCY_CONFIG",
+)
+
+# ``DEFAULT_SIMULATION_CONFIG`` is deliberately NOT in that list. Its keys are
+# reached through the ``settings`` view, which the root test above already
+# covers, and they are generic words (``step``, ``begin``, ``end``, ``gui``)
+# that would match unrelated locals in every module in the tree.
+
+#: Calls that hand a configured value straight back: coercions and the
+#: call-spelled attribute read. Anything else is a barrier -- see
+#: ``_propagates_configuration``.
+_TAINT_PASSTHROUGH_CALLS = frozenset({
+    "float", "int", "abs", "round", "min", "max", "getattr",
+})
+
+_CONFIGURED_KEY_CACHE: set[str] | None = None
+
+
+def _configured_dict_keys() -> set[str]:
+    """Every key name the operation-strategy configuration can carry."""
+    global _CONFIGURED_KEY_CACHE
+    if _CONFIGURED_KEY_CACHE is not None:
+        return _CONFIGURED_KEY_CACHE
+    keys: set[str] = set()
+    source_path = os.path.join(REPO_ROOT, "loft", "config", "operation_strategy.py")
+    tree = ast.parse(_read(source_path), source_path)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Dict):
+            continue
+        names = {
+            target.id for target in node.targets if isinstance(target, ast.Name)
+        }
+        if not names & set(_CONFIG_DEFAULT_DICTS):
+            continue
+        for key in node.value.keys:
+            if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                keys.add(key.value)
+    if not keys:
+        raise SystemExit(
+            "RULE-9 could not read the configuration key names out of "
+            f"{source_path}; the rule would silently stop seeing every clamp "
+            "on a dict-delivered configured value"
+        )
+    _CONFIGURED_KEY_CACHE = keys
+    return keys
+
 
 def check_identity_leads(violations: list[Violation]) -> None:
     for path in _authored_xml_files():
@@ -1083,6 +1143,29 @@ _AUTHORED_CONFIG_ROOTS = {
 # three spellings: the global read, a ``settings`` name in scope (parameter or
 # local), and a ``.settings`` attribute (``self.settings``).
 #
+# Then the same hole, one layer out. Every one of those spellings is an
+# ATTRIBUTE chain, and the strategic/tactical/contingency configuration is not
+# delivered that way at all: it reaches its consumers as a plain
+# ``strategic_cfg`` dict, as a local pulled out of one, or as a constructor
+# keyword named for the key. Seven clamps were sitting in that blind spot,
+# every one of them under a minimum ``loft/config/operation_strategy.py``
+# accepted:
+#
+#   dcb_release_step      = 0.25  accepted by the loader -> run as 1.0
+#   dcb_horizon           = 0.5   accepted -> run as 1.0
+#   dcb_capacity_window   = 0.5   accepted -> run as 1.0
+#   dcb_metering_interval = 0.1   accepted -> run as 0.5
+#   dcb_default_speed     = 0.2   accepted -> run as 0.5
+#   departure_search_step = 0.05  accepted -> run as 0.1
+#   burst_window          = 0.1   accepted -> run as 0.2
+#
+# So the root test also matches a string literal that names a configuration key
+# (read out of the defaults, never transcribed), and follows such a value into
+# the locals and parameters that carry it. It does NOT follow it through an
+# ordinary function call: a configured value handed to a function does not come
+# back out of it, and pretending otherwise turned five clamps on vehicle-model
+# data into violations. See ``_propagates_configuration``.
+#
 # Why the statement and not the function: a clamp reports where it binds, and
 # ``report_saturation`` is documented as returning None and never computing a
 # value, so it is always a sibling statement or a guard immediately above.
@@ -1119,11 +1202,42 @@ class _ClampVisitor(ast.NodeVisitor):
         self.violations = violations
         self.function_stack: list[str] = []
         self.reporting_lines: set[int] = set()
+        # Local names that hold a configured value, innermost scope last. A
+        # closure reads its enclosing function's locals, so each frame starts
+        # as a copy of the one outside it.
+        self.configured_names: list[frozenset[str]] = [frozenset()]
 
     @staticmethod
-    def _mentions_configured_settings(node: ast.AST) -> bool:
+    def _mentions_configured_settings(
+        node: ast.AST, configured_names: frozenset[str] = frozenset()
+    ) -> bool:
         """True if *node* reads configuration, however it reaches it."""
+        keys = _configured_dict_keys()
         for child in ast.walk(node):
+            # ``cfg.get("dcb_horizon", 900.0)``, ``cfg["dcb_horizon"]``,
+            # ``strategic_cfg.setdefault("dcb_release_step", 1.0)`` -- the
+            # strategic/tactical/contingency configuration does not travel
+            # through the ``settings`` view at all. It is handed to its
+            # consumers as a plain dict, and a clamp on a value pulled out of
+            # one was invisible to this rule: seven of them sat under minimums
+            # the input validator accepted, so an operator could author
+            # ``dcb_release_step = 0.25`` and silently run at 1.0. The key name
+            # is the tell, and it is read out of the defaults, so this cannot
+            # drift from what is actually configurable.
+            if (
+                isinstance(child, ast.Constant)
+                and isinstance(child.value, str)
+                and child.value in keys
+            ):
+                return True
+            # A local or parameter carrying a configured value. Third delivery
+            # form: ``PreflightScheduler(..., departure_search_step=1.0)``
+            # receives the strategic key as a keyword argument, and
+            # ``release_step = cfg.get("dcb_release_step", 1.0)`` puts one in a
+            # local before clamping it on the next line. Both were invisible
+            # while the root test looked only at attribute chains.
+            if isinstance(child, ast.Name) and child.id in configured_names:
+                return True
             if not isinstance(child, ast.Attribute):
                 continue
             # ``self.settings.<section>.<key>`` -- a stored explicit view.
@@ -1150,6 +1264,106 @@ class _ClampVisitor(ast.NodeVisitor):
                 return True
         return False
 
+    @classmethod
+    def _propagates_configuration(
+        cls, node: ast.AST, configured_names: frozenset[str], keys: set[str]
+    ) -> bool:
+        """True if *node* evaluates to a configured value, not merely mentions one.
+
+        The difference is one barrier: a configured value handed to an ordinary
+        function does not come back out of it. ``get_vehicle_profile(
+        vehicle_type)`` returns a vehicle model, not the strategic key
+        ``vehicle_type`` that selected it, and treating the result as
+        configuration made every ``max(0.1, profile.get("max_accel", ...))`` in
+        the speed profile a RULE-9 violation -- five of them, none of which is a
+        clamp on anything an operator authored.
+
+        Coercions and attribute reads DO pass the value through, so the barrier
+        keeps ``float(release_step)`` and ``getattr(performance, "max_climb_
+        rate")`` on the configured side of the line, which is where the clamps
+        this rule exists for actually live.
+        """
+        if isinstance(node, ast.Call):
+            function_name = getattr(node.func, "id", None)
+            if function_name not in _TAINT_PASSTHROUGH_CALLS:
+                # Still a configured read if the CALL ITSELF is the read:
+                # ``cfg.get("dcb_release_step", 1.0)``.
+                return any(
+                    isinstance(argument, ast.Constant)
+                    and isinstance(argument.value, str)
+                    and argument.value in keys
+                    for argument in node.args
+                ) or (
+                    isinstance(node.func, ast.Attribute)
+                    and cls._propagates_configuration(
+                        node.func.value, configured_names, keys
+                    )
+                )
+        for child in ast.iter_child_nodes(node):
+            if cls._propagates_configuration(child, configured_names, keys):
+                return True
+        if isinstance(node, ast.Name) and node.id in configured_names:
+            return True
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value in keys
+        ):
+            return True
+        if isinstance(node, ast.Attribute):
+            if node.attr == "settings":
+                return True
+            if getattr(node.value, "id", "") in _CONFIGURED_SETTINGS_NAMES:
+                return True
+        return False
+
+    def _configured_locals(self, node) -> frozenset[str]:
+        """Names inside *node* that hold a configured value.
+
+        Seeded with parameters named for a configuration key -- that IS how the
+        key reaches a constructor -- then closed over assignments until it stops
+        growing, so ``a = cfg.get("k"); b = float(a); max(1.0, b)`` is seen
+        whatever order the walk happens to visit the statements in. The closure
+        over-approximates on purpose: the cost of a false positive is one
+        ``# clamp-ok:`` comment, and the cost of a false negative is a clamp
+        nobody knows about.
+        """
+        keys = _configured_dict_keys()
+        names = set(self.configured_names[-1])
+        arguments = node.args
+        for argument in (
+            list(arguments.posonlyargs)
+            + list(arguments.args)
+            + list(arguments.kwonlyargs)
+            + ([arguments.vararg] if arguments.vararg else [])
+            + ([arguments.kwarg] if arguments.kwarg else [])
+        ):
+            if argument.arg in keys:
+                names.add(argument.arg)
+        assignments = [
+            child for child in ast.walk(node)
+            if isinstance(child, (ast.Assign, ast.AnnAssign, ast.AugAssign))
+        ]
+        for _ in range(len(assignments) + 1):
+            grew = False
+            for child in assignments:
+                if child.value is None:
+                    continue
+                if not self._propagates_configuration(
+                    child.value, frozenset(names), keys
+                ):
+                    continue
+                targets = (
+                    child.targets if isinstance(child, ast.Assign) else [child.target]
+                )
+                for target in targets:
+                    if isinstance(target, ast.Name) and target.id not in names:
+                        names.add(target.id)
+                        grew = True
+            if not grew:
+                break
+        return frozenset(names)
+
     @staticmethod
     def _bounding_literal(node: ast.AST):
         """A numeric literal argument that acts as a bound, or None."""
@@ -1164,7 +1378,9 @@ class _ClampVisitor(ast.NodeVisitor):
 
     def visit_FunctionDef(self, node) -> None:
         self.function_stack.append(node.name)
+        self.configured_names.append(self._configured_locals(node))
         self.generic_visit(node)
+        self.configured_names.pop()
         self.function_stack.pop()
 
     visit_AsyncFunctionDef = visit_FunctionDef
@@ -1174,7 +1390,8 @@ class _ClampVisitor(ast.NodeVisitor):
         if name in {"min", "max"} and len(node.args) >= 2:
             literal = self._bounding_literal(node)
             if literal is not None and any(
-                self._mentions_configured_settings(arg) for arg in node.args
+                self._mentions_configured_settings(arg, self.configured_names[-1])
+                for arg in node.args
             ):
                 self.violations.append(Violation(
                     self.path, node.lineno, "RULE-9",
@@ -1189,9 +1406,13 @@ class _ClampVisitor(ast.NodeVisitor):
 
 
 def check_configured_clamps(violations: list[Violation]) -> None:
+    keys = _configured_dict_keys()
     for path in _authored_python_files():
         source = _read(path)
-        if "settings" not in source:
+        # Fast skip. It used to test for ``settings`` alone, which skipped every
+        # module that receives its configuration as a dict -- loft/netops/dcb.py
+        # among them, which holds five of the six clamps this widening found.
+        if "settings" not in source and not any(key in source for key in keys):
             continue
         tree = ast.parse(source, path)
         found: list[Violation] = []

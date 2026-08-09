@@ -2464,8 +2464,14 @@ class AirspaceSimulation:
             element_windows=capacity_reference._element_windows,
             smoothing_weight=float(cfg.get("dcb_opt_smoothing_weight", 0.0) or 0.0),
             spread_target_fraction=float(cfg.get("dcb_opt_spread_target", 0.0) or 0.0),
+            # ``dcb_opt_spread_tolerance``, no ``_s``: RULE-1 makes SI base
+            # units implicit in a config key, which is why every other duration
+            # in this table -- separation_time, dcb_horizon,
+            # max_departure_delay -- carries no suffix either. The key kept the
+            # suffix for as long as it was unauthorable, and therefore
+            # unchecked by the rule that governs the document it belongs to.
             spread_delay_tolerance_s=float(
-                cfg.get("dcb_opt_spread_tolerance_s", 0.0) or 0.0
+                cfg.get("dcb_opt_spread_tolerance", 0.0) or 0.0
             ),
             separation_time=float(cfg.get("separation_time", 20.0)),
             node_separation_time=float(cfg.get("node_separation_time", 10.0)),

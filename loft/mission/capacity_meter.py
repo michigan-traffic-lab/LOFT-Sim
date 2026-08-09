@@ -60,7 +60,15 @@ class CapacityLimitedDepartureController:
         # controller permits. ``step()`` is invoked unconditionally on every
         # simulation step and contains no interval gate, so this was never a
         # cadence.
-        self.burst_window_s = max(0.2, _float(cfg.get("burst_window", 60.0), 60.0))
+        #
+        # The 0.2 floor that used to sit here was a seventh instance of the
+        # escape found in loft/netops/dcb.py: a strategic key delivered as a
+        # plain dict, silently clamped under a minimum the input validator
+        # accepted, so ``burst_window = 0.1`` loaded and ran as 0.2. The floor
+        # is now _STRATEGIC_NUMERIC_RULES["burst_window"], at the same value.
+        # Nothing divides by this window -- the token count it feeds carries its
+        # own ``max(1.0, ...)`` -- so there is nothing left here to guard.
+        self.burst_window_s = _float(cfg.get("burst_window", 60.0), 60.0)
         self.max_ground_delay = max(
             0.0,
             _float(cfg.get("max_ground_delay", cfg.get("max_departure_delay", 600.0)), 600.0),

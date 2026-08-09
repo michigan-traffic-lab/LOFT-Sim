@@ -91,8 +91,16 @@ def interface_traversal_hold_s(corridor, node=None) -> float:
     except Exception:
         climb = descent = 0.0
     vertical_rate = min(rate for rate in (climb or 4.0, descent or 3.0))
+    # clamp-ok: a divisor. A configured climb or descent rate of zero is not a
+    # slower climb, it is one that never finishes.
     vertical_s = pad_climb_height_m(corridor, node) / max(vertical_rate, 0.1)
 
+    # One second is a floor on a DERIVED duration, not on anything an operator
+    # authored, and it is load-bearing: this hold is itself the divisor in
+    # vertiport_capacity_per_hour (``pads * 3600 / hold_s``).
+    # clamp-ok: a degenerate interface -- zero length and zero climb -- would
+    # otherwise report a vertiport of unbounded capacity, the one value that
+    # removes the terminal constraint from both strategic modes at once.
     return max(1.0, horizontal_s, vertical_s)
 
 
