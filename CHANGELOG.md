@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+- **Randomness goes through one seedable registry of named streams.**
+  `loft.core.rng` derives an independent stream per subsystem — `demand`,
+  `nav`, `comm`, `onboard`, `surv`, `control` — from the single
+  `runtime.random_seed`. Components take their generator as a constructor
+  argument (`AirspaceSimulation`, `Drone`, `Preflight4DScheduler`,
+  `VehicleEstimator`, `TrafficAwareness`, `SurvService`,
+  `CorridorSixDofDynamics`); `loft.core.rng.seed_random_streams(seed)`
+  installs the process registry a component built outside a session falls
+  back to.
+
+  What this fixes: seeding was a process-global `np.random.seed(seed)` plus
+  `random.seed(seed)`, and 47 call sites drew from those two shared streams.
+  One shared stream makes every subsystem's numbers a function of how many
+  draws every OTHER subsystem happened to take first, so an edit anywhere
+  re-realizes the noise everywhere — and the diff that produces is
+  indistinguishable, at review time, from a behaviour regression. That is not
+  hypothetical: deleting a dead arrival queue that generated departure times
+  and then discarded them moved the case-study golden by itself.
+
+  How a stream is derived lives in exactly one place, `RandomStreams`:
+  `SeedSequence(entropy=seed, spawn_key=(blake2b(name), role))`. BLAKE2b and
+  not `hash()`, because string hashing is salted per interpreter and a
+  `hash()`-derived stream would differ between two runs of the same seed. The
+  stream vocabulary is closed, so a mistyped name raises instead of quietly
+  opening a forty-eighth private stream. The pre-flight booking-order search
+  keeps `optimize_seed` as its entropy on purpose — that seed is constant
+  across replications so a seed sweep varies the demand and not the search —
+  but the derivation it duplicated at two call sites is now one function.
+
+  Both goldens and `DEFAULT_FINGERPRINT` moved, as expected: separating the
+  streams re-realizes every variate. No distribution parameter, gating rule or
+  call argument changed. At seed 4242 over 600 s the demand realization offers
+  39 requests instead of 34; `completed` goes 15 -> 18 (case study) and
+  20 -> 22 (defaults showcase).
+
+  `tools/check_conventions.py` RULE-12 stops the pattern regrowing: an
+  `np.random.*` access, or a call to a `random` module function, in authored
+  simulator source is a violation. A private explicitly seeded
+  `random.Random(...)` is not, and `loft/core/rng.py` is exempt because it is
+  the facility.
+
 - **Configuration reaches a component by argument, not by global reach-back.**
   `AirspaceSimulation`, `ThresholdClosurePolicy` and `Preflight4DScheduler`
   take a `settings=` argument carrying the runtime configuration view they

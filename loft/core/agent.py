@@ -4,6 +4,7 @@ import math
 from loft.config import settings
 from loft.core.cadence import is_due as cadence_is_due
 from loft.core.infrastructure import AirspaceUnit, stop_line_distance
+from loft.core.rng import COMM, CONTROL, NAV, ONBOARD, active_random_streams
 from loft.dynamics import CorridorSixDofDynamics
 from loft.environment import CorridorEnvironmentModel
 from loft.estimation import VehicleEstimator
@@ -66,7 +67,17 @@ class Drone:
         traffic_awareness_provider=None,
         tactical_cfg=None,
         ops=None,
+        random_streams=None,
     ):
+        # The run's named random streams, handed down to the three vehicle
+        # components that draw: the estimator (nav), traffic awareness (comm
+        # and onboard) and the dynamics (control). Passed rather than reached
+        # for, on the same argument as ``settings`` -- see
+        # ``loft.config.settings.load_settings``. Standalone construction
+        # falls back to the process registry.
+        self.random_streams = (
+            active_random_streams() if random_streams is None else random_streams
+        )
         self.drone_id = drone_id
         self.vehicle_type = normalize_vehicle_type(vehicle_type or settings.active.vehicle.vehicle_type)
         self.start_node = start_node
@@ -98,12 +109,19 @@ class Drone:
 
             ops = OperationToExecutionInterface(ElementOperationsManager(None))
         self.ops = ops
-        self.awareness = TrafficAwareness(self)
-        self.estimator = VehicleEstimator()
+        self.awareness = TrafficAwareness(
+            self,
+            comm_rng=self.random_streams.numpy(COMM),
+            onboard_rng=self.random_streams.numpy(ONBOARD),
+        )
+        self.estimator = VehicleEstimator(rng=self.random_streams.numpy(NAV))
         self.intent_guidance = CorridorGuidanceModel()
         self.contingency_layer = ContingencyLayer()
         self.performance = VehiclePerformanceModel(vehicle_type=self.vehicle_type)
-        self.dynamics = CorridorSixDofDynamics(vehicle_type=self.vehicle_type)
+        self.dynamics = CorridorSixDofDynamics(
+            vehicle_type=self.vehicle_type,
+            rng=self.random_streams.numpy(CONTROL),
+        )
 
         # Airspace-unit local tactical rule instances.
         # The intersection tactic is stateful (owns FCFS / protected-zone state).
@@ -194,8 +212,8 @@ class Drone:
         # an explicit due-time schedule immune to float-comparison drift).
         # With the default configuration (periods equal to the macro step)
         # the ``*_on_subgrid`` flags stay False and every gating below follows
-        # the legacy macro-clock code path bit-for-bit, including the
-        # np.random draw order inside the estimator.
+        # the legacy macro-clock code path bit-for-bit, including the order of
+        # the estimator's draws on its ``nav`` stream (loft.core.rng).
         self._next_estimation_due = None
         self._est_on_subgrid = False
         self._ctl_on_subgrid = False
@@ -1344,7 +1362,7 @@ class Drone:
         # occasionally slipping a step on float accumulation error. With the
         # default configuration (periods EQUAL to the macro step) the flags
         # stay False and _prepare_motion follows the legacy macro-clock
-        # gating bit-for-bit (np.random draw order included).
+        # gating bit-for-bit (draw order on each subsystem's stream included).
         self._est_on_subgrid = abs(self.estimator.update_period - dt) > 1e-9
         self._ctl_on_subgrid = abs(self.control_update_period - dt) > 1e-9
         self._comm_on_subgrid = abs(self.comm_update_period - dt) > 1e-9

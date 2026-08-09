@@ -411,3 +411,109 @@ def test_rule11_ignores_a_commented_out_example(tmp_path):
         "</demand_config>",
     )
     assert messages == []
+
+
+# ---------------------------------------------------------------------------
+# RULE 12 -- randomness goes through the named-stream registry
+# ---------------------------------------------------------------------------
+
+
+def _rule12(source: str, tmp_path, name="module.py"):
+    """Run only the global-RNG rule over one synthetic module."""
+    path = tmp_path / name
+    path.write_text(source, encoding="utf-8")
+
+    original = check_conventions._authored_python_files
+    check_conventions._authored_python_files = lambda: [str(path)]
+    try:
+        found: list = []
+        check_conventions.check_global_rng(found)
+        # The message, not ``str(violation)``: rendering a violation makes its
+        # path relative to the repository root, and pytest's tmp_path can sit
+        # on another drive.
+        return [v.message for v in found]
+    finally:
+        check_conventions._authored_python_files = original
+
+
+def test_rule12_flags_the_legacy_numpy_global_stream(tmp_path):
+    messages = _rule12(
+        "import numpy as np\n"
+        "def f():\n"
+        "    return np.random.normal(0, 1)\n",
+        tmp_path,
+    )
+    assert len(messages) == 1, messages
+    assert "np.random.normal" in messages[0]
+
+
+def test_rule12_flags_seeding_the_process_global_streams(tmp_path):
+    """The two calls that used to open every session.
+
+    They are the reason the rule exists: one seed for the whole process meant
+    one shared stream for every subsystem.
+    """
+    messages = _rule12(
+        "import random\n"
+        "import numpy as np\n"
+        "def f(seed):\n"
+        "    np.random.seed(seed)\n"
+        "    random.seed(seed)\n",
+        tmp_path,
+    )
+    assert len(messages) == 2, messages
+
+
+def test_rule12_flags_the_random_module_convenience_functions(tmp_path):
+    messages = _rule12(
+        "import random\n"
+        "def f(items):\n"
+        "    random.shuffle(items)\n"
+        "    return random.choices(items, k=1)\n",
+        tmp_path,
+    )
+    assert len(messages) == 2, messages
+
+
+def test_rule12_accepts_a_private_explicitly_seeded_generator(tmp_path):
+    """``random.Random(seed)`` is the sanctioned escape, not a violation.
+
+    The pre-flight order search and the bootstrap-resampling analysis scripts
+    both own one; what the rule forbids is drawing from a stream shared with
+    the rest of the process.
+    """
+    messages = _rule12(
+        "import random\n"
+        "def f(seed):\n"
+        "    return random.Random(seed).random()\n",
+        tmp_path,
+    )
+    assert messages == []
+
+
+def test_rule12_accepts_a_stream_taken_from_the_registry(tmp_path):
+    messages = _rule12(
+        "from loft.core.rng import NAV, active_random_streams\n"
+        "def f():\n"
+        "    return active_random_streams().numpy(NAV).normal(0, 1)\n",
+        tmp_path,
+    )
+    assert messages == []
+
+
+def test_rule12_exempts_the_registry_module_itself(tmp_path):
+    """``loft/core/rng.py`` is where ``default_rng`` is supposed to be called.
+
+    Exempting exactly one file is what makes "derived in one place" checkable:
+    anywhere else, a ``np.random`` access is the scattering coming back.
+    """
+    package = tmp_path / "loft" / "core"
+    package.mkdir(parents=True)
+    messages = _rule12(
+        "import numpy as np\n"
+        "def f(seq):\n"
+        "    return np.random.default_rng(seq)\n",
+        package,
+        name="rng.py",
+    )
+    assert messages == []

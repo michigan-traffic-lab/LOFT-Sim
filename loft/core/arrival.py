@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 
-import numpy as np
+from loft.core.rng import DEMAND, active_random_streams
 
 
 #: Arrival models whose process is described by a rate (``arrival_rate`` /
@@ -31,9 +31,20 @@ def generate_arrival_times(
     horizon_s: float,
     *,
     simulation_begin_s: float = 0.0,
+    rng=None,
 ) -> list[float]:
-    """Generate departure request times for a normalized demand stream."""
+    """Generate departure request times for a normalized demand stream.
+
+    ``rng`` is the caller's ``demand`` stream (:mod:`loft.core.rng`). It is an
+    argument rather than a global because the demand process is the one every
+    other subsystem's numbers used to hang off: this function draws a
+    stream-length-dependent NUMBER of variates, so on the old shared global
+    stream a single extra flow silently re-realized navigation, communication
+    and actuator noise for the entire run.
+    """
     horizon_s = float(horizon_s)
+    if rng is None:
+        rng = active_random_streams().numpy(DEMAND)
     begin_s, end_s = stream_time_window(
         stream,
         simulation_begin_s=simulation_begin_s,
@@ -48,10 +59,10 @@ def generate_arrival_times(
         if rate <= 0.0:
             return []
         times = []
-        t = begin_s + float(np.random.exponential(1.0 / rate))
+        t = begin_s + float(rng.exponential(1.0 / rate))
         while t < end_s:
             times.append(float(t))
-            t += float(np.random.exponential(1.0 / rate))
+            t += float(rng.exponential(1.0 / rate))
         return times
 
     if model == "uniform":
@@ -67,7 +78,7 @@ def generate_arrival_times(
         times = []
         second = math.ceil(begin_s - 1e-9)
         while second < end_s:
-            if second >= begin_s - 1e-9 and np.random.random() < probability:
+            if second >= begin_s - 1e-9 and rng.random() < probability:
                 times.append(float(second))
             second += 1
         return times

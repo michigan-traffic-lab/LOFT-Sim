@@ -6,6 +6,7 @@ import numpy as np
 
 from loft.config import settings
 from loft.core.corridor_frame import corridor_tangent
+from loft.core.rng import CONTROL, active_random_streams
 from loft.models import EnvironmentSample, FeasibleMotion, VehicleState, get_vehicle_profile, normalize_vehicle_type
 
 
@@ -33,7 +34,13 @@ class CorridorSixDofDynamics:
     flight data is available.
     """
 
-    def __init__(self, vehicle_type="quadrotor"):
+    def __init__(self, vehicle_type="quadrotor", rng=None):
+        # The actuator-uncertainty stream. It is the highest-frequency draw in
+        # the simulator (twice per sub-step per vehicle), so on the old shared
+        # global stream it dominated the draw ORDER: any change to how many
+        # sub-steps ran re-realized demand, navigation and every channel's
+        # noise as a side effect. See loft.core.rng.
+        self._rng = active_random_streams().numpy(CONTROL) if rng is None else rng
         self.vehicle_type = normalize_vehicle_type(vehicle_type)
         profile = get_vehicle_profile(self.vehicle_type)
         dynamics = profile["dynamics"]
@@ -113,10 +120,10 @@ class CorridorSixDofDynamics:
         """
         commanded_airspeed = feasible_motion.commanded_airspeed
         commanded_vertical_speed = feasible_motion.commanded_vertical_speed
-        commanded_airspeed += np.random.normal(
+        commanded_airspeed += self._rng.normal(
             0, settings.active.uncertainty.control.speed_noise_std
         )
-        commanded_vertical_speed += np.random.normal(
+        commanded_vertical_speed += self._rng.normal(
             0,
             settings.active.uncertainty.control.vertical_speed_noise_std,
         )

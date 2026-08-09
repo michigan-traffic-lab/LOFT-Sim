@@ -1218,6 +1218,91 @@ def check_configured_clamps(violations: list[Violation]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# RULE 12 -- randomness goes through the named-stream registry
+# ---------------------------------------------------------------------------
+#
+# Decision: the unify-rng round. Randomness was process-global -- one
+# ``np.random.seed`` plus one ``random.seed`` at session start, and forty-six
+# call sites drawing from those two shared streams. That made every
+# subsystem's numbers a function of how many draws every other subsystem
+# happened to take first, so an edit anywhere re-realized the noise
+# everywhere. It cost a golden-fingerprint movement that had no behaviour
+# change behind it at all: a dead arrival queue that generated departure times
+# and discarded them was deleted, and the case-study fingerprint moved.
+#
+# ``loft.core.rng`` replaced them with independent streams named per
+# subsystem. This rule is the half that stops the pattern regrowing, on the
+# same argument as RULE 9: without it, "remember not to call np.random" is a
+# convention nobody can enforce at review time, because a single new
+# ``np.random.normal`` looks exactly like the forty-six that were there
+# before.
+#
+# What is a violation:
+#   * any ``np.random.*`` / ``numpy.random.*`` access -- the legacy global
+#     Mersenne Twister, including its seeding functions;
+#   * a call to a ``random`` MODULE function (``random.random()``,
+#     ``random.shuffle(...)``, ``random.seed(...)``, ...), which is the same
+#     shared stream by another name.
+#
+# What is deliberately NOT a violation:
+#   * ``random.Random(...)`` -- constructing a private, explicitly seeded
+#     generator. The post-processing scripts bootstrap-resample with one, and
+#     the pre-flight order search keeps one on purpose (its entropy is
+#     ``optimize_seed``, held constant across replications so a seed sweep
+#     varies demand and not the search). Both derive it through
+#     ``loft.core.rng``.
+#   * ``loft/core/rng.py`` itself. It IS the facility: it is where
+#     ``default_rng`` and ``SeedSequence`` are supposed to be called, and
+#     exempting it is what makes "derived in exactly one place" checkable.
+
+_RNG_REGISTRY_MODULE = os.path.join("loft", "core", "rng.py")
+
+# The ``random`` module's convenience functions are all bound methods of one
+# hidden global ``Random`` instance. ``Random`` is the class, and constructing
+# one is the sanctioned escape.
+_RANDOM_MODULE_CLASSES = {"Random", "SystemRandom"}
+
+
+def _attribute_root(node: ast.AST) -> str:
+    """Dotted prefix of an attribute chain, e.g. ``np.random`` for np.random.x."""
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+    return ".".join(reversed(parts))
+
+
+def check_global_rng(violations: list[Violation]) -> None:
+    for path in _authored_python_files():
+        if path.endswith(_RNG_REGISTRY_MODULE):
+            continue
+        source = _read(path)
+        if "random" not in source:
+            continue
+        for node in ast.walk(ast.parse(source, path)):
+            if not isinstance(node, ast.Attribute):
+                continue
+            root = _attribute_root(node.value)
+            if root in {"np.random", "numpy.random"}:
+                violations.append(Violation(
+                    path, node.lineno, "RULE-12",
+                    f"{root}.{node.attr} draws from the legacy process-global "
+                    "NumPy stream; take a named stream from loft.core.rng "
+                    "instead (the registry is the one place a stream is "
+                    "derived from the run seed)",
+                ))
+            elif root == "random" and node.attr not in _RANDOM_MODULE_CLASSES:
+                violations.append(Violation(
+                    path, node.lineno, "RULE-12",
+                    f"random.{node.attr} draws from the shared global stream "
+                    "of the random module; take a named stream from "
+                    "loft.core.rng instead",
+                ))
+
+
+# ---------------------------------------------------------------------------
 # Source enumeration helpers
 # ---------------------------------------------------------------------------
 
@@ -1338,6 +1423,7 @@ CHECKS = (
     ("RULE-9 configured clamps report", check_configured_clamps),
     ("RULE-10 .sumocfg option form is scoped", check_option_form_scope),
     ("RULE-11 identity leads and a reference is not an _id", check_identity_leads),
+    ("RULE-12 randomness goes through the named-stream registry", check_global_rng),
 )
 
 

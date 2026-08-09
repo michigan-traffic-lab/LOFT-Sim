@@ -6,6 +6,7 @@ import numpy as np
 
 from loft.config import settings
 from loft.core.cadence import is_due
+from loft.core.rng import NAV, active_random_streams
 from loft.models import EnvironmentSample, VehicleState
 
 
@@ -17,11 +18,17 @@ class VehicleEstimator:
     update-rate-limited noisy estimate rather than a full Kalman filter.
     """
 
-    def __init__(self):
+    def __init__(self, rng=None):
         self.estimated_state = VehicleState()
-        self.bias_x = np.random.normal(0, settings.active.estimation.position_bias_std)
-        self.bias_y = np.random.normal(0, settings.active.estimation.position_bias_std)
-        self.bias_z = np.random.normal(0, settings.active.estimation.altitude_bias_std)
+        # The navigation stream. Every estimation draw -- the fixed per-vehicle
+        # bias below and the per-update measurement noise -- is taken from it
+        # and from nothing else, so a change in how many draws the comm,
+        # surveillance or actuator models take can no longer move the
+        # navigation error of any flight. See loft.core.rng.
+        self._rng = active_random_streams().numpy(NAV) if rng is None else rng
+        self.bias_x = self._rng.normal(0, settings.active.estimation.position_bias_std)
+        self.bias_y = self._rng.normal(0, settings.active.estimation.position_bias_std)
+        self.bias_z = self._rng.normal(0, settings.active.estimation.altitude_bias_std)
         # clamp-ok: rate inverted into a period; zero is a domain error.
         self.update_period = 1.0 / max(
             0.1, settings.active.estimation.update_rate
@@ -114,8 +121,8 @@ class VehicleEstimator:
         # gusty wind is therefore only partially compensated, leaving a real residual control error.
         w_err = max(0.5, 0.25 * float(np.hypot(env_sample.wind_x, env_sample.wind_y)))
         self.estimated_wind = (
-            float(env_sample.wind_x + np.random.normal(0.0, w_err)),
-            float(env_sample.wind_y + np.random.normal(0.0, w_err)),
+            float(env_sample.wind_x + self._rng.normal(0.0, w_err)),
+            float(env_sample.wind_y + self._rng.normal(0.0, w_err)),
         )
 
         predicted_state = self.estimated_state.copy()
@@ -159,17 +166,17 @@ class VehicleEstimator:
         # went below 0.819 over 136 047 samples.
         nav_scale = 1.0 / max(1e-6, env_sample.nav_quality)
 
-        measurement_state.x += self.bias_x + np.random.normal(
+        measurement_state.x += self.bias_x + self._rng.normal(
             0,
             settings.active.uncertainty.nav.position_error_std
             * nav_scale,
         )
-        measurement_state.y += self.bias_y + np.random.normal(
+        measurement_state.y += self.bias_y + self._rng.normal(
             0,
             settings.active.uncertainty.nav.position_error_std
             * nav_scale,
         )
-        measurement_state.z += self.bias_z + np.random.normal(
+        measurement_state.z += self.bias_z + self._rng.normal(
             0,
             settings.active.uncertainty.nav.altitude_error_std
             * nav_scale,
@@ -178,26 +185,26 @@ class VehicleEstimator:
         measurement_state.airspeed = max(
             0.0,
             measurement_state.airspeed
-            + np.random.normal(
+            + self._rng.normal(
                 0,
                 0.35
                 * settings.active.uncertainty.nav.velocity_error_std
                 * nav_scale,
             ),
         )
-        measurement_state.vertical_speed_air += np.random.normal(
+        measurement_state.vertical_speed_air += self._rng.normal(
             0,
             settings.active.uncertainty.nav.velocity_error_std
             * nav_scale,
         )
         measurement_state.heading = self._wrap_angle(
-            measurement_state.heading + np.random.normal(0, 0.05 * nav_scale)
+            measurement_state.heading + self._rng.normal(0, 0.05 * nav_scale)
         )
         # Kinematic quantities consumed by following / separation must also carry the nav
         # error, otherwise nav degradation cannot affect along-track tracking. dist_on_path
         # is the projection of the (noisy) position estimate onto the corridor, so it inherits
         # a position-scale error; groundspeed/vx/vy/vz inherit a velocity-scale error.
-        measurement_state.dist_on_path += np.random.normal(
+        measurement_state.dist_on_path += self._rng.normal(
             0,
             settings.active.uncertainty.nav.position_error_std
             * nav_scale,
@@ -205,7 +212,7 @@ class VehicleEstimator:
         measurement_state.groundspeed = max(
             0.0,
             measurement_state.groundspeed
-            + np.random.normal(
+            + self._rng.normal(
                 0,
                 settings.active.uncertainty.nav.velocity_error_std
                 * nav_scale,
@@ -214,7 +221,7 @@ class VehicleEstimator:
         measurement_state.along_path_speed = max(
             0.0,
             measurement_state.along_path_speed
-            + np.random.normal(
+            + self._rng.normal(
                 0,
                 settings.active.uncertainty.nav.velocity_error_std
                 * nav_scale,
@@ -223,9 +230,9 @@ class VehicleEstimator:
         velocity_error_std = (
             settings.active.uncertainty.nav.velocity_error_std
         )
-        measurement_state.vx += np.random.normal(0, velocity_error_std * nav_scale)
-        measurement_state.vy += np.random.normal(0, velocity_error_std * nav_scale)
-        measurement_state.vz += np.random.normal(0, velocity_error_std * nav_scale)
+        measurement_state.vx += self._rng.normal(0, velocity_error_std * nav_scale)
+        measurement_state.vy += self._rng.normal(0, velocity_error_std * nav_scale)
+        measurement_state.vz += self._rng.normal(0, velocity_error_std * nav_scale)
 
         # Filter gains are FIXED, NOT scheduled on nav_quality. A real onboard
         # estimator does not know the true navigation error/quality, so it cannot adapt its

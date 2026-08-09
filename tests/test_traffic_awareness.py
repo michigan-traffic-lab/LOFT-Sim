@@ -14,11 +14,11 @@ from copy import deepcopy
 import os
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from loft.config import settings
 from loft.config.loader import DEFAULT_SIMULATION_CONFIG, save_xml
+from loft.core.rng import seed_random_streams
 from loft.models import EnvironmentSample, VehicleState
 from loft.runtime.surv import SurvService, TrafficTrack
 from loft.vehicle.awareness import TrafficAwareness
@@ -73,7 +73,7 @@ def _vehicle_stub(env_sample, *, x=0.0, history=None):
 # ----------------------------------------------------------------------
 
 def test_onboard_sensing_range_gating(activate_test_settings):
-    np.random.seed(7)
+    seed_random_streams(7)
     env = EnvironmentSample(visibility_quality=1.0)
     ego = _vehicle_stub(env)
     awareness = TrafficAwareness(ego)
@@ -89,7 +89,7 @@ def test_onboard_sensing_range_gating(activate_test_settings):
 
 
 def test_onboard_range_shrinks_with_visibility(activate_test_settings):
-    np.random.seed(7)
+    seed_random_streams(7)
     # Usable range is ONBOARD_RANGE_M x visibility: at 0.4 visibility a target
     # 50 m away (well inside the clear-air 100 m range) is not resolvable.
     env = EnvironmentSample(visibility_quality=0.4)
@@ -104,7 +104,7 @@ def test_onboard_range_shrinks_with_visibility(activate_test_settings):
 
 
 def test_onboard_position_error_grows_with_distance(activate_test_settings):
-    np.random.seed(7)
+    seed_random_streams(7)
     env = EnvironmentSample(visibility_quality=1.0)
     ego = _vehicle_stub(env)
     awareness = TrafficAwareness(ego)
@@ -136,7 +136,7 @@ def _history(speed_dist=8.0, along_path_speed=5.0, t_max=10):
 def test_comm_packet_loss_with_low_comm_quality(
     activate_test_settings,
 ):
-    np.random.seed(99)
+    seed_random_streams(99)
 
     # comm_quality 0.4 -> packet_loss_prob = 0.5 * (1 - 0.4) = 0.3.
     degraded = TrafficAwareness(
@@ -152,7 +152,7 @@ def test_comm_packet_loss_with_low_comm_quality(
     assert abs(lost / n_draws - 0.3) < 0.1
 
     # Perfect comm quality -> zero packet loss.
-    np.random.seed(99)
+    seed_random_streams(99)
     perfect = TrafficAwareness(
         _vehicle_stub(EnvironmentSample(comm_quality=1.0), history=_history())
     )
@@ -175,7 +175,7 @@ def test_comm_track_is_delayed_and_dead_reckoned(
             }
         }
     )
-    np.random.seed(5)
+    seed_random_streams(5)
     history = _history(speed_dist=8.0, along_path_speed=5.0)
     vehicle = _vehicle_stub(
         EnvironmentSample(comm_quality=1.0), history=history
@@ -262,7 +262,7 @@ def _surv_target(corridor):
 
 
 def test_surv_produces_configured_tracks_on_covered_corridor():
-    np.random.seed(11)
+    seed_random_streams(11)
     corridor = SimpleNamespace(corridor_id="corridor_A")
     service = SurvService(
         {
@@ -300,7 +300,7 @@ def test_surv_produces_configured_tracks_on_covered_corridor():
 
 
 def test_surv_disabled_or_uncovered_produces_no_track():
-    np.random.seed(11)
+    seed_random_streams(11)
     covered = SimpleNamespace(corridor_id="corridor_A")
     uncovered = SimpleNamespace(corridor_id="corridor_Z")
     config = {

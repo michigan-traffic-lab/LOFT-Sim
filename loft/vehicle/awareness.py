@@ -21,9 +21,8 @@ from __future__ import annotations
 
 import math
 
-import numpy as np
-
 from loft.config import settings
+from loft.core.rng import COMM, ONBOARD, active_random_streams
 from loft.runtime.surv import TrafficTrack
 
 
@@ -61,8 +60,20 @@ class TrafficAwareness:
     ONBOARD_POS_ERR_STD_M = 5.0   # base sensing error (grows with range and low visibility)
     ONBOARD_VEL_ERR_STD = 1.5
 
-    def __init__(self, vehicle):
+    def __init__(self, vehicle, comm_rng=None, onboard_rng=None):
         self.vehicle = vehicle
+        # Two channels, two streams. The module docstring above calls the
+        # channels complementary and INDEPENDENT; drawing both from one
+        # sequence made that claim false in the numbers -- a packet-loss draw
+        # decided which noise realization the next onboard detection got. It
+        # also meant a comm-side edit re-realized every onboard measurement in
+        # the run. See loft.core.rng.
+        self._comm_rng = (
+            active_random_streams().numpy(COMM) if comm_rng is None else comm_rng
+        )
+        self._onboard_rng = (
+            active_random_streams().numpy(ONBOARD) if onboard_rng is None else onboard_rng
+        )
         self._visibility_cache_key = None
         self._visibility_cache = None
         self._conditions_cache_key = None
@@ -131,10 +142,10 @@ class TrafficAwareness:
         _, _, comm_pos_err, comm_vel_err = _fusion_constants()
         packet_loss_prob, latency_mean, latency_std = self._comm_conditions(query_time)
 
-        if np.random.random() < packet_loss_prob:
+        if self._comm_rng.random() < packet_loss_prob:
             return None
 
-        latency = np.random.normal(latency_mean, latency_std)
+        latency = self._comm_rng.normal(latency_mean, latency_std)
         target_time = query_time - max(0.0, latency)
 
         best_state = None
@@ -216,13 +227,15 @@ class TrafficAwareness:
         vel_err = self.ONBOARD_VEL_ERR_STD / vis
         rel = dist / max(max_range, 1e-6)
         pos_err = self.ONBOARD_POS_ERR_STD_M * (1.0 / vis) * (0.5 + rel)
-        state.dist_on_path = float(tgt.dist_on_path) + np.random.normal(0.0, pos_err)
-        state.x += np.random.normal(0.0, pos_err)
-        state.y += np.random.normal(0.0, pos_err)
-        state.groundspeed = max(0.0, float(tgt.groundspeed) + np.random.normal(0.0, vel_err))
+        state.dist_on_path = float(tgt.dist_on_path) + self._onboard_rng.normal(0.0, pos_err)
+        state.x += self._onboard_rng.normal(0.0, pos_err)
+        state.y += self._onboard_rng.normal(0.0, pos_err)
+        state.groundspeed = max(
+            0.0, float(tgt.groundspeed) + self._onboard_rng.normal(0.0, vel_err)
+        )
         state.along_path_speed = max(
             0.0,
-            float(tgt.along_path_speed) + np.random.normal(0.0, vel_err),
+            float(tgt.along_path_speed) + self._onboard_rng.normal(0.0, vel_err),
         )
         state.speed = state.groundspeed
         return TrafficTrack(

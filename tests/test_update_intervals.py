@@ -69,13 +69,25 @@ RANDOM_SEED = 4242
 # arrival times from the global np.random stream and then never used them, so
 # deleting it shifts every later draw. Same reason the two goldens in
 # tests/golden/ moved in the same commit; no gating decision changed.
+#
+# Re-recorded a third time when randomness moved onto named per-subsystem
+# streams (loft.core.rng). The two process-global streams became six derived
+# from the same runtime.random_seed, so every draw in the run is a different
+# variate: the demand realization at seed 4242 now offers 39 requests over
+# 600 s instead of 34, and four vehicles are airborne at 60 s instead of
+# three. No distribution parameter, gating rule or call argument changed --
+# only which stream each draw comes from. That is exactly the class of
+# movement the re-recording note above describes, and it is the LAST time it
+# should be caused by a draw-order shift: the whole point of the named
+# streams is that a change inside one subsystem can no longer move this
+# tuple at all.
 DEFAULT_FINGERPRINT = (
-    3,                    # active drones at 60 s
+    4,                    # active drones at 60 s
     0,                    # completed
-    3516.043759697996,    # sum x [m]
-    3472.320075572895,    # sum y [m]
-    89.10223485761021,    # sum z [m]
-    15.993159980446707,   # sum speed [m/s]
+    6064.049140956156,    # sum x [m]
+    5478.389094749775,    # sum y [m]
+    119.86917078613894,   # sum z [m]
+    10.281635133664613,   # sum speed [m/s]
 )
 
 
@@ -305,7 +317,14 @@ def test_slow_estimation_rate_fires_every_other_macro_step(tmp_path, monkeypatch
     )
     est_records = _spy_estimator(monkeypatch)
 
-    _run_session(config_path, 40.0)
+    # 90 s, not 40 s. At 2.5 Hz a vehicle needs 8 s of flight to reach the 20
+    # refreshes the interval check below requires, and whether ANY vehicle is
+    # airborne that long inside the window is a property of the demand
+    # realization, not of the cadence being tested. A 40 s window happened to
+    # contain one; when the demand stream was separated from the other
+    # subsystems and re-realized, it did not, and the test failed with "no
+    # vehicle flew long enough" rather than on anything it pins.
+    _run_session(config_path, 90.0)
 
     period = 0.4
     # Slow cadences stay on the macro clock: only boundary times are seen.

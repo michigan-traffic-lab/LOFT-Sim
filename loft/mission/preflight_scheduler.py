@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import bisect
 from dataclasses import dataclass
-import random
 import time
 
 # The proxy object itself, not the module: ``active`` is a stable proxy whose
@@ -11,6 +10,7 @@ import time
 # built without an explicit settings view.
 from loft.config.settings import active as active_settings
 from loft.core.arrival import generate_arrival_times
+from loft.core.rng import DEMAND, active_random_streams, preflight_search_rng
 from loft.models import (
     VEHICLE_TYPE_FIXED_WING,
     VEHICLE_TYPE_HYBRID,
@@ -79,9 +79,18 @@ class Preflight4DScheduler:
         priority_node_ids=None,
         medical_priority_od_node_ids=None,
         settings=None,
+        random_streams=None,
     ):
         self.network = network
         self.od_pairs = list(od_pairs)
+        # The run's named random streams. The scheduler draws only from
+        # ``demand`` (arrival times and route choice); its booking-order search
+        # deliberately keeps a separate seed, see ``preflight_search_rng``.
+        # Passed rather than reached for, on the same argument as ``settings``
+        # below: two schedulers in one process must not share one stream.
+        self.random_streams = (
+            active_random_streams() if random_streams is None else random_streams
+        )
         # The runtime configuration view this scheduler reads. It supplies the
         # nominal cruise speed used when a corridor carries no speed of its
         # own; that used to be read from the process-global ``settings.active``
@@ -231,7 +240,7 @@ class Preflight4DScheduler:
         self.last_optimize_terminated_by = "not_optimized"
         if optimize and len(requests_in_window) > 1:
             budget = max(0, int(optimize_iterations))
-            rng = random.Random(int(optimize_seed) + len(requests_in_window))
+            rng = preflight_search_rng(optimize_seed, len(requests_in_window))
             best_order = list(requests_in_window)
             best_score = self._booking_score(rejected, total_delay)
             no_improvement = 0
@@ -485,7 +494,12 @@ class Preflight4DScheduler:
                 "begin": float(simulation_begin_s),
                 "end": planning_horizon,
             }
-            for departure_time in generate_arrival_times(stream, planning_horizon, simulation_begin_s=simulation_begin_s):
+            for departure_time in generate_arrival_times(
+                stream,
+                planning_horizon,
+                simulation_begin_s=simulation_begin_s,
+                rng=self.random_streams.numpy(DEMAND),
+            ):
                 requests.append(self._request(request_index, departure_time, start_node, end_node))
                 request_index += 1
         if max_flights is not None and int(max_flights) > 0:
@@ -518,7 +532,12 @@ class Preflight4DScheduler:
             priority_class = str(stream.get("priority_class", "") or "").strip() or None
             service_class = str(stream.get("service_class", "") or "").strip()
             demand_id = str(stream.get("flow_id", "") or "").strip()
-            for departure_time in generate_arrival_times(stream, planning_horizon, simulation_begin_s=simulation_begin_s):
+            for departure_time in generate_arrival_times(
+                stream,
+                planning_horizon,
+                simulation_begin_s=simulation_begin_s,
+                rng=self.random_streams.numpy(DEMAND),
+            ):
                 request = self._request(
                     request_index,
                     departure_time,
@@ -571,7 +590,12 @@ class Preflight4DScheduler:
             service_class = str(stream.get("service_class", "") or "").strip()
             demand_id = str(stream.get("flow_id", "") or "").strip()
 
-            for departure_time in generate_arrival_times(stream, planning_horizon, simulation_begin_s=simulation_begin_s):
+            for departure_time in generate_arrival_times(
+                stream,
+                planning_horizon,
+                simulation_begin_s=simulation_begin_s,
+                rng=self.random_streams.numpy(DEMAND),
+            ):
                 request = self._request(
                     request_index,
                     departure_time,
@@ -589,8 +613,13 @@ class Preflight4DScheduler:
                 request_index += 1
         return requests
 
-    @staticmethod
-    def _choose_stream_route(stream):
+    def _choose_stream_route(self, stream):
+        """Weighted route draw for a multi-route demand flow.
+
+        No longer a ``staticmethod``: route choice is part of the demand
+        process and must draw from this scheduler's ``demand`` stream, which
+        only the instance knows.
+        """
         choices = list(stream.get("_route_choices", []) or [])
         if not choices:
             return None
@@ -598,7 +627,7 @@ class Preflight4DScheduler:
         weights = [max(0.0, float(weight)) for _route, weight in choices]
         if sum(weights) <= 0.0:
             weights = [1.0 for _route in routes]
-        return random.choices(routes, weights=weights, k=1)[0]
+        return self.random_streams.python(DEMAND).choices(routes, weights=weights, k=1)[0]
 
     def _request(
         self,
@@ -1610,7 +1639,7 @@ class RollingHorizon4DOptScheduler:
             max_scheduled=remaining_admissions,
         )
         best_score = (rejected, delay)
-        rng = random.Random(self.optimize_seed + len(order))
+        rng = preflight_search_rng(self.optimize_seed, len(order))
         no_improvement = 0
         # See Preflight4DScheduler.schedule: the budget spent and the reason
         # the search stopped are reported, never inferred.

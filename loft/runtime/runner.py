@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import math
-import random
 import time
 from dataclasses import dataclass
 from typing import Any
 
-import numpy as np
-
 from loft.config import settings
+from loft.core.rng import seed_random_streams
 from loft.safety.saturation import reset_saturation, saturation_registry
 from loft.config.loader import (
     config_dir_for_path,
@@ -310,8 +308,12 @@ def start_simulation_session(
         random_seed if random_seed is not None else cfg["runtime"]["random_seed"]
     )
 
-    np.random.seed(seed)
-    random.seed(seed)
+    # One seed, one registry, independent streams per subsystem. This replaced
+    # ``np.random.seed(seed); random.seed(seed)``, which gave the whole process
+    # two shared streams and so made every subsystem's numbers depend on how
+    # many draws every other subsystem happened to take first. See
+    # loft.core.rng.
+    random_streams = seed_random_streams(seed)
 
     background_osm_file = cfg["input"].get("background_osm_file", "")
     resolved_background_file = (
@@ -358,6 +360,7 @@ def start_simulation_session(
         uncertainty_cfg=cfg.get("uncertainty", {}),
         total_duration_s=duration_s,
         begin_time_s=begin_s,
+        random_streams=random_streams,
     )
 
     app = None

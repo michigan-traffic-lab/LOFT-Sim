@@ -27,18 +27,17 @@ DEMAND_XML = """<?xml version="1.0" encoding="utf-8"?>
 
 @pytest.fixture(autouse=True)
 def _seeded_rng():
-    """Pin the global RNG per test.
+    """Pin this run's random streams per test.
 
-    Demand arrivals draw from the unseeded global numpy RNG, so these
-    release-count assertions would otherwise depend on how many draws
-    earlier test files consumed (order-dependent flakiness).
+    These simulations are constructed directly rather than through
+    ``start_simulation_session``, so nothing installs a per-run registry for
+    them and they fall back to the process one. Without this the release-count
+    assertions would depend on how many demand draws earlier test files
+    consumed (order-dependent flakiness).
     """
-    import random
+    from loft.core.rng import seed_random_streams
 
-    import numpy as np
-
-    np.random.seed(20260712)
-    random.seed(20260712)
+    seed_random_streams(20260712)
 
 
 @pytest.fixture()
@@ -206,11 +205,19 @@ def test_dcb_closure_after_acceptance_blocks_release_until_recovery(network, dem
     assert future is not None, "no accepted future release produced by the scenario"
     request_id = future["request_id"]
 
-    # Close an element on its accepted path beyond the release time.
-    blocked_corridor = future["path_corridors"][0]
-    blocked_corridor.close_temporarily(sim.time, 120.0, "test closure")
-    reopen_time = float(blocked_corridor.closed_until_s)
+    # Close an element on its accepted path beyond the release time. The
+    # duration is DERIVED from that release time rather than fixed at 120 s:
+    # the fixed value only covered the release when the picked request
+    # happened to be released soon, which made the test a hostage of the
+    # traffic realization. When the realization moved the closure expired
+    # first, the flight released legitimately, and the test read that as the
+    # closure failing to block.
     release_time = future["release_time_s"]
+    blocked_corridor = future["path_corridors"][0]
+    blocked_corridor.close_temporarily(
+        sim.time, max(120.0, release_time - sim.time + 60.0), "test closure"
+    )
+    reopen_time = float(blocked_corridor.closed_until_s)
     while sim.time < release_time + 5.0:
         sim.step(0.2)
 

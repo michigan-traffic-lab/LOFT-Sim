@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-import numpy as np
+from loft.core.rng import SURV, active_random_streams
 
 
 @dataclass(slots=True)
@@ -52,8 +52,14 @@ class SurvService:
     sensor-specific radar processing or multi-target data association.
     """
 
-    def __init__(self, config=None):
+    def __init__(self, config=None, rng=None):
         cfg = config or {}
+        # The surveillance stream: detection outcome, latency and track noise
+        # for every covered vehicle. Independent of the onboard and comm
+        # channels on purpose -- the three channels are modelled as independent
+        # sources, so their noise must be drawn independently too, and a
+        # channel that gains or loses a draw must not re-realize the others.
+        self._rng = active_random_streams().numpy(SURV) if rng is None else rng
         self.enabled = _as_bool(cfg.get("enabled", False), False)
         self.coverage_corridor_ids = set(_as_list(cfg.get("coverage_corridor_ids", "")))
         self.update_rate = max(0.1, _as_float(cfg.get("update_rate", 1.0), 1.0))
@@ -82,10 +88,10 @@ class SurvService:
         target_corridor = target._current_corridor()
         if target_corridor is not current_corridor:
             return None
-        if np.random.random() > self.detection_probability:
+        if self._rng.random() > self.detection_probability:
             return None
 
-        latency_s = max(0.0, float(np.random.normal(self.latency_mean, self.latency_std)))
+        latency_s = max(0.0, float(self._rng.normal(self.latency_mean, self.latency_std)))
         raw_track_time = max(0.0, float(query_time) - latency_s)
         period_s = 1.0 / self.update_rate
         track_time_s = math.floor(raw_track_time / period_s) * period_s
@@ -95,23 +101,23 @@ class SurvService:
             track_time_s = float(query_time)
             latency_s = 0.0
 
-        state.x += np.random.normal(0.0, self.position_error_std)
-        state.y += np.random.normal(0.0, self.position_error_std)
-        state.z += np.random.normal(0.0, self.altitude_error_std)
+        state.x += self._rng.normal(0.0, self.position_error_std)
+        state.y += self._rng.normal(0.0, self.position_error_std)
+        state.z += self._rng.normal(0.0, self.altitude_error_std)
         # Consumers (leader-gap logic, track fusion) read dist_on_path, not x/y,
         # so the along-track coordinate must carry the same position error.
-        state.dist_on_path = float(state.dist_on_path) + np.random.normal(0.0, self.position_error_std)
-        state.vx += np.random.normal(0.0, self.velocity_error_std)
-        state.vy += np.random.normal(0.0, self.velocity_error_std)
-        state.vz += np.random.normal(0.0, self.velocity_error_std)
+        state.dist_on_path = float(state.dist_on_path) + self._rng.normal(0.0, self.position_error_std)
+        state.vx += self._rng.normal(0.0, self.velocity_error_std)
+        state.vy += self._rng.normal(0.0, self.velocity_error_std)
+        state.vz += self._rng.normal(0.0, self.velocity_error_std)
         state.groundspeed = max(
             0.0,
-            state.groundspeed + np.random.normal(0.0, self.velocity_error_std),
+            state.groundspeed + self._rng.normal(0.0, self.velocity_error_std),
         )
         state.along_path_speed = max(
             0.0,
             state.along_path_speed
-            + np.random.normal(0.0, self.velocity_error_std),
+            + self._rng.normal(0.0, self.velocity_error_std),
         )
         state.speed = state.groundspeed
 
