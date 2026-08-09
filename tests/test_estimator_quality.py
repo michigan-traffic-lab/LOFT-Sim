@@ -52,13 +52,27 @@ def _truth():
     return state
 
 
+class _ZeroNoise:
+    """A ``nav`` stream that draws nothing: every variate is exactly zero.
+
+    Replaces ``monkeypatch.setattr(np.random, "normal", ...)``. Patching the
+    module-level function worked only while the estimator drew from the
+    process-global stream; it now takes an injected generator
+    (:mod:`loft.core.rng`), so the zero-noise condition is supplied the same
+    way the real stream is. Same property under test, no global patch.
+    """
+
+    @staticmethod
+    def normal(*args, **kwargs):
+        return 0.0
+
+
 def _mean_position_error(nav_quality, n_updates=300, seed=1234):
     # Same seed for every quality level: the estimator consumes the identical
     # number of random draws per update regardless of nav_quality (quality
     # only scales the noise std), so the underlying noise realizations are
     # aligned between runs and the comparison is deterministic.
-    np.random.seed(seed)
-    estimator = VehicleEstimator()
+    estimator = VehicleEstimator(rng=np.random.default_rng(seed))
     truth = _truth()
     errors = []
     for k in range(n_updates):
@@ -81,11 +95,10 @@ def test_degraded_nav_quality_increases_position_error(activate_test_settings):
     assert error_degraded > 1.3 * error_nominal
 
 
-def _noise_free_estimates(nav_quality, monkeypatch):
+def _noise_free_estimates(nav_quality):
     # Zero out every noise draw: what remains is the deterministic
     # prediction/measurement blend, i.e. the filter weights themselves.
-    monkeypatch.setattr(np.random, "normal", lambda *args, **kwargs: 0.0)
-    estimator = VehicleEstimator()
+    estimator = VehicleEstimator(rng=_ZeroNoise())
     estimator.last_update_time = 0.0
     estimator.estimated_state = VehicleState(corridor_id="A")
 
@@ -98,12 +111,10 @@ def _noise_free_estimates(nav_quality, monkeypatch):
     return estimate.x, estimate.y, estimate.groundspeed
 
 
-def test_filter_gain_does_not_change_with_nav_quality(
-    activate_test_settings, monkeypatch
-):
+def test_filter_gain_does_not_change_with_nav_quality(activate_test_settings):
 
-    nominal = _noise_free_estimates(1.0, monkeypatch)
-    degraded = _noise_free_estimates(0.4, monkeypatch)
+    nominal = _noise_free_estimates(1.0)
+    degraded = _noise_free_estimates(0.4)
 
     # Identical update weights under different nav quality: the gains are not
     # scheduled on nav_quality.
@@ -119,7 +130,7 @@ def test_filter_gain_does_not_change_with_nav_quality(
 
 
 def test_filter_response_is_a_time_constant_not_a_per_sample_weight(
-    activate_test_settings, monkeypatch
+    activate_test_settings,
 ):
     """The pattern-4 property: the filter's response is set in seconds.
 
@@ -128,10 +139,8 @@ def test_filter_response_is_a_time_constant_not_a_per_sample_weight(
     5 Hz and 3.7 s at 1 Hz. Blending over the elapsed interval instead, two
     refreshes at 5 Hz must land in the same place as one refresh at 2.5 Hz.
     """
-    monkeypatch.setattr(np.random, "normal", lambda *args, **kwargs: 0.0)
-
     def _converged(step_s, steps):
-        estimator = VehicleEstimator()
+        estimator = VehicleEstimator(rng=_ZeroNoise())
         estimator.last_update_time = 0.0
         estimator.estimated_state = VehicleState(corridor_id="A")
         truth = _truth()

@@ -448,6 +448,18 @@ def test_aci_typed_runtime_overrides_have_effective_state_and_clear_semantics():
         "aci.vehicle.hold(vehicle_id, reason='test'); "
         "assert aci.vehicle.getHold(vehicle_id)['active']; "
         "aci.vehicle.resume(vehicle_id); "
+        # ``getTargetSpeed`` reports the EFFECTIVE target: the ACI request
+        # capped by the vehicle's own safety envelope. Two steps in, the
+        # vehicle is still on its takeoff ramp (allowed speed ~0.06 m/s), so a
+        # 3.0 m/s request reads back capped and the assertion below fails on
+        # the envelope rather than on the override plumbing it is meant to
+        # pin. The envelope is not monotone either -- it drops again on the
+        # approach to a controlled element -- so a larger fixed step count
+        # only moves the coin flip. Advance until the envelope admits the
+        # request, and assert that precondition explicitly.
+        "[aci.simulationStep() for _ in range(200) "
+        "if aci.vehicle.getAllowedSpeed(vehicle_id) < 3.0]; "
+        "assert aci.vehicle.getAllowedSpeed(vehicle_id) >= 3.0; "
         "aci.vehicle.setTargetSpeed(vehicle_id, 3.0); "
         "assert aci.vehicle.getTargetSpeed(vehicle_id) == 3.0; "
         "aci.vehicle.clearTargetSpeed(vehicle_id); "

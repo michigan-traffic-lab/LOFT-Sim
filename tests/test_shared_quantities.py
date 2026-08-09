@@ -56,6 +56,22 @@ def test_agent_and_policy_density_agree_on_the_same_neighbourhood():
     window length. Before the extraction the policy divided by the corridor's
     own length, so the same three vehicles read as 71 veh/km on a 42 m
     interface and 0.8 veh/km on a 3.6 km arterial.
+
+    The comparison runs over the vehicle's own SPATIAL INDEX (its corridor
+    plus that corridor's conflicting corridors), which is what
+    ``agent._local_vicinity_density`` documents itself as scanning, and the
+    fleet-wide value is then asserted to be an upper bound. Comparing against
+    the fleet-wide scan alone silently asserted something the code has never
+    promised -- that the index never misses an in-radius vehicle -- and it
+    held only for one particular traffic realization. On the realization this
+    repository shipped before the random streams were separated, two vehicles
+    17 m apart on ``vertiport_interface_001`` and ``corridor_001`` (not in
+    each other's conflicting set) each read 0.0 against a fleet-wide 6.67.
+    Perturbing the OLD global draw order by two draws reproduced it with no
+    behaviour change at all, so the gap is the index, not a regression. The
+    index is shared with ``node_vicinity_density_vehpkm``, which records the
+    same approximation in its own docstring; widening it is a separate
+    decision with an O(fleet) cost attached.
     """
     from loft.netops.density import (
         configured_vicinity_radius_m,
@@ -75,19 +91,43 @@ def test_agent_and_policy_density_agree_on_the_same_neighbourhood():
             if drone._current_corridor() is not None
         ]
         radius_m = configured_vicinity_radius_m()
-        states = [drone.dynamics.true_state for drone in fleet]
+        fleet_states = [drone.dynamics.true_state for drone in fleet]
         for drone in fleet:
             own = drone.dynamics.true_state
+            corridor = drone._current_corridor()
+            indexed = [
+                other.dynamics.true_state
+                for other in _indexed_neighbours(corridor)
+            ]
             expected = local_density_vehpkm(
-                (own.x, own.y, own.z), radius_m, states, exclude=own
+                (own.x, own.y, own.z), radius_m, indexed, exclude=own
             )
-            assert drone._local_vicinity_density() == pytest.approx(
-                expected, rel=1e-12
-            ), f"{drone} disagrees with the shared density definition"
+            measured = drone._local_vicinity_density()
+            assert measured == pytest.approx(expected, rel=1e-12), (
+                f"{drone} disagrees with the shared density definition over "
+                "the neighbourhood it scans"
+            )
+            # The index may only ever MISS a neighbour, never invent one.
+            assert measured <= local_density_vehpkm(
+                (own.x, own.y, own.z), radius_m, fleet_states, exclude=own
+            ) + 1e-12, f"{drone} counted a vehicle the fleet-wide scan does not see"
             checked += 1
     finally:
         session.close()
     assert checked >= 5, "too few airborne vehicles to be meaningful"
+
+
+def _indexed_neighbours(corridor):
+    """The vehicles ``agent._local_vicinity_density`` scans: its spatial index."""
+    seen: set[int] = set()
+    for element in (corridor, *(corridor.conflicting_corridors or ())):
+        if element is None:
+            continue
+        for drone in element.active_drones:
+            if id(drone) in seen or str(getattr(drone, "state", "")) == "COMPLETED":
+                continue
+            seen.add(id(drone))
+            yield drone
 
 
 def test_density_does_not_depend_on_how_the_network_is_cut_up():

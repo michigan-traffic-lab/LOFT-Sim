@@ -370,12 +370,9 @@ def _artifact_payload(results: list[dict]) -> dict:
 
 def _run_one(task: dict) -> dict:
     """Worker: one (strategy, parameter, rate, seed) simulation run."""
-    import random
-
-    import numpy as np
-
     from loft.config import settings
     from loft.config.loader import load_simulation_config, config_dir_for_path
+    from loft.core.rng import seed_random_streams
 
     settings.activate_simulation_config(DEFAULT_CONFIG)
     cfg = load_simulation_config(DEFAULT_CONFIG)
@@ -520,10 +517,12 @@ def _run_one(task: dict) -> dict:
             strategic_cfg["dcb_opt_spread_tolerance_s"] = float(spread_tolerance or 0.0)
 
     # Seed AFTER network load / strategy binding so every strategy consumes the
-    # stream RNG from an identical state (request-level paired demand).
+    # demand stream from an identical state (request-level paired demand).
+    # Pairing used to rest on "nothing draws before this line"; with per-
+    # subsystem streams the demand realization is paired across strategies by
+    # construction, whatever else the run draws. See loft.core.rng.
     seed = int(task["seed"])
-    np.random.seed(seed)
-    random.seed(seed)
+    random_streams = seed_random_streams(seed)
 
     with tempfile.TemporaryDirectory() as tmp:
         tripinfo_path = os.path.join(tmp, "tripinfo.xml")
@@ -542,6 +541,7 @@ def _run_one(task: dict) -> dict:
                 "safety_metrics_output": {"file": safety_path},
             },
             total_duration_s=simulation_horizon_s,
+            random_streams=random_streams,
         )
 
         step_times = []

@@ -1,4 +1,3 @@
-import random
 import os
 import math
 import xml.etree.ElementTree as ET
@@ -27,6 +26,7 @@ from loft.mission import (
     RouteSpeedProfilePlanner,
 )
 from loft.core.arrival import due_arrival_times, generate_arrival_times
+from loft.core.rng import DEMAND, SURV, active_random_streams
 from loft.models import (
     VEHICLE_TYPE_HYBRID,
     VEHICLE_TYPE_QUADROTOR,
@@ -150,6 +150,7 @@ class AirspaceSimulation:
         total_duration_s=None,
         begin_time_s=0.0,
         settings=None,
+        random_streams=None,
     ):
         # The runtime configuration this simulation reads. Configuration used
         # to be reachable only through the process-global ``settings.active``
@@ -160,6 +161,15 @@ class AirspaceSimulation:
         # ``loft.config.settings.load_settings``); ``settings.active`` remains
         # the fallback, so callers that pass nothing behave exactly as before.
         self.settings = active_settings if settings is None else settings
+        # The run's named random streams, on the same argument as ``settings``
+        # above: randomness used to be reachable only as two process-global
+        # streams (``np.random`` and ``random``), so every subsystem's numbers
+        # were a function of how many draws every other subsystem took first.
+        # This registry gives each subsystem an independent stream derived from
+        # one ``runtime.random_seed``; see loft.core.rng for what that cost.
+        self.random_streams = (
+            active_random_streams() if random_streams is None else random_streams
+        )
         self.network = network
         self.strategic_planning_cfg = strategic_planning_cfg or {}
         self.tactical_cfg = tactical_cfg or {}
@@ -208,7 +218,8 @@ class AirspaceSimulation:
         self.surv_service = SurvService(
             self.uncertainty_cfg.get("surv", {})
             if isinstance(self.uncertainty_cfg, dict)
-            else {}
+            else {},
+            rng=self.random_streams.numpy(SURV),
         )
         contingency_policy = ThresholdClosurePolicy(
             self.contingency_cfg, settings=self.settings
@@ -577,6 +588,7 @@ class AirspaceSimulation:
                 stream,
                 self.simulation_end_s,
                 simulation_begin_s=self.simulation_begin_s,
+                rng=self.random_streams.numpy(DEMAND),
             )
             queues.append({"stream": stream, "times": times, "index": 0})
         return queues
@@ -640,8 +652,13 @@ class AirspaceSimulation:
             "demand_id": _demand_flow_id(stream),
         }
 
-    @staticmethod
-    def _choose_stream_route(stream):
+    def _choose_stream_route(self, stream):
+        """Weighted route draw for a multi-route demand flow.
+
+        No longer a ``staticmethod``: route choice is part of the demand
+        process and must draw from this run's ``demand`` stream, which only
+        the instance knows.
+        """
         choices = list(stream.get("_route_choices", []) or [])
         if not choices:
             return None
@@ -649,7 +666,7 @@ class AirspaceSimulation:
         weights = [max(0.0, float(weight)) for _route, weight in choices]
         if sum(weights) <= 0.0:
             weights = [1.0 for _route in routes]
-        return random.choices(routes, weights=weights, k=1)[0]
+        return self.random_streams.python(DEMAND).choices(routes, weights=weights, k=1)[0]
 
     def _routable_vehicle_types(self, start_node, end_node, *, current_time=None, avoid_closed=False):
         routable = []
@@ -2198,7 +2215,9 @@ class AirspaceSimulation:
 
         if start_vp is None or end_vp is None:
             candidates = list(self.vertiport_od_pairs)
-            random.shuffle(candidates)
+            # Picking the OD pair is a demand decision, so it draws from the
+            # demand stream like the arrival times and the route choice do.
+            self.random_streams.python(DEMAND).shuffle(candidates)
         else:
             candidates = [(start_vp, end_vp)]
 
@@ -2239,6 +2258,7 @@ class AirspaceSimulation:
                 traffic_awareness_provider=self.surv_service,
                 tactical_cfg=self.tactical_cfg,
                 ops=self.netops.ops_interface,
+                random_streams=self.random_streams,
             )
             self.drones.append(drone)
             self.drone_counter += 1
@@ -2260,6 +2280,7 @@ class AirspaceSimulation:
             priority_node_ids=self._priority_node_ids(),
             medical_priority_od_node_ids=self.medical_priority_od_node_ids,
             settings=self.settings,
+            random_streams=self.random_streams,
         )
 
     def _build_rolling_4d_scheduler(self, total_duration_s=None):
@@ -2456,6 +2477,7 @@ class AirspaceSimulation:
             priority_node_ids=self._priority_node_ids(),
             medical_priority_od_node_ids=self.medical_priority_od_node_ids,
             settings=self.settings,
+            random_streams=self.random_streams,
         )
         schedule = scheduler.build_schedule(
             arrival_rate_per_sec=self.arrival_rate_per_sec,

@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 import platform
-import random
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -11,8 +10,6 @@ from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 from statistics import mean, stdev
-
-import numpy as np
 
 from loft.config.loader import (
     BASE_DIR,
@@ -27,6 +24,7 @@ from loft.config.loader import (
     split_input_file_list,
 )
 from loft.config import settings
+from loft.core.rng import seed_random_streams
 
 
 def _batch_root(output_dir: str | None, config_path: str) -> Path:
@@ -302,8 +300,12 @@ def _run_single_replication(args: tuple) -> dict:
     from loft.core.network import AirspaceNetwork
     from loft.runtime.simulation import AirspaceSimulation
 
-    np.random.seed(int(seed))
-    random.seed(int(seed))
+    # One seed, one registry, independent streams per subsystem -- the same
+    # replacement for ``np.random.seed`` / ``random.seed`` made in
+    # ``loft.runtime.runner``. A replication sweep is exactly the setting the
+    # old shared streams hurt most: two seeds could differ in their noise
+    # realizations for reasons that had nothing to do with the seed.
+    random_streams = seed_random_streams(int(seed))
 
     from loft.runtime.runner import resolve_time_window
 
@@ -354,6 +356,7 @@ def _run_single_replication(args: tuple) -> dict:
         uncertainty_cfg=cfg.get("uncertainty", {}),
         total_duration_s=total_duration_s,
         begin_time_s=begin_s,
+        random_streams=random_streams,
     )
     planning_time_s = time.perf_counter() - start
 
