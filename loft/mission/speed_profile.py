@@ -93,6 +93,9 @@ class RouteSpeedProfilePlanner:
             cap = min(cap, vertical_cap)
 
         cap = min(cap, self._curvature_speed_cap(corridor, max_turn_rate))
+        # clamp-ok: a divisor. _duration and _sample_points divide the corridor
+        # length by this cap; a cap of zero (vertical_fraction 1, or a zero
+        # climb rate) is an infinite traversal, not a slow one.
         return max(0.1, cap)
 
     def _max_vertical_fraction(self, corridor) -> float:

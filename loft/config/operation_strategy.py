@@ -242,21 +242,35 @@ _LOCAL_POSITIVE_PARAMETERS = {
 _LOCAL_NONNEGATIVE_PARAMETERS = {"reservation_buffer"}
 
 # key -> (minimum, minimum_is_inclusive, maximum, integer_only)
+#
+# Seven minimums here -- departure_search_step, burst_window and the five
+# dcb_* keys -- are the floor the RUNTIME was already enforcing with a silent
+# ``max(floor, ...)`` while this table accepted anything positive, so
+# authoring ``dcb_release_step = 0.25`` was accepted here
+# and run as 1.0 -- the authored strategy was not the effective strategy, which
+# is the one thing this table exists to guarantee.  The numbers are copied from
+# those clamps rather than chosen: no configuration that loaded before this
+# change loads differently after it, and no run moves.  The same argument as
+# ``fourd_optimize_patience`` below, which has carried it since the day the
+# search loop's ``max(1, patience)`` was found.
 _STRATEGIC_NUMERIC_RULES = {
     "planning_horizon": (0.0, False, None, False),
     "separation_time": (0.0, True, None, False),
     "node_separation_time": (0.0, True, None, False),
-    "departure_search_step": (0.0, False, None, False),
+    # PreflightScheduler: ``self.departure_search_step = max(0.1, ...)``.
+    "departure_search_step": (0.1, True, None, False),
     "max_departure_delay": (0.0, True, None, False),
     "max_flights": (0.0, True, None, True),
     "default_capacity_per_hour": (0.0, True, None, False),
-    "burst_window": (0.0, False, None, False),
+    # CapacityMeteringPolicy: ``self.burst_window_s = max(0.2, ...)``.
+    "burst_window": (0.2, True, None, False),
     "max_ground_delay": (0.0, True, None, False),
-    "dcb_capacity_window": (0.0, False, None, False),
-    "dcb_horizon": (0.0, False, None, False),
-    "dcb_release_step": (0.0, False, None, False),
-    "dcb_metering_interval": (0.0, False, None, False),
-    "dcb_default_speed": (0.0, False, None, False),
+    # DemandCapacityBalancingPolicy clamped all five of these in __init__.
+    "dcb_capacity_window": (1.0, True, None, False),
+    "dcb_horizon": (1.0, True, None, False),
+    "dcb_release_step": (1.0, True, None, False),
+    "dcb_metering_interval": (0.5, True, None, False),
+    "dcb_default_speed": (0.5, True, None, False),
     # 0 is a meaningful, authorable value: "order search disabled, book in the
     # sequential FCFS order".  It used to be rejected here and silently
     # promoted to 240 by the runtime's ``or 240`` fallback; the runtime now

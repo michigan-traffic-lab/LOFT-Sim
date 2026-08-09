@@ -162,7 +162,7 @@ General admission and scheduling (all strategic models):
 | `planning_horizon` | s | unset | How far ahead of its scheduled departure a request becomes visible to the planner; positive |
 | `separation_time` | s | `45` | Required time separation between scheduled flights sharing a volume |
 | `node_separation_time` | s | `10` | Required time separation at shared nodes |
-| `departure_search_step` | s | `1` | Search step when sliding a departure to a feasible time; positive |
+| `departure_search_step` | s | `1` | Search step when sliding a departure to a feasible time; at least `0.1`, the floor the search loop enforces |
 | `max_departure_delay` | s | `900` | Maximum scheduled ground delay before a request is declined |
 | `max_flights` | count | unset | Strategic admission cap (see below); positive integer |
 | `priority_node_ids` | list | unset | Comma-separated node `node_id` list; requests touching any of them rank as priority in scheduling |
@@ -178,7 +178,7 @@ Capacity metering (`capacity_limited_departure`):
 | `capacity_scope` | name | `route_bottleneck` | `origin`, `route`, `route_bottleneck`, or `resource_path` |
 | `queue_policy` | name | `priority_fifo` | `fifo` or `priority_fifo` |
 | `default_capacity_per_hour` | 1/h | `60` | Capacity rate applied where no explicit per-scope rate is given |
-| `burst_window` | s | `60` | Width of the release burst permitted; the token bucket's window and initial fill. Releases are evaluated every simulation step, so this is not a cadence: raising it permits BIGGER bursts, not smoother ones |
+| `burst_window` | s | `60` | Width of the release burst permitted; the token bucket's window and initial fill. Releases are evaluated every simulation step, so this is not a cadence: raising it permits BIGGER bursts, not smoother ones. At least `0.2` |
 | `max_ground_delay` | s | `600` | Maximum time a request may wait in the meter queue |
 | `reject_after_max_delay` | boolean | `true` | Decline requests that exceed `max_ground_delay` instead of holding them forever |
 | `initial_bucket_fill` | boolean | `true` | Start capacity buckets full so the first flights release immediately |
@@ -194,12 +194,12 @@ Demand-capacity balancing (`element_centric_dcb`):
 | --- | --- | --- | --- |
 | `dcb_capacity_per_hour` | 1/h or keyword | `auto` | Positive fixed rate, `auto`, `x<scale>` (analytic corridor-capacity scale), or `svc<scale>` (service-resource scale) |
 | `dcb_bucket` | s | `60` | Width of each element/time capacity bucket. It is a bucket width only; it does not bound how far ahead the controller looks |
-| `dcb_horizon` | s | `900` | Projection horizon over which envelopes are checked |
+| `dcb_horizon` | s | `900` | Projection horizon over which envelopes are checked; at least `1` |
 | `dcb_backpressure_horizon` | s | `dcb_horizon` | How far downstream a congested element may be and still defer an admission. Omit to follow `dcb_horizon` |
-| `dcb_capacity_window` | s | `300` | Sliding window used to estimate realized element throughput |
-| `dcb_release_step` | s | `1` | Step when searching for the next feasible release time |
-| `dcb_metering_interval` | s | `5` | Interval between DCB metering evaluations |
-| `dcb_default_speed` | m/s | `10` | Speed assumed for element transit-time projection when no corridor speed applies |
+| `dcb_capacity_window` | s | `300` | Sliding window used to estimate realized element throughput; at least `1` |
+| `dcb_release_step` | s | `1` | Step when searching for the next feasible release time; at least `1`, the floor the release loop enforces |
+| `dcb_metering_interval` | s | `5` | Interval between DCB metering evaluations; at least `0.5` |
+| `dcb_default_speed` | m/s | `10` | Speed assumed for element transit-time projection when no corridor speed applies; at least `0.5` |
 
 4D volume scheduling (`4d_volume`, `4d_volume_opt`):
 

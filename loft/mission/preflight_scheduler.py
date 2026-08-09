@@ -103,6 +103,16 @@ class Preflight4DScheduler:
         self.settings = active_settings if settings is None else settings
         self.separation_time = max(0.0, float(separation_time))
         self.node_separation_time = max(0.0, float(node_separation_time))
+        # The floor this line was silently rewriting to is now the authored
+        # minimum as well -- _STRATEGIC_NUMERIC_RULES["departure_search_step"]
+        # is 0.1, where the validator used to accept anything positive and let
+        # 0.05 through to be run as 0.1. So the clamp can bind only for a caller
+        # that constructs the scheduler directly, never passing through the
+        # input boundary. It stays because of what it prevents there: the value
+        # is a loop increment (``candidate += self.departure_search_step`` in
+        # the departure search, and the release advance in the DCB-opt path).
+        # clamp-ok: a non-positive step does not schedule differently, it never
+        # returns.
         self.departure_search_step = max(0.1, float(departure_search_step))
         self.max_departure_delay = max(0.0, float(max_departure_delay))
         self.vehicle_type = normalize_vehicle_type(vehicle_type)
@@ -950,6 +960,9 @@ class Preflight4DScheduler:
                     or self.settings.vehicle.cruise_speed
                 ),
             )
+        # clamp-ok: a divisor, the same one guarded four lines above. Newly
+        # visible to RULE-9 only because ``cruise_speed`` is a local that
+        # reaches the configured cruise speed, which the rule now follows.
         return max(buffer_s, float(min_headway) / max(cruise_speed, 0.1))
 
     def _node_window(self, node) -> float:

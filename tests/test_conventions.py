@@ -294,6 +294,95 @@ def test_rule9_accepts_an_annotated_plausibility_guard(tmp_path):
     assert found == []
 
 
+def test_rule9_sees_configuration_delivered_as_a_dict(tmp_path):
+    """The three shapes the ``settings``-only root test could not see.
+
+    Strategic, tactical and contingency parameters never reach their consumers
+    through the ``settings`` view: they arrive as a plain ``strategic_cfg``
+    dict, in a local pulled out of one, or as a constructor keyword named for
+    the key.  All three were invisible, and six clamps were sitting under
+    minimums the input validator accepted -- ``dcb_release_step = 0.25`` loaded
+    and ran as 1.0.  Same failure as commit 209acf9: the rule was escaped by
+    HOW the value is delivered, not by what it is.
+    """
+    direct = _rule9(
+        "def f(cfg):\n"
+        "    return max(1.0, float(cfg.get('dcb_release_step', 1.0)))\n",
+        tmp_path,
+        name="direct.py",
+    )
+    assert [v.rule for v in direct] == ["RULE-9"], "a dict read inside the clamp"
+
+    through_local = _rule9(
+        "def f(cfg):\n"
+        "    window = cfg.get('dcb_capacity_window', 300.0)\n"
+        "    return max(1.0, float(window))\n",
+        tmp_path,
+        name="through_local.py",
+    )
+    assert [v.rule for v in through_local] == ["RULE-9"], "a local holding one"
+
+    through_parameter = _rule9(
+        "def f(departure_search_step=1.0):\n"
+        "    return max(0.1, float(departure_search_step))\n",
+        tmp_path,
+        name="through_parameter.py",
+    )
+    assert [v.rule for v in through_parameter] == ["RULE-9"], "a keyword argument"
+
+
+def test_rule9_does_not_follow_a_configured_value_through_a_call(tmp_path):
+    """A configured value handed to a function does not come back out of it.
+
+    ``get_vehicle_profile(vehicle_type)`` returns a vehicle model, not the
+    strategic key that selected it.  Without this barrier every
+    ``max(0.1, profile.get("max_accel", ...))`` in the speed profile became a
+    RULE-9 violation -- five of them, none a clamp on anything authored -- and
+    a rule that cries wolf five times per real find is one people start waiving
+    by reflex.
+    """
+    found = _rule9(
+        "def f(vehicle_type='hybrid'):\n"
+        "    profile = load_profile(vehicle_type)['performance']\n"
+        "    return max(0.1, float(profile.get('max_accel', 1.0)))\n",
+        tmp_path,
+        name="barrier.py",
+    )
+    assert found == []
+
+    # A coercion is not a barrier: the value is still the configured one.
+    coerced = _rule9(
+        "def f(cfg):\n"
+        "    step = float(cfg.get('dcb_metering_interval', 5.0))\n"
+        "    return max(0.5, step)\n",
+        tmp_path,
+        name="coerced.py",
+    )
+    assert [v.rule for v in coerced] == ["RULE-9"]
+
+
+def test_rule9_reads_its_key_names_from_the_configuration_defaults():
+    """The key list is derived, not transcribed.
+
+    A hand-kept copy of the configurable keys inside the checker would go stale
+    the first time someone adds a strategic parameter, and the rule would stop
+    seeing clamps on it with nothing failing to say so.
+    """
+    from tools.check_conventions import _configured_dict_keys
+
+    from loft.config.operation_strategy import (
+        DEFAULT_CONTINGENCY_CONFIG,
+        DEFAULT_STRATEGIC_CONFIG,
+        DEFAULT_TACTICAL_CONFIG,
+    )
+
+    assert _configured_dict_keys() == (
+        set(DEFAULT_STRATEGIC_CONFIG)
+        | set(DEFAULT_TACTICAL_CONFIG)
+        | set(DEFAULT_CONTINGENCY_CONFIG)
+    )
+
+
 def test_rule9_ignores_an_epsilon_and_a_clamp_with_no_literal(tmp_path):
     found = _rule9(
         "from loft.config import settings\n"

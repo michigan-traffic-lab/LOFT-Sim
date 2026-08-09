@@ -133,9 +133,25 @@ class DemandCapacityBalancingPolicy:
     def __init__(self, strategic_cfg: dict | None = None):
         cfg = strategic_cfg or {}
         self.capacity_spec = cfg.get("dcb_capacity_per_hour", "auto")
+        # Five of the reads in this constructor used to end in a silent
+        # ``max(floor, ...)``: horizon and capacity window at 1.0, release step
+        # at 1.0, metering interval at 0.5, default speed at 0.5. The input
+        # validator accepted anything positive, so ``dcb_release_step = 0.25``
+        # loaded without complaint and ran at 1.0 -- the authored strategy was
+        # not the effective one, and nothing said so. RULE-9 did not see any of
+        # them because the value arrives in a plain dict rather than through the
+        # ``settings`` view, which is a hole in the rule, not a property of
+        # these clamps; the rule now sees dict-delivered configuration too.
+        #
+        # Every one of those floors now lives in _STRATEGIC_NUMERIC_RULES, at
+        # exactly the value it was clamped to, so a configuration that used to
+        # be silently rewritten is rejected with a message naming the minimum.
+        # The clamps that shadow a minimum the configuration now exposes are
+        # gone. The two that survive are divisor/loop guards and say so.
+        #
         # How far ahead a release is searched. Unrelated to which elements
         # get checked -- that is the request's whole path, always.
-        self.horizon_s = max(1.0, float(cfg.get("dcb_horizon", 900.0) or 900.0))
+        self.horizon_s = float(cfg.get("dcb_horizon", 900.0) or 900.0)
         # NOTE: there is no "how far downstream may a congested element be"
         # setting, and there must not be one. EVERY element on a request's
         # path is checked against its own measured entry flow, however far
@@ -160,17 +176,29 @@ class DemandCapacityBalancingPolicy:
         capacity_window = cfg.get("dcb_capacity_window", 300.0)
         if capacity_window in {None, ""}:
             capacity_window = 300.0
-        self.capacity_window_s = max(1.0, float(capacity_window))
+        self.capacity_window_s = float(capacity_window)
         release_step = cfg.get("dcb_release_step", 1.0)
         if release_step in {None, ""}:
             release_step = 1.0
+        # The authored range is enforced at the input boundary now (minimum
+        # 1.0), so this clamp can bind only for a caller that builds the cfg
+        # dict in-process and never goes through the validator -- which is
+        # every experiment script in experiments/. It stays for them:
+        # clamp-ok: the increment of the release search loop, whose only other
+        # exit is ``release <= latest``. A non-positive step does not produce a
+        # different schedule, it never returns.
         self.release_step_s = max(1.0, float(release_step))
-        self.metering_interval = max(0.5, float(cfg.get("dcb_metering_interval", 5.0) or 5.0))
+        self.metering_interval = float(cfg.get("dcb_metering_interval", 5.0) or 5.0)
         max_delay = cfg.get("max_departure_delay", 900.0)
         if max_delay in {None, ""}:
             max_delay = 900.0
         self.max_ground_delay = max(0.0, float(max_delay))
-        self.default_speed_mps = max(0.5, float(cfg.get("dcb_default_speed", 10.0) or 10.0))
+        # No guard needed here: this speed is only ever a divisor inside
+        # travel_time._corridor_speed's caller, which already divides by
+        # ``max(speed, 0.1)``. The 0.5 that used to sit here was a floor on a
+        # modelled speed, not protection against anything, so it belongs in the
+        # validator.
+        self.default_speed_mps = float(cfg.get("dcb_default_speed", 10.0) or 10.0)
         raw_max_flights = cfg.get("max_flights", "")
         self.max_flights = (
             None
