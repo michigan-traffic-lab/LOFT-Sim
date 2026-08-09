@@ -262,6 +262,48 @@
       </xs:simpleType>
     </xs:union>
   </xs:simpleType>
+  <xs:simpleType name="strategic_dcb_opt_smoothing_weight">
+    <xs:union>
+      <xs:simpleType>
+        <xs:restriction base="xs:double">
+          <xs:minInclusive value="0.0"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:length value="0"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:union>
+  </xs:simpleType>
+  <xs:simpleType name="strategic_dcb_opt_spread_target">
+    <xs:union>
+      <xs:simpleType>
+        <xs:restriction base="xs:double">
+          <xs:minInclusive value="0.0"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:length value="0"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:union>
+  </xs:simpleType>
+  <xs:simpleType name="strategic_dcb_opt_spread_tolerance">
+    <xs:union>
+      <xs:simpleType>
+        <xs:restriction base="xs:double">
+          <xs:minInclusive value="0.0"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:length value="0"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:union>
+  </xs:simpleType>
   <xs:simpleType name="strategic_dcb_release_step">
     <xs:union>
       <xs:simpleType>
@@ -650,6 +692,9 @@
     <xs:attribute name="dcb_default_speed" type="strategic_dcb_default_speed" use="optional"/>
     <xs:attribute name="dcb_horizon" type="strategic_dcb_horizon" use="optional"/>
     <xs:attribute name="dcb_metering_interval" type="strategic_dcb_metering_interval" use="optional"/>
+    <xs:attribute name="dcb_opt_smoothing_weight" type="strategic_dcb_opt_smoothing_weight" use="optional"/>
+    <xs:attribute name="dcb_opt_spread_target" type="strategic_dcb_opt_spread_target" use="optional"/>
+    <xs:attribute name="dcb_opt_spread_tolerance" type="strategic_dcb_opt_spread_tolerance" use="optional"/>
     <xs:attribute name="dcb_release_step" type="strategic_dcb_release_step" use="optional"/>
     <xs:attribute name="default_capacity_per_hour" type="strategic_default_capacity_per_hour" use="optional"/>
     <xs:attribute name="departure_search_step" type="strategic_departure_search_step" use="optional"/>

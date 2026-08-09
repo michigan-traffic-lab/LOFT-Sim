@@ -674,3 +674,133 @@ def test_osm_loader_warns_and_ignores_embedded_operation_strategy_tags(
     assert "operation-strategy tag(s) ['min_headway'] are ignored" in out
     assert "operation_strategy.xml" in out
     assert network.corridors["C1"].min_headway is None
+
+
+# ---------------------------------------------------------------------------
+# The authored strategy must equal the effective strategy
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("key", "rejected", "accepted"),
+    [
+        # Each pair is (the value the runtime silently rewrote, the value it
+        # rewrote it to). The loader used to accept the left column and run the
+        # right one; both columns now say so out loud.
+        ("dcb_release_step", "0.25", "1.0"),
+        ("dcb_horizon", "0.5", "1.0"),
+        ("dcb_capacity_window", "0.5", "1.0"),
+        ("dcb_metering_interval", "0.1", "0.5"),
+        ("dcb_default_speed", "0.2", "0.5"),
+        ("departure_search_step", "0.05", "0.1"),
+        ("burst_window", "0.1", "0.2"),
+    ],
+)
+def test_a_value_the_runtime_cannot_honour_is_rejected_not_clamped(
+    tmp_path, key, rejected, accepted
+):
+    """RULE-9's escape route, closed at the input boundary.
+
+    Every one of these sat under a silent ``max(floor, ...)`` in a policy or
+    scheduler constructor while this loader accepted anything positive, so
+    ``dcb_release_step = 0.25`` loaded without complaint and ran as 1.0.  The
+    clamps were invisible to the convention checker because the value arrives
+    as a plain cfg dict rather than through the ``settings`` view.
+
+    The minimums are the clamp values, copied rather than chosen: nothing that
+    loaded before this changed loads differently after it.
+    """
+    from loft.config.operation_strategy import load_operation_strategy
+
+    def _load(value):
+        return load_operation_strategy(_write(
+            str(tmp_path),
+            "operation_strategy.xml",
+            f"""\
+            <?xml version="1.0" encoding="utf-8"?>
+            <operation_strategy strategy_id="floors" schema_version="2.0">
+              <strategic model="element_centric_dcb">
+                <parameters {key}="{value}"/>
+              </strategic>
+            </operation_strategy>
+            """,
+        ))
+
+    with pytest.raises(ValueError, match=key):
+        _load(rejected)
+    _load(accepted)  # the floor itself is authorable
+
+
+def test_the_published_dcb_heuristic_configuration_can_be_authored(tmp_path):
+    """A 1.0 user must be able to write down the DCB Heur. run the paper reports.
+
+    ``_build_preflight_dcb_schedule`` reads three keys that were in no default
+    table and no allowlist, so authoring them in operation_strategy.xml was
+    rejected as unknown.  The published sweep sets them on an in-process
+    strategic_planning_cfg dict, which never crosses the input boundary -- which
+    is both why the configuration worked for the paper and why nobody noticed
+    that nobody else could reproduce it.
+    """
+    from loft.config.operation_strategy import resolve_operation_strategy_configs
+
+    path = _write(
+        str(tmp_path),
+        "operation_strategy.xml",
+        """\
+        <?xml version="1.0" encoding="utf-8"?>
+        <operation_strategy strategy_id="published_dcb_heur" schema_version="2.0">
+          <strategic model="element_centric_dcb_opt">
+            <parameters dcb_opt_smoothing_weight="0.0"
+                        dcb_opt_spread_target="1.0"
+                        dcb_opt_spread_tolerance="240.0"/>
+          </strategic>
+        </operation_strategy>
+        """,
+    )
+    strategic, _, _ = resolve_operation_strategy_configs(
+        {"input": {"operation_strategy_file": path}}, config_base_dir=str(tmp_path)
+    )
+    assert strategic["dcb_opt_smoothing_weight"] == 0.0
+    assert strategic["dcb_opt_spread_target"] == 1.0
+    assert strategic["dcb_opt_spread_tolerance"] == 240.0
+
+
+def test_the_spreading_budget_default_cannot_move_a_run_that_did_not_ask_for_it():
+    """240 s is the budget's live default, and it is inert on its own.
+
+    ``_spread_release`` returns the earliest quota-feasible release the moment
+    either the target or the budget is 0, and the target defaults to 0.  So a
+    strategy that never mentions spreading carries a 240 s budget it never
+    spends -- which is what makes it safe to record the real default here
+    instead of a 0 that no run has ever used.
+    """
+    from loft.config.operation_strategy import DEFAULT_STRATEGIC_CONFIG
+
+    assert DEFAULT_STRATEGIC_CONFIG["dcb_opt_spread_target"] == 0.0
+    assert DEFAULT_STRATEGIC_CONFIG["dcb_opt_spread_tolerance"] == 240.0
+
+
+def test_the_spreading_budget_key_carries_no_unit_suffix():
+    """RULE-1: SI base units are implicit in a config key.
+
+    The runtime read ``dcb_opt_spread_tolerance_s`` for as long as the key was
+    unauthorable, and therefore unchecked by the rule that governs the document
+    it belongs to -- every other duration in this table (``separation_time``,
+    ``dcb_horizon``, ``max_departure_delay``) carries no suffix.  Adding it to
+    the defaults is what put it under the rule.
+    """
+    from loft.config.operation_strategy import (
+        DEFAULT_STRATEGIC_CONFIG,
+        _STRATEGIC_MODULE_KEYS,
+    )
+
+    assert "dcb_opt_spread_tolerance_s" not in DEFAULT_STRATEGIC_CONFIG
+    assert "dcb_opt_spread_tolerance_s" not in _STRATEGIC_MODULE_KEYS
+    # And the runtime reads the suffix-free spelling.
+    import inspect
+
+    from loft.runtime import simulation
+
+    source = inspect.getsource(simulation.AirspaceSimulation._build_preflight_dcb_schedule)
+    assert '"dcb_opt_spread_tolerance"' in source
+    assert '"dcb_opt_spread_tolerance_s"' not in source

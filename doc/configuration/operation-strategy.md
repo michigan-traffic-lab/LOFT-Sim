@@ -200,6 +200,9 @@ Demand-capacity balancing (`element_centric_dcb`):
 | `dcb_release_step` | s | `1` | Step when searching for the next feasible release time; at least `1`, the floor the release loop enforces |
 | `dcb_metering_interval` | s | `5` | Interval between DCB metering evaluations; at least `0.5` |
 | `dcb_default_speed` | m/s | `10` | Speed assumed for element transit-time projection when no corridor speed applies; at least `0.5` |
+| `dcb_opt_smoothing_weight` | delay-s per unit utilization^2 | `0` | (`element_centric_dcb_opt`) weight of the flow-smoothing term in the order-search objective. `0` keeps the objective identical to the 4D optimizer (rejections, then total ground delay); positive values additionally prefer orders that leave fewer rolling windows quota-saturated. Legality is unchanged either way -- the quota stays a hard admission constraint |
+| `dcb_opt_spread_target` | fraction | `0` | (`element_centric_dcb_opt`) target entry spacing as a fraction of an element's ideal uniform headway `W_e / q_e`. `1` asks that every entry sit a full uniform headway from its nearest committed neighbour; `0` disables spreading. Values above `1` ask for spacing stricter than uniform and are allowed |
+| `dcb_opt_spread_tolerance` | s | `240` | (`element_centric_dcb_opt`) budget for spreading: the delay the rule may ADD on top of what the quota already requires. Not a rejection threshold -- a request that exhausts it is still admitted, just less evenly spaced. Has no effect unless `dcb_opt_spread_target` is positive |
 
 4D volume scheduling (`4d_volume`, `4d_volume_opt`):
 

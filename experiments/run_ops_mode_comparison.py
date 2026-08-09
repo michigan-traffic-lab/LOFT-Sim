@@ -514,7 +514,14 @@ def _run_one(task: dict) -> dict:
             # (measured: 10.7 -> 4.6 ms/request at beta = 40 s).
             spread_tolerance = task.get("spread_tolerance_s", 240.0)
             strategic_cfg["dcb_opt_spread_target"] = float(spread_target or 0.0)
-            strategic_cfg["dcb_opt_spread_tolerance_s"] = float(spread_tolerance or 0.0)
+            # These three keys are authorable in operation_strategy.xml as of
+            # the commit that added them to DEFAULT_STRATEGIC_CONFIG. Until
+            # then they existed only here: the simulation read them out of the
+            # strategic_planning_cfg dict this script hands it in-process, and
+            # the same names in an XML file were rejected as unknown keys. The
+            # published DCB Heur. configuration could not be written down by
+            # anyone who was not running this script.
+            strategic_cfg["dcb_opt_spread_tolerance"] = float(spread_tolerance or 0.0)
 
     # Seed AFTER network load / strategy binding so every strategy consumes the
     # demand stream from an identical state (request-level paired demand).
@@ -677,8 +684,15 @@ def _run_one(task: dict) -> dict:
                 result["dcb_opt_spread_target"] = float(
                     strategic_cfg.get("dcb_opt_spread_target", 0.0) or 0.0
                 )
+                # The RESULT column keeps its ``_s``. It is an artifact column,
+                # not a config key: ops_mode_comparison_v20.json already ships
+                # with this name and the plotting/merge scripts outside this
+                # repository read it. Renaming it would silently produce rows
+                # those scripts cannot join against the published ones, which
+                # costs more than the inconsistency with the config key it is
+                # read from.
                 result["dcb_opt_spread_tolerance_s"] = float(
-                    strategic_cfg.get("dcb_opt_spread_tolerance_s", 0.0) or 0.0
+                    strategic_cfg.get("dcb_opt_spread_tolerance", 0.0) or 0.0
                 )
             reference = getattr(sim, "dcb_capacity_reference", None)
             if strategy in {"dcb_opt", "dcb_heur"} and reference is not None:
