@@ -14,6 +14,7 @@ from loft.core.osm_schema import (
     ROUTE_RELATION_TYPE,
     SEMANTIC_ID_TAG_BY_KIND,
     SEMANTIC_ID_TAGS,
+    STANDALONE_NETWORK_NODE_TYPES,
     WAY_ALTITUDE_TAGS,
     forbidden_network_tags,
     is_legacy_raw_derived_semantic_id,
@@ -913,8 +914,25 @@ class AirspaceNetwork:
             corridor_way_refs[way_elem] = refs
             used_node_ids.update(refs)
 
+        # A contingency landing site is an authored airspace-network element
+        # even before a corridor interface exists.  Ingest only this explicit
+        # standalone node type; unrelated editor/background nodes remain inert.
+        standalone_node_ids = set()
+        for index, node_elem in enumerate(root.findall("node")):
+            tags = cls._osm_tags(node_elem)
+            node_type = str(tags.get("node_type") or "").strip()
+            if node_type not in STANDALONE_NETWORK_NODE_TYPES:
+                continue
+            raw_node_id = str(node_elem.get("id") or "").strip()
+            if not raw_node_id:
+                label = cls._semantic_element_label("node", tags, index)
+                raise ValueError(f"OSM {label} has no structural id")
+            standalone_node_ids.add(raw_node_id)
+        ingested_node_ids = used_node_ids | standalone_node_ids
+
         # Validate ONLY the elements the simulator actually ingests: nodes
-        # referenced by an airspace way, airspace ways, and route relations.
+        # referenced by an airspace way, standalone contingency landing sites,
+        # airspace ways, and route relations.
         # Non-ingested elements (editor infrastructure sites, background
         # geometry, foreign relations) are inert context: whatever ids or
         # tags they carry never reach the runtime and must not fail the load.
@@ -922,7 +940,7 @@ class AirspaceNetwork:
             for index, element in enumerate(root.findall(element_kind)):
                 tags = cls._osm_tags(element)
                 if element_kind == "node":
-                    if str(element.get("id") or "") not in used_node_ids:
+                    if str(element.get("id") or "") not in ingested_node_ids:
                         continue
                 elif element_kind == "way":
                     if element not in corridor_way_refs:
@@ -974,10 +992,9 @@ class AirspaceNetwork:
         node_ids_by_raw_ref = {}
         for index, node_elem in enumerate(root.findall("node")):
             raw_node_id = str(node_elem.get("id") or "")
-            # Nodes no corridor references are inert context (stray imports,
-            # background geometry): they never reach the runtime and must not
-            # fail identity or node_type validation.
-            if raw_node_id not in used_node_ids:
+            # Nodes with no corridor references are inert context unless they
+            # explicitly declare the standalone contingency-site node type.
+            if raw_node_id not in ingested_node_ids:
                 continue
             tags = cls._osm_tags(node_elem)
             label = cls._semantic_element_label("node", tags, index)
@@ -1028,8 +1045,8 @@ class AirspaceNetwork:
         # <nd ref> and route relation members; it is discarded after loading.
         nodes_by_raw_ref = {}
         for node_elem in root.findall("node"):
-            raw_node_id = node_elem.get("id")
-            if raw_node_id not in used_node_ids:
+            raw_node_id = str(node_elem.get("id") or "").strip()
+            if raw_node_id not in ingested_node_ids:
                 continue
 
             tags = cls._osm_tags(node_elem)
@@ -1443,6 +1460,8 @@ class AirspaceNetwork:
             return NodeType.INTERSECTION
         if normalized == "diverging_point":
             return NodeType.DIVERGING_POINT
+        if normalized == "contingency_landing_site":
+            return NodeType.CONTINGENCY_LANDING_SITE
         if normalized == "waypoint":
             return NodeType.WAYPOINT
         raise ValueError(f"Unsupported canonical node_type: {normalized!r}")

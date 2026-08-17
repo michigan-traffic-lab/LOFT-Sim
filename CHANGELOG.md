@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Contingency landing sites are accepted as passive airspace-network nodes.**
+  The OSM contract and runtime now recognize
+  `node_type=contingency_landing_site`, including standalone sites with no
+  corridor references. They are exposed for visualization but deliberately do
+  not participate in OD demand, pad/terminal behavior, or operation/ACI
+  control. A standalone site has no routing edges; no rule prevents a future
+  corridor from referencing it as passive topology.
+
 - **Randomness goes through one seedable registry of named streams.**
   `loft.core.rng` derives an independent stream per subsystem — `demand`,
   `nav`, `comm`, `onboard`, `surv`, `control` — from the single

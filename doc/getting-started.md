@@ -164,8 +164,9 @@ uses `simulation_config.xml` to find the files.
 In the blank `airspace_network.osm` layer, build the airspace graph with normal
 JOSM editing tools:
 
-1. Create nodes for vertiports, intersections, diverging points, and route
-   waypoints.
+1. Create nodes for vertiports, contingency landing sites, intersections,
+   diverging points, and route waypoints. A contingency landing site may remain
+   standalone at this stage.
 2. Drag between nodes to form directed corridor ways.
 3. Tag each airspace node with at least `node_type` and `altitude`.
 4. Tag each corridor way so the simulator ingests it: either of `way_type` or

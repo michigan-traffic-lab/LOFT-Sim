@@ -9,12 +9,15 @@ routing edges.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from loft.config.operation_strategy import bind_operation_strategy
 from loft.core.infrastructure import NodeType
 from loft.core.network import AirspaceNetwork
 from loft.core.osm_schema import is_legacy_raw_derived_semantic_id
+from loft.runtime.snapshots import build_node_snapshot
 
 
 def _load(tmp_path, text, name="network.osm"):
@@ -204,6 +207,125 @@ def test_stray_unused_nodes_do_not_fail_the_load(tmp_path):
     # never reach the runtime network and never fail the load.
     assert set(network.nodes) == {"A", "B"}
     assert set(network.corridors) == {"C1"}
+
+
+def test_standalone_contingency_landing_site_is_a_passive_network_node(tmp_path):
+    network, _, _ = _load(
+        tmp_path,
+        """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
+  <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
+  <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <node id="90" lat="42.003" lon="-82.997">
+    <tag k="node_type" v="contingency_landing_site"/>
+    <tag k="node_id" v="CLS"/>
+    <tag k="altitude" v="0"/>
+    <tag k="vehicle_access" v="all"/>
+    <tag k="max_landing_rate_per_hour" v="10"/>
+    <tag k="emergency_only" v="true"/>
+  </node>
+  <way id="10"><nd ref="1"/><nd ref="2"/>
+    <tag k="corridor_id" v="C1"/>
+  </way>
+</osm>""",
+    )
+
+    assert set(network.nodes) == {"A", "B", "CLS"}
+    site = network.nodes["CLS"]
+    assert site.node_type == NodeType.CONTINGENCY_LANDING_SITE
+    assert site.pad_count == 0
+    assert not site.requires_access_control()
+    assert network.graph.degree[site.node_id] == 0
+    assert network.find_path(network.nodes["A"], network.nodes["B"]) == [
+        network.nodes["A"],
+        network.nodes["B"],
+    ]
+    assert network.find_path(network.nodes["A"], site) is None
+    assert set(network.corridors) == {"C1"}
+
+    snapshot = build_node_snapshot(
+        SimpleNamespace(network=network, time=0.0),
+        site,
+    )
+    assert snapshot["node_type"] == "contingency_landing_site"
+    assert snapshot["element_kind"] == "waypoint"  # passive; not a new ACI domain
+    assert snapshot["incoming_corridor_ids"] == []
+    assert snapshot["outgoing_corridor_ids"] == []
+    assert "pad_capacity" not in snapshot
+
+
+@pytest.mark.parametrize(
+    ("site_tags", "error"),
+    [
+        (
+            '<tag k="node_type" v="contingency_landing_site"/>'
+            '<tag k="altitude" v="0"/>',
+            "missing required semantic node_id",
+        ),
+        (
+            '<tag k="node_type" v="contingency_landing_site"/>'
+            '<tag k="node_id" v="CLS"/>',
+            "explicit 3-D waypoint",
+        ),
+    ],
+)
+def test_standalone_contingency_landing_site_keeps_network_validation(
+    tmp_path, site_tags, error
+):
+    with pytest.raises(ValueError, match=error):
+        _load(
+            tmp_path,
+            f"""<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
+  <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
+  <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <node id="90" lat="42.003" lon="-82.997">{site_tags}</node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><tag k="corridor_id" v="C1"/></way>
+</osm>""",
+        )
+
+
+def test_standalone_contingency_landing_site_requires_structural_id(tmp_path):
+    with pytest.raises(ValueError, match="has no structural id"):
+        _load(
+            tmp_path,
+            """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
+  <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
+  <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <node lat="42.003" lon="-82.997">
+    <tag k="node_type" v="contingency_landing_site"/>
+    <tag k="node_id" v="CLS"/><tag k="altitude" v="0"/>
+  </node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><tag k="corridor_id" v="C1"/></way>
+</osm>""",
+        )
+
+
+def test_corridor_may_reference_contingency_site_without_terminal_semantics(tmp_path):
+    network, _, _ = _load(
+        tmp_path,
+        """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
+  <node id="1" lat="42" lon="-83">
+    <tag k="node_type" v="contingency_landing_site"/>
+    <tag k="node_id" v="CLS"/><tag k="altitude" v="0"/>
+  </node>
+  <node id="2" lat="42.005" lon="-82.995">
+    <tag k="node_id" v="B"/><tag k="altitude" v="50"/>
+  </node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><tag k="corridor_id" v="C1"/></way>
+</osm>""",
+    )
+
+    site = network.nodes["CLS"]
+    corridor = network.corridors["C1"]
+    assert corridor.start_node is site
+    assert network.graph.out_degree[site.node_id] == 1
+    assert site.pad_count == 0
+    assert not site.requires_access_control()
+    assert corridor.departure_terminal_zone is None
+    assert corridor.arrival_terminal_zone is None
 
 
 _WAY_TYPE_OSM_TEMPLATE = """<osm version="0.6">

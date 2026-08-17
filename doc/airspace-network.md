@@ -95,12 +95,21 @@ configured distance, travel-time, and clearance-altitude conditions. This
 shared resource model does not require a separately drawn `vertiport_interface`
 corridor class.
 
+A `node_type=contingency_landing_site` node is also an airspace-network
+element, even while no corridor references it. An unreferenced site is a
+passive, zero-degree node. If a corridor references it later, it participates
+only as ordinary topology: it is not an OD terminal, has no derived
+arrival/departure or pad behavior, and is not an operation/ACI resource. This
+keeps the schema and visualization forward-compatible without pre-empting the
+later corridor-interface and contingency-operation model.
+
 ## Way Classification: `way_type`
 
 A way belongs to the airspace network iff it carries **any** of `way_type` or
 `corridor_id`. Ways with neither tag are silently ignored context (background
-geometry, editor infrastructure sites), exactly like nodes no corridor
-references. That is a presence test only. A way that carries only a
+geometry, editor infrastructure sites), exactly like ordinary nodes no
+corridor references. Standalone contingency landing sites are the explicit
+node exception described above. That is a presence test only. A way that carries only a
 `corridor_id` is a full airspace corridor — forgetting the type tag no longer
 makes a corridor silently vanish.
 

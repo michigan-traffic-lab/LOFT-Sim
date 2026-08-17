@@ -2,6 +2,7 @@
 # Generated simulation outputs — never commit experiment artifacts.
 # ---------------------------------------------------------------------------
 outputs/
+/output/
 example/outputs/
 *.log
 

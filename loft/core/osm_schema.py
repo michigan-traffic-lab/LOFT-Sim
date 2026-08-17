@@ -271,8 +271,18 @@ def is_legacy_raw_derived_semantic_id(value: object) -> bool:
     return bool(text and _LEGACY_RAW_DERIVED_SEMANTIC_ID_RE.fullmatch(text))
 
 CANONICAL_NODE_TYPES = frozenset(
-    {"waypoint", "vertiport", "intersection", "diverging_point"}
+    {
+        "waypoint",
+        "vertiport",
+        "intersection",
+        "diverging_point",
+        "contingency_landing_site",
+    }
 )
+
+# Canonical network-node types that remain meaningful before a corridor
+# references them. Other unreferenced OSM nodes stay inert editor/context data.
+STANDALONE_NETWORK_NODE_TYPES = frozenset({"contingency_landing_site"})
 
 # CNS infrastructure-site node types. Site nodes live in their OWN .osm layer
 # (``input.infrastructure_file``), one node per site carrying its position and
