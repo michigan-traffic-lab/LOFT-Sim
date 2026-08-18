@@ -209,7 +209,7 @@ def test_stray_unused_nodes_do_not_fail_the_load(tmp_path):
     assert set(network.corridors) == {"C1"}
 
 
-def test_standalone_contingency_landing_site_is_a_passive_network_node(tmp_path):
+def test_standalone_cont_site_is_a_passive_network_node(tmp_path):
     network, _, _ = _load(
         tmp_path,
         """<osm version="0.6">
@@ -217,7 +217,7 @@ def test_standalone_contingency_landing_site_is_a_passive_network_node(tmp_path)
   <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
   <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
   <node id="90" lat="42.003" lon="-82.997">
-    <tag k="node_type" v="contingency_landing_site"/>
+    <tag k="node_type" v="cont_site"/>
     <tag k="node_id" v="CLS"/>
     <tag k="altitude" v="0"/>
     <tag k="vehicle_access" v="all"/>
@@ -232,7 +232,7 @@ def test_standalone_contingency_landing_site_is_a_passive_network_node(tmp_path)
 
     assert set(network.nodes) == {"A", "B", "CLS"}
     site = network.nodes["CLS"]
-    assert site.node_type == NodeType.CONTINGENCY_LANDING_SITE
+    assert site.node_type == NodeType.CONT_SITE
     assert site.pad_count == 0
     assert not site.requires_access_control()
     assert network.graph.degree[site.node_id] == 0
@@ -247,7 +247,7 @@ def test_standalone_contingency_landing_site_is_a_passive_network_node(tmp_path)
         SimpleNamespace(network=network, time=0.0),
         site,
     )
-    assert snapshot["node_type"] == "contingency_landing_site"
+    assert snapshot["node_type"] == "cont_site"
     assert snapshot["element_kind"] == "waypoint"  # passive; not a new ACI domain
     assert snapshot["incoming_corridor_ids"] == []
     assert snapshot["outgoing_corridor_ids"] == []
@@ -258,18 +258,18 @@ def test_standalone_contingency_landing_site_is_a_passive_network_node(tmp_path)
     ("site_tags", "error"),
     [
         (
-            '<tag k="node_type" v="contingency_landing_site"/>'
+            '<tag k="node_type" v="cont_site"/>'
             '<tag k="altitude" v="0"/>',
             "missing required semantic node_id",
         ),
         (
-            '<tag k="node_type" v="contingency_landing_site"/>'
+            '<tag k="node_type" v="cont_site"/>'
             '<tag k="node_id" v="CLS"/>',
             "explicit 3-D waypoint",
         ),
     ],
 )
-def test_standalone_contingency_landing_site_keeps_network_validation(
+def test_standalone_cont_site_keeps_network_validation(
     tmp_path, site_tags, error
 ):
     with pytest.raises(ValueError, match=error):
@@ -285,7 +285,7 @@ def test_standalone_contingency_landing_site_keeps_network_validation(
         )
 
 
-def test_standalone_contingency_landing_site_requires_structural_id(tmp_path):
+def test_standalone_cont_site_requires_structural_id(tmp_path):
     with pytest.raises(ValueError, match="has no structural id"):
         _load(
             tmp_path,
@@ -294,7 +294,7 @@ def test_standalone_contingency_landing_site_requires_structural_id(tmp_path):
   <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
   <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
   <node lat="42.003" lon="-82.997">
-    <tag k="node_type" v="contingency_landing_site"/>
+    <tag k="node_type" v="cont_site"/>
     <tag k="node_id" v="CLS"/><tag k="altitude" v="0"/>
   </node>
   <way id="10"><nd ref="1"/><nd ref="2"/><tag k="corridor_id" v="C1"/></way>
@@ -308,7 +308,7 @@ def test_corridor_may_reference_contingency_site_without_terminal_semantics(tmp_
         """<osm version="0.6">
   <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
   <node id="1" lat="42" lon="-83">
-    <tag k="node_type" v="contingency_landing_site"/>
+    <tag k="node_type" v="cont_site"/>
     <tag k="node_id" v="CLS"/><tag k="altitude" v="0"/>
   </node>
   <node id="2" lat="42.005" lon="-82.995">

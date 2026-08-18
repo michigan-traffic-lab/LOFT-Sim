@@ -4,7 +4,7 @@
 
 - **Contingency landing sites are accepted as passive airspace-network nodes.**
   The OSM contract and runtime now recognize
-  `node_type=contingency_landing_site`, including standalone sites with no
+  `node_type=cont_site`, including standalone sites with no
   corridor references. They are exposed for visualization but deliberately do
   not participate in OD demand, pad/terminal behavior, or operation/ACI
   control. A standalone site has no routing edges; no rule prevents a future

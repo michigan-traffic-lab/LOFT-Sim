@@ -276,13 +276,13 @@ CANONICAL_NODE_TYPES = frozenset(
         "vertiport",
         "intersection",
         "diverging_point",
-        "contingency_landing_site",
+        "cont_site",
     }
 )
 
 # Canonical network-node types that remain meaningful before a corridor
 # references them. Other unreferenced OSM nodes stay inert editor/context data.
-STANDALONE_NETWORK_NODE_TYPES = frozenset({"contingency_landing_site"})
+STANDALONE_NETWORK_NODE_TYPES = frozenset({"cont_site"})
 
 # CNS infrastructure-site node types. Site nodes live in their OWN .osm layer
 # (``input.infrastructure_file``), one node per site carrying its position and

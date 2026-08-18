@@ -432,7 +432,7 @@ class SimVisualizer(QtWidgets.QMainWindow):
                 "size": 10,
                 "symbol": "square",
             },
-            NodeType.CONTINGENCY_LANDING_SITE: {
+            NodeType.CONT_SITE: {
                 "pos": [],
                 "color": [0.98, 0.45, 0.09, 1.0],
                 "size": 11,

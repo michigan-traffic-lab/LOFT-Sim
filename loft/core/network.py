@@ -1460,8 +1460,8 @@ class AirspaceNetwork:
             return NodeType.INTERSECTION
         if normalized == "diverging_point":
             return NodeType.DIVERGING_POINT
-        if normalized == "contingency_landing_site":
-            return NodeType.CONTINGENCY_LANDING_SITE
+        if normalized == "cont_site":
+            return NodeType.CONT_SITE
         if normalized == "waypoint":
             return NodeType.WAYPOINT
         raise ValueError(f"Unsupported canonical node_type: {normalized!r}")

@@ -15,7 +15,7 @@ pytest.importorskip("vispy")
 from loft.ui import visualization
 
 
-def test_contingency_landing_site_gets_its_own_marker(monkeypatch):
+def test_cont_site_gets_its_own_marker(monkeypatch):
     markers_created = []
 
     class FakeMarkers:
@@ -33,7 +33,7 @@ def test_contingency_landing_site_gets_its_own_marker(monkeypatch):
         x=12.0,
         y=34.0,
         z=0.0,
-        node_type=NodeType.CONTINGENCY_LANDING_SITE,
+        node_type=NodeType.CONT_SITE,
     )
     visualizer = SimpleNamespace(
         network=SimpleNamespace(nodes={site.node_id: site}),

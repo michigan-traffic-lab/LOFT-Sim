@@ -35,7 +35,7 @@ _NETWORK_OSM = """<osm version="0.6">
   <node id="9" lat="42.008" lon="-82.985"><tag k="altitude" v="60"/><tag k="node_id" v="SPUR_END"/></node>
   <node id="10" lat="42.007" lon="-82.979"><tag k="altitude" v="55"/><tag k="node_id" v="G_END"/></node>
   <node id="11" lat="42.006" lon="-82.990">
-    <tag k="altitude" v="0"/><tag k="node_type" v="contingency_landing_site"/>
+    <tag k="altitude" v="0"/><tag k="node_type" v="cont_site"/>
     <tag k="node_id" v="CLS"/><tag k="vehicle_access" v="all"/>
     <tag k="max_landing_rate_per_hour" v="10"/>
   </node>
@@ -157,7 +157,7 @@ def test_smoothing_preserves_standalone_contingency_site_and_tags(tmp_path):
     assert site.get("lon") == "-82.990"
     assert tags == {
         "altitude": "0",
-        "node_type": "contingency_landing_site",
+        "node_type": "cont_site",
         "node_id": "CLS",
         "vehicle_access": "all",
         "max_landing_rate_per_hour": "10",

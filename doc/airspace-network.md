@@ -95,7 +95,7 @@ configured distance, travel-time, and clearance-altitude conditions. This
 shared resource model does not require a separately drawn `vertiport_interface`
 corridor class.
 
-A `node_type=contingency_landing_site` node is also an airspace-network
+A `node_type=cont_site` node is also an airspace-network
 element, even while no corridor references it. An unreferenced site is a
 passive, zero-degree node. If a corridor references it later, it participates
 only as ordinary topology: it is not an OD terminal, has no derived

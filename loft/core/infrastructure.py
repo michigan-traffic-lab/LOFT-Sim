@@ -75,7 +75,7 @@ class NodeType(IntEnum):
     INTERSECTION = 2
     WAYPOINT = 3
     DIVERGING_POINT = 4
-    CONTINGENCY_LANDING_SITE = 5
+    CONT_SITE = 5  # Contingency Landing Site
 
 
 @dataclass(frozen=True, slots=True)
