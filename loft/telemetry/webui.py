@@ -7,7 +7,11 @@ from typing import Callable
 
 from xml.etree.ElementTree import ParseError
 
-from .network_export import merge_infrastructure_osm, smoothed_network_osm
+from .network_export import (
+    filter_background_osm,
+    merge_infrastructure_osm,
+    smoothed_network_osm,
+)
 from .protocol import TelemetryCodec, projection_from_network
 from .server import TelemetryServer
 
@@ -72,6 +76,12 @@ class WebUIRuntime:
         )
         if merged_corridor_osm is not None:
             print("Web UI: serving the CNS infrastructure layer with the network")
+        background_osm = _read_text(background_osm_file)
+        filtered_background_osm = _filtered_background_osm(
+            background_osm, merged_corridor_osm or corridor_osm
+        )
+        if filtered_background_osm is not None:
+            print("Web UI: serving the background map cropped to the network extent")
         self.server = TelemetryServer(
             host=host,
             port=port,
@@ -84,7 +94,7 @@ class WebUIRuntime:
             # infrastructure layer is configured. The UI renders whichever
             # arrives.
             corridor_osm=merged_corridor_osm or corridor_osm,
-            building_osm=_read_text(background_osm_file),
+            building_osm=filtered_background_osm or background_osm,
         )
         self.open_browser = bool(open_browser)
 
@@ -168,6 +178,19 @@ def _merged_corridor_osm(
         return merge_infrastructure_osm(corridor_osm, infrastructure_osm)
     except (ValueError, ParseError) as exc:
         print(f"Warning: could not merge the CNS infrastructure layer: {exc}")
+        return None
+
+
+def _filtered_background_osm(
+    background_osm: str | None, corridor_osm: str | None
+) -> str | None:
+    """Crop the background map to what the UI renders; never fail the run over it."""
+    if not background_osm or not corridor_osm:
+        return None
+    try:
+        return filter_background_osm(background_osm, corridor_osm)
+    except (ValueError, ParseError) as exc:
+        print(f"Warning: could not filter the background map: {exc}")
         return None
 
 

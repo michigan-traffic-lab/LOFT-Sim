@@ -12,6 +12,12 @@ authors them in their own ``.osm`` layer (``input.infrastructure_file``);
 :func:`merge_infrastructure_osm` appends the layer's site nodes so one
 document carries both.
 
+The scenario's background map (``input.background_osm_file``) is served
+through the same layer.  City-scale maps dwarf what the UI renders — it draws
+buildings, roads, and trees clipped to the network's extent — so
+:func:`filter_background_osm` crops the served text to those elements before
+the browser has to parse it.
+
 The transform edits the authored text rather than regenerating it.  For each
 smoothed corridor, its authored node chain appears as one contiguous run of
 ``<nd>`` refs inside exactly one way — the way carrying its ``corridor_id``
@@ -28,11 +34,13 @@ round-trip test asserts.
 
 from __future__ import annotations
 
+import math
 import re
 import xml.etree.ElementTree as ET
 from typing import TYPE_CHECKING
 
 from loft.core.osm_schema import SEMANTIC_ID_TAGS, is_legacy_raw_derived_semantic_id
+from loft.core.projection import METERS_PER_DEGREE_LAT
 
 if TYPE_CHECKING:
     from loft.core.network import AirspaceNetwork
@@ -41,6 +49,18 @@ if TYPE_CHECKING:
 # interior boundary nodes (AirspaceNetwork._derive_segment_corridor_ids), so
 # stripping the suffix recovers the way's authored corridor_id.
 _SPLIT_SEGMENT_SUFFIX = re.compile(r"__s\d+$")
+
+# The web UI renders exactly three element classes from the background map:
+# building footprints, roads, and trees (LOFT-Sim-UI src/data/map.ts). Roads
+# are kept for every highway class rather than the UI's styled subset so a
+# road style added there never needs a matching change here.
+_BACKGROUND_WAY_TAGS = ("building", "building:part", "highway")
+
+# The UI clips the background map to the network's node extent padded by
+# 500 m. Cropping at double that padding keeps everything the UI can show,
+# with enough margin that a way crossing the clip box between two outside
+# nodes still has a node inside the crop box in practice.
+_BACKGROUND_CROP_PADDING_METERS = 1000.0
 
 
 def smoothed_network_osm(network: "AirspaceNetwork", raw_osm_text: str) -> str | None:
@@ -177,6 +197,88 @@ def merge_infrastructure_osm(
     ) + 1
     for offset, node in enumerate(infra_nodes):
         root.insert(insert_at + offset, node)
+    ET.indent(root)
+    return ET.tostring(root, encoding="unicode")
+
+
+def filter_background_osm(background_osm_text: str, corridor_osm_text: str) -> str | None:
+    """Return *background_osm_text* reduced to what the web UI can render.
+
+    The UI draws buildings, roads, and trees from the background map and
+    clips them to the network's padded node extent; everything else in the
+    document is parsed by the browser only to be thrown away, which is pure
+    load-time cost on city-scale maps.  The filter keeps:
+
+    - ways carrying a ``building``, ``building:part``, or ``highway`` tag
+      with at least one node inside the crop box — kept whole, never
+      clipped, so boundary geometry survives verbatim;
+    - nodes tagged ``natural=tree`` inside the crop box;
+    - the nodes the kept ways reference.
+
+    Relations, all other ways, and the now-unreferenced nodes are dropped.
+    The crop box is the corridor document's node extent — the same extent
+    the UI derives its scene bounds from, including any merged
+    infrastructure sites — padded by ``_BACKGROUND_CROP_PADDING_METERS``.
+    Everything else, including the authored ``<bounds>``, passes through
+    untouched.
+
+    Args:
+        background_osm_text: The authored background map document.
+        corridor_osm_text: The corridor document exactly as served, whose
+            nodes define the crop box.
+
+    Returns:
+        The filtered document, or ``None`` when there is nothing to filter
+        (an empty background, no corridor nodes to crop against, or a filter
+        that would drop nothing) so callers can serve the authored file
+        unchanged.
+    """
+    if not (background_osm_text or "").strip():
+        return None
+    corridor_nodes = ET.fromstring(corridor_osm_text).findall("node")
+    if not corridor_nodes:
+        return None
+
+    lats = [float(node.get("lat", "0.0")) for node in corridor_nodes]
+    lons = [float(node.get("lon", "0.0")) for node in corridor_nodes]
+    pad_lat = _BACKGROUND_CROP_PADDING_METERS / METERS_PER_DEGREE_LAT
+    mid_lat_cos = max(math.cos(math.radians((min(lats) + max(lats)) / 2.0)), 1e-6)
+    pad_lon = _BACKGROUND_CROP_PADDING_METERS / (METERS_PER_DEGREE_LAT * mid_lat_cos)
+    min_lat, max_lat = min(lats) - pad_lat, max(lats) + pad_lat
+    min_lon, max_lon = min(lons) - pad_lon, max(lons) + pad_lon
+
+    def inside(node) -> bool:
+        return (
+            min_lat <= float(node.get("lat", "0.0")) <= max_lat
+            and min_lon <= float(node.get("lon", "0.0")) <= max_lon
+        )
+
+    root = ET.fromstring(background_osm_text)
+    node_by_ref = {str(node.get("id")): node for node in root.findall("node")}
+    kept: set[int] = set()
+    for way in root.findall("way"):
+        way_tags = _tags(way)
+        if not any(key in way_tags for key in _BACKGROUND_WAY_TAGS):
+            continue
+        refs = [str(nd.get("ref") or "") for nd in way.findall("nd")]
+        if not any(ref in node_by_ref and inside(node_by_ref[ref]) for ref in refs):
+            continue
+        kept.add(id(way))
+        kept.update(id(node_by_ref[ref]) for ref in refs if ref in node_by_ref)
+    kept.update(
+        id(node)
+        for node in node_by_ref.values()
+        if _tags(node).get("natural") == "tree" and inside(node)
+    )
+
+    total_children = len(root)
+    root[:] = [
+        child
+        for child in root
+        if child.tag not in ("node", "way", "relation") or id(child) in kept
+    ]
+    if len(root) == total_children:
+        return None
     ET.indent(root)
     return ET.tostring(root, encoding="unicode")
 

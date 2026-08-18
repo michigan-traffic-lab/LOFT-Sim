@@ -14,7 +14,11 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from loft.core.network import AirspaceNetwork
-from loft.telemetry.network_export import merge_infrastructure_osm, smoothed_network_osm
+from loft.telemetry.network_export import (
+    filter_background_osm,
+    merge_infrastructure_osm,
+    smoothed_network_osm,
+)
 
 
 # Two-way route with a bend in every segment. Way "beta" carries an interior
@@ -262,3 +266,60 @@ def test_missing_bounds_are_pinned_to_the_authored_extent(tmp_path):
     assert float(bounds.get("minlon")) == pytest.approx(-83.000)
     assert float(bounds.get("maxlat")) == pytest.approx(42.008)
     assert float(bounds.get("maxlon")) == pytest.approx(-82.979)
+
+
+# Background map fixture around the _NETWORK_OSM extent (lat 42.000-42.008,
+# lon -83.000..-82.979; the 1 km crop padding reaches roughly 0.009 deg lat
+# and 0.012 deg lon beyond it). Way 201 (highway) and tree 107 sit inside the
+# box; way 204 (building) straddles it with node 111 outside; way 202
+# (highway) lies far north of it; way 203 (railway) is inside the box but is
+# not an element class the UI renders; node 109 is referenced by nothing.
+_BACKGROUND_OSM = """<osm version="0.6">
+  <bounds minlat="41" minlon="-84" maxlat="43" maxlon="-82"/>
+  <node id="101" lat="42.003" lon="-82.992"/>
+  <node id="102" lat="42.004" lon="-82.990"/>
+  <node id="103" lat="42.200" lon="-82.992"/>
+  <node id="104" lat="42.210" lon="-82.990"/>
+  <node id="105" lat="42.002" lon="-82.993"/>
+  <node id="106" lat="42.003" lon="-82.991"/>
+  <node id="107" lat="42.005" lon="-82.989"><tag k="natural" v="tree"/></node>
+  <node id="108" lat="42.300" lon="-82.989"><tag k="natural" v="tree"/></node>
+  <node id="109" lat="42.004" lon="-82.988"/>
+  <node id="110" lat="42.004" lon="-82.995"/>
+  <node id="111" lat="42.200" lon="-82.995"/>
+  <way id="201"><nd ref="101"/><nd ref="102"/><tag k="highway" v="residential"/></way>
+  <way id="202"><nd ref="103"/><nd ref="104"/><tag k="highway" v="primary"/></way>
+  <way id="203"><nd ref="105"/><nd ref="106"/><tag k="railway" v="rail"/></way>
+  <way id="204"><nd ref="110"/><nd ref="111"/><tag k="building" v="yes"/></way>
+  <relation id="301"><member type="way" ref="201" role=""/><tag k="type" v="multipolygon"/></relation>
+</osm>"""
+
+
+def test_background_filter_keeps_only_rendered_elements_near_the_network():
+    filtered = filter_background_osm(_BACKGROUND_OSM, _NETWORK_OSM)
+    root = ET.fromstring(filtered)
+
+    assert {way.get("id") for way in root.findall("way")} == {"201", "204"}
+    # The straddling building keeps its outside node 111: ways are kept whole.
+    assert {node.get("id") for node in root.findall("node")} == {
+        "101", "102", "107", "110", "111",
+    }
+    assert root.findall("relation") == []
+
+    bounds = root.find("bounds")
+    assert bounds is not None
+    assert bounds.get("minlat") == "41" and bounds.get("maxlon") == "-82"
+
+
+def test_background_filter_returns_none_when_nothing_would_be_dropped():
+    already_minimal = """<osm version="0.6">
+  <node id="101" lat="42.003" lon="-82.992"/>
+  <node id="102" lat="42.004" lon="-82.990"/>
+  <way id="201"><nd ref="101"/><nd ref="102"/><tag k="highway" v="residential"/></way>
+</osm>"""
+    assert filter_background_osm(already_minimal, _NETWORK_OSM) is None
+
+
+def test_background_filter_without_crop_box_or_background_returns_none():
+    assert filter_background_osm(_BACKGROUND_OSM, '<osm version="0.6"></osm>') is None
+    assert filter_background_osm("", _NETWORK_OSM) is None
