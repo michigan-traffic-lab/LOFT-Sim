@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from loft.core.network import AirspaceNetwork
-from loft.telemetry.network_export import smoothed_network_osm
+from loft.telemetry.network_export import merge_infrastructure_osm, smoothed_network_osm
 
 
 # Two-way route with a bend in every segment. Way "beta" carries an interior
@@ -163,6 +163,90 @@ def test_smoothing_preserves_standalone_contingency_site_and_tags(tmp_path):
         "max_landing_rate_per_hour": "10",
     }
     assert network.graph.degree["CLS"] == 0
+
+
+# CNS infrastructure layer for merge tests. Its bounds deliberately dwarf the
+# network's: the merge must drop them, or a reload would derive a shifted
+# projection origin. Element ids are disjoint from the network's, as one
+# editor session authors both layers.
+_INFRASTRUCTURE_OSM = """<osm version="0.6">
+  <bounds minlat="41" minlon="-84" maxlat="43" maxlon="-82"/>
+  <node id="-100" lat="42.001" lon="-82.995">
+    <tag k="node_id" v="site_comm"/><tag k="node_type" v="comm_site"/>
+    <tag k="coverage_radius" v="2600"/><tag k="transmit_power" v="33"/>
+  </node>
+  <node id="-101" lat="42.004" lon="-82.988">
+    <tag k="node_id" v="site_nav"/><tag k="node_type" v="nav_site"/>
+    <tag k="coverage_radius" v="3000"/>
+  </node>
+</osm>"""
+
+_BOUNDS_ONLY_INFRASTRUCTURE_OSM = """<osm version="0.6">
+  <bounds minlat="41" minlon="-84" maxlat="43" maxlon="-82"/>
+</osm>"""
+
+
+def test_merged_document_carries_site_nodes_and_keeps_network_bounds():
+    merged = merge_infrastructure_osm(_NETWORK_OSM, _INFRASTRUCTURE_OSM)
+    root = ET.fromstring(merged)
+
+    sites = {
+        tags["node_id"]: tags
+        for node in root.findall("node")
+        if (tags := {t.get("k"): t.get("v") for t in node.findall("tag")}).get("node_type")
+        in {"comm_site", "nav_site", "surv_site"}
+    }
+    assert set(sites) == {"site_comm", "site_nav"}
+    # Every authored device parameter rides along on the node.
+    assert sites["site_comm"]["coverage_radius"] == "2600"
+    assert sites["site_comm"]["transmit_power"] == "33"
+
+    bounds = root.findall("bounds")
+    assert len(bounds) == 1
+    assert bounds[0].get("minlat") == "42"
+    assert bounds[0].get("maxlon") == "-82.97"
+
+    original = ET.fromstring(_NETWORK_OSM)
+    assert len(root.findall("node")) == len(original.findall("node")) + 2
+    assert len(root.findall("way")) == len(original.findall("way"))
+    assert len(root.findall("relation")) == len(original.findall("relation"))
+
+
+def test_merged_document_reloads_with_identical_network(tmp_path):
+    network = _load(tmp_path, _NETWORK_OSM)
+    merged = merge_infrastructure_osm(_NETWORK_OSM, _INFRASTRUCTURE_OSM)
+    reloaded = _load(tmp_path, merged, name="merged.osm")
+
+    assert set(reloaded.corridors) == set(network.corridors)
+    assert set(reloaded.routes) == set(network.routes)
+    # The dropped infrastructure bounds mean the projection origin is intact.
+    assert reloaded.projection.to_latlon(0.0, 0.0) == network.projection.to_latlon(0.0, 0.0)
+
+
+def test_merge_composes_with_the_smoothed_document(tmp_path):
+    network = _smoothed_network(tmp_path, _NETWORK_OSM)
+    smoothed_text = smoothed_network_osm(network, _NETWORK_OSM)
+
+    merged = merge_infrastructure_osm(smoothed_text, _INFRASTRUCTURE_OSM)
+    node_ids = {
+        tags.get("node_id")
+        for node in ET.fromstring(merged).findall("node")
+        if (tags := {t.get("k"): t.get("v") for t in node.findall("tag")})
+    }
+    assert "site_comm" in node_ids and "site_nav" in node_ids
+    assert any(str(node_id).startswith("alpha_sm") for node_id in node_ids)
+
+
+def test_nothing_to_merge_returns_none():
+    assert merge_infrastructure_osm(_NETWORK_OSM, None) is None
+    assert merge_infrastructure_osm(_NETWORK_OSM, "") is None
+    assert merge_infrastructure_osm(_NETWORK_OSM, _BOUNDS_ONLY_INFRASTRUCTURE_OSM) is None
+
+
+def test_colliding_element_id_raises():
+    colliding = _INFRASTRUCTURE_OSM.replace('id="-100"', 'id="1"')
+    with pytest.raises(ValueError, match="already used"):
+        merge_infrastructure_osm(_NETWORK_OSM, colliding)
 
 
 def test_missing_bounds_are_pinned_to_the_authored_extent(tmp_path):

@@ -298,11 +298,18 @@ def _run_command(argv: list[str], *, prog: str) -> int:
             except WebUIError as exc:
                 print(str(exc), file=sys.stderr)
                 return 1
+            infrastructure_osm_file = cfg["input"].get("infrastructure_file", "")
+            infrastructure_osm_file = (
+                resolve_path(infrastructure_osm_file, base_dir=config_base_dir)
+                if infrastructure_osm_file
+                else None
+            )
             webui_runtime = WebUIRuntime.from_args(
                 args,
                 ui_dir=ui_dir,
                 network=session.sim.network,
                 background_osm_file=background_osm_file,
+                infrastructure_osm_file=infrastructure_osm_file,
             )
             webui_runtime.start()
 

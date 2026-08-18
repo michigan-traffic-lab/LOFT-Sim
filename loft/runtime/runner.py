@@ -321,6 +321,12 @@ def start_simulation_session(
         if background_osm_file
         else None
     )
+    infrastructure_osm_file = cfg["input"].get("infrastructure_file", "")
+    resolved_infrastructure_file = (
+        resolve_path(infrastructure_osm_file, base_dir=config_base_dir)
+        if infrastructure_osm_file
+        else None
+    )
     network, buildings, map_bounds = AirspaceNetwork.load_osm(
         resolved_network_file,
         context_osm_file=resolved_background_file,
@@ -374,6 +380,7 @@ def start_simulation_session(
             ui_dir=resolve_web_ui_dir(),
             network=network,
             background_osm_file=resolved_background_file,
+            infrastructure_osm_file=resolved_infrastructure_file,
             host="127.0.0.1",
             port=8888,
             ws_path="/ws",

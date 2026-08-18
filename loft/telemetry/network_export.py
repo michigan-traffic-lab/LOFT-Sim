@@ -1,4 +1,4 @@
-"""Serialize smoothed corridor geometry back into the network OSM document.
+"""Prepare the network OSM document the web UI is served over ``/configs``.
 
 The web UI renders corridors from the OSM text served by ``/configs`` and is
 deliberately variant-blind.  When network smoothing is enabled the drones fly
@@ -6,6 +6,11 @@ each corridor's smoothed ``path_points``, not the authored polylines, so the
 webui serves the output of :func:`smoothed_network_osm` *as* the network
 document.  With smoothing disabled it returns ``None`` and the authored file
 is served unchanged.
+
+The UI also reads CNS sites from that same document, while the scenario
+authors them in their own ``.osm`` layer (``input.infrastructure_file``);
+:func:`merge_infrastructure_osm` appends the layer's site nodes so one
+document carries both.
 
 The transform edits the authored text rather than regenerating it.  For each
 smoothed corridor, its authored node chain appears as one contiguous run of
@@ -117,6 +122,61 @@ def smoothed_network_osm(network: "AirspaceNetwork", raw_osm_text: str) -> str |
 
     _append_synthetic_nodes(root, synthetic_nodes, projection)
     _ensure_bounds(root, original_nodes)
+    ET.indent(root)
+    return ET.tostring(root, encoding="unicode")
+
+
+def merge_infrastructure_osm(
+    network_osm_text: str, infrastructure_osm_text: str | None
+) -> str | None:
+    """Return *network_osm_text* with the infrastructure layer's nodes appended.
+
+    Only ``<node>`` elements are merged — the schema defines infrastructure as
+    site nodes — and the layer's ``<bounds>`` is dropped so the network
+    document's bounds keep pinning the projection origin.  The appended nodes
+    keep their authored element ids: both layers come from one editor session,
+    so their ids are disjoint, and the collision check below turns any
+    violation of that assumption into an error rather than silent corruption.
+
+    Args:
+        network_osm_text: The network document to serve (authored or smoothed).
+        infrastructure_osm_text: The infrastructure layer's text, or ``None``.
+
+    Returns:
+        The merged document, or ``None`` when there is nothing to merge (no
+        layer text, or a layer with no nodes) so callers can serve the
+        network document unchanged.
+
+    Raises:
+        ValueError: If an infrastructure node's element id already names a
+            network node — OSM consumers key nodes by that id, so appending
+            the duplicate would silently fuse two elements into one.
+    """
+    if not (infrastructure_osm_text or "").strip():
+        return None
+    infra_nodes = ET.fromstring(infrastructure_osm_text).findall("node")
+    if not infra_nodes:
+        return None
+
+    root = ET.fromstring(network_osm_text)
+    network_node_ids = {str(node.get("id")) for node in root.findall("node")}
+    collisions = sorted(
+        str(node.get("id"))
+        for node in infra_nodes
+        if str(node.get("id")) in network_node_ids
+    )
+    if collisions:
+        raise ValueError(
+            "infrastructure node id(s) already used by the network document: "
+            + ", ".join(collisions)
+        )
+
+    insert_at = max(
+        (index for index, child in enumerate(root) if child.tag == "node"),
+        default=len(list(root)) - 1,
+    ) + 1
+    for offset, node in enumerate(infra_nodes):
+        root.insert(insert_at + offset, node)
     ET.indent(root)
     return ET.tostring(root, encoding="unicode")
 

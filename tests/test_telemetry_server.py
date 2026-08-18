@@ -116,5 +116,23 @@ class TelemetryServerTest(unittest.TestCase):
         asyncio.run(scenario())
 
 
+@unittest.skipUnless(HAS_DEPS, "fastapi/uvicorn/websockets not installed")
+class MergedCorridorOsmGuardTest(unittest.TestCase):
+    """A bad infrastructure layer degrades to the unmerged document — the UI
+    then simply shows no sites, exactly as if the layer were absent — rather
+    than failing the run."""
+
+    def test_unparseable_layer_degrades_to_none(self):
+        from loft.telemetry.webui import _merged_corridor_osm
+
+        self.assertIsNone(_merged_corridor_osm("<osm/>", "not xml"))
+
+    def test_colliding_element_id_degrades_to_none(self):
+        from loft.telemetry.webui import _merged_corridor_osm
+
+        document = "<osm><node id='1' lat='0' lon='0'/></osm>"
+        self.assertIsNone(_merged_corridor_osm(document, document))
+
+
 if __name__ == "__main__":
     unittest.main()
