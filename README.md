@@ -118,7 +118,7 @@ decisions. For example:
 ```python
 import aci
 
-aci.start(["loft", "-c", "example/config_aci.xml", "--nogui"])
+aci.start(["loft", "-c", "example/tutorials/aci/config_aci.xml", "--nogui"])
 
 result = aci.request.submit("M-Air", "Michigan Medicine")
 request_id = result["request_id"]
@@ -186,7 +186,7 @@ loft-sim dump-effective-config \
 
 # Parallel replications
 loft-sim batch \
-  -c example/cases/config_batch_smoke.xml \
+  -c example/tutorials/cases/config_batch_smoke.xml \
   --batch-runs 4 --batch-workers 2 \
   --batch-output-dir outputs/examples/batch_smoke
 ```
@@ -201,12 +201,12 @@ interface.
 | Example | Command |
 | --- | --- |
 | Default scenario | `loft-sim run` |
-| Demand with default operations | `loft-sim run -c example/cases/config_poisson.xml --nogui` |
-| 4-D Volume | `loft-sim run -c example/cases/config_4d_volume.xml --nogui` |
-| Capacity-limited departure | `loft-sim run -c example/cases/config_capacity_limited_departure.xml --nogui` |
-| Basic ACI lifecycle | `python example/01_basic_live_state.py` |
-| Request decision overrides | `python example/02_request_override_strategy.py` |
-| Runtime element/Vehicle control | `python example/03_runtime_control_strategy.py` |
+| Demand with default operations | `loft-sim run -c example/tutorials/cases/config_poisson.xml --nogui` |
+| 4-D Volume | `loft-sim run -c example/tutorials/cases/config_4d_volume.xml --nogui` |
+| Capacity-limited departure | `loft-sim run -c example/tutorials/cases/config_capacity_limited_departure.xml --nogui` |
+| Basic ACI lifecycle | `python example/tutorials/aci/01_basic_live_state.py` |
+| Request decision overrides | `python example/tutorials/aci/02_request_override_strategy.py` |
+| Runtime element/Vehicle control | `python example/tutorials/aci/03_runtime_control_strategy.py` |
 
 The ACI example config uses an intentionally empty demand file. This is a
 Demand choice, not a special ACI or strategic mode.
@@ -241,8 +241,8 @@ deleted automatically.
 |   `-- integration/               # ACI domains
 |-- example/
 |   |-- basemap/                   # shared viewer background map (not a sim input)
-|   |-- cases/                     # single-feature case configs
-|   `-- scenarios/                 # exactly two: default (defaults showcase), case_study (the paper's scenario)
+|   |-- tutorials/                 # feature lessons: cases/ (config-only), aci/ (Python runtime API)
+|   `-- scenarios/                 # default, case_study (paper), sample_demo, m_air (editor exports)
 |-- schema/                        # generated XSDs for every config file type
 |-- experiments/                   # paper case-study pipeline (see its README)
 |-- doc/                           # Documentation Website source

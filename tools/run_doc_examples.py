@@ -13,7 +13,7 @@ What is executed
 
 * **Example scripts** -- every ``.py`` under ``example/`` that has an
   ``if __name__ == "__main__":`` entry point. Files without one are helper
-  modules (``example/common.py``) and are imported by the scripts anyway.
+  modules (``example/tutorials/aci/common.py``) and are imported by the scripts anyway.
 
 * **Documentation blocks** -- every ```` ```python ```` fenced block in
   ``README.md`` and in every ``.md`` file under ``doc/`` and ``example/``.

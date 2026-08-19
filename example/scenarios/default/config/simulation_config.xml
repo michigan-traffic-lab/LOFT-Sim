@@ -37,6 +37,12 @@
     <operation_strategy_file value="operation_strategy.xml"/>
     <additional_file value="additional.xml"/>
     <background_osm_file value="../../../basemap/ann_arbor_north_campus.osm"/>
+    <!-- Deliberately empty, not forgotten. This scenario has no authored CNS
+         layer yet, so every corridor assumes nominal comm/nav/surv support.
+         example/scenarios/sample_demo/ is the scenario that declares one; when
+         this scenario gains sites, author network/infrastructure.osm and name
+         it here in the same commit. -->
+    <infrastructure_file value=""/>
   </input>
 
   <map_context>

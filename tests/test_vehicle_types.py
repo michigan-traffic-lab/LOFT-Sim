@@ -178,7 +178,7 @@ def test_a_partial_override_inherits_every_unset_parameter(tmp_path):
 def test_the_shipped_override_example_is_a_partial_override_that_takes_effect():
     """The shipped example must stay minimal AND stay live.
 
-    ``example/cases/demand_vehicle_type_override.xml`` is the worked example the
+    ``example/tutorials/cases/demand_vehicle_type_override.xml`` is the worked example the
     documentation points at. It is checked here rather than only described,
     because the failure mode this project keeps hitting is a value that is parsed
     and then ignored.
@@ -188,7 +188,7 @@ def test_the_shipped_override_example_is_a_partial_override_that_takes_effect():
     from loft.config import settings
 
     path = os.path.join(
-        REPO_ROOT, "example", "cases", "demand_vehicle_type_override.xml"
+        REPO_ROOT, "example", "tutorials", "cases", "demand_vehicle_type_override.xml"
     )
     rows = get_vehicle_types(path)
     assert len(rows) == 1, "the example is deliberately ONE row"
@@ -207,7 +207,7 @@ def test_the_shipped_override_example_is_a_partial_override_that_takes_effect():
 
     # Loading the scenario that references it applies the override for real.
     config = os.path.join(
-        REPO_ROOT, "example", "cases", "config_vehicle_type_override.xml"
+        REPO_ROOT, "example", "tutorials", "cases", "config_vehicle_type_override.xml"
     )
     settings.activate_simulation_config(config)
     active = get_vehicle_profile(row["vehicle_type"])

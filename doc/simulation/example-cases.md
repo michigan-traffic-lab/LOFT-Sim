@@ -6,7 +6,7 @@ permalink: /simulation/example-cases/
 
 ## Purpose
 
-`example/cases/` contains simulator-focused configurations that exercise the
+`example/tutorials/cases/` contains simulator-focused configurations that exercise the
 same core with different demand and operation-strategy inputs.
 
 ## Cases
@@ -19,10 +19,10 @@ same core with different demand and operation-strategy inputs.
 | Batch smoke case | `config_batch_smoke.xml` | as referenced by the config |
 
 ```bash
-loft-sim run -c example/cases/config_poisson.xml --nogui
-loft-sim run -c example/cases/config_4d_volume.xml --nogui
-loft-sim run -c example/cases/config_capacity_limited_departure.xml --nogui
-loft-sim batch -c example/cases/config_batch_smoke.xml --batch-runs 4 --batch-workers 2
+loft-sim run -c example/tutorials/cases/config_poisson.xml --nogui
+loft-sim run -c example/tutorials/cases/config_4d_volume.xml --nogui
+loft-sim run -c example/tutorials/cases/config_capacity_limited_departure.xml --nogui
+loft-sim batch -c example/tutorials/cases/config_batch_smoke.xml --batch-runs 4 --batch-workers 2
 ```
 
 The Poisson arrival process belongs to demand. Its case therefore needs no
@@ -35,9 +35,9 @@ The scripts in `example/` attach ACI to a normal scenario; they do not require
 a separate strategic mode:
 
 ```bash
-python example/01_basic_live_state.py
-python example/02_request_override_strategy.py
-python example/03_runtime_control_strategy.py
+python example/tutorials/aci/01_basic_live_state.py
+python example/tutorials/aci/02_request_override_strategy.py
+python example/tutorials/aci/03_runtime_control_strategy.py
 ```
 
 They demonstrate the lifecycle, request-ledger decisions, and typed element or

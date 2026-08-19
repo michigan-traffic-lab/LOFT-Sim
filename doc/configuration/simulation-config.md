@@ -108,7 +108,7 @@ last-one-wins.
 
 Every failure names the offending file, including a parse error and a missing
 file, because with several files in play an error that does not name one is
-nearly useless. `example/cases/config_vehicle_type_override.xml` is the shipped
+nearly useless. `example/tutorials/cases/config_vehicle_type_override.xml` is the shipped
 demonstration: smoothing in `additional_smoothing.xml`, per-corridor CNS
 support in `additional_corridor_overrides.xml`, both listed and both applied.
 

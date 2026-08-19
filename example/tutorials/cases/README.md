@@ -7,7 +7,7 @@ Network IDE.
 ## Config-only stochastic demand
 
 ```bash
-loft-sim run -c example/cases/config_poisson.xml --nogui
+loft-sim run -c example/tutorials/cases/config_poisson.xml --nogui
 ```
 
 Runs internal Poisson OD demand from `example/scenarios/default/config/demand_config.xml`.
@@ -15,7 +15,7 @@ Runs internal Poisson OD demand from `example/scenarios/default/config/demand_co
 ## Strategic 4D volume reservation
 
 ```bash
-loft-sim run -c example/cases/config_4d_volume.xml --nogui
+loft-sim run -c example/tutorials/cases/config_4d_volume.xml --nogui
 ```
 
 Builds a bounded route/departure schedule before the simulation clock advances.
@@ -23,7 +23,7 @@ Builds a bounded route/departure schedule before the simulation clock advances.
 ## Capacity-limited departure
 
 ```bash
-loft-sim run -c example/cases/config_capacity_limited_departure.xml --nogui
+loft-sim run -c example/tutorials/cases/config_capacity_limited_departure.xml --nogui
 ```
 
 Uses strategic ground-hold metering instead of immediate stochastic release.
@@ -31,7 +31,7 @@ Uses strategic ground-hold metering instead of immediate stochastic release.
 ## CNS-degraded environment
 
 ```bash
-loft-sim run -c example/cases/config_cns_degraded.xml --nogui
+loft-sim run -c example/tutorials/cases/config_cns_degraded.xml --nogui
 ```
 
 Stochastic demand under degraded communication/navigation/surveillance
@@ -44,7 +44,7 @@ loss, and infrastructure surveillance enabled over `corridor_001` and
 ```python
 import aci
 
-aci.start(["loft", "-c", "example/cases/config_aci.xml", "--nogui"])
+aci.start(["loft", "-c", "example/tutorials/aci/config_aci.xml", "--nogui"])
 result = aci.request.submit("M-Air", "Michigan Medicine")
 aci.request.confirm(result["request_id"])
 aci.simulationStep()
@@ -58,7 +58,7 @@ not need to be declared in configuration.
 ## Vehicle-type override
 
 ```bash
-loft-sim run -c example/cases/config_vehicle_type_override.xml --nogui
+loft-sim run -c example/tutorials/cases/config_vehicle_type_override.xml --nogui
 ```
 
 Demonstrates the common vehicle-type edit: the `<vTypes>` block of
@@ -79,7 +79,7 @@ traffic (9 vehicles, seed 2002), with and without the `<vTypes>` block:
 | overridden | 30485.54 | 1685988.03 |
 
 Defining a brand-new type instead requires the complete field set; see
-[Additional Configuration](../../doc/configuration/vehicle-profile-config.md).
+[Additional Configuration](../../../doc/configuration/vehicle-profile-config.md).
 
 The same case doubles as the multi-file demonstration. Its `<input>` lists TWO
 additional files, comma separated as SUMO's `additional-files` option is:
@@ -98,7 +98,7 @@ both files rather than one silently winning.
 ## Batch smoke case
 
 ```bash
-loft-sim batch -c example/cases/config_batch_smoke.xml \
+loft-sim batch -c example/tutorials/cases/config_batch_smoke.xml \
   --batch-runs 4 --batch-workers 2 \
   --batch-output-dir outputs/examples/batch_smoke
 ```

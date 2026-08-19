@@ -22,7 +22,7 @@ from loft.runtime.simulation import AirspaceSimulation
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SMOKE_CONFIG = "example/cases/config_aci_smoke.xml"
+SMOKE_CONFIG = "example/tutorials/cases/config_aci_smoke.xml"
 
 
 def run_cli(*args, timeout=90):
@@ -629,7 +629,7 @@ def test_batch_writes_canonical_run_config(tmp_path):
     result = run_cli(
         "batch",
         "-c",
-        "example/cases/config_batch_smoke.xml",
+        "example/tutorials/cases/config_batch_smoke.xml",
         "--batch-runs",
         "1",
         "--batch-workers",

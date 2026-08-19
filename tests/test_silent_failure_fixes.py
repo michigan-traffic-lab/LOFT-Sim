@@ -156,17 +156,44 @@ def test_shipped_gap_thresholds_stay_far_below_the_ceiling():
 
 # --- 1c: an optional config that is present but never referenced -------------
 
-def test_case_study_additional_file_is_reported_as_unreferenced():
-    config = os.path.join(
-        REPO_ROOT, "example", "scenarios", "case_study", "config",
-        "simulation_config.xml",
+def test_an_undeclared_additional_file_is_reported_as_unreferenced(tmp_path):
+    """The regression this guards: a file on disk that nothing loads.
+
+    The original test pointed at case_study, which USED to omit the option
+    while shipping a populated additional.xml. That scenario now declares
+    <additional_file value=""/> -- the explicit "deliberately not loaded"
+    form the warning text itself tells authors to write -- so the forgotten
+    shape has to be constructed here instead of borrowed from a shipped
+    scenario.
+    """
+    config = tmp_path / "simulation_config.xml"
+    config.write_text(
+        "<simulation_config><input>"
+        "<network_file value=\"net.osm\"/>"
+        "</input></simulation_config>",
+        encoding="utf-8",
     )
-    findings = unreferenced_optional_config_files(config)
+    (tmp_path / "additional.xml").write_text("<additional/>", encoding="utf-8")
+    findings = unreferenced_optional_config_files(str(config))
     keys = {key for _config, key, _path in findings}
     assert "additional_file" in keys
     for _config, key, unreferenced in findings:
         if key == "additional_file":
             assert os.path.basename(unreferenced) == "additional.xml"
+
+
+def test_case_study_declares_its_additional_file_deliberately_empty():
+    """<additional_file value=""/> means "deliberately not loaded": no finding.
+
+    Every published number for this scenario was produced without loading the
+    additional.xml beside it, and the config records that decision explicitly.
+    Reporting it as forgotten would tell authors the declaration does nothing.
+    """
+    config = os.path.join(
+        REPO_ROOT, "example", "scenarios", "case_study", "config",
+        "simulation_config.xml",
+    )
+    assert unreferenced_optional_config_files(config) == []
 
 
 def test_default_scenario_references_its_additional_file():
@@ -177,7 +204,26 @@ def test_default_scenario_references_its_additional_file():
     assert unreferenced_optional_config_files(config) == []
 
 
-def test_loading_an_unreferenced_scenario_warns_and_names_both_paths():
+def test_loading_an_unreferenced_scenario_warns_and_names_both_paths(tmp_path):
+    from loft.config.loader import load_simulation_config
+
+    config = tmp_path / "simulation_config.xml"
+    config.write_text(
+        "<simulation_config><input>"
+        "<network_file value=\"net.osm\"/>"
+        "</input></simulation_config>",
+        encoding="utf-8",
+    )
+    (tmp_path / "additional.xml").write_text("<additional/>", encoding="utf-8")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        load_simulation_config(str(config))
+    messages = [str(w.message) for w in caught if w.category is UserWarning]
+    assert any("additional.xml" in m and "simulation_config.xml" in m
+               for m in messages), messages
+
+
+def test_loading_case_study_does_not_warn_about_its_declared_empty_input():
     from loft.config.loader import load_simulation_config
 
     config = os.path.join(
@@ -188,8 +234,7 @@ def test_loading_an_unreferenced_scenario_warns_and_names_both_paths():
         warnings.simplefilter("always")
         load_simulation_config(config)
     messages = [str(w.message) for w in caught if w.category is UserWarning]
-    assert any("additional.xml" in m and "simulation_config.xml" in m
-               for m in messages), messages
+    assert not any("additional.xml" in m for m in messages), messages
 
 
 # --- 1e: the clamp/saturation reporting channel ------------------------------

@@ -1,45 +1,63 @@
 # LOFT-Sim Examples
 
+Two kinds of material live here, in two folders that answer two different
+questions:
+
+- [`scenarios/`](#scenarios) — complete, runnable worlds. *"What does a
+  scenario look like?"* Copy one to start your own.
+- [`tutorials/`](#tutorials) — teaching material. *"How do I use feature X?"*
+  Each item exercises one feature against the `default` scenario's inputs and
+  is not a scenario itself.
+
+They share one viewer background map, [`basemap/`](basemap/README.md), which
+is display data and not a simulation input.
+
 ## Scenarios
 
-`scenarios/` holds exactly two maintained scenarios:
+Every scenario is the same self-contained unit the Airspace Network Editor
+(LOFT-Edit) produces: `config/` holds the four input documents, `network/`
+the OSM layers, and generated outputs land in a scenario-local `outputs/`
+directory that is never committed.
 
 | Scenario | Status | Use it for |
 | --- | --- | --- |
-| [`scenarios/default/`](scenarios/default/README.md) | Evolving | The recommended-defaults showcase. Copy this one when you start your own. |
+| [`scenarios/default/`](scenarios/default/README.md) | Evolving | The recommended-defaults showcase. When a default improves, this scenario adopts it. |
 | [`scenarios/case_study/`](scenarios/case_study/README.md) | Evolving | The paper's case study: its network, demand and operation strategy, run by the corrected simulator. Its numbers therefore differ from the published ones — for those, use the `archive/paper-reproduction` branch. |
+| [`scenarios/sample_demo/`](scenarios/sample_demo/README.md) | Evolving | The editor's flagship export: multi-route network with merging/diverging, all built-in UAV profiles, a declared CNS infrastructure layer, and contingency landing sites. The most feature-complete input set in the repo. |
+| [`scenarios/m_air/`](scenarios/m_air/README.md) | Early | A long-corridor regional network (Ann Arbor → Willow Run → Dearborn → Detroit). Runs, but its inputs are still being completed in the editor. |
 
-Both are fingerprinted by `tests/golden/`. They share one viewer background
-map, [`basemap/`](basemap/README.md), which is display data and not a
-simulation input.
+`default` and `case_study` are fingerprinted by `tests/golden/`; the two
+editor exports are not (yet). The `sample_demo_1` editor export that used to
+sit beside the scenarios is a test fixture and lives in
+`tests/data/sample_demo_1/`.
 
-`cases/` holds single-purpose configs that exercise one feature each; they are
-not scenarios. The `sample_demo_1` editor export that used to sit beside the
-scenarios is a test fixture and now lives in `tests/data/sample_demo_1/`.
-
-## Inputs
-
-The examples separate three independent inputs:
-
-- the airspace network defines geometry and resources;
-- the demand file defines request arrivals;
-- the optional Operation Strategy XML selects built-in strategic and tactical rules.
-
-ACI is a Python runtime override API. It is never selected as a strategic
-model and does not appear in Operation Strategy XML.
-
-## ACI examples
-
-All three scripts use `config_aci.xml`, whose demand file is intentionally
-empty and whose Operation Strategy input is omitted. The resulting defaults
-are: no strategic operation, Newell corridor/terminal following, FCFS
-junction sequencing, and no network-level contingency model.
+Run any scenario headless from the repo root:
 
 ```bash
-python example/01_basic_live_state.py
-python example/02_request_override_strategy.py
-python example/03_runtime_control_strategy.py
+loft-sim run -c example/scenarios/sample_demo/config/simulation_config.xml --nogui
 ```
+
+## Tutorials
+
+- [`tutorials/cases/`](tutorials/cases/README.md) — config-only lessons: one
+  `config_*.xml` per feature (stochastic demand, 4D volume reservation,
+  capacity-limited departure, CNS-degraded environment, vehicle-type
+  override, batch execution, smoke tests). Run each with
+  `loft-sim run -c <file> --nogui`.
+- [`tutorials/aci/`](tutorials/aci/) — Python lessons for ACI, the runtime
+  override API. ACI is never selected as a strategic model and does not
+  appear in Operation Strategy XML.
+
+```bash
+python example/tutorials/aci/01_basic_live_state.py
+python example/tutorials/aci/02_request_override_strategy.py
+python example/tutorials/aci/03_runtime_control_strategy.py
+```
+
+All three scripts use `tutorials/aci/config_aci.xml`, whose demand file is
+intentionally empty and whose Operation Strategy input is omitted. The
+resulting defaults are: no strategic operation, Newell corridor/terminal
+following, FCFS junction sequencing, and no network-level contingency model.
 
 ### 01 — Basic live state
 
@@ -77,8 +95,12 @@ Use the [ACI documentation](../doc/aci.md) for the complete method reference.
 There are no separate Demand, Drone, Network, Operation, Contingency, Metrics,
 Model, Event, WebSocket-policy, or policy-hook domains.
 
-## Config-driven cases
+## Inputs
 
-The `cases/` directory contains examples for demand-only defaults, 4D Volume,
-capacity-limited departure, ACI-controlled demand, batch execution, and a
-short smoke test. See [cases/README.md](cases/README.md).
+The examples separate four independent inputs:
+
+- the airspace network defines geometry and resources;
+- the demand file defines request arrivals;
+- the optional Operation Strategy XML selects built-in strategic and tactical rules;
+- the optional CNS infrastructure `.osm` layer (`input.infrastructure_file`)
+  derives per-corridor communication / navigation / surveillance support.

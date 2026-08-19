@@ -6,14 +6,16 @@ from pathlib import Path
 import sys
 
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import aci  # noqa: E402
 
 
-EXAMPLE_CONFIG = REPO_ROOT / "example" / "config_aci.xml"
+# The tutorial's own config lives beside the scripts, so the folder moves as a
+# unit; scenario inputs inside it are repo-root-relative like every case file.
+EXAMPLE_CONFIG = Path(__file__).resolve().parent / "config_aci.xml"
 PREFERRED_OD_PAIRS = [
     ("M-Air", "Michigan Medicine"),
     ("Michigan Medicine", "M-Air"),

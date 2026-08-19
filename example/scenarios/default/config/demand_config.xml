@@ -24,7 +24,7 @@
        unit, is GENERATED from the registry into
        doc/configuration/vehicle-profile-config.md and is deliberately not copied
        here, where it would go stale. A live worked example ships as
-       example/cases/demand_vehicle_type_override.xml. -->
+       example/tutorials/cases/demand_vehicle_type_override.xml. -->
 
   <!-- One <flow> per demand stream. A flow declares its path EITHER as an OD
        pair (origin + destination, plus an optional routing_mode) OR as a route

@@ -4,7 +4,7 @@ W3C XML Schema (XSD 1.0) for every configuration file LOFT-Sim defines.
 
 | Schema | Validates | Root element(s) |
 | --- | --- | --- |
-| `simulation_config.xsd` | `simulation_config.xml`, `sim_config_*.xml`, `example/cases/config_*.xml` | `<simulation_config>` |
+| `simulation_config.xsd` | `simulation_config.xml`, `sim_config_*.xml`, `example/tutorials/cases/config_*.xml` | `<simulation_config>` |
 | `demand_config.xsd` | `demand_config.xml`, `demand_config_empty.xml` | `<demand_config>` |
 | `additional.xsd` | `additional.xml` | `<additional>`, `<additional_config>` |
 | `operation_strategy.xsd` | `operation_strategy*.xml` | `<operation_strategy>` |

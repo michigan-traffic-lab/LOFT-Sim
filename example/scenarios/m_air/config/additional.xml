@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<additional_config>
+  <network_smoothing enabled="true" method="catmull_rom" resolution="10" tension="0" parameterization="centripetal" chaikin_iterations="2" smooth_z="false" clamp_smoothed_altitude="true" preserve_vertiport_interfaces="true" blend_endpoint_tangents="false" way_types="all" />
+</additional_config>

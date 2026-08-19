@@ -17,16 +17,28 @@ is `defaults_showcase_600s.json`.
 ```text
 example/scenarios/default/
   config/
-    simulation_config.xml
+    simulation_config.xml       # declares every input, incl. the (empty)
+                                # infrastructure_file — the current contract
     demand_config.xml
     additional.xml
-    sim_config_*.xml
+    sim_config_*.xml            # variant configs for the docs and tests
     operation_strategy.xml
 
   network/
     airspace_network.osm
     airspace_network_enriched.osm
 ```
+
+Two current-contract inputs this scenario declares but does not populate,
+because it has no authored content for them yet — the input rows say so
+explicitly rather than being absent, so "deliberately not loaded" and
+"forgotten" stay distinguishable:
+
+- `infrastructure_file` (CNS sites) is declared empty; nominal comm/nav/surv
+  support applies everywhere. `example/scenarios/sample_demo/` shows the
+  populated form.
+- the network carries no `cont_site` (contingency landing site) nodes;
+  `sample_demo` has four.
 
 Use paths under this folder for the default CLI, examples, case configs, and
 tests. Config paths are package-relative, so the scenario folder can be copied

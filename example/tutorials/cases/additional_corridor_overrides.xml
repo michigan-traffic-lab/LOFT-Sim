@@ -5,7 +5,7 @@
        This file is the second half of the multi-file demonstration: it holds
        the <corridor_overrides> section while additional_smoothing.xml holds
        the <network_smoothing> section, and
-       example/cases/config_vehicle_type_override.xml lists BOTH under <input>:
+       example/tutorials/cases/config_vehicle_type_override.xml lists BOTH under <input>:
 
          <additional_file value="additional_smoothing.xml, additional_corridor_overrides.xml"/>
 

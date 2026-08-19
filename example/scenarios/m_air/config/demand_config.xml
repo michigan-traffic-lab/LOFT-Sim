@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<demand_config>
+  <flows>
+    <flow flow_id="f0" route="route_vertiport_ann_arbor_mcity_to_vertiport_dearborn" arrival_model="poisson" arrival_rate_per_hour="45" begin="0" vehicle_type="quadrotor" priority_class="regular" priority_rank="0" />
+    <flow flow_id="f2" route="route_vertiport_dearborn_to_vertiport_ann_arbor_mcity" arrival_model="poisson" arrival_rate_per_hour="30" begin="0" vehicle_type="hybrid" priority_class="regular" priority_rank="0" />
+    <flow flow_id="f3" route="route_vertiport_detroit_umci_to_vertiport_ann_arbor_mcity" arrival_model="poisson" arrival_rate_per_hour="30" begin="0" vehicle_type="hybrid" priority_class="regular" priority_rank="0" />
+    <flow flow_id="f4" route="route_vertiport_ann_arbor_mcity_to_vertiport_willow_run" arrival_model="poisson" arrival_rate_per_hour="20" begin="0" vehicle_type="fixed_wing" priority_class="regular" priority_rank="0" />
+    <flow flow_id="f5" route="route_vertiport_willow_run_to_vertiport_ann_arbor_mcity" arrival_model="poisson" arrival_rate_per_hour="20" begin="0" vehicle_type="fixed_wing" priority_class="regular" priority_rank="0" />
+    <flow flow_id="f1" route="route_vertiport_ann_arbor_mcity_to_vertiport_detroit_umci" arrival_model="poisson" arrival_rate_per_hour="20" begin="0" vehicle_type="hybrid" priority_class="regular" priority_rank="0" />
+  </flows>
+</demand_config>

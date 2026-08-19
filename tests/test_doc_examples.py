@@ -76,7 +76,7 @@ def test_a_stale_api_reference_fails():
         line=1,
         source=(
             "import aci\n"
-            'aci.start(config_file="example/config_aci.xml")\n'
+            'aci.start(config_file="example/tutorials/aci/config_aci.xml")\n'
             "try:\n"
             "    aci.vehicle.getSpeedInFurlongsPerFortnight('D0')\n"
             "finally:\n"
@@ -185,6 +185,6 @@ def test_a_continue_with_nothing_to_continue_is_rejected(tmp_path, monkeypatch):
 
 
 def test_example_helper_modules_are_not_mistaken_for_scripts():
-    """``example/common.py`` is imported by the scripts, not run as one."""
-    assert os.path.exists(REPO_ROOT / "example" / "common.py")
-    assert "example/common.py" not in _ids(_SCRIPTS)
+    """``example/tutorials/aci/common.py`` is imported by the scripts, not run as one."""
+    assert os.path.exists(REPO_ROOT / "example" / "tutorials" / "aci" / "common.py")
+    assert "example/tutorials/aci/common.py" not in _ids(_SCRIPTS)

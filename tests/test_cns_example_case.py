@@ -1,6 +1,6 @@
 """End-to-end smoke test for the CNS-degraded example case.
 
-Runs example/cases/config_cns_degraded.xml headless for its configured 120 s
+Runs example/tutorials/cases/config_cns_degraded.xml headless for its configured 120 s
 horizon and checks that the CNS channels declared in the XML actually reach
 the runtime: degraded navigation settings are active, the surveillance
 service is enabled with the configured corridor coverage, and vehicles are
@@ -18,6 +18,7 @@ CASE_PATH = os.path.abspath(
         os.path.dirname(__file__),
         "..",
         "example",
+        "tutorials",
         "cases",
         "config_cns_degraded.xml",
     )

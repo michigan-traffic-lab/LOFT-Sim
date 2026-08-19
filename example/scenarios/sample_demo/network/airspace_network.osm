@@ -1,0 +1,555 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='42.281' minlon='-83.735' maxlat='42.308' maxlon='-83.695' origin='LOFT-Sim GeoJSON template' />
+  <node id='-29005' action='modify' lat='42.29807378756' lon='-83.7193125701'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_001' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29006' action='modify' lat='42.29862729486' lon='-83.71778907537'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_002' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29007' action='modify' lat='42.29918278118' lon='-83.71640505552'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_003' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29008' action='modify' lat='42.30164273309' lon='-83.7129181838'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_004' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29009' action='modify' lat='42.30201171758' lon='-83.71212424994'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_005' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29010' action='modify' lat='42.302388635' lon='-83.71062221289'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_006' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29011' action='modify' lat='42.30247988836' lon='-83.70656134844'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_007' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29012' action='modify' lat='42.30388437976' lon='-83.69669886589'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_008' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29013' action='modify' lat='42.30242358652' lon='-83.70996770813'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_009' />
+    <tag k='node_type' v='diverging_point' />
+  </node>
+  <node id='-29014' action='modify' lat='42.30219817892' lon='-83.70974242955'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_010' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29015' action='modify' lat='42.30181530899' lon='-83.70955199271'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_011' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29016' action='modify' lat='42.30156336741' lon='-83.70946884424'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_012' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29017' action='modify' lat='42.30138680933' lon='-83.70939106018'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_013' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29018' action='modify' lat='42.30119438228' lon='-83.70932937205'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_014' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29019' action='modify' lat='42.30078571659' lon='-83.70921135485'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_015' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29020' action='modify' lat='42.29997631265' lon='-83.70920062602'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_016' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29021' action='modify' lat='42.29920260798' lon='-83.70928109229'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_017' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29022' action='modify' lat='42.29880186491' lon='-83.70942593157'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_018' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29023' action='modify' lat='42.29840905486' lon='-83.70966196597'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_019' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29024' action='modify' lat='42.29806782394' lon='-83.70978534758'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_020' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29025' action='modify' lat='42.29767897715' lon='-83.70982558072'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_021' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29026' action='modify' lat='42.29844873077' lon='-83.71958345443'>
+    <tag k='altitude' v='0' />
+    <tag k='node_id' v='vertiport_001' />
+    <tag k='node_type' v='vertiport' />
+    <tag k='pad_count' v='3' />
+  </node>
+  <node id='-29027' action='modify' lat='42.29753216504' lon='-83.71012062103'>
+    <tag k='altitude' v='0' />
+    <tag k='node_id' v='vertiport_002' />
+    <tag k='node_type' v='vertiport' />
+    <tag k='pad_count' v='3' />
+  </node>
+  <node id='-29028' action='modify' lat='42.29763136111' lon='-83.70973170072'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_022' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29029' action='modify' lat='42.2980221921' lon='-83.70957345039'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_023' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29030' action='modify' lat='42.29838326223' lon='-83.70941788227'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_024' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29031' action='modify' lat='42.29890105699' lon='-83.7092489031'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_025' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29032' action='modify' lat='42.2993454445' lon='-83.70914697915'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_026' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29033' action='modify' lat='42.30020445254' lon='-83.70910406381'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_027' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29034' action='modify' lat='42.30112296317' lon='-83.70908528834'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_028' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29035' action='modify' lat='42.30165263817' lon='-83.70914161473'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_029' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29036' action='modify' lat='42.30211882783' lon='-83.70935619145'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_030' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29037' action='modify' lat='42.30252351733' lon='-83.70971560747'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_031' />
+    <tag k='node_type' v='intersection' />
+  </node>
+  <node id='-29038' action='modify' lat='42.30409860757' lon='-83.69640916854'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_032' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29039' action='modify' lat='42.30249772837' lon='-83.71061414748'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_033' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29040' action='modify' lat='42.30211684405' lon='-83.71230125695'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_034' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29041' action='modify' lat='42.30144632335' lon='-83.71344924241'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_035' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29042' action='modify' lat='42.30018659798' lon='-83.71493518621'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_036' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29043' action='modify' lat='42.29938710566' lon='-83.7163916257'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_037' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29044' action='modify' lat='42.29825629275' lon='-83.71926695377'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_038' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29045' action='modify' lat='42.30262667901' lon='-83.70154024243'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_039' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29046' action='modify' lat='42.30272189954' lon='-83.70161534429'>
+    <tag k='altitude' v='110' />
+    <tag k='node_id' v='node_040' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29047' action='modify' lat='42.30169231402' lon='-83.69727820426'>
+    <tag k='altitude' v='220' />
+    <tag k='node_id' v='node_041' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29048' action='modify' lat='42.30201964082' lon='-83.69880974829'>
+    <tag k='altitude' v='140' />
+    <tag k='node_id' v='node_042' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29049' action='modify' lat='42.30337144598' lon='-83.69625208967'>
+    <tag k='altitude' v='0' />
+    <tag k='node_id' v='vertiport_003' />
+    <tag k='node_type' v='vertiport' />
+    <tag k='pad_count' v='3' />
+  </node>
+  <node id='-29050' action='modify' lat='42.29498476241' lon='-83.70292426229'>
+    <tag k='altitude' v='140' />
+    <tag k='node_id' v='node_051' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29051' action='modify' lat='42.28785781973' lon='-83.70691538929'>
+    <tag k='altitude' v='140' />
+    <tag k='node_id' v='node_044' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29052' action='modify' lat='42.28715936771' lon='-83.72846693873'>
+    <tag k='altitude' v='140' />
+    <tag k='node_id' v='node_045' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29053' action='modify' lat='42.28501337886' lon='-83.72694916895'>
+    <tag k='altitude' v='0' />
+    <tag k='node_id' v='vertiport_004' />
+    <tag k='node_type' v='vertiport' />
+    <tag k='pad_count' v='3' />
+  </node>
+  <node id='-29054' action='modify' lat='42.28649961498' lon='-83.72679628304'>
+    <tag k='altitude' v='220' />
+    <tag k='node_id' v='node_046' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29055' action='modify' lat='42.28764749124' lon='-83.70363236546'>
+    <tag k='altitude' v='220' />
+    <tag k='node_id' v='node_047' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29056' action='modify' lat='42.29494508233' lon='-83.70207668423'>
+    <tag k='altitude' v='220' />
+    <tag k='node_id' v='node_048' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29057' action='modify' lat='42.30011518171' lon='-83.71475816309'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_049' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29058' action='modify' lat='42.30224975905' lon='-83.7113678509'>
+    <tag k='altitude' v='30' />
+    <tag k='node_id' v='node_050' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29059' action='modify' lat='42.2890562898' lon='-83.70395424128'>
+    <tag k='altitude' v='140' />
+    <tag k='node_id' v='node_056' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29060' action='modify' lat='42.28770702618' lon='-83.71043445826'>
+    <tag k='altitude' v='140' />
+    <tag k='node_id' v='node_052' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29061' action='modify' lat='42.28826260882' lon='-83.70517732859'>
+    <tag k='altitude' v='140' />
+    <tag k='node_id' v='node_053' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29062' action='modify' lat='42.28794512569' lon='-83.70326758504'>
+    <tag k='altitude' v='220' />
+    <tag k='node_id' v='node_054' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29063' action='modify' lat='42.28750859469' lon='-83.70430828214'>
+    <tag k='altitude' v='220' />
+    <tag k='node_id' v='node_055' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29064' action='modify' lat='42.29554822474' lon='-83.70180847406'>
+    <tag k='altitude' v='220' />
+    <tag k='node_id' v='node_057' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-29065' action='modify' lat='42.29978886254' lon='-83.70158702535'>
+    <tag k='altitude' v='15' />
+    <tag k='max_landing_rate_per_hour' v='10' />
+    <tag k='node_id' v='cont_site_001' />
+    <tag k='node_type' v='cont_site' />
+    <tag k='vehicle_access' v='all' />
+  </node>
+  <node id='-29071' action='modify' lat='42.2892294449' lon='-83.71704796536'>
+    <tag k='altitude' v='20' />
+    <tag k='max_landing_rate_per_hour' v='10' />
+    <tag k='node_id' v='cont_site_002' />
+    <tag k='node_type' v='cont_site' />
+    <tag k='vehicle_access' v='all' />
+  </node>
+  <node id='-29077' action='modify' lat='42.30464278981' lon='-83.70909145068'>
+    <tag k='altitude' v='20' />
+    <tag k='max_landing_rate_per_hour' v='10' />
+    <tag k='node_id' v='cont_site_003' />
+    <tag k='node_type' v='cont_site' />
+    <tag k='vehicle_access' v='all' />
+  </node>
+  <node id='-29078' action='modify' lat='42.28923366373' lon='-83.70535513743'>
+    <tag k='altitude' v='0' />
+    <tag k='max_landing_rate_per_hour' v='10' />
+    <tag k='node_id' v='cont_site_004' />
+    <tag k='node_type' v='cont_site' />
+    <tag k='vehicle_access' v='all' />
+  </node>
+  <way id='-18967' action='modify'>
+    <nd ref='-29038' />
+    <nd ref='-29046' />
+    <nd ref='-29037' />
+    <tag k='corridor_id' v='corridor_001' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-27270' action='modify'>
+    <nd ref='-29037' />
+    <nd ref='-29039' />
+    <nd ref='-29040' />
+    <nd ref='-29041' />
+    <nd ref='-29042' />
+    <nd ref='-29043' />
+    <nd ref='-29044' />
+    <tag k='corridor_id' v='corridor_002' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-27271' action='modify'>
+    <nd ref='-29013' />
+    <nd ref='-29014' />
+    <nd ref='-29015' />
+    <nd ref='-29016' />
+    <nd ref='-29017' />
+    <nd ref='-29018' />
+    <nd ref='-29019' />
+    <nd ref='-29020' />
+    <nd ref='-29021' />
+    <nd ref='-29022' />
+    <nd ref='-29023' />
+    <nd ref='-29024' />
+    <nd ref='-29025' />
+    <tag k='corridor_id' v='corridor_003' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-27272' action='modify'>
+    <nd ref='-29044' />
+    <nd ref='-29026' />
+    <tag k='corridor_id' v='corridor_004' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27273' action='modify'>
+    <nd ref='-29026' />
+    <nd ref='-29005' />
+    <tag k='corridor_id' v='corridor_005' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27274' action='modify'>
+    <nd ref='-29005' />
+    <nd ref='-29006' />
+    <nd ref='-29007' />
+    <nd ref='-29057' />
+    <nd ref='-29008' />
+    <nd ref='-29009' />
+    <nd ref='-29058' />
+    <nd ref='-29010' />
+    <nd ref='-29013' />
+    <tag k='corridor_id' v='corridor_006' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-27275' action='modify'>
+    <nd ref='-29013' />
+    <nd ref='-29011' />
+    <nd ref='-29045' />
+    <nd ref='-29012' />
+    <tag k='corridor_id' v='corridor_007' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-27276' action='modify'>
+    <nd ref='-29028' />
+    <nd ref='-29029' />
+    <nd ref='-29030' />
+    <nd ref='-29031' />
+    <nd ref='-29032' />
+    <nd ref='-29033' />
+    <nd ref='-29034' />
+    <nd ref='-29035' />
+    <nd ref='-29036' />
+    <nd ref='-29037' />
+    <tag k='corridor_id' v='corridor_008' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-27277' action='modify'>
+    <nd ref='-29025' />
+    <nd ref='-29027' />
+    <tag k='corridor_id' v='corridor_009' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27278' action='modify'>
+    <nd ref='-29027' />
+    <nd ref='-29028' />
+    <tag k='corridor_id' v='corridor_010' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27279' action='modify'>
+    <nd ref='-29048' />
+    <nd ref='-29050' />
+    <nd ref='-29059' />
+    <nd ref='-29061' />
+    <nd ref='-29051' />
+    <nd ref='-29060' />
+    <nd ref='-29052' />
+    <tag k='corridor_id' v='corridor_011' />
+    <tag k='vehicle_access' v='hybrid' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-27280' action='modify'>
+    <nd ref='-29047' />
+    <nd ref='-29049' />
+    <tag k='corridor_id' v='corridor_012' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27281' action='modify'>
+    <nd ref='-29049' />
+    <nd ref='-29048' />
+    <tag k='corridor_id' v='corridor_013' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27282' action='modify'>
+    <nd ref='-29054' />
+    <nd ref='-29063' />
+    <nd ref='-29055' />
+    <nd ref='-29062' />
+    <nd ref='-29056' />
+    <nd ref='-29064' />
+    <nd ref='-29047' />
+    <tag k='corridor_id' v='corridor_014' />
+    <tag k='vehicle_access' v='hybrid' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-27283' action='modify'>
+    <nd ref='-29049' />
+    <nd ref='-29038' />
+    <tag k='corridor_id' v='corridor_015' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27284' action='modify'>
+    <nd ref='-29053' />
+    <nd ref='-29054' />
+    <tag k='corridor_id' v='corridor_016' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27285' action='modify'>
+    <nd ref='-29052' />
+    <nd ref='-29053' />
+    <tag k='corridor_id' v='corridor_017' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <way id='-27286' action='modify'>
+    <nd ref='-29012' />
+    <nd ref='-29049' />
+    <tag k='corridor_id' v='corridor_018' />
+    <tag k='nominal_speed' v='9' />
+    <tag k='way_type' v='vertiport_terminal' />
+  </way>
+  <relation id='-30001' action='modify'>
+    <member type='way' ref='-27284' role='' />
+    <member type='way' ref='-27282' role='' />
+    <member type='way' ref='-27280' role='' />
+    <tag k='route_id' v='route_medical_um_to_ncrc' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-30002' action='modify'>
+    <member type='way' ref='-27281' role='' />
+    <member type='way' ref='-27279' role='' />
+    <member type='way' ref='-27285' role='' />
+    <tag k='route_id' v='route_medical_ncrc_to_um' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-30003' action='modify'>
+    <member type='way' ref='-27283' role='' />
+    <member type='way' ref='-18967' role='' />
+    <member type='way' ref='-27270' role='' />
+    <member type='way' ref='-27272' role='' />
+    <tag k='route_id' v='route_ncrc_east_to_west' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-30004' action='modify'>
+    <member type='way' ref='-27273' role='' />
+    <member type='way' ref='-27274' role='' />
+    <member type='way' ref='-27275' role='' />
+    <member type='way' ref='-27286' role='' />
+    <tag k='route_id' v='route_ncrc_west_to_east' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-30005' action='modify'>
+    <member type='way' ref='-27278' role='' />
+    <member type='way' ref='-27276' role='' />
+    <member type='way' ref='-27270' role='' />
+    <member type='way' ref='-27272' role='' />
+    <tag k='route_id' v='route_ncrc_central_to_west' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-30006' action='modify'>
+    <member type='way' ref='-27273' role='' />
+    <member type='way' ref='-27274' role='' />
+    <member type='way' ref='-27271' role='' />
+    <member type='way' ref='-27277' role='' />
+    <tag k='route_id' v='route_ncrc_west_to_central' />
+    <tag k='type' v='air_route' />
+  </relation>
+</osm>

@@ -1,0 +1,312 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='42.19' minlon='-83.78' maxlat='42.45' maxlon='-82.98' origin='LOFT-Edit' />
+  <node id='-26136' action='modify' lat='42.2996' lon='-83.6982'>
+    <tag k='altitude' v='0' />
+    <tag k='node_id' v='vertiport_ann_arbor_mcity' />
+    <tag k='node_type' v='vertiport' />
+    <tag k='pad_count' v='2' />
+  </node>
+  <node id='-26137' action='modify' lat='42.31728586359' lon='-83.23262941639'>
+    <tag k='altitude' v='0' />
+    <tag k='node_id' v='vertiport_dearborn' />
+    <tag k='node_type' v='vertiport' />
+    <tag k='pad_count' v='2' />
+  </node>
+  <node id='-26138' action='modify' lat='42.3348' lon='-83.056'>
+    <tag k='altitude' v='0' />
+    <tag k='node_id' v='vertiport_detroit_umci' />
+    <tag k='node_type' v='vertiport' />
+    <tag k='pad_count' v='2' />
+  </node>
+  <node id='-26139' action='modify' lat='42.3082866' lon='-83.229622'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='intersection_dearborn_rail_eastbound' />
+    <tag k='node_type' v='intersection' />
+  </node>
+  <node id='-26140' action='modify' lat='42.30696986128' lon='-83.22938481639'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='intersection_dearborn_rail_westbound' />
+    <tag k='node_type' v='intersection' />
+  </node>
+  <node id='-26141' action='modify' lat='42.3011633' lon='-83.698463'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_aa_dearborn_eastbound_01' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26142' action='modify' lat='42.2727875' lon='-83.6518306'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_aa_dearborn_eastbound_02' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26143' action='modify' lat='42.2545525' lon='-83.6195367'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_aa_dearborn_eastbound_03' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26144' action='modify' lat='42.2520818' lon='-83.54546590132'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='intersection_willow_run_eastbound' />
+    <tag k='node_type' v='intersection' />
+  </node>
+  <node id='-26145' action='modify' lat='42.2589624' lon='-83.5035391'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_aa_dearborn_eastbound_05' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26146' action='modify' lat='42.267694' lon='-83.4514409'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_aa_dearborn_eastbound_06' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26147' action='modify' lat='42.2801415' lon='-83.3987739'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_aa_dearborn_eastbound_07' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26148' action='modify' lat='42.2859748' lon='-83.3434724'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_aa_dearborn_eastbound_08' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26149' action='modify' lat='42.3001147' lon='-83.6996072'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_aa_dearborn_westbound_01' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26150' action='modify' lat='42.2717339' lon='-83.6529662'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_aa_dearborn_westbound_02' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26151' action='modify' lat='42.2532493' lon='-83.6199993'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_aa_dearborn_westbound_03' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26152' action='modify' lat='42.250736' lon='-83.5449712'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='intersection_willow_run_westbound' />
+    <tag k='node_type' v='intersection' />
+  </node>
+  <node id='-26153' action='modify' lat='42.2576478' lon='-83.5031387'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_aa_dearborn_westbound_05' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26154' action='modify' lat='42.2663942' lon='-83.4509605'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_aa_dearborn_westbound_06' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26155' action='modify' lat='42.2788281' lon='-83.3983673'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_aa_dearborn_westbound_07' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26156' action='modify' lat='42.2846602' lon='-83.3430726'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_aa_dearborn_westbound_08' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26157' action='modify' lat='42.3275524' lon='-83.1635395'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_dearborn_detroit_eastbound_01' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26158' action='modify' lat='42.3326416' lon='-83.1000582'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_dearborn_detroit_eastbound_02' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26159' action='modify' lat='42.3357729' lon='-83.0524743'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_dearborn_detroit_eastbound_03' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26160' action='modify' lat='42.3262464' lon='-83.1630907'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_dearborn_detroit_westbound_01' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26161' action='modify' lat='42.3313008' lon='-83.099877'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_dearborn_detroit_westbound_02' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26162' action='modify' lat='42.3344305' lon='-83.0523165'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_dearborn_detroit_westbound_03' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26163' action='modify' lat='42.3126513' lon='-83.2301124'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_dearborn_spur_eastbound_01' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26164' action='modify' lat='42.31233456248' lon='-83.23211701639'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_dearborn_spur_westbound_01' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26165' action='modify' lat='42.235131' lon='-83.54466170132'>
+    <tag k='altitude' v='0' />
+    <tag k='node_id' v='vertiport_willow_run' />
+    <tag k='node_type' v='vertiport' />
+    <tag k='pad_count' v='2' />
+  </node>
+  <node id='-26166' action='modify' lat='42.2436064' lon='-83.54609500132'>
+    <tag k='altitude' v='120' />
+    <tag k='node_id' v='node_willow_run_spur_eastbound_01' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <node id='-26167' action='modify' lat='42.2429335' lon='-83.5435844'>
+    <tag k='altitude' v='150' />
+    <tag k='node_id' v='node_willow_run_spur_westbound_01' />
+    <tag k='node_type' v='waypoint' />
+  </node>
+  <way id='-3348' action='modify'>
+    <nd ref='-26136' />
+    <nd ref='-26141' />
+    <nd ref='-26142' />
+    <nd ref='-26143' />
+    <nd ref='-26144' />
+    <tag k='corridor_id' v='corridor_aa_willow_run_eastbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3354' action='modify'>
+    <nd ref='-26144' />
+    <nd ref='-26145' />
+    <nd ref='-26146' />
+    <nd ref='-26147' />
+    <nd ref='-26148' />
+    <nd ref='-26139' />
+    <tag k='corridor_id' v='corridor_willow_run_dearborn_eastbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3355' action='modify'>
+    <nd ref='-26140' />
+    <nd ref='-26156' />
+    <nd ref='-26155' />
+    <nd ref='-26154' />
+    <nd ref='-26153' />
+    <nd ref='-26152' />
+    <tag k='corridor_id' v='corridor_willow_run_dearborn_westbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3356' action='modify'>
+    <nd ref='-26152' />
+    <nd ref='-26151' />
+    <nd ref='-26150' />
+    <nd ref='-26149' />
+    <nd ref='-26136' />
+    <tag k='corridor_id' v='corridor_aa_willow_run_westbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3357' action='modify'>
+    <nd ref='-26139' />
+    <nd ref='-26157' />
+    <nd ref='-26158' />
+    <nd ref='-26159' />
+    <nd ref='-26138' />
+    <tag k='corridor_id' v='corridor_dearborn_detroit_eastbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3358' action='modify'>
+    <nd ref='-26138' />
+    <nd ref='-26162' />
+    <nd ref='-26161' />
+    <nd ref='-26160' />
+    <nd ref='-26140' />
+    <tag k='corridor_id' v='corridor_dearborn_detroit_westbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3359' action='modify'>
+    <nd ref='-26139' />
+    <nd ref='-26163' />
+    <nd ref='-26137' />
+    <tag k='corridor_id' v='corridor_dearborn_spur_eastbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3360' action='modify'>
+    <nd ref='-26137' />
+    <nd ref='-26164' />
+    <nd ref='-26140' />
+    <tag k='corridor_id' v='corridor_dearborn_spur_westbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3361' action='modify'>
+    <nd ref='-26144' />
+    <nd ref='-26166' />
+    <nd ref='-26165' />
+    <tag k='corridor_id' v='corridor_willow_run_spur_eastbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <way id='-3362' action='modify'>
+    <nd ref='-26165' />
+    <nd ref='-26167' />
+    <nd ref='-26152' />
+    <tag k='corridor_id' v='corridor_willow_run_spur_westbound' />
+    <tag k='nominal_speed' v='14' />
+    <tag k='vehicle_access' v='hybrid,quadrotor' />
+    <tag k='way_type' v='corridor' />
+  </way>
+  <relation id='-77' action='modify'>
+    <member type='way' ref='-3348' role='' />
+    <member type='way' ref='-3354' role='' />
+    <member type='way' ref='-3357' role='' />
+    <tag k='route_id' v='route_vertiport_ann_arbor_mcity_to_vertiport_detroit_umci' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-78' action='modify'>
+    <member type='way' ref='-3358' role='' />
+    <member type='way' ref='-3355' role='' />
+    <member type='way' ref='-3356' role='' />
+    <tag k='route_id' v='route_vertiport_detroit_umci_to_vertiport_ann_arbor_mcity' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-79' action='modify'>
+    <member type='way' ref='-3360' role='' />
+    <member type='way' ref='-3355' role='' />
+    <member type='way' ref='-3356' role='' />
+    <tag k='route_id' v='route_vertiport_dearborn_to_vertiport_ann_arbor_mcity' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-80' action='modify'>
+    <member type='way' ref='-3348' role='' />
+    <member type='way' ref='-3354' role='' />
+    <member type='way' ref='-3359' role='' />
+    <tag k='route_id' v='route_vertiport_ann_arbor_mcity_to_vertiport_dearborn' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-81' action='modify'>
+    <member type='way' ref='-3348' role='' />
+    <member type='way' ref='-3361' role='' />
+    <tag k='route_id' v='route_vertiport_ann_arbor_mcity_to_vertiport_willow_run' />
+    <tag k='type' v='air_route' />
+  </relation>
+  <relation id='-82' action='modify'>
+    <member type='way' ref='-3362' role='' />
+    <member type='way' ref='-3356' role='' />
+    <tag k='route_id' v='route_vertiport_willow_run_to_vertiport_ann_arbor_mcity' />
+    <tag k='type' v='air_route' />
+  </relation>
+</osm>

@@ -36,7 +36,7 @@ from loft.config.loader import (
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CASE_DIR = os.path.join(REPO_ROOT, "example", "cases")
+CASE_DIR = os.path.join(REPO_ROOT, "example", "tutorials", "cases")
 
 
 def _write(tmp_path, name, body):

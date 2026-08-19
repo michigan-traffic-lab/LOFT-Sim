@@ -43,10 +43,10 @@ generation.
 | File | Purpose | Main interface concepts |
 | --- | --- | --- |
 | `../example/README.md` | User-facing overview of all examples and commands | ACI lifecycle, request ledger, vehicle and element overrides |
-| `../example/common.py` | Shared helper functions for the example scripts | Session startup, preferred OD selection, compact state printing |
-| `../example/01_basic_live_state.py` | Minimal session that submits a request, steps, and reads live state | `aci.start`, `aci.request`, `aci.simulationStep`, snapshots/statistics |
-| `../example/02_request_override_strategy.py` | Toy runtime traffic manager that overrides request decisions | Request priority, confirm/delay/decline, decision provenance |
-| `../example/03_runtime_control_strategy.py` | Runtime intervention example for corridors, vehicles, and environment | Typed overrides, clearing to baseline, live element state |
+| `../example/tutorials/aci/common.py` | Shared helper functions for the example scripts | Session startup, preferred OD selection, compact state printing |
+| `../example/tutorials/aci/01_basic_live_state.py` | Minimal session that submits a request, steps, and reads live state | `aci.start`, `aci.request`, `aci.simulationStep`, snapshots/statistics |
+| `../example/tutorials/aci/02_request_override_strategy.py` | Toy runtime traffic manager that overrides request decisions | Request priority, confirm/delay/decline, decision provenance |
+| `../example/tutorials/aci/03_runtime_control_strategy.py` | Runtime intervention example for corridors, vehicles, and environment | Typed overrides, clearing to baseline, live element state |
 
 ## Executable Documentation
 
@@ -69,7 +69,7 @@ The same units are reported one-per-test by `tests/test_doc_examples.py`, so
 ### What runs
 
 - Every `.py` under `example/` that has an `if __name__ == "__main__":` entry
-  point. Helper modules such as `example/common.py` have none and are imported
+  point. Helper modules such as `example/tutorials/aci/common.py` have none and are imported
   by the scripts anyway.
 - Every ```` ```python ```` block in `README.md` and in every `.md` file under
   `doc/` and `example/`. Blocks in other languages are never executed:
