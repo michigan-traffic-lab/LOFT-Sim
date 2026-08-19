@@ -14,6 +14,7 @@ try:
 except Exception:  # pragma: no cover - dependency guard
     HAS_DEPS = False
 
+from loft.telemetry.protocol import TELEMETRY_DRONE_RECORD_BYTES, TELEMETRY_HEADER_BYTES
 from loft.telemetry.server import TelemetryServer
 
 
@@ -80,7 +81,7 @@ class TelemetryServerTest(unittest.TestCase):
                         snapshot = message
                         break
                 self.assertIsNotNone(snapshot)
-                self.assertEqual(len(snapshot), 16 + 64)
+                self.assertEqual(len(snapshot), TELEMETRY_HEADER_BYTES + TELEMETRY_DRONE_RECORD_BYTES)
 
         asyncio.run(scenario())
 

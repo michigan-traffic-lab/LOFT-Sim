@@ -14,10 +14,14 @@ from loft.models import (
     normalize_vehicle_type,
 )
 
-TELEMETRY_HEADER_BYTES = 16
+TELEMETRY_HEADER_BYTES = 52
 TELEMETRY_DRONE_RECORD_BYTES = 64
 
-HEADER_STRUCT = "<IdI"
+# sequence, sim_time, drone_count, then the fleet stats block: takeoff, cruise,
+# landing, waiting, hold, arrived, spawned counts and total_energy_joules.
+# Counts follow SummaryWriter's definitions (loft/output/writers.py) so the web
+# HUD shows the same numbers the summary output file records.
+HEADER_STRUCT = "<IdI7Id"
 # handle, state, vehicle_type, corridor_handle, route_handle, then 12 floats
 # (x, y, z, vx, vy, vz, yaw, pitch, roll, speed, energy, power).
 DRONE_RECORD_STRUCT = "<IHHIIffffffffffff"
@@ -79,14 +83,23 @@ class TelemetryCodec:
     def encode_snapshot(self, sim) -> tuple[str | None, bytes]:
         """Return an optional registry JSON message and a binary snapshot."""
 
-        records = [self._record_for_drone(drone) for drone in sim.drones]
+        drones = list(sim.drones)
+        records = [self._record_for_drone(drone) for drone in drones]
         registry_json = self._registry_json()
         registry_message = registry_json if registry_json != self._last_registry_json else None
         self._last_registry_json = registry_json
 
         self.sequence += 1
         payload = bytearray(TELEMETRY_HEADER_BYTES + len(records) * TELEMETRY_DRONE_RECORD_BYTES)
-        struct.pack_into(HEADER_STRUCT, payload, 0, self.sequence, float(sim.time), len(records))
+        struct.pack_into(
+            HEADER_STRUCT,
+            payload,
+            0,
+            self.sequence,
+            float(sim.time),
+            len(records),
+            *self._fleet_stats(sim, drones, records),
+        )
 
         for index, record in enumerate(records):
             struct.pack_into(
@@ -117,11 +130,33 @@ class TelemetryCodec:
     def latest_registry_json(self) -> str:
         return self._last_registry_json or self._registry_json()
 
+    @staticmethod
+    def _fleet_stats(sim, drones, records) -> tuple:
+        """Header stats block, matching SummaryWriter: state counts over the current
+        drones, tactical holds ("waiting" in the summary file), cumulative arrived and
+        spawned counters, and total energy of the drones currently in the run."""
+        state_counts = {1: 0, 2: 0, 3: 0, 4: 0}
+        for record in records:
+            if record.state_code in state_counts:
+                state_counts[record.state_code] += 1
+        holds = sum(1 for drone in drones if bool(getattr(drone, "is_tactical_hold", False)))
+        return (
+            state_counts[STATE_CODES["TAKEOFF"]],
+            state_counts[STATE_CODES["CRUISE"]],
+            state_counts[STATE_CODES["LANDING"]],
+            state_counts[STATE_CODES["WAITING"]],
+            holds,
+            int(getattr(sim, "completed_count", 0)),
+            int(getattr(sim, "drone_counter", 0)),
+            sum(record.energy_joules for record in records),
+        )
+
     def _record_for_drone(self, drone) -> _DroneRecord:
         drone_id = str(getattr(drone, "drone_id", ""))
         vehicle_type = normalize_vehicle_type(getattr(drone, "vehicle_type", VEHICLE_TYPE_QUADROTOR))
+        origin = _public_node_id(getattr(drone, "start_node", None))
         destination = _public_node_id(getattr(drone, "end_node", None))
-        handle = self._handle_for_drone(drone_id, vehicle_type, destination)
+        handle = self._handle_for_drone(drone_id, vehicle_type, origin, destination)
         route_key = self._route_key_for_drone(drone)
         route_handle = self._handle_for_route(route_key) if route_key else 0
         corridor_id = self._current_corridor_id(drone)
@@ -150,7 +185,7 @@ class TelemetryCodec:
             power_watts=_finite(getattr(drone, "current_power", 0.0)),
         )
 
-    def _handle_for_drone(self, drone_id: str, vehicle_type: str, destination: str) -> int:
+    def _handle_for_drone(self, drone_id: str, vehicle_type: str, origin: str, destination: str) -> int:
         if drone_id in self._drone_handles:
             return self._drone_handles[drone_id]
 
@@ -161,6 +196,7 @@ class TelemetryCodec:
             "handle": handle,
             "id": drone_id or f"D{handle}",
             "vehicleType": vehicle_type,
+            "origin": origin,
             "destination": destination,
         }
         return handle

@@ -112,8 +112,9 @@ state. The sidebar contains:
 | Section | Contents |
 | --- | --- |
 | Simulation Clock | Current simulator time from live telemetry |
-| Run Metrics | Active vehicles, waiting vehicles, spawned vehicles, fleet power, fleet energy, and average speed |
-| Selected Vehicle | ID, vehicle type, state, speed, position, current corridor, destination, and accumulated energy |
+| HUD — Sim | Play state, playback speed, and the simulator's running vehicle count |
+| HUD — Selected | ID, vehicle type, route, corridor, flight state, origin → destination, speed, altitude, accumulated energy, and power draw |
+| HUD — Fleet | Fleet energy, flight-state breakdown with tactical holds, and arrived / spawned counters (matching the summary output definitions) |
 
 The web speed control updates playback pacing in the Python runtime. For
 example, `100x` targets one hundred simulator seconds per wall

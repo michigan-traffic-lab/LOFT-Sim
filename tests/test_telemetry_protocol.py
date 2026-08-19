@@ -48,7 +48,12 @@ class TelemetryProtocolTest(unittest.TestCase):
 
         self.assertIsNotNone(registry_json)
         self.assertEqual(len(frame), TELEMETRY_HEADER_BYTES + TELEMETRY_DRONE_RECORD_BYTES)
-        self.assertEqual(struct.unpack_from(HEADER_STRUCT, frame, 0), (1, 12.5, 1))
+        # sequence, sim_time, drone_count, then the stats block: one CRUISE drone,
+        # no holds, and no arrived/spawned counters on the bare fake sim.
+        self.assertEqual(
+            struct.unpack_from(HEADER_STRUCT, frame, 0),
+            (1, 12.5, 1, 0, 1, 0, 0, 0, 0, 0, 0.0),
+        )
 
         record = struct.unpack_from(DRONE_RECORD_STRUCT, frame, TELEMETRY_HEADER_BYTES)
         # handle, state, vehicle_type, corridor_handle (current corridor "C2"), route_handle.
@@ -61,7 +66,7 @@ class TelemetryProtocolTest(unittest.TestCase):
         registry = json.loads(registry_json)
         self.assertEqual(
             registry["drones"],
-            [{"handle": 1, "id": "D0", "vehicleType": "hybrid", "destination": ""}],
+            [{"handle": 1, "id": "D0", "vehicleType": "hybrid", "origin": "", "destination": ""}],
         )
         # The current corridor is reported as the corridor; the flight path is the route.
         self.assertEqual(registry["corridors"], [{"handle": 3, "id": "C2"}])
