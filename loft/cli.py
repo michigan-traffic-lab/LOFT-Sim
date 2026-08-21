@@ -122,7 +122,12 @@ def _add_config_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "-c",
         "--config",
-        default="example/scenarios/default/config/simulation_config.xml",
+        # A bare `loft-sim run` executes the actively maintained flagship
+        # scenario. scenarios/default/ remains the recommended-defaults
+        # showcase that the tutorials and tests draw inputs from, but it is
+        # the older exemplar; sample_demo is the one being maintained as THE
+        # sample, so it is what a newcomer's first command should run.
+        default="example/scenarios/sample_demo/config/simulation_config.xml",
         help="Path to the simulation configuration file.",
     )
 

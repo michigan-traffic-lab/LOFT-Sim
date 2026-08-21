@@ -458,9 +458,9 @@ It is viewer decoration only and is not read by the simulation.
 
 | Task | Command |
 | --- | --- |
-| Run default scenario with the web viewer | `loft-sim run` |
-| Run default scenario with the legacy VisPy viewer | `loft-sim run --visualization vispy` |
-| Run default scenario headless | `loft-sim run --nogui` |
+| Run the flagship scenario (sample_demo) with the web viewer | `loft-sim run` |
+| Run it with the legacy VisPy viewer | `loft-sim run --visualization vispy` |
+| Run it headless | `loft-sim run --nogui` |
 | Validate a config | `loft-sim validate -c example/scenarios/default/config/simulation_config.xml` |
 | Print effective config | `loft-sim dump-effective-config -c example/scenarios/default/config/simulation_config.xml` |
 | Run batch replications | `loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml --batch-runs 100 --batch-workers 16` |

@@ -36,6 +36,11 @@ Two things this scenario demonstrates that `default` does not:
   They are passive airspace-network nodes: visualized, but not participating
   in OD demand, pad behavior, or operation/ACI control.
 
+This scenario is what a bare `loft-sim run` executes, and it carries a
+golden fingerprint (`tests/golden/sample_demo_600s.json`): a behavior change
+that moves its numbers fails the suite until the move is made deliberately
+with `LOFT_UPDATE_GOLDEN=1`.
+
 Run it headless from the repo root:
 
 ```bash

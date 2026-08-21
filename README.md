@@ -158,7 +158,7 @@ pip install -e .[experiments]   # + plotting for experiments/
 pip install -e .[all]           # everything
 
 loft-sim validate -c example/scenarios/default/config/simulation_config.xml
-loft-sim run            # opens the browser web viewer
+loft-sim run            # runs example/scenarios/sample_demo in the browser web viewer
 loft-sim run --nogui    # headless
 ```
 
@@ -200,7 +200,7 @@ interface.
 
 | Example | Command |
 | --- | --- |
-| Default scenario | `loft-sim run` |
+| Flagship scenario (sample_demo) | `loft-sim run` |
 | Demand with default operations | `loft-sim run -c example/tutorials/cases/config_poisson.xml --nogui` |
 | 4-D Volume | `loft-sim run -c example/tutorials/cases/config_4d_volume.xml --nogui` |
 | Capacity-limited departure | `loft-sim run -c example/tutorials/cases/config_capacity_limited_departure.xml --nogui` |

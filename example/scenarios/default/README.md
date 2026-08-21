@@ -1,8 +1,11 @@
 # Default LOFT-Sim Scenario
 
-This directory is the canonical reusable example scenario for the simulation
-repository, and the showcase for the **recommended defaults**: when a default
-improves, this scenario adopts it. It mirrors the Airspace Editor workspace
+This directory is the showcase for the **recommended defaults**: when a
+default improves, this scenario adopts it. It is the older exemplar -- the
+actively maintained flagship, and what a bare `loft-sim run` executes, is
+`example/scenarios/sample_demo/` -- but it stays maintained because the
+tutorials under `example/tutorials/` and a number of tests draw their network
+and demand inputs from here. It mirrors the Airspace Editor workspace
 layout so network and simulation inputs live together instead of being split
 between top-level `configs/` and `map/output/` directories.
 

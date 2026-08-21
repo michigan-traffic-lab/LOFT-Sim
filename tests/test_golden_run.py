@@ -4,13 +4,17 @@ Runs an example scenario headless with a fixed seed and compares a behavioral
 fingerprint (sampled fleet aggregates + final counters) against a stored golden
 file. Any unintended behavior change shows up as a fingerprint mismatch.
 
-Two golden cases, on the two shipped scenarios:
+Three golden cases, on the fingerprinted shipped scenarios:
 
 ``case_study``
     The paper's case-study scenario -- its network, demand and operation
     strategy -- run by the corrected simulator.
 ``default``
     The recommended-defaults showcase.
+``sample_demo``
+    The editor's flagship export, and what a bare ``loft-sim run`` executes --
+    the one scenario a newcomer is guaranteed to run, so it cannot be the one
+    scenario without a fingerprint.
 
 Neither fingerprint is frozen. Both are expected to move when a default or a
 behaviour changes; they exist to make the movement deliberate rather than
@@ -51,6 +55,10 @@ GOLDEN_CASES = {
     "default": (
         "defaults_showcase_600s.json",
         "example/scenarios/default/config/simulation_config.xml",
+    ),
+    "sample_demo": (
+        "sample_demo_600s.json",
+        "example/scenarios/sample_demo/config/simulation_config.xml",
     ),
 }
 
