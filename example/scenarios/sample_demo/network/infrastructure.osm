@@ -6,14 +6,14 @@
     <tag k='channel_load' v='0.35' />
     <tag k='comm_model' v='ppp_2d_sinr' />
     <tag k='comm_protocol' v='cellular_c2_simplified' />
-    <tag k='coverage_radius' v='2600' />
+    <tag k='coverage_radius' v='1300' />
     <tag k='node_id' v='site_comm_ncrc' />
     <tag k='node_type' v='comm_site' />
     <tag k='path_loss_exponent' v='2.8' />
     <tag k='transmit_power' v='33' />
   </node>
   <node id='-29002' action='modify' lat='42.2989' lon='-83.7128'>
-    <tag k='coverage_radius' v='3000' />
+    <tag k='coverage_radius' v='1500' />
     <tag k='nav_model' v='rtk_single_base' />
     <tag k='node_id' v='site_nav_rtk_ncrc' />
     <tag k='node_type' v='nav_site' />
@@ -24,7 +24,7 @@
   </node>
   <node id='-29003' action='modify' lat='42.2896' lon='-83.7208'>
     <tag k='backend_success_rate' v='0.96' />
-    <tag k='coverage_radius' v='2600' />
+    <tag k='coverage_radius' v='1300' />
     <tag k='node_id' v='site_surv_medical' />
     <tag k='node_type' v='surv_site' />
     <tag k='remote_id_base_latency' v='1.0' />
