@@ -9,7 +9,13 @@
     <infrastructure_file value="../network/infrastructure.osm" />
   </input>
   <runtime>
-    <gui value="false" />
+    <!-- gui is deliberately NOT set. The editor writes gui=false because
+         its own run action is headless, but as a SHIPPED scenario this file
+         must leave the viewer choice to the CLI: a bare `loft-sim run` opens
+         the web viewer (the built-in default), and the nogui/gui/webui
+         flags override either way. (No literal flag spellings here: a
+         double hyphen is illegal inside an XML comment.) A gui=false pinned here silently turned the
+         flagship's first-run experience into a headless console run. -->
     <random_seed value="2002" />
     <randomize_seed value="false" />
   </runtime>
