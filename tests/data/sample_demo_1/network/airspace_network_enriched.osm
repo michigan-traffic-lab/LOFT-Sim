@@ -83,7 +83,6 @@
     <tag k="geofencing_buffer" v="40" />
     <tag k="nominal_speed" v="17" />
     <tag k="corridor_id" v="corridor_002" />
-    <tag k="surv_level" v="required" />
     <tag k="vehicle_access" v="hybrid" />
   </way>
   <way id="-6003" action="modify" visible="true">
@@ -106,7 +105,6 @@
     <tag k="geofencing_buffer" v="40" />
     <tag k="nominal_speed" v="17" />
     <tag k="corridor_id" v="corridor_004" />
-    <tag k="surv_level" v="required" />
     <tag k="vehicle_access" v="hybrid" />
   </way>
   <way id="-6005" action="modify" visible="true">

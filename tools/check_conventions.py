@@ -480,6 +480,7 @@ _DELETED_FIELDS = {
     "comm_level": "retired way tag; the simulator never read it",
     "nav_level": "retired way tag; the simulator never read it",
     "surveillance_level": "retired way tag; the simulator never read it",
+    "surv_level": "retired way tag (abbreviated spelling); the simulator never read it",
     "pad_counts": "renamed to the singular pad_count",
     "num_points": "absolute point count, replaced by the scale-free resolution",
     "samples_per_segment": "per-segment count, replaced by resolution",
@@ -515,6 +516,7 @@ _DELETED_FIELD_CODE_EXCEPTIONS = {
 # can only appear as an OSM tag, which is checked below.
 _DELETED_OSM_TAGS = {"service_class", "priority_level", "resource_type",
                      "comm_level", "nav_level", "surveillance_level",
+                     "surv_level",
                      "object_type", "pad_counts", "direction",
                      "priority_corridor"}
 
@@ -540,12 +542,15 @@ _RETIRED_CONTAINER_RE = re.compile(
     r"(RETIRED|REMOVED|LEGACY|DEPRECATED|RENAMED|_ALIASES)"
 )
 
-# Recorded exception: the paper's case-study network still carries four inert
-# ``comm_level`` / ``nav_level`` tags. Nothing reads them, and the network is
-# kept as the paper authored it (example/scenarios/case_study/README.md), so
-# they are left in place and recorded here rather than silently deleted. Every
-# other shipped network has been stripped.
-_AS_AUTHORED_TAG_EXCEPTION = {"comm_level", "nav_level"}
+# Recorded exception: the paper's case-study network still carries six inert
+# ``comm_level`` / ``nav_level`` / ``surv_level`` tags (two ways, three tags
+# each). Nothing reads them, and the network is kept as the paper authored it
+# (example/scenarios/case_study/README.md), so they are left in place and
+# recorded here rather than silently deleted. Every other shipped network has
+# been stripped. (``surv_level`` was missing from both this set and the
+# retired-tag registry, which spelled only ``surveillance_level`` -- so the
+# abbreviated form would have slipped into a NEW network unflagged.)
+_AS_AUTHORED_TAG_EXCEPTION = {"comm_level", "nav_level", "surv_level"}
 
 
 def _permitted_deleted_name_context(path: str, source: str, lineno: int) -> bool:

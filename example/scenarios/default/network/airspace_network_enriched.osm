@@ -584,7 +584,6 @@
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="45" />
     <tag k="geofencing_buffer" v="40" />
-    <tag k="surv_level" v="required" />
   </way>
   <way id="-18911" action="modify" visible="true">
     <nd ref="-26806" />
@@ -623,7 +622,6 @@
     <tag k="vehicle_access" v="all" />
     <tag k="nominal_speed" v="45" />
     <tag k="geofencing_buffer" v="40" />
-    <tag k="surv_level" v="required" />
   </way>
   <way id="-18914" action="modify" visible="true">
     <nd ref="-26808" />

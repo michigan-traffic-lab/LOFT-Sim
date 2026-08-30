@@ -510,7 +510,6 @@
     <tag k="way_type" v="corridor" />
     <tag k="corridor_id" v="priority_corridor_001" />
     <tag k="airspace" v="yes" />
-    <tag k="surv_level" v="required" />
     <tag k="vehicle_access" v="hybrid" />
     <tag k="nominal_speed" v="17" />
     <tag k="geofencing_buffer" v="40" />
@@ -546,7 +545,6 @@
     <tag k="way_type" v="corridor" />
     <tag k="corridor_id" v="priority_corridor_002" />
     <tag k="airspace" v="yes" />
-    <tag k="surv_level" v="required" />
     <tag k="vehicle_access" v="hybrid" />
     <tag k="nominal_speed" v="17" />
     <tag k="geofencing_buffer" v="40" />
