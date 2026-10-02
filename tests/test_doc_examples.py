@@ -115,6 +115,33 @@ def test_the_headless_guard_keeps_a_default_gui_config_off_the_network():
     assert "8888" not in output
 
 
+def test_the_headless_guard_covers_the_packaged_import_spelling():
+    """``from loft import aci`` is what the docs show; it must be guarded too.
+
+    The guard lives on the shared session factory, not on the root ``aci``
+    shim alone, so a block that never imports the shim still runs headless.
+    """
+    unit = runner.Unit(
+        unit_id="synthetic-gui-package",
+        kind="doc-block",
+        path="synthetic.md",
+        line=1,
+        source=(
+            "from loft import aci\n"
+            'aci.start(config_file='
+            '"example/scenarios/default/config/simulation_config.xml")\n'
+            "try:\n"
+            "    assert aci.simulation.getPaused() is False\n"
+            "    assert aci.simulation.getTime() == 0.0\n"
+            "finally:\n"
+            "    aci.close()\n"
+        ),
+    )
+    ok, output = runner.run_unit(unit, timeout=180)
+    assert ok, output
+    assert "8888" not in output
+
+
 def test_every_skip_directive_states_a_reason():
     """``skip`` without a reason is how a real failure gets silenced."""
     # discover() already raises DirectiveError on a bare skip; this asserts the

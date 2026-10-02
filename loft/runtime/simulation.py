@@ -1047,11 +1047,13 @@ class AirspaceSimulation:
             avoid_closed=True,
         )
         suffix = self.network.nodes_to_corridors(suffix_nodes) if suffix_nodes else []
-        corridors = prefix + suffix
-        if not corridors:
+        # An empty suffix is only a route when the vehicle's current corridor
+        # already ends at the destination; otherwise nothing connects to it.
+        if not suffix and (current is None or current.end_node is not destination_node):
             raise ValueError(
                 f"No routable corridor path to vertiport {_public_node_id(destination_node)}."
             )
+        corridors = prefix + suffix
         self._replace_vehicle_route(vehicle, corridors, destination_node)
         return self._aci_result(
             action,
@@ -1061,18 +1063,24 @@ class AirspaceSimulation:
         )
 
     def _replace_vehicle_route(self, vehicle, corridors, destination_node) -> None:
-        was_active = vehicle._current_corridor() is not None
-        self._release_stale_route_resources(vehicle, corridors)
-        vehicle.path_corridors = list(corridors)
-        vehicle.end_node = destination_node
-        vehicle.current_corridor_idx = 0 if was_active else -1
-        vehicle.speed_profile = self.speed_profile_planner.plan(corridors, vehicle.vehicle_type)
-        vehicle.mission_plan = vehicle.mission_planner.build_plan(
+        # Plan first, mutate second: a replacement the mission planner rejects
+        # raises here and leaves the vehicle's route, destination, and held
+        # resources exactly as they were.
+        corridors = list(corridors)
+        speed_profile = self.speed_profile_planner.plan(corridors, vehicle.vehicle_type)
+        mission_plan = vehicle.mission_planner.build_plan(
             corridors[0].start_node,
             destination_node,
             corridors,
-            speed_profile=vehicle.speed_profile,
+            speed_profile=speed_profile,
         )
+        was_active = vehicle._current_corridor() is not None
+        self._release_stale_route_resources(vehicle, corridors)
+        vehicle.path_corridors = corridors
+        vehicle.end_node = destination_node
+        vehicle.current_corridor_idx = 0 if was_active else -1
+        vehicle.speed_profile = speed_profile
+        vehicle.mission_plan = mission_plan
         vehicle.route_length_m = sum(corridor.length for corridor in corridors)
         vehicle.aci_route_override = True
 
@@ -1486,7 +1494,9 @@ class AirspaceSimulation:
             effective_duration = (
                 max(0.0, self.simulation_end_s - self.time)
                 if duration is None
-                else _finite_float(duration, "Closure duration", minimum=0.0)
+                else _finite_float(
+                    duration, "Closure duration", minimum=0.0, inclusive=False
+                )
             )
         self._remember_baseline(domain, element, "closed_until_s")
         self._remember_baseline(domain, element, "closure_reason")

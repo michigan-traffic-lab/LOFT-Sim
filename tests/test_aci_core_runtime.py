@@ -766,6 +766,58 @@ def test_vehicle_set_route_preserves_destination_and_rejects_truncated_route(run
     assert sim.vehicle_get_snapshot(vehicle_id)["destination"] == "B"
 
 
+def test_failed_divert_leaves_route_destination_and_resources_unchanged(runtime):
+    """A route command the planner rejects must not half-rewrite the vehicle."""
+    sim, nodes, corridors = runtime
+    # A vertiport nothing connects to: find_path yields no suffix.
+    island = Node("ISLAND", 1500.0, 0.0, NodeType.VERTIPORT, z=0.0, pad_count=1)
+    sim.network._register_node(island)
+    _submit(sim, route=["C1", "C2", "C3"])
+    sim.step(0.2)
+    vehicle_id = sim.vehicle_get_ids()[0]
+    vehicle = sim._require_vehicle(vehicle_id)
+    assert vehicle._current_corridor() is corridors["C1"]
+    before = sim.vehicle_get_snapshot(vehicle_id)
+    mission_plan = vehicle.mission_plan
+    held_slots = dict(vehicle._held_terminal_slots)
+
+    with pytest.raises(ValueError, match="No routable corridor path"):
+        sim.vehicle_divert(vehicle_id, vertiport_id="ISLAND")
+    with pytest.raises(ValueError, match="No routable corridor path"):
+        sim.vehicle_change_destination(vehicle_id, destination="ISLAND")
+
+    assert vehicle.path_corridors == [corridors["C1"], corridors["C2"], corridors["C3"]]
+    assert vehicle.end_node is nodes["B"]
+    assert vehicle.mission_plan is mission_plan
+    assert vehicle._held_terminal_slots == held_slots
+    assert vehicle.aci_route_override is False
+    after = sim.vehicle_get_snapshot(vehicle_id)
+    assert after["route"] == before["route"] == ["C1", "C2", "C3"]
+    assert after["destination"] == before["destination"] == "B"
+    assert after["route_valid"] is True
+
+    # The vehicle is still fully controllable afterwards.
+    result = sim.vehicle_reroute(vehicle_id)
+    assert result["route"] == ["C1", "C2", "C3"]
+
+
+def test_closure_duration_must_be_finite_and_positive(runtime):
+    sim, _nodes, _corridors = runtime
+    for domain, element_id, command in (
+        ("corridor", "C2", sim.corridor_close),
+        ("junction", "J", sim.junction_close),
+        ("vertiport", "A", sim.vertiport_close),
+    ):
+        before = getattr(sim, f"{domain}_get_snapshot")(element_id)
+        for bad in (0.0, -1.0, float("inf")):
+            with pytest.raises(ValueError, match="Closure duration"):
+                command(element_id, duration=bad)
+        after = getattr(sim, f"{domain}_get_snapshot")(element_id)
+        assert after["closed"] is before["closed"] is False
+        assert after["closure_source"] == before["closure_source"] != "aci"
+        assert after["control_sources"] == before["control_sources"]
+
+
 def test_runtime_speed_limit_and_hard_separation_apply_to_constant_speed(runtime):
     sim, _nodes, _corridors = runtime
     request_id = _submit(sim)

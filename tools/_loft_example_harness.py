@@ -5,7 +5,11 @@ Importing this module is the first line of every generated script that
 
 1. Puts the repository root on ``sys.path`` so ``import aci`` resolves whether
    or not the package is installed.
-2. Forces every ``aci.start()`` in the executed snippet to run headless.
+2. Forces every ``aci.start()`` in the executed snippet to run headless. The
+   guard is installed on the shared session factory
+   (``loft.integration.aci_api.aci``), which is what ``loft.aci.start`` and
+   the root ``aci`` shim both delegate to, so ``import aci``,
+   ``from loft import aci`` and a direct ``aci_api`` import are all covered.
 
 (2) needs justifying, because it means a block is not executed byte-for-byte
 as written. Documentation legitimately shows
@@ -35,9 +39,12 @@ if REPO_ROOT not in sys.path:
 
 
 def _install_headless_guard() -> None:
-    import aci
+    # ``loft.aci.start`` and the root ``aci`` shim are thin wrappers around
+    # this one session object, so patching its bound ``start`` guards every
+    # import spelling the documentation uses.
+    from loft.integration.aci_api import aci as session_factory
 
-    real_start = aci.start
+    real_start = session_factory.start
 
     def start(*args, **kwargs):
         # Argv form: aci.start(["loft", "-c", "...", "--nogui"])
@@ -50,7 +57,7 @@ def _install_headless_guard() -> None:
         kwargs["gui"] = False
         return real_start(*args, **kwargs)
 
-    aci.start = start
+    session_factory.start = start
 
 
 _install_headless_guard()
