@@ -34,10 +34,135 @@ directly.
 | `cancel` | Withdraw a request originally submitted through ACI; this is distinct from an operator decline |
 | `clearDecisionOverride` | Remove the ACI decision and return to the current internal/XML result |
 
-## Reference Pages
+## Retrieve Information
 
-- [Retrieve request information](../request-retrieval/)
-- [Submit requests and change decisions](../request-state/)
+### Lists and Counts
+
+| Information | Python method |
+| --- | --- |
+| Request IDs, optionally filtered by status or source | `aci.request.getIDList(status=None, source=None)` |
+| Number of requests matching optional filters | `aci.request.getCount(status=None, source=None)` |
+| Decision-eligible request IDs | `aci.request.getPendingIDList()` |
+
+Calling `getIDList()` without filters retrieves all requests and is the basic
+aggregate-demand view. Use `getSummary()` or `getODSummary()` when a controller
+needs grouped counts instead of individual records.
+
+`getPendingIDList()` means requests whose execution is not finalized and whose
+decision can still be overridden. It may therefore include a request for which
+the internal model has already proposed confirmation, delay, or decline during
+the ACI override window; it is not limited to records whose literal state text
+is `pending`.
+
+### Per-Request Information
+
+| Information | Python method |
+| --- | --- |
+| Lifecycle state | `aci.request.getState(requestID)` |
+| Complete JSON-compatible record | `aci.request.getSnapshot(requestID)` |
+| Origin vertiport/node | `aci.request.getOrigin(requestID)` |
+| Destination vertiport/node | `aci.request.getDestination(requestID)` |
+| Requested departure time | `aci.request.getRequestedDepartureTime(requestID)` |
+| Scheduled departure time | `aci.request.getScheduledDepartureTime(requestID)` |
+| Requested vehicle type | `aci.request.getVehicleType(requestID)` |
+| Service class | `aci.request.getServiceClass(requestID)` |
+| Priority class and rank | `aci.request.getPriority(requestID)` |
+| Selected route | `aci.request.getRoute(requestID)` |
+| Internal/default model decision | `aci.request.getDefaultDecision(requestID)` |
+| Active ACI override, if any | `aci.request.getDecisionOverride(requestID)` |
+| Decision currently in force | `aci.request.getEffectiveDecision(requestID)` |
+| Timestamped decision history | `aci.request.getDecisionHistory(requestID)` |
+
+The default, override, and effective decision are reported separately so a
+controller can distinguish its own intervention from the internal model's
+latest result.
+
+### Aggregate Information
+
+| Information | Python method |
+| --- | --- |
+| Counts grouped by lifecycle state, plus `total` | `aci.request.getSummary()` |
+| Per-origin/destination summary records | `aci.request.getODSummary()` |
+
+## Submit and Change State
+
+### Submit Demand
+
+<!-- loft-example: skip - one call in isolation, assumes an open session -->
+```python
+result = aci.request.submit(
+    origin="M-Air",
+    destination="Michigan Medicine",
+    requested_departure_time=aci.simulation.getTime() + 60,
+    vehicle_type="hybrid",
+    service_class="passenger",
+    priority_class="regular",
+    priority_rank=0,
+    max_delay=120,
+    route=None,
+)
+request_id = result["request_id"]
+```
+
+`M-Air` and `Michigan Medicine` are vertiports of the bundled `default`
+scenario. For any other network, take IDs from `aci.vertiport.getIDList()`.
+
+`submit(...)` adds one demand request to the same ledger used by file-based
+demand and never creates a vehicle immediately. The new request becomes
+observable before release. Its internal handling depends on the active
+strategic baseline:
+
+- with no strategic model, the default decision is confirmation at the
+  requested time;
+- with `capacity_limited_departure` or `element_centric_dcb`, it enters that
+  internal controller;
+- with rolling `4d_volume_opt`, it enters the same rolling planner as
+  file-based demand;
+- with a static/batch preflight model, `4d_volume` (including `4d_volume_opt`
+  configured with `fourd_rolling=false`) or `element_centric_dcb_opt`, the
+  preflight plan is already frozen, so a newly submitted request remains
+  `PENDING` until ACI explicitly confirms, delays, holds, or declines it.
+
+The batch behavior is explicit: a runtime submission is never silently
+confirmed outside the frozen preflight plan. The request source is recorded as `aci`
+automatically; callers cannot spoof a file or internal-model source label.
+
+Departure times use absolute simulation seconds. A submitted departure cannot
+be earlier than the current simulation time and must fall before the configured
+end time. `max_delay` and priority ranks are validated rather than silently
+clamped or truncated.
+
+### Decision Overrides
+
+| Command | Python method |
+| --- | --- |
+| Accept a request, optionally scheduling/routing it | `aci.request.confirm(requestID, scheduled_departure_time=None, route=None, reason="aci")` |
+| Hold a request in the pending set | `aci.request.hold(requestID, until=None, reason="aci")` |
+| Delay relative to the current schedule or set an absolute time | `aci.request.delay(requestID, delay=None, scheduled_departure_time=None, reason="aci")` |
+| Reject a request as an operator decision | `aci.request.decline(requestID, reason="aci")` |
+| Withdraw an ACI-submitted request as its demand owner | `aci.request.cancel(requestID, reason="aci")` |
+| Return to the internal/default decision | `aci.request.clearDecisionOverride(requestID)` |
+
+State-changing methods return a structured result dictionary. These commands
+set typed request decisions rather than directly mutating an arbitrary status
+string. Route connectivity, vehicle compatibility, resource availability, and
+hard safety checks still apply when the simulator executes a confirmed request.
+
+`cancel()` is valid only when the request source is `aci`. Use `decline()` for
+an operator decision on demand loaded from a file or generated internally.
+
+### Override Timing
+
+Apply an override while the request appears in `getPendingIDList()`. Once the
+simulator has finalized a decline/cancellation or released/completed the
+request, its strategic decision cannot be rewritten. To introduce new demand,
+submit a new request.
+
+An absolute `confirm()` time cannot precede the current/requested time. A
+`delay()` must move the request later than its current schedule, and a finite
+`hold(..., until=...)` must name a future instant. All three times must remain
+inside the run horizon. Omitting `until` creates an indefinite hold that is
+released only by another ACI decision or `clearDecisionOverride()`.
 
 ## Minimal Example
 

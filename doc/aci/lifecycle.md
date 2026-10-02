@@ -18,7 +18,10 @@ Use a `try`/`finally` block for controllers that may raise exceptions:
 ```python
 from loft import aci
 
-aci.start(config_file="example/scenarios/default/config/simulation_config.xml")
+aci.start(
+    config_file="example/scenarios/default/config/simulation_config.xml",
+    gui=False,
+)
 try:
     for _ in range(500):
         # Read state and apply this step's overrides here.
@@ -38,13 +41,22 @@ normal studies.
 | `config_file` | path | Simulation-configuration XML |
 | `network_file` | path | Override the Digital Airspace Network file |
 | `demand_file` | path | Override the demand file |
-| `gui` | `bool` or `str` | `True` opens the browser web viewer for this direct session, `False` runs headless; the strings `"web"`, `"vispy"`, and `"none"` select a backend explicitly |
+| `gui` | `bool` or `str` | `True` opens the browser web viewer for this direct session, `False` runs headless; the strings `"web"` and `"none"` select a backend explicitly |
 | `time_step` | `float` | Override the configured step duration |
 | `begin_time` | `float` | Override the simulation start time |
 | `total_duration` | `float` | Override the run duration |
-| `arrival_rate_per_sec` | `float` | Override the aggregate demand arrival rate in requests/second |
-| `demand_rate_per_hour` | `float` | Override the aggregate demand arrival rate in requests/hour |
+| `arrival_rate_per_sec` | `float` | Override the aggregate demand arrival rate in requests/second (preflight batch strategic models only, see below) |
+| `demand_rate_per_hour` | `float` | Override the aggregate demand arrival rate in requests/hour (preflight batch strategic models only, see below) |
 | `random_seed` | `int` | Override the random seed |
+
+An aggregate rate names a number of flights and nothing else, so it can only
+drive a strategic model that generates its own batch from that rate: the
+preflight batch models (`4d_volume`, `4d_volume_opt`, `element_centric_dcb_opt`).
+With no strategic model or a step-by-step model, demand comes from the
+`<flow>` rows of the demand file, and passing a positive `arrival_rate_per_sec`
+or `demand_rate_per_hour` makes `aci.start()` raise `ValueError` instead of
+simulating an empty sky. A rate of `0` is always accepted and means no
+scripted demand (an ACI session then authors its own requests).
 
 Command-list startup is also supported:
 
@@ -73,8 +85,7 @@ ACI command.
 Headless and GUI sessions use the same deterministic step sequence. In an
 ACI-driven session with the web viewer, the Python script owns pacing:
 `aci.simulationStep()` publishes each fresh frame to the browser, and the
-browser-side pause/speed controls are display-only. The legacy VisPy viewer's
-playback controls affect wall-clock pacing only.
+browser-side pause/speed controls are display-only.
 
 Each explicit step must be finite and greater than zero. If the last requested
 step would cross the configured end time, ACI performs one shorter final step

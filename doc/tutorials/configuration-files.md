@@ -86,7 +86,7 @@ starting it from Python:
 ```python
 from loft import aci
 
-aci.start(config_file="example/scenarios/default/config/simulation_config.xml")
+aci.start(config_file="example/scenarios/default/config/simulation_config.xml", gui=False)
 try:
     aci.simulationStep()
 finally:

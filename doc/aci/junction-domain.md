@@ -43,7 +43,8 @@ As with corridors, `open()` creates an explicit open override;
 `clearClosureOverride()` restores the current baseline.
 
 `duration=None` keeps a closure override active until it is cleared; a
-finite positive duration expires automatically. Tactical `rule` is either
+finite positive duration expires automatically, and a zero, negative, or
+non-finite duration is rejected. Tactical `rule` is either
 `fcfs` or `uncontrolled`. The uncontrolled baseline removes ordinary FCFS
 sequencing but retains the non-bypassable hard node-conflict guard.
 

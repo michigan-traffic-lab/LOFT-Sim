@@ -7,25 +7,26 @@ permalink: /simulation/output-files/
 ## Overview
 
 LOFT-Sim can emit optional XML output files configured through the `output`
-block in `simulation_config.xml`. A file is generated only when its `<path>` is
-set. Batch replication additionally writes JSON metrics files under the selected
+block in `simulation_config.xml`. A file is generated only when its element
+carries a `file` attribute (for example `<fcd_output file="..."/>`); the
+retired `path` attribute is rejected. Batch replication additionally writes JSON metrics files under the selected
 batch output directory.
 
 ## Supported Outputs
 
 | Output block | Purpose | Typical XML element |
 | --- | --- | --- |
-| `summary` | Simulation-wide aggregate statistics | `<step ... />` |
-| `fcd` | Per-vehicle kinematic and energy snapshots | `<vehicle ... />` |
-| `tripinfo` | Completed-mission summaries | `<tripinfo ... />` |
+| `summary_output` | Simulation-wide aggregate statistics | `<step ... />` |
+| `fcd_output` | Per-vehicle kinematic and energy snapshots | `<vehicle ... />` |
+| `tripinfo_output` | Completed-mission summaries | `<tripinfo ... />` |
 | `preflight_schedule` | Strategic 4-D reservation plan and request admission metadata | `<flight ... />` |
 | `corridor_output` | Per-corridor traffic snapshots | `<corridor ... />` |
 | `element_output` | Monitored corridor/node state from the network operation layer | `<corridor ... />`, `<node ... />` |
-| `safety_metrics` | Aggregate separation, risk-precursor, geofence, queueing, and holding diagnostics | `<metrics ... />` |
+| `safety_metrics_output` | Aggregate separation, risk-precursor, geofence, queueing, and holding diagnostics | `<metrics ... />` |
 
-The `fcd` vehicle rows include the active `vehicle_type` and the 6-DOF shell state exposed by the true-state model: position, ground speed, heading/yaw, roll, pitch, body rates, air-relative horizontal and vertical speeds, along-corridor progress, realized acceleration magnitude, energy, state of charge, power, flight mode, corridor ID, and runtime state.
+The `fcd_output` vehicle rows include the active `vehicle_type` and the 6-DOF shell state exposed by the true-state model: position, ground speed, heading/yaw, roll, pitch, body rates, air-relative horizontal and vertical speeds, along-corridor progress, realized acceleration magnitude, energy, state of charge, power, flight mode, corridor ID, and runtime state.
 
-The `safety_metrics` separation count is a same-corridor longitudinal metric. It compares vehicles on the same directed corridor using along-corridor progress; conflicts between different corridors are reported through controlled-node diagnostics rather than global Euclidean pair checks.
+The `safety_metrics_output` separation count is a same-corridor longitudinal metric. It compares vehicles on the same directed corridor using along-corridor progress; conflicts between different corridors are reported through controlled-node diagnostics rather than global Euclidean pair checks.
 
 The same file now reports lower-tail gap, required-deceleration ratio (DRR),
 and time-to-conflict (TTC) precursors over consecutive same-corridor cruise
@@ -37,7 +38,7 @@ separation or certification criteria.
 **Vertiport measurement scope.** The vertiport model is deliberately
 simplified: all of a vertiport's pads share one modeled coordinate, and the
 pad count (`pad_count`) — not geometric spacing — is what limits concurrent
-use (see [Traffic Model](traffic-model.md#vertiport-pad-model)). Vehicles
+use (see [Traffic Model](../traffic-model/#vertiport-pad-model)). Vehicles
 legally parked or climbing on separate pads of the same vertiport therefore
 register near-zero mutual distances that are an artifact of the shared
 coordinate, not proximity events. Every gap/DRR/TTC statistic accordingly
@@ -61,11 +62,8 @@ terminal zones.
 flow, queue/pad use, closure status, and closure reason. It is the element-side
 history complement to vehicle-side FCD/trip outputs.
 
-`corridor_output` uses `vehicle_count` for instantaneous occupancy. The Editor
-analysis pipeline derives `avg_vehicle_count` and `peak_vehicle_count` in
-`corridor_metrics.csv` and exposes the same values as
-`result:avg_vehicle_count` and `result:peak_vehicle_count` in its OSM overlay.
-The former drone-named fields are not part of the current output schema.
+`corridor_output` uses `vehicle_count` for instantaneous occupancy. The former
+drone-named fields are not part of the current output schema.
 
 When a named operation-strategy file is loaded, runtime snapshots and supporting
 outputs carry its `strategy_id`. ACI request snapshots expose the internal
@@ -74,8 +72,11 @@ separately for runtime inspection.
 
 ## Example
 
-`<output>` is a container of attribute-style rows; one `<file>` row per
-output kind, and the row's `interval` is in seconds.
+`<output>` is a container of attribute-style rows: one element per output
+kind, named by the kind, carrying `file` plus the optional `begin`, `end`,
+and `interval` window attributes (seconds). `tripinfo_output` and
+`safety_metrics_output` take no `interval`, and `preflight_schedule` takes
+no window at all.
 
 ```xml
 <output>
@@ -132,15 +133,6 @@ loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml \
 
 ## Output Analysis
 
-Analysis/editor tooling can post-process a run into three common files under
-`analysis/`:
-
-| File | Purpose |
-| --- | --- |
-| `results_summary.json` | Paths, run-level summary values, matched corridor count, and batch summary metadata when available |
-| `corridor_metrics.csv` | Table with per-corridor average speed, active/all speed, density, vehicle count, power, length, altitude, and source corridor ids |
-| `corridor_metrics_layer.osm` | JOSM-loadable overlay with one result way per matched network corridor |
-
-The `.osm` layer carries the same metrics as `result:*` tags and can be loaded
-as a network overlay. The CSV and JSON files are fuller table-oriented outputs
-for downstream analysis.
+Outputs are analysed offline with your own scripts; the editor has no
+output-analysis action. The `experiments/` directory shows the pipeline used
+for the paper results.

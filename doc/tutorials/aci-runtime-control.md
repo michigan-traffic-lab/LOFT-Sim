@@ -60,13 +60,15 @@ observable while the effective strategic decision is resolved.
 
 `should_accept` below stands in for your policy. Anything that reads the
 request and returns a bool will do; this one meters everything the internal
-model was not already going to confirm.
+model was not already going to confirm. `getDefaultDecision()` returns `None`
+while the internal model has not decided yet (the DCB and batch 4-D
+strategies), so the policy must tolerate a missing decision.
 
 <!-- loft-example: continue -->
 ```python
 def should_accept(request_id, default_decision):
     """Your policy. Replace it; the loop below is what matters."""
-    return default_decision.get("action") == "confirm"
+    return (default_decision or {}).get("action") == "confirm"
 
 
 for pending_id in aci.request.getPendingIDList():

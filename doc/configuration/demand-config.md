@@ -11,9 +11,8 @@ used by the simulator's flight generator. Demand is a list of **flows**. A flow
 is one demand stream: an arrival process, a path definition, and the fixed
 parameters of the flights it produces.
 
-Every element of the document is attribute-style: the repeated `<flow>` rows
-and the singleton `<traffic>` / `<demand_defaults>` blocks alike. Nesting only
-groups; a value is never element text.
+Every element of the document is attribute-style: the repeated `<flow>` and
+`<vType>` rows alike. Nesting only groups; a value is never element text.
 
 Keys carry no unit suffix. Seconds are the implicit time unit and per-second
 the implicit rate unit; a key spells out its unit only when it is not the base
@@ -23,12 +22,6 @@ unit (`arrival_rate_per_hour`).
 
 | Variable | Unit | Default | Meaning |
 | --- | --- | --- | --- |
-| `traffic.arrival_rate` | 1/s | `0.2777777778` | Fallback aggregate arrival rate in flights per second, used only when no flows are configured |
-| `demand_defaults.vehicle_type` | name | `hybrid` | Default vehicle type for flows that do not specify `vehicle_type` |
-| `demand_defaults.priority_class` | label | `regular` | Default priority class for flows |
-| `demand_defaults.priority_rank` | integer | `0` | Default priority rank for flows |
-| `demand_defaults.begin` | s | `0` | Default flow start time |
-| `demand_defaults.end` | s | *(omitted)* | Optional default flow end time; omitted means the simulation end time |
 | `flow@flow_id` | name | `f0`, `f1`, ... | Flow identity, and the FIRST attribute of the row. Optional; a blank id takes the document-order auto name. Must be unique |
 | `flow@origin` | `node_id` | OD flow only | Origin vertiport semantic `node_id` |
 | `flow@destination` | `node_id` | OD flow only | Destination vertiport semantic `node_id` |
@@ -42,10 +35,10 @@ unit (`arrival_rate_per_hour`).
 | `flow@period` | s | one arrival source required | Deterministic headway between arrivals |
 | `flow@probability` | probability | one arrival source required | Bernoulli probability of one request per second |
 | `flow@count` | integer | one arrival source required | Fixed number of requests, evenly spaced over `begin` to `end` or simulation end |
-| `flow@begin` / `flow@end` | s | `demand_defaults` | Active window of the flow |
-| `flow@vehicle_type` | name | `demand_defaults.vehicle_type` | Vehicle type for this flow: `quadrotor`, `fixed_wing`, `hybrid`, or a user-defined type |
-| `flow@priority_class` | label | `demand_defaults.priority_class` | Fixed priority class label |
-| `flow@priority_rank` | integer | `demand_defaults.priority_rank` | Higher values are scheduled before lower values |
+| `flow@begin` / `flow@end` | s | `0` / simulation end | Active window of the flow |
+| `flow@vehicle_type` | name | `hybrid` | Vehicle type for this flow: `quadrotor`, `fixed_wing`, `hybrid`, or a user-defined type |
+| `flow@priority_class` | label | `regular` | Fixed priority class label |
+| `flow@priority_rank` | integer | `0` | Higher values are scheduled before lower values |
 | `flow@service_class` | label | `""` | Mission/service category carried onto the generated flights |
 
 ## Arrival models and their parameters
@@ -112,10 +105,6 @@ ignored).
 
 ```xml
 <demand_config>
-  <!-- Fallback aggregate rate, used only if <flows> is omitted. -->
-  <traffic arrival_rate="0.2777777778" />
-  <demand_defaults vehicle_type="quadrotor" priority_class="regular"
-                   priority_rank="0" begin="0" />
   <flows>
     <!-- OD flow: the simulator derives the path. -->
     <flow flow_id="mair_to_mm_shortest" origin="M-Air" destination="Michigan Medicine"
@@ -159,9 +148,8 @@ ignored).
 - Flows with the same path but different fixed parameters remain distinct
   streams. For example one `quadrotor` flow and one `hybrid` flow generate both
   vehicle types on that path.
-- The aggregate scenario rate is the sum of all configured flow rates.
-- The fallback `traffic.arrival_rate` covers quick aggregate-demand
-  experiments with no flows configured.
+- The aggregate scenario rate is the sum of all configured flow rates. There
+  is no aggregate fallback: a scenario with no flows simply runs empty.
 - Unknown flow attributes are rejected. Use the documented fields rather than
   ad hoc attributes.
 - Retired demand fields are rejected with a rename hint naming the
@@ -169,9 +157,11 @@ ignored).
   `destination`, `route_object_id` / `route_id` → `route`, `route_ids` →
   `routes`. Values are the semantic node/route IDs from the network file.
 - The retired `<od_demand>`/`<od_pair>` and `<route_demand>`/`<route>` sections
-  are rejected with a pointer to `<flows>`; a child-element value anywhere in
-  the document is rejected with the attribute-style spelling of the same
-  element.
+  are rejected with a pointer to `<flows>`, and the retired `<traffic>` and
+  `<demand_defaults>` blocks are rejected likewise (author every flow's own
+  attributes; the per-flow defaults above are fixed). A child-element value
+  anywhere in the document is rejected with the attribute-style spelling of
+  the same element.
 
 ## Vehicle types
 
@@ -335,6 +325,6 @@ several flows may reference the same route.
   independent of whether the operation strategy selects `4d_volume`,
   `4d_volume_opt`, `capacity_limited_departure`, `element_centric_dcb`, or no
   strategic model.
-- Routes are created in the Airspace Network Editor: select consecutive corridor
-  ways, then **LOFT-Sim Airspace → Network Editing → Create Route from Selected
-  Corridors**.
+- Routes are created in LOFT-Edit: select the corridor ways in order, then
+  right-click the map and choose **Create Route** (one way) or **Create Route
+  from Selection**.

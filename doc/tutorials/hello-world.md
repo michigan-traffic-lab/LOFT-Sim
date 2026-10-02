@@ -9,7 +9,7 @@ permalink: /tutorials/hello-world/
 This tutorial runs a complete LOFT-Sim scenario using the checked-in North
 Campus files. It is the fastest way to verify that the simulator, runtime
 configuration, visualization, and output writers are working. For the full
-from-zero scenario-authoring workflow, see [Getting Started](../../getting-started/).
+from-zero scenario-creation workflow, see [Getting Started]({{ '/getting-started/' | relative_url }}).
 
 ## 1. Install Dependencies
 
@@ -25,11 +25,14 @@ pip install -e .
 loft-sim run
 ```
 
-By default, `loft-sim run` reads:
+By default, `loft-sim run` executes the flagship `sample_demo` scenario:
 
 ```text
-example/scenarios/default/config/simulation_config.xml
+example/scenarios/sample_demo/config/simulation_config.xml
 ```
+
+`example/scenarios/default/` is the recommended-defaults showcase that the
+remaining steps use; pass its configs explicitly with `-c`.
 
 If the configuration enables the viewer, the browser web viewer opens. To run
 without any visualization:
@@ -43,8 +46,7 @@ loft-sim run --nogui
 The browser viewer is the default GUI, so `loft-sim run` (or explicitly
 `loft-sim run --visualization web`) serves it locally and opens a browser
 tab. It exposes playback controls and shows run metrics and selected-vehicle
-details. The legacy VisPy desktop viewer remains available with
-`loft-sim run --visualization vispy` after `pip install loft-sim[viz]`.
+details.
 
 ## 4. Run The Strategic 4-D Example
 

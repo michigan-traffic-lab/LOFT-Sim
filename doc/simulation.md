@@ -1,6 +1,7 @@
 ---
 layout: page
 title: Simulation Overview
+nav_title: Simulation
 permalink: /simulation/
 ---
 
@@ -44,7 +45,7 @@ The simulation combines:
 - a demand configuration such as `example/scenarios/default/config/demand_config.xml`
 - an operation strategy such as `example/scenarios/default/config/operation_strategy.xml`
 - a simulation configuration such as `example/scenarios/default/config/simulation_config.xml`
-- optionally, a background OSM context file such as `example/scenarios/default/network/ann_arbor_north_campus.osm`
+- optionally, a background OSM context file such as the shared basemap `example/basemap/ann_arbor_north_campus.osm`
 - optionally, an additional post-processing file such as `example/scenarios/default/config/additional.xml`
 
 ## Typical Entry Points
@@ -53,10 +54,14 @@ The simulation combines:
 loft-sim run
 ```
 
-Browser viewer:
+A bare `loft-sim run` executes the flagship `sample_demo` scenario and opens
+the browser web viewer, the default GUI. Select a backend explicitly with
+`--visualization web|none`, or run headless with `--nogui`
+(`--webui` survives only as a legacy alias for `--visualization web`):
 
 ```bash
-loft-sim run --webui
+loft-sim run --visualization web
+loft-sim run --nogui
 ```
 
 Strategic 4-D example:

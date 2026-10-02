@@ -121,30 +121,20 @@ independent of this operation-layer setting and remain active.
 
 ## Select Models
 
+Every element is attribute-style, as in the shipped
+`example/scenarios/*/config/operation_strategy.xml` files: nesting only
+groups, and a value is always an XML attribute.
+
 ```xml
-<operation_strategy>
-  <strategy_id>dcb_idm_threshold_v2</strategy_id>
-  <schema_version>2.0</schema_version>
-  <strategic>
-    <model>element_centric_dcb</model>
-    <parameters>
-      <dcb_capacity_per_hour>auto</dcb_capacity_per_hour>
-      <dcb_bucket>60</dcb_bucket>
-      <dcb_horizon>900</dcb_horizon>
-    </parameters>
+<operation_strategy strategy_id="dcb_idm_threshold_v2" schema_version="2.0">
+  <strategic model="element_centric_dcb">
+    <parameters dcb_capacity_per_hour="auto" dcb_capacity_window="300" dcb_horizon="900"/>
   </strategic>
   <tactical>
-    <defaults>
-      <corridor_model>idm</corridor_model>
-      <vertiport_model>newell</vertiport_model>
-      <intersection_model>fcfs</intersection_model>
-    </defaults>
+    <defaults corridor_model="idm" vertiport_model="newell" intersection_model="fcfs"/>
   </tactical>
-  <contingency>
-    <model>threshold_closure</model>
-    <parameters>
-      <contingency_count_threshold>3</contingency_count_threshold>
-    </parameters>
+  <contingency model="threshold_closure">
+    <parameters contingency_count_threshold="3"/>
   </contingency>
 </operation_strategy>
 ```
@@ -158,7 +148,7 @@ order.
 ```python
 from loft import aci
 
-aci.start(config_file="example/scenarios/default/config/simulation_config.xml")
+aci.start(config_file="example/scenarios/default/config/simulation_config.xml", gui=False)
 try:
     resolved = aci.simulation.getResolvedConfiguration()
     print(resolved)
@@ -175,6 +165,7 @@ corridor, junction, and vertiport domains.
 New ideas can be prototyped first as an ACI controller by composing request,
 vehicle, and element operations. A mature, reusable model can then be added to
 the internal library with a named schema, deterministic parameters, tests, and
-documentation. Candidate extensions include rolling-horizon 4D planning,
-priority admission, reservation-based junction control, speed harmonization,
-and dedicated vertiport pad scheduling.
+documentation. Rolling-horizon 4D planning already ships this way
+(`fourd_rolling`, on by default). Candidate extensions include priority
+admission, reservation-based junction control, speed harmonization, and
+dedicated vertiport pad scheduling.

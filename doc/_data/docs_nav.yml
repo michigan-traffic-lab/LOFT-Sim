@@ -1,11 +1,22 @@
+# Documentation map. Each section is one top-navigation entry; its links are
+# the pages shown in the left sidebar while the reader is inside that section.
+# `home` is the section's landing page (used to highlight the top navigation),
+# `prefix` catches pages that are not listed explicitly, and a link with
+# `heading: true` renders as a group label instead of a page.
 sections:
   - title: Introduction
+    home: /documentation/
     links:
-      - title: Documentation Home
-        url: /
+      - title: What is LOFT-Sim
+        url: /documentation/
       - title: Getting Started
         url: /getting-started/
+      - title: Installation
+        url: /installation/
+
   - title: Tutorials
+    home: /tutorials/
+    prefix: /tutorials/
     links:
       - title: Tutorials Overview
         url: /tutorials/
@@ -17,31 +28,95 @@ sections:
         url: /tutorials/toy-simulation/
       - title: ACI Runtime Control
         url: /tutorials/aci-runtime-control/
-  - title: Airspace Network
+      - title: Real-World Project (LOFT-Edit)
+        url: /airspace-editor/tutorials/real-world-project/
+
+  - title: LOFT-Edit
+    home: /airspace-editor/
+    prefix: /airspace-editor/
     links:
-      - title: Airspace Network Overview
-        url: /airspace-network/
-  - title: Configuration
-    links:
+      - title: What is LOFT-Edit
+        url: /airspace-editor/
+      - title: End-to-End Workflow
+        url: /airspace-editor/user-guide/end-to-end/
+      - title: User guide
+        heading: true
+      - title: User Guide Overview
+        url: /airspace-editor/user-guide/
+      - title: Drawing
+        url: /airspace-editor/user-guide/draw-network/
+      - title: Presets
+        url: /airspace-editor/user-guide/presets/
+      - title: Object Schema Panel
+        url: /airspace-editor/user-guide/schema-panel/
+      - title: Create Routes
+        url: /airspace-editor/user-guide/create-routes/
+      - title: Demand Panel
+        url: /airspace-editor/user-guide/edit-demand/
+      - title: Locate
+        url: /airspace-editor/user-guide/locate/
+      - title: Filter Objects
+        url: /airspace-editor/user-guide/filter-objects/
+      - title: Validation
+        url: /airspace-editor/user-guide/validate/
+      - title: Visualization
+        url: /airspace-editor/visualization/
+      - title: Export Package
+        url: /airspace-editor/user-guide/export-package/
+      - title: Network authoring
+        heading: true
+      - title: Network Authoring Overview
+        url: /airspace-editor/network-authoring/
+      - title: Airspace Objects
+        url: /airspace-editor/network-authoring/objects/
+      - title: Routes and Smoothing
+        url: /airspace-editor/network-authoring/routes-and-smoothing/
+      - title: Configuration files
+        heading: true
       - title: Configuration Overview
-        url: /configuration/
-      - title: Demand Configuration
-        url: /configuration/demand-config/
+        url: /airspace-editor/configuration/
+      - title: Smoothing
+        url: /airspace-editor/configuration/smoothing/
       - title: Simulation Configuration
-        url: /configuration/simulation-config/
-      - title: Operation Strategy Configuration
-        url: /configuration/operation-strategy/
-      - title: Vehicle Profile Configuration
-        url: /configuration/vehicle-profile-config/
+        url: /airspace-editor/configuration/simulation-config/
+      - title: Demand
+        url: /airspace-editor/configuration/demand/
+      - title: CNS Infrastructure
+        url: /airspace-editor/configuration/cns-infrastructure/
+      - title: CNS Infrastructure Structure
+        url: /airspace-editor/cns-infrastructure-structure/
+      - title: Reference
+        heading: true
+      - title: Reference Overview
+        url: /airspace-editor/reference/
+      - title: Project Structure
+        url: /airspace-editor/reference/project-structure/
+      - title: Tags and Relations
+        url: /airspace-editor/reference/tags-and-relations/
+      - title: Validation Rules
+        url: /airspace-editor/reference/validation-rules/
+      - title: Validation Review
+        url: /airspace-editor/validation/
+      - title: Troubleshooting
+        url: /airspace-editor/troubleshooting/
+      - title: Tutorials
+        heading: true
+      - title: Tutorials Overview
+        url: /airspace-editor/tutorials/
+      - title: Real-World Project
+        url: /airspace-editor/tutorials/real-world-project/
+
   - title: Simulation
+    home: /simulation/
+    prefix: /simulation/
     links:
       - title: Simulation Overview
         url: /simulation/
-      - title: Simulation Architecture
+      - title: Architecture
         url: /simulation/architecture/
       - title: Default Model Library
         url: /simulation/model-library/
-      - title: Simulation CLI
+      - title: Command Line (loft-sim)
         url: /simulation/cli/
       - title: Runtime and Viewer
         url: /simulation/runtime/
@@ -55,7 +130,27 @@ sections:
         url: /simulation/output-files/
       - title: Traffic Model
         url: /simulation/traffic-model/
+      - title: Airspace Network (OSM contract)
+        url: /airspace-network/
+
+  - title: Configuration
+    home: /configuration/
+    prefix: /configuration/
+    links:
+      - title: Configuration Overview
+        url: /configuration/
+      - title: Simulation Configuration
+        url: /configuration/simulation-config/
+      - title: Demand Configuration
+        url: /configuration/demand-config/
+      - title: Operation Strategy
+        url: /configuration/operation-strategy/
+      - title: Additional Configuration
+        url: /configuration/vehicle-profile-config/
+
   - title: ACI Reference
+    home: /aci/
+    prefix: /aci/
     links:
       - title: ACI Overview
         url: /aci/
@@ -65,22 +160,10 @@ sections:
         url: /aci/simulation-domain/
       - title: Request Domain
         url: /aci/request-domain/
-      - title: Request Retrieval
-        url: /aci/request-retrieval/
-      - title: Request State Changes
-        url: /aci/request-state/
       - title: Vehicle Domain
         url: /aci/vehicle-domain/
-      - title: Vehicle Retrieval
-        url: /aci/vehicle-retrieval/
-      - title: Vehicle State Changes
-        url: /aci/vehicle-state/
       - title: Corridor Domain
         url: /aci/corridor-domain/
-      - title: Corridor Retrieval
-        url: /aci/corridor-retrieval/
-      - title: Corridor State Changes
-        url: /aci/corridor-state/
       - title: Junction Domain
         url: /aci/junction-domain/
       - title: Vertiport Domain

@@ -15,7 +15,7 @@ be run from the repository root:
 4. [ACI Runtime Control](./aci-runtime-control/): build a controller that observes requests/elements/vehicles and applies runtime overrides.
 
 For a from-zero workflow that starts in the Airspace Network Editor, use
-[Getting Started](../getting-started/).
+[Getting Started]({{ '/getting-started/' | relative_url }}).
 
 ## Before You Start
 

@@ -1,54 +1,67 @@
 # Documentation Site
 
-This folder contains the GitHub Pages source for the LOFT-Sim documentation
-website. The site should stay consistent with `README.md`, `paper/paper.tex`,
-the runnable examples under `example/`, and the
-implementation under `loft/`.
+This folder is the Jekyll source of the public LOFT-Sim website
+(<https://michigan-traffic-lab.github.io/LOFT-Sim/>): the product landing page
+and the documentation for LOFT-Sim and LOFT-Edit. `.github/workflows/docs.yml`
+builds and deploys it with GitHub Pages on every push to `main` that touches
+`doc/`.
+
+The site must stay consistent with the root `README.md`, the runnable examples
+under `example/`, the implementation under `loft/`, and the editor repository
+(LOFT-Edit, <https://github.com/cherryh2021/LOFT-Sim-Airspace-Editor>).
+
+## Size discipline
+
+This repository keeps its full history, so nothing large goes in here:
+
+- Screenshots are re-encoded before they are added: at most ~1800 px wide,
+  WebP for map/UI screenshots, optimised PNG for diagrams and small dialogs.
+  A page figure should be well under 1 MB; the whole `figures/` tree is about
+  12 MB.
+- Videos are never committed. The landing-page demo is referenced by URL.
+- Generated outputs, build products (`_site/`) and local tooling stay out.
 
 ## Structure
 
-- `_config.yml`: Jekyll site configuration
-- `_data/docs_nav.yml`: source data for the homepage documentation map
-- `index.md`: site landing page, workflow overview, and complete documentation map
-- `getting-started.md`: installation and execution guide
-- `airspace-network.md`: standardized OSM/JOSM airspace-network authoring guide
-- `simulation.md`: simulation run guide and section index
-- `simulation/model-library.md`: default operational model library and ACI override positioning
-- `simulation/aci-runtime-control.md`: runtime control through ACI
-- `tutorials/`: tutorial pages for first runs, configuration files, toy simulations, and ACI runtime control
-- `simulation/batch-replication.md`: headless parallel random-seed replication guide
-- `configuration.md`: configuration reference
-- `configuration/operation-strategy.md`: declarative strategic/tactical/contingency strategy schema, examples, precedence, and legacy OSM-tag migration
-- `aci.md`: public ACI guide and domain reference index
-- `../example/`: runnable ACI examples for live state queries, external
-  operational strategies, and runtime interventions
-- `assets/css/style.scss`: light visual customization for the site theme
-- `assets/img/loft-sim-icon.png` and `assets/img/loft-sim-icon-256.png`: selected LOFT-Sim icon used by the website, favicon, and repository README
-- `_includes/custom-head.html`: MathJax loader and math-rendering configuration used by the Jekyll theme
+```text
+doc/
+  _config.yml            Jekyll settings; header_pages defines the top navigation
+  _data/docs_nav.yml     full documentation map (sections and pages)
+  _layouts/default.html  the single layout: landing page, docs pages, search modal, footer
+  _includes/             MathJax include (currently unused by the layout)
+  assets/css/style.scss  all site styling (minima base + landing + docs)
+  assets/js/docs.js      navigation, landing-page tabs/reveal, section numbers, TOC, search
+  assets/img/            LOFT-Sim icons
+  figures/landing/       landing-page diagrams and the case-study figure
+  figures/simulator/     simulator screenshots and the framework figure
+  figures/editor/        LOFT-Edit screenshots
+  search-index.json      Liquid template that emits the search index at build time
 
-The layout follows a SUMO-style navigation pattern: the homepage lists all
-documentation pages, while each interior page's left rail shows only the local
-page outline generated from headings.
+  index.md               product landing page
+  documentation.md       documentation home ("Introduction")
+  getting-started.md     install, run the sample, understand a scenario, build your own
+  installation.md        LOFT-Sim + LOFT-Edit installation and environment binding
+  tutorials.md, tutorials/        simulator tutorials (first run, config files, ACI)
+  airspace-editor.md, airspace-editor/   LOFT-Edit manual (user guide, configuration, reference)
+  simulation.md, simulation/      simulator manual (architecture, models, CLI, viewer, batch, outputs)
+  configuration.md, configuration/ input-file reference (simulation, demand, strategy, additional)
+  airspace-network.md    the OSM network contract read by the loader
+  aci.md, aci/           Airspace Control Interface reference
+```
 
-## Runnable ACI Controller Examples
+Every page carries `permalink:` front matter; internal links use
+`{{ '/path/' | relative_url }}` (or `../path/` relative links), never raw
+`.md` file names, so they resolve under the GitHub Pages base path.
 
-The repository-level `example/` folder is a companion learning resource for
-the documentation website. It gives users concrete, executable scripts that
-show how to use LOFT-Sim's programmable runtime override interface without
-editing simulator internals. The Airspace Control Interface (ACI) is the sole
-public interface for external real-time control. The examples use a normal
-scenario configuration; ACI is not selected in XML and does not disable demand
-generation.
+## Local preview
 
-| File | Purpose | Main interface concepts |
-| --- | --- | --- |
-| `../example/README.md` | User-facing overview of all examples and commands | ACI lifecycle, request ledger, vehicle and element overrides |
-| `../example/tutorials/aci/common.py` | Shared helper functions for the example scripts | Session startup, preferred OD selection, compact state printing |
-| `../example/tutorials/aci/01_basic_live_state.py` | Minimal session that submits a request, steps, and reads live state | `aci.start`, `aci.request`, `aci.simulationStep`, snapshots/statistics |
-| `../example/tutorials/aci/02_request_override_strategy.py` | Toy runtime traffic manager that overrides request decisions | Request priority, confirm/delay/decline, decision provenance |
-| `../example/tutorials/aci/03_runtime_control_strategy.py` | Runtime intervention example for corridors, vehicles, and environment | Typed overrides, clearing to baseline, live element state |
+GitHub Pages builds the site with Jekyll (Ruby). If Ruby is not available
+locally, pushing a branch and reading the Actions log is the authoritative
+check. A static link check that needs only Python is quick to write: collect
+every `permalink`, then verify each `relative_url`, markdown and HTML link
+resolves to a page or an asset.
 
-## Executable Documentation
+## Executable documentation
 
 CI runs every example script and every runnable ```` ```python ```` block on
 this site against the real simulator, so a page that references an API which
@@ -69,8 +82,8 @@ The same units are reported one-per-test by `tests/test_doc_examples.py`, so
 ### What runs
 
 - Every `.py` under `example/` that has an `if __name__ == "__main__":` entry
-  point. Helper modules such as `example/tutorials/aci/common.py` have none and are imported
-  by the scripts anyway.
+  point. Helper modules such as `example/tutorials/aci/common.py` have none and
+  are imported by the scripts anyway.
 - Every ```` ```python ```` block in `README.md` and in every `.md` file under
   `doc/` and `example/`. Blocks in other languages are never executed:
   ```` ```bash ````, ```` ```xml ```` and ```` ```text ```` blocks are
@@ -78,66 +91,40 @@ The same units are reported one-per-test by `tests/test_doc_examples.py`, so
 
 ### Marking a block
 
-Executable is the default — that is what makes drift fail. Two directives,
-written as an HTML comment on the line immediately before the opening fence,
-change it:
+Executable is the default. Two directives, written as an HTML comment on the
+line immediately before the opening fence, change it:
 
 ```text
 <!-- loft-example: skip - reason the block cannot run standalone -->
 <!-- loft-example: continue -->
 ```
 
-`skip` excludes the block, and **the reason is mandatory**: without that rule
-the directive becomes a way to silence a real failure. Use it for fragments
-that are deliberately incomplete — a control-loop body, a single call shown
-in isolation.
-
+`skip` excludes the block, and **the reason is mandatory**. Use it for
+fragments that are deliberately incomplete, such as a control-loop body.
 `continue` appends the block to the previous executable block in the same
-file. A tutorial that develops one script across several fences then runs as
-the single script the reader is meant to end up with, instead of needing every
-fence to repeat the imports.
+file, so a tutorial that develops one script across several fences runs as the
+single script the reader ends up with.
 
-### One deliberate difference from the page
+Documentation blocks that start an ACI session pass `gui=False` explicitly so
+that neither a reader nor CI opens the browser viewer by accident.
 
-Documentation legitimately writes `aci.start(config_file=...)` without
-`gui=False`, because a reader following the page interactively wants the
-viewer. `tools/_loft_example_harness.py` forces those sessions headless so CI
-does not download the web-UI bundle, bind a port and open a browser. It
-changes how the snippet is displayed, never which API it calls — a renamed
-key or a removed method still raises.
+## Maintenance checklist
 
-When updating ACI behavior, keep the example scripts, `../README.md`, and the
-website pages for [ACI Runtime Control](simulation/aci-runtime-control.md) and
-[ACI Reference](aci.md) aligned. The examples should remain short enough to
-teach one concept at a time, but complete enough that users can run them
-directly from the repository root.
+When the simulator, the editor or the paper changes, update:
 
-## Publishing
-
-The repository includes `.github/workflows/docs.yml` to deploy this folder through GitHub Pages using GitHub Actions.
-
-## Math Rendering
-
-The documentation renders math in the browser through MathJax in
-`doc/_includes/custom-head.html`. The paper source in `../paper/` is now the
-canonical home for the longer formulation material.
-
-## Maintenance Checklist
-
-When the paper or simulator changes, update:
-
-- `../README.md` for the public project overview and quick-start workflow
-- `../example/README.md` and the scripts under `../example/` when shared
-  ACI actions, model metadata, or runtime-control behavior change
-- `getting-started.md`, `simulation/runtime.md`,
-  `simulation/model-library.md`, `simulation/aci-runtime-control.md`, and
-  `simulation/batch-replication.md` for execution commands, visualization
-  backends, default models, ACI control, batch replication, viewer controls,
-  and live web-telemetry behavior
-- `index.md` for the website landing page and current case-study summary
-- `airspace-network.md` when OSM tags, corridor types, node types, or smoothing behavior change
-- `simulation/architecture.md` when module boundaries or data flow change
-- `configuration/*.md` when XML schema or defaults change
-- `configuration/operation-strategy.md` (and the editor repository's
-  tag-reference and validation pages) together when the
-  static-network/strategy boundary or strategy schema changes
+- `../README.md` for the public project overview and quick-start commands
+- `index.md` (landing page) for scope, feature claims, the case-study
+  summary and the citation
+- `getting-started.md` and `installation.md` for commands, default scenario,
+  and the install/binding procedure of both repositories
+- `simulation/*.md` for the CLI, viewer, default models, batch replication,
+  outputs and architecture
+- `configuration/*.md` and `airspace-network.md` when an XML or OSM contract
+  changes (keys, defaults, retired spellings)
+- `aci.md` and `aci/*.md` together with `../example/tutorials/aci/` when ACI
+  methods or semantics change
+- `airspace-editor/**` when LOFT-Edit menus, dialogs, presets, validation
+  rules or the exported package change (check the plugin's `tr("...")`
+  labels and `tools/airspace_ide.py` in the editor repository)
+- `_data/docs_nav.yml` and `_config.yml` `header_pages` when pages are added,
+  renamed or removed

@@ -168,7 +168,7 @@ not depend on corridor order.
 
 They live in the demand configuration, beside the flows that reference them:
 `<vTypes><vType vehicle_type="..." .../></vTypes>` in `demand_config.xml`. See
-[Demand Configuration](demand-config.md#vehicle-types).
+[Demand Configuration](../demand-config/#vehicle-types).
 
 A definition and its reference used to sit in two documents with different
 lifetimes — a scenario may legitimately not load an additional file at all — so

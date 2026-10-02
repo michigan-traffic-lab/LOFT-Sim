@@ -1,0 +1,101 @@
+---
+layout: default
+title: Validation
+permalink: /airspace-editor/user-guide/validate/
+---
+
+# Validation
+
+Validation checks whether the current project can be interpreted by the Editor
+and LOFT-Sim. Run it before export and again after large geometry, route, demand,
+or configuration changes.
+
+Supported findings include a one-click automatic repair. Select the finding
+and press JOSM's **Fix** button; the Editor applies the suggested change as a
+normal, undoable JOSM edit. Findings that require design judgement remain
+manual.
+
+## Run Validation
+
+1. Select any project layer.
+2. Open **Validation > Validate** from the top menu, click the left-toolbar
+   check mark, or click **Validate** in JOSM's `Validation Results` panel. All
+   three entry points run the same LOFT-only hard checks; they do not run
+   JOSM's generic OSM tag checks.
+3. Wait for the run to finish.
+4. Read the findings in JOSM's `Validation Results` window. Click a finding to
+   select the object it is about, and press the window's **Fix** button to apply
+   the validator-suggested fix. `Fix` is only available for a finding that both
+   carries a fix and names the objects to apply it to.
+   Common quick fixes include minting missing semantic IDs, re-minting duplicate
+   IDs, and removing retired tags that the simulator now ignores.
+5. Press **Open Report** in the `Validation Results` window's button row - beside
+   `Select`, `Fix` and `Manage Ignore` - for the full HTML table. The same report
+   opens from **Validation > Open Validation Report**.
+
+If the run produced soft diagnostics, one informational row in the window says how
+many of them are in that report. It is a pointer rather than a finding: no object,
+no fix, and never an error or a warning.
+
+![Validation panel entrance]({{ '/figures/editor/validation-menu.png' | relative_url }})
+
+![View validation report]({{ '/figures/editor/validation-report.webp' | relative_url }})
+
+## Read the Result Levels
+
+| Level | JOSM severity | Meaning | What to do |
+| --- | --- | --- | --- |
+| Error | Error | The simulator's loader **rejects** the network: it does not load at all. | Fix before export or simulation. |
+| Warning | Warning | The network loads, but something is probably not as intended, or the finding is a judgement you have to make. | Inspect and fix when it affects the scenario. |
+| Info | Other | Purely informational: a default applying, a loader notice, an auto-split the loader performs for you. | Usually safe, but useful for documentation and QA. |
+
+Which level a check carries is decided by that one question -- does the loader
+reject? -- and is recorded per check in
+[Validation Rules Reference]({{ '/airspace-editor/reference/validation-rules/' | relative_url }}).
+
+JOSM hides its `Other` severity unless **Show informational level** is enabled
+(the `validator.other` preference). The Editor's launcher enables it, which is
+also what makes the remaining rules in
+`josm/validator/loft_airspace.validator.mapcss` visible. That preference no
+longer decides whether the findings that *matter* are visible: an error and a
+warning reach the window whatever it is set to, and only the informational rows
+depend on it.
+
+## One Run Covers the Whole Project
+
+JOSM's global validator normally checks only the active data layer. LOFT-Edit
+rewires the visible Validate buttons it owns so they run the scenario-wide LOFT
+validator instead. The simulator loads a whole scenario -- network, CNS
+infrastructure, demand and config -- so one run validates all of it. That is
+not a convenience. A demand flow whose `origin` names a node the network does
+not carry is a defect in *neither* file, so no number of per-layer runs can find
+it; only a scenario-wide run can (`LOFT-V-H45`).
+
+You never need to run validation once per layer.
+
+An incomplete project is reported, never passed over in silence: `LOFT-V-H44`
+lists which scenario inputs are present and which are absent. An absent optional
+input is a normal state -- a project with no demand yet is a project being built
+-- so it is information. A project with no network at all is an error, because
+there is nothing to validate.
+
+## Automatic Quick Fixes
+
+1. Click a validation result when it is tied to a map object.
+2. If the **Fix** button is enabled, press it to apply the automatic quick fix.
+3. If no quick fix is available, inspect the selected object's tags.
+4. Add, remove, or correct the tag or relation.
+5. Save the layer.
+6. Run validation again.
+
+Some report rows are project-level and not tied to one map object. For those,
+read the HTML report message and inspect the referenced file or configuration.
+
+## Validation Side Panel
+
+The side panel is useful for quick review. Click a warning or error row when it
+is tied to a map object; then inspect the selected object and fix the relevant
+tag, relation, or configuration. Rows with supported fixes enable JOSM's native
+**Fix** button, so the change remains undoable in the normal JOSM workflow.
+
+![Validation warning list]({{ '/figures/editor/validation-results-window.png' | relative_url }})

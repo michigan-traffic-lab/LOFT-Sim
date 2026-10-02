@@ -1,20 +1,24 @@
 ---
 layout: page
 title: Configuration Overview
+nav_title: Configuration
 permalink: /configuration/
 ---
 
 ## Scenario Files
 
-The maintained example lives under `example/scenarios/default/`:
+The flagship, actively maintained sample lives under
+`example/scenarios/sample_demo/` (`example/scenarios/default/` remains the
+recommended-defaults showcase that the tutorials draw inputs from):
 
 | Path | Purpose |
 | --- | --- |
 | `config/simulation_config.xml` | Input references, run time, physical/environment settings, visualization, and outputs |
 | `config/demand_config.xml` | Demand streams and request defaults |
 | `config/operation_strategy.xml` | Optional strategic, tactical, and contingency operation baseline |
-| `network/airspace_network_enriched.osm` | Simulation-ready 3D Digital Airspace Network |
-| `config/additional.xml` | Optional geometry smoothing, user-defined vehicle types, and measured corridor overrides |
+| `network/airspace_network.osm` | 3D Digital Airspace Network authored in the editor (only legacy scenarios ship a separate `_enriched` file) |
+| `network/infrastructure.osm` | Optional CNS infrastructure sites layer |
+| `config/additional.xml` | Optional geometry smoothing and measured corridor overrides (vehicle types live in `demand_config.xml` `<vTypes>`) |
 
 ## Schemas
 

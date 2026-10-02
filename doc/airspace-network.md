@@ -22,9 +22,12 @@ A network authored here is saved as a plain `.osm` file, the maintained format
 read by `AirspaceNetwork.load_osm` and the 3D viewer:
 
 ```text
-scenario/network/airspace_network.osm           # raw JOSM-authored skeleton
-scenario/network/airspace_network_enriched.osm   # simulation-ready network
+scenario/network/airspace_network.osm   # the authored, simulation-ready network
+scenario/network/infrastructure.osm     # optional CNS infrastructure sites
 ```
+
+The editor keeps one network file; only legacy scenarios ship a separate
+`airspace_network_enriched.osm`.
 
 ## Network Versus Operation Strategy
 
@@ -74,16 +77,17 @@ loader uses it to resolve `<nd ref>` / `<member ref>` links while reading the
 file. It never appears in runtime objects, outputs, or APIs, and neither users
 nor code should reference it.
 
-Editor Enrich automatically **pre-splits corridors** so each resulting OSM way
-is one fully independent corridor with its own `corridor_id`. The simulator
-performs the same canonicalization automatically at load time: an unenriched
+LOFT-Edit's **Auto-Split Corridors** sidebar action **pre-splits corridors** at
+topology boundaries so each resulting OSM way is one fully independent
+corridor with its own stable `corridor_id`. The simulator performs the same
+canonicalization automatically at load time: an unsplit
 corridor whose interior node is shared, access-controlled, diverging, or a
 vertiport is split there, the first segment keeps the authored `corridor_id`,
 and every later segment receives a derived `{parent}__sN` ID (unique across
 the whole document). Route relations that reference a split way expand in
 place into the ordered segments. The loader reports each auto-split; running
-the editor's Enrich remains the recommended way to get stable **authored** IDs
-that downstream configs can reference reliably. Split siblings have no parent
+Auto-Split Corridors in the editor remains the recommended way to get stable
+**authored** IDs that downstream configs can reference reliably. Split siblings have no parent
 grouping and no shared override semantics. The one-time
 `scripts/migrate_legacy_network.py` tool performs the same canonicalization
 for legacy networks.
@@ -220,7 +224,7 @@ the tag load with the same warn-and-ignore treatment.
   (`input.infrastructure_file`), so a site node left in an old network file is
   just another unreferenced node.
 
-![Airspace Network Editor workflow from base map to separate strategy and simulation-ready package]({{ '/figures/airspace-ide/network-editor-workflow.svg' | relative_url }})
+![Airspace Network Editor workflow from base map to separate strategy and simulation-ready package]({{ '/figures/editor/network-editor-workflow.svg' | relative_url }})
 
 *High-level Airspace Network Editor workflow for turning a base map and study
 area into a network and simulation-ready scenario package.*
@@ -231,7 +235,7 @@ insert vertical endpoint legs, infer vertical interfaces from topology, or
 rewrite the geometry at load time. Use the one-time
 `scripts/migrate_legacy_network.py` converter for an older two-dimensional map.
 
-![Airspace network with altitude-encoded corridor coloring in the LOFT-Sim Airspace Network Editor]({{ '/figures/airspace-ide/altitude-coloring-current.png' | relative_url }})
+![Airspace network with altitude-encoded corridor coloring in the LOFT-Sim Airspace Network Editor]({{ '/figures/editor/altitude-overlay.webp' | relative_url }})
 
 *Corridors rendered by the LOFT map style, with direction arrows, geofence
 casing, and vertiport icons. The **Altitude Coloring** overlay shades each
@@ -244,14 +248,16 @@ The typical end-to-end loop in the Editor is:
 
 1. **Base Map / Study Area**: choose the geographic extent and background OSM context.
 2. **Airspace Elements Authoring**: draw 3-D corridors, vertiports, crossing or merging points, layers, and routes with JOSM tools and LOFT presets.
-3. **Schema-Based Attribute Completion (Enrich)**: fill system-required tags,
-   default values, and missing semantic IDs (`node_id` / `corridor_id` /
-   `route_id`), and automatically materialize required corridor splits.
+3. **Attribute Review and Corridor Splitting**: presets stamp the required
+   tags and semantic IDs (`node_id` / `corridor_id` / `route_id`) at creation,
+   the **Object Schema** panel shows every attribute of the selected object
+   including inherited simulator defaults, and **Auto-Split Corridors**
+   materializes the required corridor splits.
 4. **Static Network Attribute Editing**: review per-element identity, geometry, speed, capacity, eligibility, geofence/control-region, and stable classification values.
 5. **Geometry Smoothing**: condition raw waypoint polylines into smoother corridor geometry when the design requires it.
 6. **Validation and Diagnostics**: check network simulation-readiness and review design diagnostics before export.
 7. **Scenario Configuration And Strategy**: write demand and simulation configuration files, then define strategic, tactical, and contingency behavior in the independent operation-strategy file.
-8. **Simulation-Ready Package**: export the package, run it in this simulation repository with `loft-sim`, and optionally load output metrics back into JOSM with **Analyze and Load Latest Outputs**.
+8. **Simulation-Ready Package**: export the package and run it in this simulation repository with `loft-sim`.
 
 While editing, use **filtering** to isolate one corridor class or altitude
 layer, and the **map style** to read direction, geofence, and altitude at a
@@ -265,18 +271,18 @@ the authored source.
 ## The Airspace Network Editor
 
 Networks are authored with the **LOFT-Sim Airspace Network Editor**, a
-JOSM-based authoring toolchain maintained in its own repository:
+JOSM-based authoring toolchain documented as part of this site:
 
-<https://github.com/cherryh2021/LOFT-Sim-Airspace-Editor>
+[Open the Airspace Network Editor chapter](../airspace-editor/).
 
-The editor repository documents launching the editor, the map style,
-schema-based attribute completion, filtering, validation and diagnostics, the
+The editor chapter documents launching the editor, the map style,
+the Object Schema panel, filtering, validation and diagnostics, the
 tag vocabulary, and the CLI. The editor exports the scenario-package layout
 consumed directly by this simulator (see `example/scenarios/`).
 
 ## See Also
 
-- [Getting Started](../getting-started/)
+- [Getting Started]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }})
 - [Configuration Overview](../configuration/)
 - [Operation Strategy Configuration](../configuration/operation-strategy/)
 - [Simulation Overview](../simulation/)

@@ -28,9 +28,9 @@ Reference the file from `simulation_config.xml`:
 ```xml
 <simulation_config>
   <input>
-    <network_file>../network/airspace_network_enriched.osm</network_file>
-    <demand_file>demand_config.xml</demand_file>
-    <operation_strategy_file>operation_strategy.xml</operation_strategy_file>
+    <network_file value="../network/airspace_network.osm"/>
+    <demand_file value="demand_config.xml"/>
+    <operation_strategy_file value="operation_strategy.xml"/>
   </input>
 </simulation_config>
 ```
@@ -59,7 +59,7 @@ when it is not the base unit (`*_capacity_per_hour`).
 
   <strategic model="element_centric_dcb">
     <parameters dcb_capacity_per_hour="auto"
-                dcb_bucket="60"
+                dcb_capacity_window="300"
                 dcb_horizon="900"
                 max_departure_delay="900" />
   </strategic>
@@ -119,7 +119,8 @@ Canonical built-in models are:
 | `4d_volume` | Build a conflict-free route/departure schedule with 4D reservations |
 | `4d_volume_opt` | Use the same reservation constraints while optimizing request order with seeded local search |
 | `capacity_limited_departure` | Hold and release requests under route/origin/resource capacity meters |
-| `element_centric_dcb` | Admit requests only when projected element/time-bucket capacity envelopes remain feasible |
+| `element_centric_dcb` | Admit requests only when projected element/time-window capacity envelopes remain feasible |
+| `element_centric_dcb_opt` | Batch (announced-ahead) element-centric DCB that optimizes the request booking order with the same seeded local search as `4d_volume_opt` |
 
 There is no `none` model name. Omit `<strategic>` (or leave it empty) to select
 no strategic operation. `poisson` is a demand-arrival model, not a strategic
@@ -169,7 +170,7 @@ General admission and scheduling (all strategic models):
 | `medical_priority_od_node_ids` | list | unset | Comma-separated origin/destination pair; requests matching exactly this OD rank as medical priority (takes precedence over `priority_node_ids`) |
 | `vehicle_type` | name | simulation `vehicle.vehicle_type` | Vehicle profile assumed by strategic planning (`quadrotor`, `fixed_wing`, `hybrid`, or a registered custom profile) |
 | `regular_vehicle_type` | name | `vehicle_type` | Profile assigned to regular missions |
-| `priority_vehicle_type` | name | `hybrid` | Profile assigned to priority missions |
+| `priority_vehicle_type` | name | `""` (falls back to `vehicle_type`) | Profile assigned to priority missions |
 
 Capacity metering (`capacity_limited_departure`):
 
@@ -193,10 +194,8 @@ Demand-capacity balancing (`element_centric_dcb`):
 | Key | Unit | Default | Meaning |
 | --- | --- | --- | --- |
 | `dcb_capacity_per_hour` | 1/h or keyword | `auto` | Positive fixed rate, `auto`, `x<scale>` (analytic corridor-capacity scale), or `svc<scale>` (service-resource scale) |
-| `dcb_bucket` | s | `60` | Width of each element/time capacity bucket. It is a bucket width only; it does not bound how far ahead the controller looks |
-| `dcb_horizon` | s | `900` | Projection horizon over which envelopes are checked; at least `1` |
-| `dcb_backpressure_horizon` | s | `dcb_horizon` | How far downstream a congested element may be and still defer an admission. Omit to follow `dcb_horizon` |
-| `dcb_capacity_window` | s | `300` | Sliding window used to estimate realized element throughput; at least `1` |
+| `dcb_capacity_window` | s | `300` | Width of the rolling window over which each element's capacity envelope is counted; at least `1`. (The retired `dcb_bucket` is rejected with this replacement named) |
+| `dcb_horizon` | s | `900` | How far ahead feasible release times are searched; at least `1`. Every element on a request's path is checked, however far along it sits (the retired `dcb_backpressure_horizon` is rejected) |
 | `dcb_release_step` | s | `1` | Step when searching for the next feasible release time; at least `1`, the floor the release loop enforces |
 | `dcb_metering_interval` | s | `5` | Interval between DCB metering evaluations; at least `0.5` |
 | `dcb_default_speed` | m/s | `10` | Speed assumed for element transit-time projection when no corridor speed applies; at least `0.5` |
@@ -334,16 +333,16 @@ Old `operating_policy.xml` files must be converted once:
 | Old | V2 |
 | --- | --- |
 | `<operating_policy>` | `<operation_strategy>` |
-| `<strategy_id>` | `<strategy_id>` |
+| `<strategy_id>` child element | `strategy_id` attribute on `<operation_strategy>` |
 | `input.operating_policy_file` | `input.operation_strategy_file` |
-| `<strategic><mode>` | `<strategic><model>` |
+| `<strategic><mode>` | `model` attribute: `<strategic model="...">` |
 | `capacity_per_hour` | `default_capacity_per_hour` |
 | Strategic/contingency values beside the model | Move them into `<parameters>` |
 | Tactical module values directly below `<tactical>` | Move them into `<defaults>` |
 | `preflight_4d` | `4d_volume` |
 | `poisson` strategic mode | Configure the arrival process in the demand file; omit `<strategic>` |
 | `external_policy` / `external_aci` | Remove; ACI requires no XML selection |
-| Retired shared-ID field in `element_overrides` | `<element_id>` (value is the element's semantic `node_id` or `corridor_id`) |
+| Retired shared-ID field in `element_overrides` | `element_id` attribute on the `<element>` row (value is the element's semantic `node_id` or `corridor_id`) |
 
 The network loader also rejects legacy operation tags in OSM. Use the one-time
 network migration tool to extract valid local rules into the operation-strategy
@@ -363,5 +362,5 @@ aliases, and model parameters placed at the wrong hierarchy. Binding reports
 class names or `element_id` overrides that do not match the loaded network.
 
 See [Simulation Configuration](../simulation-config/) for runtime settings and
-the [LOFT-Sim Airspace Network Editor repository](https://github.com/cherryh2021/LOFT-Sim-Airspace-Editor)
+the [Airspace Network Editor chapter]({{ '/airspace-editor/' | relative_url }})
 for the static network tag reference.

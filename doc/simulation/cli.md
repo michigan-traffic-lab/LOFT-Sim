@@ -15,10 +15,11 @@ compatibility wrapper for `loft-sim run`.
 
 | Command | Purpose |
 | --- | --- |
-| `loft-sim run` | Run one configured scenario with the web viewer (default GUI), the legacy VisPy viewer, or headless execution |
+| `loft-sim run` | Run one configured scenario with the web viewer (default GUI) or headless |
 | `loft-sim batch` | Run independent random-seed replications in worker processes |
 | `loft-sim validate` | Check config parseability, referenced files, numeric fields, and model selections |
 | `loft-sim dump-effective-config` | Print the canonical config after built-in defaults are applied |
+| `loft-sim ui fetch\|status\|clear` | Download the pinned browser-viewer build (`--version`, `--force`), show the installed location and version, or remove the downloaded assets |
 
 ## Single Run
 
@@ -31,7 +32,6 @@ Visualization choices:
 ```bash
 loft-sim run --visualization web    # browser viewer (default GUI)
 loft-sim run --visualization none   # headless
-loft-sim run --visualization vispy  # legacy desktop viewer, needs loft-sim[viz]
 ```
 
 `--webui` remains available as a compatibility alias for
@@ -73,9 +73,10 @@ loft-sim dump-effective-config -c example/scenarios/default/config/simulation_co
 ```
 
 The output is canonical JSON. It includes built-in defaults from
-`loft/config/loader.py` and scenario overrides from the selected config, but it
-does not include compatibility-only top-level aliases such as `network_file`,
-`time_step`, or `drone_speed`.
+`loft/config/loader.py` and scenario overrides from the selected config. Retired
+flat top-level keys such as `network_file`, `time_step`, or `drone_speed` are
+not aliases: the loader rejects them with a message naming the nested
+replacement.
 
 Write the effective config to a file:
 

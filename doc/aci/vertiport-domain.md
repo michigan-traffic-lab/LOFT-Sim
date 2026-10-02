@@ -47,7 +47,8 @@ zones. No special corridor tag is required.
 restores the internal/XML state, which may still be closed.
 
 `duration=None` keeps a closure override active until it is cleared; a
-finite positive duration expires automatically. Pad capacity must be a
+finite positive duration expires automatically, and a zero, negative, or
+non-finite duration is rejected. Pad capacity must be a
 positive integer. Tactical `rule` is one of `newell`, `idm`, or
 `constant_speed` and applies inside automatically derived terminal zones;
 resource admission and hard safety constraints remain active for every rule.

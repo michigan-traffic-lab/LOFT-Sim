@@ -19,7 +19,7 @@ layers write histories used for safety, efficiency, resilience, and
 external-impact evaluation.
 
 <figure>
-  <img src="{{ '/figures/framework.png' | relative_url }}" alt="LOFT-Sim receives separate network, demand, operation-strategy, and environment inputs; the network-operation layer monitors and manages airspace resources, the vehicle-execution layer realizes operational decisions as vehicle motion, and both layers produce evaluation outputs.">
+  <img src="{{ '/figures/simulator/framework.png' | relative_url }}" alt="LOFT-Sim receives separate network, demand, operation-strategy, and environment inputs; the network-operation layer monitors and manages airspace resources, the vehicle-execution layer realizes operational decisions as vehicle motion, and both layers produce evaluation outputs.">
   <figcaption>LOFT-Sim simulation core: simulation inputs, the coupled network operation and vehicle execution layers, and evaluation outputs organized by safety, efficiency, resilience, and external-impact dimensions. This is Figure 2 from the maintained research paper.</figcaption>
 </figure>
 
@@ -27,7 +27,7 @@ external-impact evaluation.
 
 | Input | Current scenario source | Responsibility |
 | --- | --- | --- |
-| Digital airspace network | `network/airspace_network_enriched.osm` | Element identity/class, geometry, topology, direction, altitude, nominal speed, static capacity/eligibility, and control/geofence geometry |
+| Digital airspace network | `network/airspace_network.osm` | Element identity/class, geometry, topology, direction, altitude, nominal speed, static capacity/eligibility, and control/geofence geometry |
 | Demand | `config/demand_config.xml` | OD or route requests, arrival process/rate, vehicle type, service and priority classes |
 | Operation-strategy modules | `config/operation_strategy.xml` | Strategic, tactical, and contingency model selection; class defaults and `element_id` rule overrides |
 | Operating environment/support | Environment, uncertainty, and scenario settings connected through `simulation_config.xml` | Wind, atmosphere/weather, CNS quality, and traffic-awareness support assumptions |
@@ -163,14 +163,15 @@ The canonical network is a JOSM-authored OSM file loaded through
 `AirspaceNetwork.load_osm`. The loader reads directed corridor ways, explicit
 altitude-tagged 3-D waypoint paths, airspace nodes, and ordered route relations.
 Each element carries its semantic ID tag (`node_id`, `corridor_id`, `route_id`),
-which is the identity used everywhere downstream. Editor Enrich automatically
-pre-splits corridors so each way is one independent corridor with a globally
-unique `corridor_id`, and an operation-strategy `element_id` override targets
+which is the identity used everywhere downstream. LOFT-Edit's **Auto-Split
+Corridors** sidebar action splits corridor ways at topology boundaries and
+assigns a stable `corridor_id` to every resulting way, so each way is one
+independent corridor and an operation-strategy `element_id` override targets
 exactly one element. Networks with unsplit interior junctions are
 auto-split at load time (the first segment keeps the authored ID, later
-segments get derived `__sN` IDs); run Enrich (or the one-time
-`scripts/migrate_legacy_network.py` converter) when downstream configs need
-stable authored IDs for every segment. JSON and custom-XML network load/save
+segments get derived `__sN` IDs); run Auto-Split Corridors (or the one-time
+`scripts/migrate_legacy_network.py` converter for old maps) when downstream
+configs need stable authored IDs for every segment. JSON and custom-XML network load/save
 interfaces are not part of the maintained runtime contract.
 
 Network tags carry stable properties such as `way_type`, waypoint altitude,
@@ -204,9 +205,10 @@ INTERSECTION > VERTIPORT_TERMINAL > CORRIDOR
 Departure and arrival terminal zones are derived at route-connected vertiport
 endpoints from the authored 3-D geometry and configurable distance, travel-time,
 and clearance-altitude extents. They are not whole-corridor classifications and
-do not require the user to draw or label a `vertiport_interface` corridor. An
-explicit label remains accepted as a compatibility/advanced classification but
-does not control climb or descent. Preflight reservation, DCB, mission
+do not require the user to draw a separate interface corridor. The only
+explicit way classification is `way_type=vertiport_terminal` (an authored
+vertiport interface leg); the retired `corridor_type` label is warned about
+and ignored, and neither controls climb or descent. Preflight reservation, DCB, mission
 execution, and pad queues consume the same derived zones and Vertiport node
 resources.
 
@@ -289,7 +291,7 @@ The maintained scenario combines:
   tactical, and contingency operation modules;
 - `example/scenarios/default/config/simulation_config.xml` for input wiring,
   runtime/environment/vehicle settings and outputs;
-- `example/scenarios/default/network/ann_arbor_north_campus.osm` as optional
+- the shared basemap `example/basemap/ann_arbor_north_campus.osm` as optional
   visualization context;
 - optional `example/scenarios/default/config/additional.xml` for post-load
   geometry processing such as smoothing.

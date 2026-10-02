@@ -60,7 +60,7 @@ unit of every key is documented in the tables below.
 | `input.demand_file` | path | maintained scenario demand | Demand-arrival and request configuration |
 | `input.operation_strategy_file` | path | `""` | Optional V2 operation-strategy XML |
 | `input.background_osm_file` | path | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
-| `input.additional_file` | path | `""` | Optional additional configuration: network smoothing, user-defined vehicle types, and the measured `corridor_overrides` table. Accepts a **comma-separated list**, read left to right, like SUMO's `additional-files` |
+| `input.additional_file` | path | `""` | Optional additional configuration: network smoothing and the measured `corridor_overrides` table (vehicle types belong in `demand_config.xml` `<vTypes>`; a `<vehicle_types>` section here is rejected). Accepts a **comma-separated list**, read left to right, like SUMO's `additional-files` |
 | `input.infrastructure_file` | path | `""` | Optional CNS infrastructure `.osm` layer: one node per site, position and device parameters together |
 | `runtime.gui` | boolean | `true` | Enable a viewer by default (the browser web viewer) |
 | `runtime.random_seed` | integer | `2002` | Repeatable stochastic seed |
@@ -471,7 +471,7 @@ only a non-SI unit is named, spelled out in full (`density_per_km`). See
     <network_file value="../network/airspace_network_enriched.osm"/>
     <demand_file value="demand_config.xml"/>
     <operation_strategy_file value="operation_strategy.xml"/>
-    <background_osm_file value="../network/ann_arbor_north_campus.osm"/>
+    <background_osm_file value="../../../basemap/ann_arbor_north_campus.osm"/>
   </input>
   <runtime>
     <gui value="false"/>

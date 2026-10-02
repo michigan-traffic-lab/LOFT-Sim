@@ -1,136 +1,188 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="{{ page.lang | default: site.lang | default: 'en' }}">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {% seo %}
-    <link rel="icon" type="image/png" sizes="256x256" href="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}">
-    <link rel="apple-touch-icon" href="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}">
+    {% if page.redirect_to %}
+      <link rel="canonical" href="{{ page.redirect_to | relative_url }}">
+      <meta http-equiv="refresh" content="0; url={{ page.redirect_to | relative_url }}">
+      <script>window.location.replace("{{ page.redirect_to | relative_url }}");</script>
+    {% endif %}
+    <link rel="icon" type="image/png" href="{{ '/assets/img/loft-sim-icon.png' | relative_url }}">
     <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
-    {% include custom-head.html %}
   </head>
-  <body>
-    <header class="site-header" role="banner">
-      <div class="wrapper site-header-inner">
-        <a class="site-title" rel="author" href="{{ '/' | relative_url }}">
-          <img class="site-logo" src="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}" alt="" aria-hidden="true">
-          <span>{{ site.title | escape }}</span>
+  {%- assign is_landing = false -%}
+  {%- if page.url == '/' -%}{%- assign is_landing = true -%}{%- endif -%}
+  {%- comment -%} Find the documentation section that lists the current page. {%- endcomment -%}
+  {%- assign current_section = nil -%}
+  {%- for section in site.data.docs_nav.sections -%}
+    {%- for link in section.links -%}
+      {%- if link.url == page.url -%}{%- assign current_section = section -%}{%- endif -%}
+    {%- endfor -%}
+  {%- endfor -%}
+  {%- if current_section == nil -%}
+    {%- for section in site.data.docs_nav.sections -%}
+      {%- if section.prefix and page.url contains section.prefix -%}{%- assign current_section = section -%}{%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+  <body class="{% if is_landing %}landing-page{% else %}docs-page{% endif %}">
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2-6-2zm0 2.2 6 2v11.6l-6-2V5.2zM5 6.4l3-1v11.6l-3 1V6.4zm14 11.2-3 1V7.4l3-1v11.2z"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 6h10v2H3zm14 0h4v2h-4zM3 16h4v2H3zm8 0h10v2H11zM12 4h3v6h-3zM6 14h3v6H6z"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 3h12a3 3 0 0 1 3 3v15H7a3 3 0 0 0-3 3V3zm2 2v12.2A5 5 0 0 1 7 17h10V6a1 1 0 0 0-1-1H6zm2 2h6v2H8zm0 4h6v2H8z"/></symbol>
+      <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M13.2 22.2l-1.7-3.8c1.6-.6 3.1-1.4 4.4-2.3l-2.7 6.1zm-7.5-9.7L1.9 10.8 8 8a20 20 0 0 0-2.3 4.5zM21.7 2.3s2.1 5-3.6 10.7c-2.2 2.2-4.6 3.5-6.7 4.3-.8.3-1.6.1-2.1-.4l-2.2-2.2c-.5-.5-.7-1.4-.4-2.1.8-2.1 2.1-4.5 4.3-6.7 5.7-5.7 10.7-3.6 10.7-3.6zM16 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16 6.3 10.3l1.4-1.4L11 12.2V3zM4 17h2v2h12v-2h2v4H4v-4z"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5zm0 2.3L6.4 7 12 9.8 17.6 7 12 4.3zM4 11l8 4 8-4 2 1-10 5L2 12l2-1zm0 4 8 4 8-4 2 1-10 5L2 16l2-1z"/></symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8 2h2v5h4V2h2v5h2v4a6 6 0 0 1-5 5.9V22h-2v-5.1A6 6 0 0 1 6 11V7h2V2zm0 7v2a4 4 0 0 0 8 0V9H8z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm4.3 4.3L10.5 14l-2.8-2.8-1.4 1.4 4.2 4.2 7.2-7.2-1.4-1.3z"/></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M3 17.3V21h3.7L17.8 9.9l-3.7-3.7L3 17.3zm17.7-10.2a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7 1.9-1.7z"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h8v8h-8zm2 2v4h4v-4z"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5c5 0 9 3.5 11 7-2 3.5-6 7-11 7S3 15.5 1 12c2-3.5 6-7 11-7zm0 2c-3.7 0-6.9 2.4-8.7 5 1.8 2.6 5 5 8.7 5s6.9-2.4 8.7-5c-1.8-2.6-5-5-8.7-5zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></symbol>
+      <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2 9 4.5v11L12 22l-9-4.5v-11L12 2zm0 2.2L5.6 7.4 12 10.6l6.4-3.2L12 4.2zM5 9.2v7.1l6 3V12.2l-6-3zm14 0-6 3v7.1l6-3V9.2z"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><path d="M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm-4.9-2.1 1.4 1.4a5 5 0 0 0 0 5.4l-1.4 1.4a7 7 0 0 1 0-8.2zm9.8 0a7 7 0 0 1 0 8.2l-1.4-1.4a5 5 0 0 0 0-5.4l1.4-1.4zM4.3 5 5.7 6.4a9 9 0 0 0 0 11.2L4.3 19a11 11 0 0 1 0-14zm15.4 0a11 11 0 0 1 0 14l-1.4-1.4a9 9 0 0 0 0-11.2L19.7 5z"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 1-4.9 14.3l-3.4 3.4-1.4-1.4 3.4-3.4A8 8 0 0 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></symbol>
+      <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M21.7 7.3a6 6 0 0 1-7.9 7.6L6.4 22.3 1.7 17.6l7.4-7.4a6 6 0 0 1 7.6-7.9l-3.5 3.5 1.4 3.6 3.6 1.4 3.5-3.5z"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 5h3v3H4zm5 0h11v3H9zM4 10.5h3v3H4zm5 0h11v3H9zM4 16h3v3H4zm5 0h11v3H9z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-2 4 6 4-6 4V8z"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3h2v16h16v2H3V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></symbol>
+      <symbol id="i-route" viewBox="0 0 24 24"><path d="M6 2a3 3 0 0 1 1 5.8V9a2 2 0 0 0 2 2h6a4 4 0 0 1 0 8h-1.2a3 3 0 1 1 0-2H15a2 2 0 0 0 0-4H9a4 4 0 0 1-4-4v-1.2A3 3 0 0 1 6 2zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm11 14a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-title" href="{% if is_landing %}{{ '/' | relative_url }}{% else %}{{ '/documentation/' | relative_url }}{% endif %}">
+          <img class="site-logo" src="{{ '/assets/img/loft-sim-icon.png' | relative_url }}" alt="">
+          <span>{% if is_landing %}{{ site.title | escape }}{% else %}LOFT-Sim Documentation{% endif %}</span>
         </a>
         <div class="site-header-actions">
           <nav class="site-nav" aria-label="Primary">
-            <input type="checkbox" id="nav-trigger" class="nav-trigger" />
-            <label for="nav-trigger">
-              <span class="menu-icon">
-                <svg viewBox="0 0 18 15" width="18" height="15" aria-hidden="true">
-                  <path d="M18,1.5c0,0.82-0.66,1.5-1.5,1.5h-15C0.66,3,0,2.32,0,1.5S0.66,0,1.5,0h15C17.34,0,18,0.68,18,1.5z M18,7.5c0,0.82-0.66,1.5-1.5,1.5h-15C0.66,9,0,8.32,0,7.5S0.66,6,1.5,6h15C17.34,6,18,6.68,18,7.5z M18,13.5c0,0.82-0.66,1.5-1.5,1.5h-15C0.66,15,0,14.32,0,13.5S0.66,12,1.5,12h15C17.34,15,18,12.68,18,13.5z"/>
-                </svg>
-              </span>
-            </label>
-            <div class="trigger">
-              {% for path in site.header_pages %}
-                {% assign page_obj = site.pages | where: "path", path | first %}
-                {% if page_obj %}
-                  <a class="page-link" href="{{ page_obj.url | relative_url }}">{{ page_obj.title | escape }}</a>
-                {% endif %}
-              {% endfor %}
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-links">Menu</button>
+            <div class="nav-links" id="primary-links">
+              {% if is_landing %}
+                <a href="#top" data-landing-nav>Overview</a>
+                <a href="#demo" data-landing-nav>Demo</a>
+                <a href="#architecture" data-landing-nav>Architecture</a>
+                <a href="#features" data-landing-nav>Features</a>
+                <a href="#get-started" data-landing-nav>Get started</a>
+                <a href="{{ '/documentation/' | relative_url }}">Docs</a>
+              {% else %}
+                {% for path in site.header_pages %}
+                  {% assign page_obj = site.pages | where: 'path', path | first %}
+                  {% if page_obj %}
+                    {% assign nav_current = false %}
+                    {% if page.url == page_obj.url %}
+                      {% assign nav_current = true %}
+                    {% elsif page_obj.url != '/documentation/' and page.url contains page_obj.url %}
+                      {% assign nav_current = true %}
+                    {% elsif current_section and current_section.home == page_obj.url %}
+                      {% assign nav_current = true %}
+                    {% endif %}
+                    <a href="{{ page_obj.url | relative_url }}"{% if nav_current %} class="is-current" aria-current="page"{% endif %}>{{ page_obj.nav_title | default: page_obj.title | escape }}</a>
+                  {% endif %}
+                {% endfor %}
+              {% endif %}
             </div>
           </nav>
-          <button class="docs-search-toggle" type="button" data-search-open aria-haspopup="dialog" aria-controls="docs-search-modal">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="11" cy="11" r="7"></circle>
-              <path d="m16.2 16.2 4.3 4.3"></path>
-            </svg>
-            <span>Search</span>
+          <button class="search-toggle" type="button" data-search-open aria-controls="docs-search-modal">
+            <svg class="search-toggle-icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span>
           </button>
         </div>
       </div>
     </header>
-    <div class="docs-search-modal" id="docs-search-modal" role="dialog" aria-modal="true" aria-labelledby="docs-search-title" hidden>
-      <div class="docs-search-backdrop" data-search-close></div>
-      <section class="docs-search-dialog">
-        <header class="docs-search-header">
-          <h2 id="docs-search-title">Search</h2>
-          <button class="docs-search-close" type="button" data-search-close aria-label="Close search">
-            <span aria-hidden="true">&times;</span>
-          </button>
+
+    <div class="search-modal" id="docs-search-modal" role="dialog" aria-modal="true" aria-labelledby="search-title" hidden>
+      <div class="search-backdrop" data-search-close></div>
+      <section class="search-dialog">
+        <header class="search-header">
+          <h2 id="search-title">Search documentation</h2>
+          <button type="button" class="search-close" data-search-close aria-label="Close search">&times;</button>
         </header>
-        <div class="docs-search-body">
-          <label for="docs-search-input">Enter your search terms:</label>
-          <div class="docs-search-input-wrap">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="11" cy="11" r="7"></circle>
-              <path d="m16.2 16.2 4.3 4.3"></path>
-            </svg>
-            <input id="docs-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search LOFT-Sim documentation">
-          </div>
-          <p class="docs-search-status" id="docs-search-status">Type at least two characters to search the documentation.</p>
-          <ol class="docs-search-results" id="docs-search-results"></ol>
+        <div class="search-body">
+          <label for="docs-search-input">Search by feature, tag, file, or workflow step</label>
+          <input id="docs-search-input" type="search" autocomplete="off" placeholder="For example: operation_strategy or corridor_id">
+          <p id="docs-search-status" class="search-status">Type at least two characters.</p>
+          <ol id="docs-search-results" class="search-results"></ol>
         </div>
       </section>
     </div>
+
     <main class="page-content" aria-label="Content">
-      <div class="wrapper docs-shell">
-        <aside class="docs-toc" aria-label="On this page">
-          <div class="docs-toc-title">On this page</div>
-          <nav id="docs-toc-list"></nav>
-        </aside>
-        <article class="docs-main" id="docs-main">
+      {% if is_landing %}
+        <article class="landing-main" id="docs-main">
           {{ content }}
         </article>
-      </div>
+      {% else %}
+        <div class="docs-shell">
+          <aside class="docs-sidebar" aria-label="Section pages">
+            {% if current_section %}
+              <div class="docs-sidebar-title">{{ current_section.title }}</div>
+              <ul>
+                {% for link in current_section.links %}
+                  {% if link.heading %}
+                    <li class="docs-sidebar-heading">{{ link.title }}</li>
+                  {% else %}
+                    <li{% if link.url == page.url %} class="is-current"{% endif %}><a href="{{ link.url | relative_url }}"{% if link.url == page.url %} aria-current="page"{% endif %}>{{ link.title }}</a></li>
+                  {% endif %}
+                {% endfor %}
+              </ul>
+            {% endif %}
+          </aside>
+          <article class="docs-main" id="docs-main">
+            {{ content }}
+          </article>
+          <aside class="docs-toc" aria-label="On this page">
+            <div class="docs-toc-title">On this page</div>
+            <nav id="docs-toc-list"></nav>
+          </aside>
+        </div>
+      {% endif %}
     </main>
-    <footer class="docs-footer">
-      LOFT-Sim &mdash; Low-altitude Fast-time Traffic Simulator.
-      Source on <a href="https://github.com/cherryh2021/LOFT-Sim">GitHub</a>.
+
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <section class="footer-brand" aria-label="LOFT-Sim">
+          <div class="footer-brand-heading">
+            <img src="{{ '/assets/img/loft-sim-icon.png' | relative_url }}" alt="">
+            <strong>LOFT-Sim</strong>
+          </div>
+          <p>A project by the University of Michigan<br>Mobility Transformation Lab</p>
+        </section>
+
+        <nav class="footer-column" aria-label="Product">
+          <h2>Product</h2>
+          <a href="{{ '/' | relative_url }}#top">Overview</a>
+          <a href="{{ '/' | relative_url }}#demo">Demo</a>
+          <a href="{{ '/' | relative_url }}#architecture">Architecture</a>
+          <a href="{{ '/' | relative_url }}#features">Features</a>
+        </nav>
+
+        <nav class="footer-column" aria-label="Documentation">
+          <h2>Documentation</h2>
+          <a href="{{ '/documentation/' | relative_url }}">Introduction</a>
+          <a href="{{ '/getting-started/' | relative_url }}">Getting started</a>
+          <a href="{{ '/airspace-editor/' | relative_url }}">LOFT-Edit</a>
+          <a href="{{ '/aci/' | relative_url }}">ACI reference</a>
+          <a href="https://github.com/michigan-traffic-lab/LOFT-Sim">GitHub</a>
+        </nav>
+
+        <section class="footer-column footer-contact" aria-labelledby="footer-contact-title">
+          <h2 id="footer-contact-title">Contact</h2>
+          <div class="footer-person">
+            <h3><a href="https://scholar.google.com/citations?hl=en&amp;user=HmnVtlQAAAAJ">Henry Liu, Ph.D.</a></h3>
+            <p>Professor &middot; University of Michigan</p>
+            <a class="footer-email" href="mailto:henryliu@umich.edu">henryliu@umich.edu</a>
+          </div>
+          <div class="footer-person">
+            <h3>Xingyi He</h3>
+            <p>Ph.D. Student &middot; University of Michigan</p>
+            <a class="footer-email" href="mailto:hexingyi@umich.edu">hexingyi@umich.edu</a>
+          </div>
+        </section>
+      </div>
     </footer>
-    <script>
-      window.LOFT_SEARCH_INDEX_URL = "{{ '/search-index.json' | relative_url }}";
-    </script>
-    <script src="{{ '/assets/js/docs-search.js' | relative_url }}" defer></script>
-    <script>
-      // Build the "On this page" TOC from the article headings.
-      (function () {
-        var article = document.getElementById('docs-main');
-        var tocList = document.getElementById('docs-toc-list');
-        if (!article || !tocList) return;
 
-        var headings = article.querySelectorAll('h2[id], h3[id]');
-        if (headings.length < 2) {
-          var tocAside = tocList.closest('.docs-toc');
-          var shell = tocList.closest('.docs-shell');
-          if (tocAside) tocAside.classList.add('is-hidden');
-          if (shell) shell.classList.add('docs-shell-no-toc');
-          return;
-        }
-
-        var ul = document.createElement('ul');
-        headings.forEach(function (h) {
-          var li = document.createElement('li');
-          var a = document.createElement('a');
-          a.href = '#' + h.id;
-          a.textContent = h.textContent;
-          if (h.tagName === 'H3') li.className = 'toc-h3';
-          li.appendChild(a);
-          ul.appendChild(li);
-        });
-        tocList.appendChild(ul);
-
-        // Scrollspy: highlight current section.
-        var links = tocList.querySelectorAll('a');
-        var observer = new IntersectionObserver(function (entries) {
-          entries.forEach(function (entry) {
-            var id = entry.target.id;
-            var link = tocList.querySelector('a[href="#' + id + '"]');
-            if (!link) return;
-            if (entry.isIntersecting) {
-              links.forEach(function (l) { l.classList.remove('is-active'); });
-              link.classList.add('is-active');
-            }
-          });
-        }, { rootMargin: '-90px 0px -65% 0px', threshold: 0 });
-        headings.forEach(function (h) { observer.observe(h); });
-      })();
-    </script>
+    <script>window.LOFT_SEARCH_INDEX_URL = "{{ '/search-index.json' | relative_url }}";</script>
+    <script src="{{ '/assets/js/docs.js' | relative_url }}" defer></script>
   </body>
 </html>

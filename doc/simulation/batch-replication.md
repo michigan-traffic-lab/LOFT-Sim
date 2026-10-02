@@ -38,7 +38,8 @@ loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml \
 If `--batch-seed-base` is not provided, the base seed is read from the selected
 simulation config. Batch mode rejects GUI and web visualization options because
 workers run headless. Per-run `simulation_config.xml` files are written in the
-canonical effective config format, without compatibility-only top-level aliases.
+canonical effective config format; retired flat top-level keys are rejected by
+the loader, so none appear.
 
 ## Outputs
 
@@ -65,12 +66,12 @@ metrics.
 ## Paper Benchmark
 
 The paper batch benchmark was run on a Linux x86_64 workstation with an AMD
-Ryzen 9 9950X processor using Python 3.13.13. The machine has 16 physical
+Ryzen 9 9950X processor using Python 3.13. The machine has 16 physical
 cores, 32 logical CPUs, and 123.5 GiB of system memory, or about 7.7 GiB per
 physical core. The benchmark used the pre-flight scenario with XML metric
 outputs enabled and ran 100 seeds on 16 worker processes. The batch completed
-\(100 \times 3600\) s of simulated time in 549.9 s of wall-clock time,
-corresponding to an aggregate fast-time throughput of \(654.7\times\).
+100 × 3600 s of simulated time in 549.9 s of wall-clock time,
+corresponding to an aggregate fast-time throughput of 654.7×.
 
 Across the 100 seeds, the mean number of feasible strategic plans was 212.2
 with a standard deviation of 12.7, and the mean number of completed deliveries

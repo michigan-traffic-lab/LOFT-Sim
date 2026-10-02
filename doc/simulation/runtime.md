@@ -12,19 +12,20 @@ The standard entry point is:
 loft-sim run
 ```
 
-The checked-in example uses `example/scenarios/default/config/simulation_config.xml`.
+With no `-c`, this runs the flagship `example/scenarios/sample_demo/config/simulation_config.xml`.
 `python run_sim.py` remains a compatibility wrapper for the same command.
 
 The repository also includes a strategic pre-flight example with the current
 North Campus medical-priority route setup:
 
 ```bash
-loft-sim run -c example/scenarios/default/config/sim_config_preflight.xml --visualization vispy
+loft-sim run -c example/scenarios/default/config/sim_config_preflight.xml --nogui
 ```
 
-Use `--webui` or `--visualization web` to run the same scenario in the browser viewer, or
-`--nogui` for reproducible headless output generation. This scenario writes XML
-outputs to `example/scenarios/default/outputs/preflight/`.
+Replace `--nogui` with `--visualization web` (or `--gui`) to watch the same
+scenario in the browser viewer. Headless mode is the reproducible way to
+generate outputs; this scenario writes XML outputs to
+`example/scenarios/default/outputs/preflight/`.
 
 For independent random-seed replications, use batch mode:
 
@@ -44,7 +45,6 @@ ACI; no special XML mode is required. See [ACI Runtime Control](../aci-runtime-c
 | Mode | How to request it | Behavior |
 | --- | --- | --- |
 | Web UI mode | `--visualization web`, `--webui`, `--gui`, or `runtime.gui=true` | Opens the browser-based simulation viewer (default GUI) |
-| Legacy VisPy UI mode | `--visualization vispy` (requires `pip install loft-sim[viz]`) | Opens the Qt/VisPy desktop viewer |
 | Headless mode | `--visualization none`, `--nogui`, or `runtime.gui=false` | Runs without a visualization UI |
 | Batch replication | `loft-sim batch --batch-runs N --batch-workers W` | Runs independent random seeds in parallel worker processes |
 
@@ -73,36 +73,14 @@ or stopped message is still printed.
 
 ## Shared Simulation Behavior
 
-The visualization backend changes only the presentation layer. Standard web,
-VisPy, and headless runs use the neutral runtime session created by
+The visualization backend changes only the presentation layer. Web-viewer
+and headless runs use the neutral runtime session created by
 `loft.runtime.runner`. ACI owns stepping only when an external Python script
 starts and advances a session through `aci.start(...)` and
 `aci.simulationStep()`. A fixed configuration therefore produces the same
 dynamics, trajectory geometry, departure schedule, and vehicle states at the same
 simulation clock time across the standard backends. Viewer speed controls
 adjust wall-clock playback pacing; they do not alter the underlying dynamics.
-
-## Legacy VisPy Viewer Controls (optional `[viz]` extra)
-
-| Control | Action |
-| --- | --- |
-| `Space` | Pause or resume |
-| `R` | Toggle auto-rotate |
-| `1` | Switch to oblique view |
-| `2` | Switch to top view |
-| `3` | Switch to side view |
-| Mouse move | Show ground coordinates |
-| Right click near vehicles | Select nearby vehicles |
-
-## Legacy VisPy Panel Controls
-
-| Control | Action |
-| --- | --- |
-| Pause button | Pause or resume the simulation |
-| Playback speed | Adjust playback rate |
-| Traffic demand scaling slider | Scale current traffic demand |
-| Auto rotate camera | Turn auto-rotation on or off |
-| Oblique / Top / Side | Set predefined camera views |
 
 ## Web Viewer Sidebar
 
@@ -136,7 +114,7 @@ external real-time control surface.
 | Left click on vehicle | Select or clear a vehicle and update the sidebar details |
 | Reset simulation | Reset the browser-side camera/selection state |
 
-![Simulation screenshot]({{ '/figures/simulation_screenshot.png' | relative_url }})
+![Simulation screenshot]({{ '/figures/simulator/simulation-screenshot.png' | relative_url }})
 
 *Simulation viewer showing the airspace scene together with runtime controls and metrics.*
 
@@ -160,5 +138,5 @@ is ignored by Git.
 The paper batch benchmark used the same pre-flight scenario on a Linux
 workstation with an AMD Ryzen 9 9950X processor, 16 physical cores, 32 logical
 CPUs, and 123.5 GiB of memory. It ran 100 random seeds on 16 worker processes
-and completed \(100 \times 3600\) s of simulated time in 549.9 s of wall-clock
-time, for an aggregate fast-time throughput of \(654.7\times\).
+and completed 100 × 3600 s of simulated time in 549.9 s of wall-clock
+time, for an aggregate fast-time throughput of 654.7×.

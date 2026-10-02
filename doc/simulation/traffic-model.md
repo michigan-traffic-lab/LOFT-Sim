@@ -75,7 +75,8 @@ re-meter, or remain in ground hold as their strategic mode allows.
 Applies to standard cruise corridors.
 
 - **Newell car-following**: the speed reference tracks the leader's delayed
-  trajectory with a configurable time-shift (`GUIDANCE_NEWELL_TIME_SHIFT_S`).
+  trajectory with a configurable time-shift (`guidance.newell_time_shift`,
+  default `1.0` s).
 - **IDM-style following**: an Intelligent Driver Model style alternative for
   sensitivity studies on longitudinal spacing behavior.
 - **Constant-speed baseline**: follows the nominal corridor target without a
@@ -92,7 +93,8 @@ Applies at access-controlled intersection / merging-point nodes.
 - **FCFS queue**: vehicles join the queue when they enter the configured
   `queue_capture_distance` band around the stop line.
 - **Stop-line deceleration**: a braking profile based on current speed and
-  `PERF_MAX_DECEL_MPS2` is applied from the required-stop distance.
+  the active `max_decel` (`performance.max_decel`, or the vehicle profile's
+  `max_decel`) is applied from the required-stop distance.
 - **Protected-zone release**: after crossing a node the reservation is held
   until the vehicle travels the configured `protected_exit_distance` into the next corridor,
   preventing the next queued vehicle from entering prematurely.
@@ -140,9 +142,10 @@ Every control layer applies this same rule to the same node resource:
 
 The per-movement occupancy time `hold_s` is shared by the strategic layers
 through one estimator (`loft.netops.travel_time.interface_traversal_hold_s`):
-the climb-limited traversal of the vertiport's interface corridor,
-`max(length / nominal speed, altitude / vertical-rate limit)`. Interface
-corridors climb steeply between the pad and the corridor altitude, so the
+the climb-limited traversal of the vertiport terminal way
+(`way_type=vertiport_terminal`),
+`max(length / nominal speed, altitude / vertical-rate limit)`. Terminal
+ways climb steeply between the pad and the corridor altitude, so the
 vertical-rate term usually dominates; estimating the traversal at nominal
 cruise speed would overstate terminal capacity several-fold.
 
@@ -155,7 +158,7 @@ must instead verify pad concurrency (the `pad_overcapacity_seconds` /
 `max_pad_concurrency_excess` guardrails in `safety_metrics`); the built-in
 gap/DRR/TTC statistics already exclude pairs whose members are both inside a
 terminal zone and report the excluded exposure separately (see
-[Output Files](output-files.md)). Airspace-side separation applies from the
+[Output Files](../output-files/)). Airspace-side separation applies from the
 terminal-zone boundary outward.
 
 LOFT-Sim's maintained tactical units are structured corridors, controlled

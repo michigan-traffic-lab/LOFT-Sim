@@ -21,7 +21,10 @@ run unattended or under an ACI controller.
 ```python
 from loft import aci
 
-aci.start(config_file="example/scenarios/default/config/simulation_config.xml")
+aci.start(
+    config_file="example/scenarios/default/config/simulation_config.xml",
+    gui=False,
+)
 try:
     for _ in range(500):
         now = aci.simulation.getTime()
