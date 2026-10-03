@@ -68,6 +68,7 @@ body.landing-page {
 .landing-section-heading, .landing-section-heading-center { max-width: 1100px; margin: 0 auto 2.75rem; text-align: center; }
 .landing-section h2 { max-width: none; font-size: clamp(1.9rem, 2.8vw, 2.5rem); font-weight: 600; line-height: 1.25; letter-spacing: -0.03em; }
 .landing-section-heading p { max-width: 720px; margin: 0.9rem auto 0; color: $product-muted; font-size: 1rem; line-height: 1.75; }
+.landing-section-heading p.landing-kicker { max-width: none; margin-left: auto !important; margin-right: auto !important; }
 .landing-section-heading .landing-kicker { color: #ffcb05; }
 
 /* Feature rows keep the original prose; figures stay close to the copy's height. */
@@ -127,7 +128,8 @@ body.landing-page {
 
 /* Existing icons and restrained card backgrounds keep the feature list scannable. */
 .landing-included-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.landing-included-grid article { padding: 1.4rem; border: 1px solid #29394c; border-radius: 9px; background: #101e30; }
+.landing-included-grid article { padding: 1.4rem; border: 1px solid #29394c; border-radius: 9px; background: #101e30; transition: border-color 160ms ease, background 160ms ease, transform 160ms ease; }
+.landing-included-grid article:hover { border-color: rgba(255, 203, 5, 0.55); background: #142539; transform: translateY(-2px); }
 .landing-included-icon { display: block; width: 2.5rem; height: 2.5rem; padding: 0.6rem; margin-bottom: 1rem; border: 1px solid #304d67; border-radius: 8px; background: #162f46; fill: #95cae7; }
 .landing-included-grid article:nth-child(3n + 1) .landing-included-icon { fill: #e5cc7a; border-color: #4d442a; background: #29291f; }
 .landing-included-grid h3 { margin: 0 0 0.6rem; color: $product-ink; font-size: 0.98rem; font-weight: 600; line-height: 1.4; text-wrap: initial; }

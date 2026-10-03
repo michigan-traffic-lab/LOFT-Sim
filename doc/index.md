@@ -203,7 +203,7 @@ loft-sim run</code></pre>
     </div>
     <div class="landing-repo-grid">
       <a href="https://github.com/michigan-traffic-lab/LOFT-Sim"><strong>LOFT-Sim</strong><span>Simulator, ACI, example scenarios, documentation</span></a>
-      <a href="https://github.com/cherryh2021/LOFT-Sim-Airspace-Editor"><strong>LOFT-Edit</strong><span>JOSM-based airspace network editor</span></a>
+      <a href="https://github.com/michigan-traffic-lab/LOFT-Edit"><strong>LOFT-Edit</strong><span>JOSM-based airspace network editor</span></a>
       <a href="https://github.com/zihaooo/LOFT-Sim-UI"><strong>LOFT-Sim-UI</strong><span>Browser telemetry viewer</span></a>
     </div>
   </div>
