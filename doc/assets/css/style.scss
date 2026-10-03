@@ -490,6 +490,14 @@ body.landing-page .page-content {
   background: #000;
 }
 
+.landing-video-card iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #000;
+}
+
 .landing-video-card figcaption {
   padding: 0.78rem 0.9rem 0.9rem;
   color: rgba(226, 232, 240, 0.76);

@@ -41,10 +41,7 @@ permalink: /
       <p>Build the network in LOFT-Edit, add demand and a policy, validate, export, and watch it run in LOFT-Sim.</p>
     </div>
     <figure class="landing-video-card">
-      <video controls preload="metadata" poster="{{ '/figures/landing/demo-poster.webp' | relative_url }}">
-        <source src="https://cherryh2021.github.io/LOFT-Sim-Airspace-Editor/figures/airspace-ide/796e2f15227dce3f04883583ce00ec5f.mp4" type="video/mp4">
-        Your browser does not support the video tag.
-      </video>
+      <iframe src="https://www.youtube-nocookie.com/embed/kgfXhsT57uc?rel=0" title="LOFT-Sim platform demo" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
     </figure>
   </div>
 </section>
