@@ -270,10 +270,27 @@
     });
   }
 
+  function setupVideoFacade() {
+    var buttons = document.querySelectorAll(".landing-video-facade[data-video-id]");
+    Array.prototype.forEach.call(buttons, function (button) {
+      button.addEventListener("click", function () {
+        var id = button.getAttribute("data-video-id");
+        var frame = document.createElement("iframe");
+        frame.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=1&rel=0";
+        frame.title = "LOFT-Sim platform demo";
+        frame.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share");
+        frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+        frame.setAttribute("allowfullscreen", "");
+        button.parentNode.replaceChild(frame, button);
+      });
+    });
+  }
+
   function setup() {
     setupNavigation();
     setupLandingPage();
     setupArchitectureTabs();
+    setupVideoFacade();
     setupSectionNumbers();
     setupToc();
     setupSearch();

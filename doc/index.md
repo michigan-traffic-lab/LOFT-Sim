@@ -41,7 +41,10 @@ permalink: /
       <p>Build the network in LOFT-Edit, add demand and a policy, validate, export, and watch it run in LOFT-Sim.</p>
     </div>
     <figure class="landing-video-card">
-      <iframe src="https://www.youtube-nocookie.com/embed/kgfXhsT57uc?rel=0" title="LOFT-Sim platform demo" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      <button class="landing-video-facade" type="button" data-video-id="kgfXhsT57uc" aria-label="Play the LOFT-Sim demo video">
+        <img src="{{ '/figures/landing/demo-poster.webp' | relative_url }}" alt="LOFT-Sim demo video title card" width="1600" height="900" loading="lazy" decoding="async">
+        <span class="landing-video-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+      </button>
     </figure>
   </div>
 </section>

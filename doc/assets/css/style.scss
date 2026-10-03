@@ -490,6 +490,47 @@ body.landing-page .page-content {
   background: #000;
 }
 
+.landing-video-facade {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: #000;
+  cursor: pointer;
+}
+
+.landing-video-facade img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  transition: opacity 200ms ease;
+}
+
+.landing-video-facade:hover img { opacity: 0.88; }
+
+.landing-video-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  place-items: center;
+  border-radius: 50%;
+  color: #0b1424;
+  background: $um-maize;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  transition: transform 180ms ease;
+}
+
+.landing-video-facade:hover .landing-video-play { transform: translate(-50%, -50%) scale(1.06); }
+.landing-video-facade:focus-visible { outline: 3px solid $um-maize; outline-offset: 3px; }
+.landing-video-play svg { width: 2rem; height: 2rem; fill: currentColor; margin-left: 0.2rem; }
+
 .landing-video-card iframe {
   display: block;
   width: 100%;
