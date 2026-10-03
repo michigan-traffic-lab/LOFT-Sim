@@ -8,9 +8,9 @@ permalink: /
   <div class="landing-hero-bg"></div>
   <div class="landing-hero-grid">
     <div class="landing-hero-copy">
-      <p class="landing-kicker">Open source &middot; Python &middot; Fast-time</p>
+      <p class="landing-kicker">Open source &middot; Urban air mobility &middot; Fast-time</p>
       <h1>Fast-time simulation platform for low-altitude air mobility</h1>
-      <p class="landing-lead">LOFT-Sim treats corridors, vertiports, crossing points and CNS services as managed airspace resources with monitored states. Design structured airspace in <strong>LOFT-Edit</strong>, then run and compare operating policies in <strong>LOFT-Sim</strong>, in one reproducible environment.</p>
+      <p class="landing-lead">Design structured airspace in <strong>LOFT-Edit</strong>, then run and compare operating policies in <strong>LOFT-Sim</strong>, in one reproducible environment.</p>
       <div class="landing-actions">
         <a class="landing-button landing-button-primary landing-button-with-icon" href="{{ '/documentation/' | relative_url }}">
           <span>Get started</span>
@@ -37,7 +37,7 @@ permalink: /
   <div class="landing-demo-frame">
     <div class="landing-demo-intro">
       <p class="landing-kicker">Platform demo</p>
-      <h2 id="landing-demo-title">From an empty map to a running scenario.</h2>
+      <h2 id="landing-demo-title">From a study area to a running scenario.</h2>
       <p>Build the network in LOFT-Edit, add demand and a policy, validate, export, and watch it run in LOFT-Sim.</p>
     </div>
     <figure class="landing-video-card">
@@ -106,7 +106,7 @@ permalink: /
     <div class="landing-spotlight-copy">
       <p class="landing-kicker"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-layers"/></svg>Network operation layer</p>
       <h3>Airspace resources are simulation objects</h3>
-      <p>A network operation layer runs above vehicle execution. Corridors, vertiports and junctions are directly managed objects: define them, read their state, and control them inside the simulation loop.</p>
+      <p>A network operation layer runs above vehicle execution. Corridors, vertiports and junctions, defined in LOFT-Edit, are directly managed simulation objects: inside the simulation loop you retrieve their state and control it.</p>
       <ul class="landing-check-list">
         <li>Monitored states: occupancy, flow, queues, closures</li>
         <li>Policies act on resources and translate into per-flight instructions</li>
