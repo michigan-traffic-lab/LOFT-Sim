@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="340" viewBox="0 0 380 340" fill="none">
+  <title>A single vehicle follows a three-dimensional route</title>
+  <desc>A quadrotor is shown above its ground projection, with a tracked flight path, a forward velocity vector and a vertical altitude reference.</desc>
+  <defs>
+    <linearGradient id="body" x1="163" y1="119" x2="213" y2="173" gradientUnits="userSpaceOnUse"><stop stop-color="#dceaf3"/><stop offset="1" stop-color="#648ca8"/></linearGradient>
+    <marker id="velocity" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="m0 0 7 3.5L0 7" fill="#e0c16c"/></marker>
+  </defs>
+  <path d="m24 253 157-74 175 80-157 71Z" fill="#13263a" stroke="#38526b"/>
+  <g stroke="#344e64" stroke-opacity=".55"><path d="m64 235 174 78M103 217l174 79M142 198l174 80M69 274l157-74M111 294l157-76M155 313l157-76"/></g>
+  <ellipse cx="185" cy="264" rx="47" ry="20" fill="#8acde5" fill-opacity=".06" stroke="#8acde5" stroke-opacity=".25"/>
+  <path d="M185 162V264" stroke="#80b3c8" stroke-dasharray="4 5" stroke-opacity=".5"/>
+  <path d="M143 264h84m-42-16v31" stroke="#80b3c8" stroke-opacity=".7"/>
+  <!-- A history trace and a future route meet at the tracked vehicle. -->
+  <path d="M27 214C80 214 114 179 185 158" stroke="#8acde5" stroke-width="2.5"/>
+  <path d="M185 158C249 133 288 103 348 92" stroke="#8acde5" stroke-width="2" stroke-dasharray="5 7" stroke-opacity=".45"/>
+  <g fill="#8acde5"><circle cx="55" cy="209" r="3"/><circle cx="90" cy="195" r="3"/><circle cx="126" cy="178" r="3"/></g>
+  <path d="m231 143 67-32" stroke="#e0c16c" stroke-width="2" marker-end="url(#velocity)"/>
+  <text x="269" y="95" fill="#e3c87d" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-style="italic">v</text>
+  <!-- Vehicle geometry -->
+  <g stroke="#7399b4" stroke-width="8" stroke-linecap="round"><path d="m143 116 84 58M137 168l93-62"/></g>
+  <g fill="#203c51" stroke="#b0d7e8" stroke-width="2"><ellipse cx="137" cy="115" rx="33" ry="12"/><ellipse cx="231" cy="105" rx="33" ry="12"/><ellipse cx="132" cy="172" rx="33" ry="12"/><ellipse cx="234" cy="177" rx="33" ry="12"/></g>
+  <g stroke="#81aac1" stroke-width="2" opacity=".8"><path d="m111 111 52 8m42-18 51 8m-149 59 50 8m52-3 51 8"/></g>
+  <path d="m169 124 25-5 20 29-22 30-29-22Z" fill="url(#body)" stroke="#a1c7dc" stroke-width="1.5"/>
+  <path d="m173 131 18-4 10 16-23 6Z" fill="#19334b"/><path d="m170 155 19 13 13-18" stroke="#658faa" stroke-width="2"/>
+  <circle cx="194" cy="171" r="3" fill="#e0c16c"/>
+  <path d="M319 166v97m-5-97h10m-10 97h10" stroke="#7e9bad"/>
+  <text x="331" y="221" fill="#adc9dd" font-family="Segoe UI, Arial, sans-serif" font-size="17">z</text>
+  <rect x="36" y="43" width="126" height="31" rx="6" fill="#18334a" stroke="#3e5f78"/>
+  <circle cx="51" cy="58" r="3.5" fill="#8acde5"/><text x="64" y="64" fill="#b9d4e7" font-family="Segoe UI, Arial, sans-serif" font-size="15">Vehicle 024</text>
+  <path d="M100 75v21" stroke="#8da9ba"/>
+  <text x="34" y="242" fill="#97b2c9" font-family="Segoe UI, Arial, sans-serif" font-size="13">Position history</text>
+</svg>

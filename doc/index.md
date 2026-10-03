@@ -9,7 +9,7 @@ permalink: /
   <div class="landing-hero-grid">
     <div class="landing-hero-copy">
       <p class="landing-kicker">Open source &middot; Urban air mobility &middot; Fast-time</p>
-      <h1>Fast-time simulation platform for low-altitude air mobility</h1>
+      <h1>Fast-time simulation platform for <span class="landing-nowrap">low-altitude</span> air mobility</h1>
       <p class="landing-lead">Design structured airspace in <strong>LOFT-Edit</strong>, then run and compare operating policies in <strong>LOFT-Sim</strong>, in one reproducible environment.</p>
       <div class="landing-actions">
         <a class="landing-button landing-button-primary landing-button-with-icon" href="{{ '/documentation/' | relative_url }}">
@@ -27,7 +27,7 @@ permalink: /
       </div>
     </div>
     <figure class="landing-hero-visual">
-      <img src="{{ '/figures/simulator/sample-demo-web-viewer.webp' | relative_url }}" alt="LOFT-Sim browser viewer running the Ann Arbor sample scenario" loading="eager" decoding="async">
+      <img src="{{ '/figures/simulator/sample-demo-web-viewer.webp' | relative_url }}" alt="LOFT-Sim browser viewer running the Ann Arbor sample scenario" width="1800" height="1060" loading="eager" decoding="async">
       <figcaption>The LOFT-Sim browser viewer running the Ann Arbor North Campus sample scenario.</figcaption>
     </figure>
   </div>
@@ -57,7 +57,7 @@ permalink: /
 
   <article class="landing-spotlight">
     <figure class="landing-spotlight-media">
-      <img src="{{ '/figures/editor/sample-demo-project.webp' | relative_url }}" alt="LOFT-Edit showing corridors, vertiports and routes drawn over the Ann Arbor base map" loading="lazy" decoding="async">
+      <img src="{{ '/figures/editor/sample-demo-project.webp' | relative_url }}" alt="LOFT-Edit showing corridors, vertiports and routes drawn over the Ann Arbor base map" width="1800" height="1066" loading="lazy" decoding="async">
     </figure>
     <div class="landing-spotlight-copy">
       <p class="landing-kicker"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-map"/></svg>Geospatial anchor</p>
@@ -71,37 +71,37 @@ permalink: /
     </div>
   </article>
 
-  <article class="landing-spotlight landing-spotlight-reverse">
-    <figure class="landing-spotlight-media landing-spotlight-media-dark">
-      <svg class="landing-layers-svg" viewBox="0 0 560 360" role="img" aria-labelledby="layers-title" xmlns="http://www.w3.org/2000/svg">
-        <title id="layers-title">Network operation layer above the vehicle execution layer</title>
-        <defs>
-          <marker id="lm-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="#7dd3fc"/></marker>
-          <marker id="lm-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="#fbbf24"/></marker>
-        </defs>
-        <g class="ls-layer ls-net">
-          <rect x="20" y="22" width="520" height="138" rx="14"/>
-          <text class="ls-title" x="40" y="52">Network operation layer</text>
-          <g class="ls-chip"><rect x="40" y="72" width="150" height="68" rx="9"/><text class="ls-chip-title" x="56" y="98">Corridor</text><text class="ls-chip-sub" x="56" y="122">occupancy 4 &middot; open</text></g>
-          <g class="ls-chip"><rect x="205" y="72" width="150" height="68" rx="9"/><text class="ls-chip-title" x="221" y="98">Vertiport</text><text class="ls-chip-sub" x="221" y="122">queue 2 &middot; pads 1/3</text></g>
-          <g class="ls-chip"><rect x="370" y="72" width="150" height="68" rx="9"/><text class="ls-chip-title" x="386" y="98">Junction</text><text class="ls-chip-sub" x="386" y="122">FCFS &middot; 1 waiting</text></g>
-        </g>
-        <g class="ls-arrows">
-          <path d="M200 160 V214" marker-end="url(#lm-b)"/>
-          <text class="ls-label ls-label-b" x="190" y="192" text-anchor="end">instructions</text>
-          <path d="M360 214 V160" marker-end="url(#lm-o)"/>
-          <text class="ls-label ls-label-o" x="370" y="192">reported states</text>
-        </g>
-        <g class="ls-layer ls-veh">
-          <rect x="20" y="216" width="520" height="122" rx="14"/>
-          <text class="ls-title" x="40" y="246">Vehicle execution layer</text>
-          <path class="ls-path" d="M48 300 C 140 250, 240 330, 330 290 S 480 270, 520 296"/>
-          <g class="ls-veh-dot"><circle cx="110" cy="279" r="7"/></g>
-          <g class="ls-veh-dot"><circle cx="246" cy="302" r="7"/></g>
-          <g class="ls-veh-dot"><circle cx="402" cy="283" r="7"/></g>
-          <text class="ls-chip-sub" x="40" y="330">estimator &middot; controller &middot; dynamics, per vehicle</text>
-        </g>
-      </svg>
+  <article class="landing-spotlight landing-spotlight-reverse" id="network-operation">
+    <figure class="landing-spotlight-media landing-layers-figure">
+      <div class="landing-resource-illustration">
+        <div class="landing-figure-heading"><span>Network operation layer</span><span class="landing-figure-tag">Resource view</span></div>
+        <img src="{{ '/figures/landing/airspace-resources.svg' | relative_url }}" alt="Two air corridors meet at junction J1, with flight paths connecting a rooftop vertiport and a ground-level vertiport" width="720" height="310" loading="lazy" decoding="async">
+        <div class="landing-resource-states" aria-label="Illustrative resource states">
+          <div><span>Corridor C1</span><strong>04 <small>vehicles</small></strong><span class="landing-state-label">Open to traffic</span></div>
+          <div><span>Junction J1</span><strong>01 <small>waiting</small></strong><span class="landing-state-label landing-state-maize">FCFS sequencing</span></div>
+          <div><span>Vertiport V1</span><strong>1 / 3 <small>pads</small></strong><span class="landing-state-label">Capacity available</span></div>
+        </div>
+      </div>
+      <div class="landing-layer-feedback"><span>&darr; Instructions</span><span>&uarr; Reported states</span></div>
+      <div class="landing-vehicle-illustration">
+        <div class="landing-figure-heading"><span>Vehicle execution layer</span><span class="landing-figure-tag">Single-vehicle view</span></div>
+        <div class="landing-vehicle-detail">
+          <img src="{{ '/figures/landing/vehicle-execution.svg' | relative_url }}" alt="A single vehicle following a 3D route, with its position history, ground projection and velocity vector" width="380" height="340" loading="lazy" decoding="async">
+          <div class="landing-state-exchange" aria-label="Vehicle reports state to the controller; the controller returns motion targets">
+            <span>State</span><svg viewBox="0 0 64 32" aria-hidden="true"><path d="M3 8h54m-8-6 9 6-9 6M61 24H7m8-6-9 6 9 6"/></svg><span>Control</span>
+          </div>
+          <div class="landing-telemetry">
+            <div class="landing-telemetry-title"><span class="landing-status-dot"></span>Vehicle 024</div>
+            <dl>
+              <div><dt>Position / x, y</dt><dd>128.4, 64.2 <small>m</small></dd></div>
+              <div><dt>Altitude / z</dt><dd>60.0 <small>m</small></dd></div>
+              <div><dt>Ground speed</dt><dd>12.5 <small>m/s</small></dd></div>
+              <div><dt>Flight mode</dt><dd class="landing-telemetry-mode">Cruise</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+      <figcaption>Estimator &middot; controller &middot; dynamics, per vehicle. <span>Illustrative states.</span></figcaption>
     </figure>
     <div class="landing-spotlight-copy">
       <p class="landing-kicker"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-layers"/></svg>Network operation layer</p>
@@ -169,22 +169,20 @@ permalink: /
 <section class="landing-section landing-start" id="get-started" aria-labelledby="landing-start-title">
   <div class="landing-section-heading landing-section-heading-center">
     <p class="landing-kicker">Get started</p>
-    <h2 id="landing-start-title">Up and running in three commands</h2>
-    <p>Python 3.12 or newer. The first viewer run downloads the browser bundle once; headless runs never need it.</p>
+    <h2 id="landing-start-title">Run a sample simulation</h2>
   </div>
   <div class="landing-start-cards">
     <div class="landing-terminal">
       <div class="landing-terminal-bar"><span></span><span></span><span></span><em>terminal</em></div>
-      <pre><code><span class="t-c"># install</span>
+      <pre><code><span class="t-c"># Get LOFT-Sim</span>
 git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
 cd LOFT-Sim
+
+<span class="t-c"># Install</span>
 pip install -e .
 
-<span class="t-c"># run the sample scenario in the browser viewer</span>
-loft-sim run
-
-<span class="t-c"># or headless, writing outputs only</span>
-loft-sim run --nogui</code></pre>
+<span class="t-c"># Run the sample scenario</span>
+loft-sim run</code></pre>
     </div>
     <div class="landing-next">
       <h3>Then continue with</h3>

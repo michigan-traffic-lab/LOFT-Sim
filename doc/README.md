@@ -29,7 +29,8 @@ doc/
   _data/docs_nav.yml     full documentation map (sections and pages)
   _layouts/default.html  the single layout: landing page, docs pages, search modal, footer
   _includes/             MathJax include (currently unused by the layout)
-  assets/css/style.scss  all site styling (minima base + landing + docs)
+  assets/css/style.scss  shared styling (minima base + docs), imports product styles
+  _sass/_product.scss    product-page typography, diagrams and desktop layout
   assets/js/docs.js      navigation, landing-page tabs/reveal, section numbers, TOC, search
   assets/img/            LOFT-Sim icons
   figures/landing/       landing-page diagrams and the case-study figure
@@ -52,6 +53,15 @@ doc/
 Every page carries `permalink:` front matter; internal links use
 `{{ '/path/' | relative_url }}` (or `../path/` relative links), never raw
 `.md` file names, so they resolve under the GitHub Pages base path.
+
+The product page uses small, editable SVG illustrations for airspace resources
+and vehicle execution. Resource and vehicle readouts are labeled illustrative;
+they are not live simulation telemetry. The original architecture diagram is
+retained on the product page. Desktop browser use is the primary layout target.
+Preserve the established project wording when refining visuals and typography;
+do not rewrite technical claims or add explanatory copy without checking the
+maintained project materials and the project owner's intended meaning.
+Reuse the existing SVG icon symbols instead of adding raster icon packs.
 
 ## Local preview
 

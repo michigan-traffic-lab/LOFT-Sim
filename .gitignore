@@ -40,6 +40,12 @@ Thumbs.db
 tmp*/
 *.tmp
 
+# Local documentation builds and caches never belong in release history.
+_site/
+.jekyll-cache/
+.jekyll-metadata
+.sass-cache/
+
 # ---------------------------------------------------------------------------
 # Experiment artifacts and remote-execution tooling
 #
