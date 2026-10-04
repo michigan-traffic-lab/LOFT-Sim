@@ -17,8 +17,6 @@ Run validation first when you want the package to represent a reviewed scenario.
 4. Confirm the export.
 5. Open the exported folder and check that the expected files exist.
 
-![Export package]({{ '/figures/editor/export-package-dialog.webp' | relative_url }})
-
 ## Run in LOFT-Sim
 
 LOFT-Sim has no project picker; it runs from the command line against the
@@ -57,4 +55,18 @@ infrastructure files. When the source project has no background, export creates
 `network/empty_map.osm` so LOFT-Sim still receives the required background
 document.
 
-![Exported package structure]({{ '/figures/editor/export-package-structure.png' | relative_url }})
+```text
+<package>/
+|-- config/
+|   |-- additional.xml
+|   |-- demand_config.xml
+|   |-- operation_strategy.xml      # when the scenario references one
+|   `-- simulation_config.xml
+|-- export/
+|   `-- sim_outputs/                # LOFT-Sim run outputs
+|-- network/
+|   |-- airspace_network.osm
+|   |-- <background>.osm            # empty_map.osm when the project has no background
+|   `-- infrastructure.osm          # when the project has CNS sites
+`-- package_manifest.json
+```
