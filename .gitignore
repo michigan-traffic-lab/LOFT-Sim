@@ -1,0 +1,45 @@
+# ---------------------------------------------------------------------------
+# Generated at build or run time — never commit.
+# ---------------------------------------------------------------------------
+# JOSM profile, caches, downloaded JOSM jar, python_environment.json
+/runtime/
+# Compiled plugin classes
+/plugin/build/
+# Built plugin jar (published as a release asset instead)
+/plugin/dist/
+build/
+dist/
+*.egg-info/
+
+# Scenario outputs and exports (editor and simulator)
+examples/*/export/
+examples/*/outputs/
+examples/*/sim_outputs/
+examples/*/batch_runs/
+examples/*/network/backups/
+workspace/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+pytest-of-*/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / OS / tooling
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/
+.codex/
+*.log
+*.tmp
+
+# Working notes kept out of the release tree
+_reference/

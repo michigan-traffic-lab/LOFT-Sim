@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "loft-edit"
+version = "1.0.0rc1"
+description = "JOSM-based editor for LOFT-Sim digital airspace networks."
+readme = "README.md"
+requires-python = ">=3.12"
+# License: to be finalized before public release (expected BSD-3-Clause,
+# matching LOFT-Sim). See LICENSE.
+# license = {file = "LICENSE"}
+dependencies = [
+    "networkx>=3.0",
+    # The simulator package. The editor imports its tag vocabulary through
+    # loft_edit.contract and authors every document against it. It is normally
+    # installed from the sibling checkout (pip install -e ../LOFT-Sim) so that
+    # the two repositories move together; see README.md (Install).
+    "loft-sim>=1.0.0rc1",
+]
+
+[project.scripts]
+loft-edit = "loft_edit.cli:main"
+loft-edit-launch = "loft_edit.launcher.entry:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+loft_edit = ["resources/**/*"]
+
+[tool.pytest.ini_options]
+# -ra prints the reason for every skipped, xfailed and errored test on EVERY
+# run. A skip whose reason is invisible is indistinguishable from a pass, and
+# the skips in this suite guard the checks that are most expensive to lose:
+# tests/test_josm_plugin_runtime.py holds the only measurement of what JOSM's
+# own validator says about our data, so a moved JOSM jar would quietly retire
+# it. Set LOFT_EDIT_REQUIRE_JOSM_HARNESS=1 to turn those skips into failures
+# on a machine that is supposed to have the JOSM/JDK toolchain.
+addopts = "-ra"
+testpaths = ["tests"]

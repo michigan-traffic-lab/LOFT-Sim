@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<operation_strategy strategy_id="sample_demo_operation_v2" schema_version="2.0">
+  <strategic />
+  <tactical>
+    <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
+  </tactical>
+  <contingency />
+</operation_strategy>

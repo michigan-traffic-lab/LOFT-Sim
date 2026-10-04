@@ -1,0 +1,215 @@
+<?xml version='1.0' encoding='utf-8'?>
+<osm version="0.6" generator="LOFT-Edit sample">
+  <bounds minlat="42.2800000" minlon="-83.7400000" maxlat="42.2860000" maxlon="-83.7320000" origin="LOFT-Edit sample" />
+  <node id="-1" lat="42.2815000" lon="-83.7385000">
+    <tag k="node_type" v="vertiport" />
+    <tag k="altitude" v="0" />
+    <tag k="node_id" v="vertiport_001" />
+    <tag k="pad_count" v="3" />
+  </node>
+  <node id="-2" lat="42.2855000" lon="-83.7335000">
+    <tag k="node_type" v="vertiport" />
+    <tag k="altitude" v="0" />
+    <tag k="node_id" v="vertiport_002" />
+    <tag k="pad_count" v="3" />
+  </node>
+  <node id="-3" lat="42.2815000" lon="-83.7335000">
+    <tag k="node_type" v="vertiport" />
+    <tag k="altitude" v="0" />
+    <tag k="node_id" v="vertiport_003" />
+    <tag k="pad_count" v="3" />
+  </node>
+  <node id="-4" lat="42.2835000" lon="-83.7360000">
+    <tag k="node_type" v="intersection" />
+    <tag k="altitude" v="80" />
+    <tag k="node_id" v="node_001" />
+  </node>
+  <node id="-5" lat="42.2825000" lon="-83.7345000">
+    <tag k="node_type" v="diverging_point" />
+    <tag k="altitude" v="80" />
+    <tag k="node_id" v="node_002" />
+  </node>
+  <node id="-6" lat="42.2820000" lon="-83.7378000">
+    <tag k="node_type" v="waypoint" />
+    <tag k="altitude" v="80" />
+    <tag k="node_id" v="node_003" />
+  </node>
+  <node id="-7" lat="42.2848000" lon="-83.7345000">
+    <tag k="node_type" v="waypoint" />
+    <tag k="altitude" v="80" />
+    <tag k="node_id" v="node_004" />
+  </node>
+  <node id="-8" lat="42.2820000" lon="-83.7340000">
+    <tag k="node_type" v="waypoint" />
+    <tag k="altitude" v="80" />
+    <tag k="node_id" v="node_005" />
+  </node>
+  <node id="-9" lat="42.2832000" lon="-83.7383000">
+    <tag k="node_type" v="waypoint" />
+    <tag k="altitude" v="100" />
+    <tag k="node_id" v="node_006" />
+  </node>
+  <node id="-10" lat="42.2848000" lon="-83.7355000">
+    <tag k="node_type" v="waypoint" />
+    <tag k="altitude" v="100" />
+    <tag k="node_id" v="node_007" />
+  </node>
+  <node id="-11" lat="42.2846000" lon="-83.7334000">
+    <tag k="node_type" v="waypoint" />
+    <tag k="altitude" v="100" />
+    <tag k="node_id" v="node_008" />
+  </node>
+  <node id="-12" lat="42.2832000" lon="-83.7370000">
+    <tag k="node_type" v="waypoint" />
+    <tag k="altitude" v="100" />
+    <tag k="node_id" v="node_009" />
+  </node>
+  <way id="-100">
+    <nd ref="-1" />
+    <nd ref="-6" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_001" />
+    <tag k="way_type" v="vertiport_terminal" />
+  </way>
+  <way id="-101">
+    <nd ref="-6" />
+    <nd ref="-1" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_002" />
+    <tag k="way_type" v="vertiport_terminal" />
+  </way>
+  <way id="-102">
+    <nd ref="-7" />
+    <nd ref="-2" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_003" />
+    <tag k="way_type" v="vertiport_terminal" />
+  </way>
+  <way id="-103">
+    <nd ref="-2" />
+    <nd ref="-7" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_004" />
+    <tag k="way_type" v="vertiport_terminal" />
+  </way>
+  <way id="-104">
+    <nd ref="-8" />
+    <nd ref="-3" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_005" />
+    <tag k="way_type" v="vertiport_terminal" />
+  </way>
+  <way id="-105">
+    <nd ref="-3" />
+    <nd ref="-8" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_006" />
+    <tag k="way_type" v="vertiport_terminal" />
+  </way>
+  <way id="-106">
+    <nd ref="-6" />
+    <nd ref="-4" />
+    <tag k="nominal_speed" v="14" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="hybrid,quadrotor" />
+    <tag k="corridor_id" v="corridor_007" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-112">
+    <nd ref="-4" />
+    <nd ref="-7" />
+    <tag k="nominal_speed" v="14" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="hybrid,quadrotor" />
+    <tag k="corridor_id" v="corridor_008" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-107">
+    <nd ref="-7" />
+    <nd ref="-4" />
+    <tag k="nominal_speed" v="14" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="hybrid,quadrotor" />
+    <tag k="corridor_id" v="corridor_009" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-113">
+    <nd ref="-4" />
+    <nd ref="-6" />
+    <tag k="nominal_speed" v="14" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="hybrid,quadrotor" />
+    <tag k="corridor_id" v="corridor_010" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-108">
+    <nd ref="-4" />
+    <nd ref="-5" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_011" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-114">
+    <nd ref="-5" />
+    <nd ref="-8" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_012" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-109">
+    <nd ref="-8" />
+    <nd ref="-5" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_013" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-115">
+    <nd ref="-5" />
+    <nd ref="-4" />
+    <tag k="nominal_speed" v="9" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="all" />
+    <tag k="corridor_id" v="corridor_014" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-110">
+    <nd ref="-1" />
+    <nd ref="-9" />
+    <nd ref="-10" />
+    <nd ref="-2" />
+    <tag k="nominal_speed" v="17" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="hybrid" />
+    <tag k="corridor_id" v="corridor_015" />
+    <tag k="way_type" v="corridor" />
+  </way>
+  <way id="-111">
+    <nd ref="-2" />
+    <nd ref="-11" />
+    <nd ref="-12" />
+    <nd ref="-1" />
+    <tag k="nominal_speed" v="17" />
+    <tag k="geofencing_buffer" v="40" />
+    <tag k="vehicle_access" v="hybrid" />
+    <tag k="corridor_id" v="corridor_016" />
+    <tag k="way_type" v="corridor" />
+  </way>
+</osm>

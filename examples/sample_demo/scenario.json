@@ -1,0 +1,29 @@
+{
+  "created_at": "2026-05-29T14:03:33",
+  "files": {
+    "additional_config": "config/additional.xml",
+    "demand": "config/demand_config.xml",
+    "network": "network/airspace_network.osm",
+    "export_manifest": "export/package_manifest.json",
+    "simulation_config": "config/simulation_config.xml",
+    "background_osm": "network/ann_arbor_north_campus.osm",
+    "operation_strategy": "config/operation_strategy.xml",
+    "infrastructure": "network/infrastructure.osm"
+  },
+  "josm": {
+    "preset": "josm/presets/loft_airspace_presets.xml",
+    "style": "josm/styles/loft_airspace.mapcss",
+    "validator": "josm/validator/loft_airspace.validator.mapcss"
+  },
+  "name": "sample_demo",
+  "schema": "src/loft_edit/resources/schema/airspace_schema.json",
+  "title": "Michigan Medicine to NCRC Medical and Research Network",
+  "description": "A compact multi-route example with merging, diverging, all built-in UAV profiles, four contingency landing sites, and a CNS infrastructure layer (comm / nav / surv sites).",
+  "default_example": true,
+  "map_mode": "real_world",
+  "map_reference": {
+    "type": "osm_file",
+    "file": "network/ann_arbor_north_campus.osm",
+    "place_name": "Ann Arbor, Michigan"
+  }
+}

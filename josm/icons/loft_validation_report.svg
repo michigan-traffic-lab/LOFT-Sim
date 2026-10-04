@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- The Open Report button in JOSM's Validation Results button row: the
+       standalone HTML validation report as a sheet of findings.
+
+       See loft_demand.svg for the JOSM conventions all of these follow (24x24
+       filled to the edge, Tango palette, solid shapes, no hairlines).
+
+       THE REPORT IS A LIST OF FINDINGS, so the glyph is four bars on a sheet
+       rather than a page outline: at 16px a page corner fold is two pixels of
+       nothing, while bars survive. The bars are the two blues the corridor icons
+       use, and the LAST one is #df421e - the alert colour loft_auto_split.svg
+       reserves for the thing that needs a human - because the report exists for
+       the soft diagnostics, which are exactly the findings that ask someone to
+       look. The bars are 3 units tall, so they are still 2px at SMALLICON. -->
+  <rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff" stroke="#2e3436" stroke-width="2"/>
+  <rect x="4.5" y="5" width="15" height="3" fill="#3465a4"/>
+  <rect x="4.5" y="10" width="15" height="3" fill="#729fcf"/>
+  <rect x="4.5" y="15" width="9" height="3" fill="#df421e"/>
+</svg>

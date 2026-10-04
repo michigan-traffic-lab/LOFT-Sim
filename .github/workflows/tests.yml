@@ -1,0 +1,94 @@
+name: Editor tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout LOFT-Edit
+        uses: actions/checkout@v4
+        with:
+          path: LOFT-Edit
+
+      - name: Checkout LOFT-Sim (sibling layout, as users install it)
+        # The editor writes every file against the simulator's vocabulary and
+        # imports the `loft` package through its contract gate, which prefers a
+        # sibling checkout named LOFT-Sim. While LOFT-Sim is private this step
+        # needs a read token in the LOFT_SIM_READ_TOKEN secret; once it is
+        # public the token can be dropped.
+        uses: actions/checkout@v4
+        with:
+          repository: michigan-traffic-lab/LOFT-Sim
+          path: LOFT-Sim
+          token: ${{ secrets.LOFT_SIM_READ_TOKEN || github.token }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java 17 (JOSM plugin build and harnesses)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache the pinned JOSM jar
+        # plugin/build_plugin.py downloads the JOSM revision pinned in
+        # plugin/josm_version.txt into runtime/josm/ when no JOSM is installed.
+        uses: actions/cache@v4
+        with:
+          path: LOFT-Edit/runtime/josm
+          key: josm-${{ hashFiles('LOFT-Edit/plugin/josm_version.txt') }}
+
+      - name: Install the simulator, the editor and pytest
+        working-directory: LOFT-Edit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ../LOFT-Sim
+          python -m pip install -e .
+          python -m pip install pytest
+
+      - name: Verify the editor/simulator binding
+        working-directory: LOFT-Edit
+        run: loft-edit doctor
+
+      - name: Generated artifacts are fresh (schema, presets, ignore file)
+        working-directory: LOFT-Edit
+        run: python dev-tools/generate_schema.py --check
+
+      - name: Sample project is what the writers emit
+        working-directory: LOFT-Edit
+        run: |
+          python dev-tools/build_sample_demo.py
+          git diff --exit-code -- examples/sample_demo
+          untracked="$(git status --porcelain --untracked-files=all -- examples/sample_demo)"
+          if [ -n "$untracked" ]; then
+            echo "build_sample_demo.py left files that are not committed:"
+            echo "$untracked"
+            exit 1
+          fi
+
+      - name: Editor conventions
+        working-directory: LOFT-Edit
+        run: python dev-tools/check_conventions.py
+
+      - name: Build the JOSM plugin and run its harnesses
+        working-directory: LOFT-Edit
+        env:
+          LOFT_EDIT_REQUIRE_JOSM_HARNESS: "1"
+        run: python plugin/build_plugin.py --test
+
+      - name: Python tests
+        working-directory: LOFT-Edit
+        env:
+          LOFT_EDIT_REQUIRE_JOSM_HARNESS: "1"
+        run: python -m pytest -q

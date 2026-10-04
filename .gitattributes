@@ -1,0 +1,31 @@
+# Normalize line endings: text files are stored with LF in the repository.
+* text=auto
+
+*.py text eol=lf
+*.java text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.txt text eol=lf
+*.cfg text eol=lf
+*.xml text eol=lf
+*.json text eol=lf
+*.mapcss text eol=lf
+*.osm text eol=lf
+*.MF text eol=lf
+*.plist text eol=lf
+*.svg text eol=lf
+*.desktop text eol=lf
+*.sh text eol=lf
+*.cmd text eol=crlf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.jar binary
+
+# POSIX launchers have no extension; a CR after `#!/bin/sh` makes the kernel
+# look for an interpreter named "sh\r" and the macOS bundle silently fails.
+launchers/LOFT-Edit.app/Contents/MacOS/* text eol=lf

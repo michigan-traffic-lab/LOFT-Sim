@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- Left-sidebar button for Auto-Split Corridors: one corridor becoming two
+       independent segments at the node between them.
+
+       See loft_demand.svg for the JOSM conventions all three of these follow
+       (24x24 filled to the edge, Tango palette, solid shapes, no hairlines).
+
+       THE SPLIT POINT IS THE WHOLE MEANING, so it is the visual focus: the node
+       is a big white disc with a thick #df421e ring, the only alert-coloured
+       thing in the three icons, and the two segments stop clear of it instead of
+       running through. The previous version said the same thing with two small
+       end caps and two thin red tick marks, and at 16px the ticks were 1.6px of
+       nothing while the caps read as one dashed line. The two segments carry
+       DIFFERENT blues because after the split they are two objects with two
+       corridor_ids, not one line with a gap in it. -->
+  <rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff" stroke="#2e3436" stroke-width="2"/>
+  <rect x="2.5" y="10.25" width="6" height="3.5" fill="#3465a4"/>
+  <rect x="15.5" y="10.25" width="6" height="3.5" fill="#729fcf"/>
+  <circle cx="12" cy="12" r="4" fill="#ffffff" stroke="#df421e" stroke-width="2.5"/>
+</svg>

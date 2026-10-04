@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=LOFT-Edit
+GenericName=UAM Airspace Network Editor
+Comment=Author and validate LOFT-Sim airspace networks in JOSM
+Categories=Science;Engineering;Education;
+Keywords=UAM;airspace;JOSM;OSM;simulation;LOFT-Sim;
+Terminal=false
+StartupNotify=true
+
+# Exec and Icon must be ABSOLUTE paths in an installed .desktop file, and a
+# checkout has no fixed location, so this file ships as a template. Install it
+# with:
+#
+#   launchers/install_linux_desktop_entry.sh
+#
+# which rewrites these lines with the checkout's real path and copies the
+# result to ~/.local/share/applications/. Running this file as-is from the
+# checkout works in file managers that resolve a relative Exec against the
+# file's own directory, but that is not guaranteed by the spec.
+Exec=./loft-edit.sh
+Icon=./LOFT-Edit.app/Contents/Resources/ControlPanelIcon.png
+Path=.
