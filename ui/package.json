@@ -1,0 +1,36 @@
+{
+  "name": "loft-sim-ui",
+  "version": "0.10.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "vitest run",
+    "mock:data": "python3 scripts/gen_mock_data.py --network public/data/network/airspace_network.osm --output mock/mock_telemetry.json --drones 1000",
+    "mock:ws": "node scripts/mock_ws_server.mjs --data mock/mock_telemetry.json --hz 60",
+    "verify:render": "node scripts/verify-render.mjs",
+    "docs": "node scripts/gen-docs.mjs",
+    "perf": "node scripts/perf/perf-bench.mjs",
+    "perf:diff": "node scripts/perf/perf-diff.mjs",
+    "perf:record": "node scripts/perf/perf-bench.mjs --record"
+  },
+  "dependencies": {
+    "manifold-3d": "^3.5.1",
+    "stats.js": "^0.17.0",
+    "three": "^0.180.0",
+    "tweakpane": "^4.0.5",
+    "tweakpane-plugin-file-import": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.7.2",
+    "@types/stats.js": "^0.17.4",
+    "@types/three": "^0.184.0",
+    "marked": "^18.0.5",
+    "puppeteer-core": "^25.2.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.12",
+    "vitest": "^3.2.4"
+  }
+}

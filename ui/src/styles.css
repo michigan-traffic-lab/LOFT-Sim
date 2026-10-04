@@ -1,0 +1,498 @@
+:root {
+  color: #172126;
+  background: #dce7ef;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+#root,
+.app-shell {
+  width: 100vw;
+  height: 100vh;
+}
+
+.app-shell {
+  position: relative;
+  background: #dce7ef;
+  overflow: hidden;
+}
+
+.scene-shell {
+  position: absolute;
+  inset: 0;
+}
+
+.scene-host {
+  position: absolute;
+  inset: 0;
+}
+
+.scene-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.scene-host canvas:active {
+  cursor: grabbing;
+}
+
+.control-panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 3;
+  width: 320px;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  padding: 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #142126;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(11, 20, 24, 0.28),
+    0 8px 20px rgba(11, 20, 24, 0.22),
+    0 22px 48px rgba(11, 20, 24, 0.18);
+  /* Firefox: slim translucent thumb in the panel's grey family, no track. */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(187, 188, 196, 0.32) transparent;
+}
+
+/* Chromium/WebKit: a floating, rounded thumb that matches the dark theme. */
+.control-panel::-webkit-scrollbar {
+  width: 10px;
+}
+
+.control-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.control-panel::-webkit-scrollbar-thumb {
+  background-color: rgba(187, 188, 196, 0.28);
+  border-radius: 8px;
+  /* Transparent border + padding-box clip insets the thumb so it floats off the edge. */
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.control-panel::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(187, 188, 196, 0.45);
+}
+
+.hud {
+  position: absolute;
+  left: 24px;
+  top: 24px;
+  z-index: 2;
+  max-width: min(520px, calc(100vw - 380px));
+  padding: 14px 16px;
+  color: #f6fbff;
+  background: rgba(14, 25, 30, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(11, 20, 24, 0.24),
+    0 6px 16px rgba(11, 20, 24, 0.2),
+    0 18px 40px rgba(11, 20, 24, 0.16);
+  backdrop-filter: blur(14px);
+}
+
+.hud__title {
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.hud__stats {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(246, 251, 255, 0.78);
+}
+
+.hud-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hud-section + .hud-section {
+  margin-top: 5px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hud-section__title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(246, 251, 255, 0.5);
+}
+
+/* Renders as if its rows were direct section children, so the section's gap keeps applying. */
+.hud-selected-detail {
+  display: contents;
+}
+
+.hud-selected-detail.is-hidden {
+  display: none;
+}
+
+.hud-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.hud-sep {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.hud-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-value {
+  transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.hud-value--status.is-playing {
+  color: #6ee7a8;
+}
+
+.hud-value--status.is-paused {
+  color: #f5c469;
+}
+
+.hud-value.is-empty {
+  color: rgba(246, 251, 255, 0.4);
+}
+
+/* stats.js FPS meter; its hardcoded inline placement is stripped at mount so these rules govern. */
+.stats-panel {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  z-index: 2;
+}
+
+.help-panel {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2;
+  max-width: min(470px, calc(100vw - 380px));
+  padding: 10px 12px;
+  color: rgba(246, 251, 255, 0.86);
+  background: rgba(14, 25, 30, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(11, 20, 24, 0.2),
+    0 6px 16px rgba(11, 20, 24, 0.16),
+    0 16px 36px rgba(11, 20, 24, 0.14);
+  font-size: 12px;
+  line-height: 1.4;
+  text-wrap: pretty;
+  backdrop-filter: blur(14px);
+  overflow-wrap: anywhere;
+}
+
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #f6fbff;
+  background:
+    linear-gradient(rgba(220, 231, 239, 0.76), rgba(220, 231, 239, 0.76)),
+    #dce7ef;
+  transition: opacity 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.loading-overlay--hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-overlay__spinner {
+  width: 46px;
+  height: 46px;
+  border: 4px solid rgba(20, 33, 38, 0.18);
+  border-top-color: #142126;
+  border-radius: 50%;
+  animation: loading-spin 780ms linear infinite;
+}
+
+.loading-overlay__text {
+  margin-top: 14px;
+  color: #142126;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.label-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.corridor-label {
+  position: absolute;
+  min-width: 64px;
+  padding: 5px 8px;
+  background: rgba(18, 29, 34, 0.82);
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgba(11, 20, 24, 0.18);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  transform: translate3d(-9999px, -9999px, 0);
+  translate: -50% -100%;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.uav-label {
+  position: absolute;
+  display: none;
+  min-width: 58px;
+  padding: 3px 6px;
+  color: #f6fbff;
+  background: rgba(20, 33, 38, 0.74);
+  border: 1px solid rgba(246, 251, 255, 0.24);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transform: translate(-9999px, -9999px);
+  translate: -50% -50%;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.label-layer--uav-visible .uav-label {
+  display: block;
+}
+
+.uav-label--selected {
+  color: #142126;
+  background: #ffffff;
+  border-color: #47c2ff;
+}
+
+.tp-dfwv {
+  position: static !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.control-panel .tp-rotv {
+  --tp-blade-value-width: 150px;
+  max-width: 100%;
+}
+
+.control-panel .tp-lblv {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+/* Checkbox rows don't need the wide value column the slider/dropdown rely on, so shrink
+   it to just the box and hand the freed width to the label (e.g. "Selected UVA's Route"
+   fits on one line). --bld-vw is Tweakpane's resolved value-column width; overriding it
+   here wins for this row since the default is declared up on .tp-rotv. */
+.control-panel .tp-lblv:has(.tp-ckbv_w) {
+  --bld-vw: 20px;
+}
+
+.control-readout {
+  margin-top: 12px;
+  padding: 10px;
+  color: rgba(246, 251, 255, 0.84);
+  background: rgba(187, 188, 196, 0.08);
+  border: 1px solid rgba(187, 188, 196, 0.14);
+  border-radius: 6px;
+  font-family: "Roboto Mono", "Source Code Pro", Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Set by the "Debug" checkbox: every readout section is debug instrumentation. */
+.control-panel--debug-hidden .control-readout {
+  display: none;
+}
+
+.control-readout__title {
+  margin-bottom: 8px;
+  color: rgba(246, 251, 255, 0.95);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.control-readout__row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  line-height: 1.45;
+}
+
+.control-readout__row + .control-readout__row {
+  margin-top: 6px;
+}
+
+.control-readout__row span {
+  color: rgba(187, 188, 196, 0.74);
+}
+
+.control-readout__row code {
+  min-width: 0;
+  color: #f6fbff;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 820px) {
+  .control-panel {
+    top: 12px;
+    right: 12px;
+    width: min(320px, calc(100vw - 24px));
+    max-height: min(560px, calc(100vh - 24px));
+  }
+
+  .control-panel .tp-dfwv {
+    width: min(100%, 358px) !important;
+    margin: 0;
+  }
+
+  .control-panel .tp-rotv {
+    --tp-blade-value-width: 70px;
+    width: min(100%, 358px) !important;
+    margin: 0;
+  }
+
+  .hud,
+  .help-panel {
+    left: 12px;
+    max-width: none;
+    width: min(calc(100vw - 24px), 366px);
+    overflow-wrap: anywhere;
+  }
+
+  /* Narrow screens invert the desktop corners: the top strip belongs to the control panel,
+     so the HUD returns to the bottom and the FPS meter takes the freed top-left. */
+  .hud {
+    top: auto;
+    bottom: 12px;
+  }
+
+  .stats-panel {
+    top: 12px;
+    left: 12px;
+    bottom: auto;
+  }
+
+  .help-panel {
+    bottom: 126px;
+  }
+}
+
+/* --- Motion polish -------------------------------------------------------- */
+
+/* Staggered entrance for the floating overlays once the scene is ready. The
+   `is-ready` class is added when the loading overlay hides; classList.add is
+   idempotent, so this plays once on first load and not again on scene reloads.
+   Declared as an animation (not a base opacity: 0) so the cards stay visible
+   if the initial load errors and `is-ready` is never set. */
+@keyframes overlay-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.app-shell.is-ready .control-panel {
+  animation: overlay-enter 380ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.app-shell.is-ready .hud {
+  animation: overlay-enter 380ms cubic-bezier(0.2, 0, 0, 1) 80ms both;
+}
+
+.app-shell.is-ready .help-panel,
+.app-shell.is-ready .stats-panel {
+  animation: overlay-enter 380ms cubic-bezier(0.2, 0, 0, 1) 160ms both;
+}
+
+/* Tactile press + smooth hover on the Tweakpane action buttons
+   (Reset view, Reset simulation, Reload scene). */
+.control-panel .tp-btnv_b {
+  transition:
+    transform 120ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.control-panel .tp-btnv_b:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.is-ready .control-panel,
+  .app-shell.is-ready .hud,
+  .app-shell.is-ready .help-panel,
+  .app-shell.is-ready .stats-panel {
+    animation: none;
+  }
+
+  .control-panel .tp-btnv_b:active {
+    transform: none;
+  }
+}
