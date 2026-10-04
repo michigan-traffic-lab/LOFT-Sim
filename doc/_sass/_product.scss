@@ -154,14 +154,10 @@ body.landing-page {
 .landing-cite h2 { font-size: 1.65rem; }
 .landing-cite-grid > div > p:not(.landing-kicker) { margin: 1rem 0 0; color: $product-muted; font-size: 0.94rem; line-height: 1.8; }
 .landing-repo-grid { display: grid; }
-.landing-repo-grid a, .landing-repo-grid a:visited { display: grid; grid-template-columns: 2.6rem 6.5rem minmax(0, 1fr); align-items: center; gap: 1rem; padding: 0.9rem 0; border-bottom: 1px solid $product-line; color: $product-ink; text-decoration: none; }
+.landing-repo-grid a, .landing-repo-grid a:visited { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-bottom: 1px solid $product-line; color: $product-ink; text-decoration: none; }
 .landing-repo-grid strong { font-size: 0.9rem; font-weight: 600; }
-.landing-repo-grid .landing-repo-desc { color: $product-muted; font-size: 0.84rem; }
+.landing-repo-grid span { color: $product-muted; font-size: 0.84rem; }
 .landing-repo-grid a:hover strong { color: #9edbfa; }
-// Illustrative line icons in a tinted tile: light blue for LOFT-Sim, maize for LOFT-Edit.
-.landing-repo-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border: 1px solid rgba(158, 219, 250, 0.28); border-radius: 8px; color: #9edbfa; background: rgba(158, 219, 250, 0.08); }
-.landing-repo-icon svg { display: block; width: 1.5rem; height: 1.5rem; }
-.landing-repo-icon-edit { border-color: rgba(255, 203, 5, 0.3); color: #ffcb05; background: rgba(255, 203, 5, 0.07); }
 
 // Content stays visible with or without JavaScript.
 .landing-main .is-reveal-pending, .landing-main .is-reveal-pending.is-revealed { opacity: 1; filter: none; transform: none; transition: none; will-change: auto; }
@@ -177,10 +173,7 @@ body.landing-page {
   .landing-hero-grid, .landing-spotlight, .landing-start-cards, .landing-cite-grid, .landing-included-grid { grid-template-columns: 1fr; }
   .landing-spotlight-reverse .landing-spotlight-media { order: 1; }
   .landing-spotlight-reverse .landing-spotlight-copy { order: 2; }
-  .landing-repo-grid a { grid-template-columns: 2.6rem minmax(0, 1fr); gap: 0.15rem 0.9rem; }
-  .landing-repo-icon { grid-row: span 2; }
-  .landing-repo-grid strong { align-self: end; }
-  .landing-repo-grid .landing-repo-desc { align-self: start; }
+  .landing-repo-grid a { grid-template-columns: 1fr; gap: 0.2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .landing-page *, .landing-page *::before, .landing-page *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }

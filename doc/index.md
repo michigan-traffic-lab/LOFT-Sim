@@ -202,16 +202,8 @@ loft-sim run</code></pre>
       <p>A paper describing LOFT-Sim is being written. Citation details will appear here when it is published; until then, please cite the repository.</p>
     </div>
     <div class="landing-repo-grid">
-      <a href="https://github.com/michigan-traffic-lab/LOFT-Sim">
-        <span class="landing-repo-icon landing-repo-icon-sim" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 4.5h6M14 4.5h6M7 4.5v2.8M17 4.5v2.8M7 7.3h10M9.6 7.3v1.5a2 2 0 0 0 2 2h.8a2 2 0 0 0 2-2V7.3"/><path d="M6 17.6C8.6 14 15.4 14 18 17.6" stroke-dasharray="1.2 2.6"/><circle cx="4.3" cy="19" r="1.9"/><circle cx="19.7" cy="19" r="1.9"/></svg></span>
-        <strong>LOFT-Sim</strong>
-        <span class="landing-repo-desc">Simulator, browser viewer, ACI, examples and documentation</span>
-      </a>
-      <a href="https://github.com/michigan-traffic-lab/LOFT-Edit">
-        <span class="landing-repo-icon landing-repo-icon-edit" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 16.2l.95-3.85 5.52-5.52a2.05 2.05 0 0 1 2.9 2.9l-5.52 5.52Z"/><path d="M12.95 12.35l2.9 2.9M16.77 8.53l2.9 2.9"/><path d="M4.59 18.01l2.22-6.02M8.46 11.73 12 16.2"/><circle cx="4" cy="19.6" r="1.7"/><circle cx="7.4" cy="10.4" r="1.7"/></svg></span>
-        <strong>LOFT-Edit</strong>
-        <span class="landing-repo-desc">JOSM-based airspace network editor</span>
-      </a>
+      <a href="https://github.com/michigan-traffic-lab/LOFT-Sim"><strong>LOFT-Sim</strong><span>Simulator, browser viewer, ACI, examples and documentation</span></a>
+      <a href="https://github.com/michigan-traffic-lab/LOFT-Edit"><strong>LOFT-Edit</strong><span>JOSM-based airspace network editor</span></a>
     </div>
   </div>
 </section>
