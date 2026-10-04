@@ -1175,11 +1175,21 @@ body.landing-page .site-footer a { color: rgba(255, 255, 255, 0.86); }
 }
 
 .aci-command-list > a,
-.aci-command-list > a:visited,
+.aci-command-list > a:visited {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid rgba($line, 0.72);
+  color: $body;
+  text-decoration: none;
+}
+
 .aci-domain-row,
 .aci-domain-row:visited {
   display: grid;
-  grid-template-columns: minmax(150px, 0.34fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 1rem;
   padding: 0.8rem 0;
   border-top: 1px solid rgba($line, 0.72);
@@ -1206,7 +1216,7 @@ body.landing-page .site-footer a { color: rgba(255, 255, 255, 0.86); }
 
 .aci-domain-row > div:first-child {
   display: grid;
-  grid-template-columns: minmax(110px, 0.32fr) minmax(0, 1fr);
+  grid-template-columns: 9rem minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -1220,6 +1230,7 @@ body.landing-page .site-footer a { color: rgba(255, 255, 255, 0.86); }
   color: $brand-dark;
   font-size: 0.88rem;
   text-align: right;
+  white-space: nowrap;
 }
 
 .aci-domain-row:hover .aci-domain-action {

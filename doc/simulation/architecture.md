@@ -19,8 +19,8 @@ layers write histories used for safety, efficiency, resilience, and
 external-impact evaluation.
 
 <figure>
-  <img src="{{ '/figures/simulator/framework.png' | relative_url }}" alt="LOFT-Sim receives separate network, demand, operation-strategy, and environment inputs; the network-operation layer monitors and manages airspace resources, the vehicle-execution layer realizes operational decisions as vehicle motion, and both layers produce evaluation outputs.">
-  <figcaption>LOFT-Sim simulation core: simulation inputs, the coupled network operation and vehicle execution layers, and evaluation outputs organized by safety, efficiency, resilience, and external-impact dimensions. This is Figure 2 from the maintained research paper.</figcaption>
+  <img src="{{ '/figures/landing/architecture.png' | relative_url }}" alt="LOFT-Sim architecture: simulation inputs (airspace network, demand, operating policy, operating environment) feed the network operation layer and the vehicle execution layer, which exchange per-flight instructions and reported vehicle states and produce evaluation outputs for safety, efficiency, resilience and external impact.">
+  <figcaption>LOFT-Sim architecture: simulation inputs, the coupled network operation and vehicle execution layers with their update intervals, and evaluation outputs in four dimensions.</figcaption>
 </figure>
 
 ## Scenario Input Contracts

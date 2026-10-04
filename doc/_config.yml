@@ -10,8 +10,6 @@ plugins:
   - jekyll-seo-tag
 header_pages:
   - documentation.md
-  - getting-started.md
-  - installation.md
   - tutorials.md
   - airspace-editor.md
   - simulation.md
