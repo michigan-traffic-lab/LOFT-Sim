@@ -14,8 +14,10 @@ runs only the LOFT hard checks, then writes the findings into JOSM's
 ## Run and Inspect
 
 1. Select an editable project layer.
-2. Open **Validation > Validate**, click the left-toolbar check mark, or press
-   **Validate** inside **Validation Results**.
+2. Open **Validation > Validate**, or press **Validate** inside **Validation
+   Results**. Only these two entry points run the LOFT checks; JOSM's own
+   Validation action (`Shift+V` by default) still runs JOSM's generic OSM
+   validator.
 3. Read errors, warnings, and informational rows in **Validation Results**.
 4. Click an object-linked finding to locate it on the map.
 5. Use JOSM's **Fix** button when that finding provides a quick fix, such as
@@ -42,6 +44,9 @@ Several `H` checks are warnings or info. Soft `S` diagnostics are never errors.
 
 Examples such as a missing optional `pad_count`, `nominal_speed`, or
 `vehicle_access` are informational because the simulator supplies defaults.
+A present but malformed `pad_count`, `nominal_speed`, or `geofencing_buffer`
+is a warning: the simulator ignores the value and uses the default an absent
+tag would get.
 Missing required IDs, invalid altitude, malformed demand, and broken
 cross-file references are errors.
 

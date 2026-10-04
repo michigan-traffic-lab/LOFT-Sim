@@ -5,7 +5,7 @@ default improves, this scenario adopts it. It is the older exemplar -- the
 actively maintained flagship, and what a bare `loft-sim run` executes, is
 `example/scenarios/sample_demo/` -- but it stays maintained because the
 tutorials under `example/tutorials/` and a number of tests draw their network
-and demand inputs from here. It mirrors the Airspace Editor workspace
+and demand inputs from here. It mirrors the LOFT-Edit project
 layout so network and simulation inputs live together instead of being split
 between top-level `configs/` and `map/output/` directories.
 

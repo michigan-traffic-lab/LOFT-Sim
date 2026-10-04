@@ -18,10 +18,11 @@ manual.
 ## Run Validation
 
 1. Select any project layer.
-2. Open **Validation > Validate** from the top menu, click the left-toolbar
-   check mark, or click **Validate** in JOSM's `Validation Results` panel. All
-   three entry points run the same LOFT-only hard checks; they do not run
-   JOSM's generic OSM tag checks.
+2. Open **Validation > Validate** from the top menu, or click **Validate** in
+   JOSM's `Validation Results` panel. Both entry points run the same LOFT-only
+   hard checks; they do not run JOSM's generic OSM tag checks. JOSM's own
+   Validation action (`Shift+V` by default) is not rewired and still runs
+   JOSM's generic OSM validator.
 3. Wait for the run to finish.
 4. Read the findings in JOSM's `Validation Results` window. Click a finding to
    select the object it is about, and press the window's **Fix** button to apply

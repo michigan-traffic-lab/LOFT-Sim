@@ -6,7 +6,7 @@ permalink: /airspace-network/
 
 ## Overview
 
-The standalone **LOFT-Sim Airspace Network Editor** is a JOSM-based authoring
+The standalone editor, **LOFT-Edit**, is a JOSM-based authoring
 environment for LOFT-Sim airspace networks. It uses
 [JOSM](https://josm.openstreetmap.de/) as the underlying GIS editor and adds a
 LOFT-specific plugin, presets, map styling, validation rules, and scenario-file
@@ -224,9 +224,9 @@ the tag load with the same warn-and-ignore treatment.
   (`input.infrastructure_file`), so a site node left in an old network file is
   just another unreferenced node.
 
-![Airspace Network Editor workflow from base map to separate strategy and simulation-ready package]({{ '/figures/editor/network-editor-workflow.svg' | relative_url }})
+![LOFT-Edit workflow from base map to separate strategy and simulation-ready package]({{ '/figures/editor/network-editor-workflow.svg' | relative_url }})
 
-*High-level Airspace Network Editor workflow for turning a base map and study
+*High-level LOFT-Edit workflow for turning a base map and study
 area into a network and simulation-ready scenario package.*
 
 Every node referenced by a corridor carries an explicit `altitude`, so ordered
@@ -235,7 +235,7 @@ insert vertical endpoint legs, infer vertical interfaces from topology, or
 rewrite the geometry at load time. Use the one-time
 `scripts/migrate_legacy_network.py` converter for an older two-dimensional map.
 
-![Airspace network with altitude-encoded corridor coloring in the LOFT-Sim Airspace Network Editor]({{ '/figures/editor/altitude-overlay.webp' | relative_url }})
+![Airspace network with altitude-encoded corridor coloring in LOFT-Edit]({{ '/figures/editor/altitude-overlay.webp' | relative_url }})
 
 *Corridors rendered by the LOFT map style, with direction arrows, geofence
 casing, and vertiport icons. The **Altitude Coloring** overlay shades each
@@ -268,12 +268,13 @@ The Editor and Simulation use the same strict smoothing names:
 accepted. Smoothing changes runtime/preview geometry only; the OSM file remains
 the authored source.
 
-## The Airspace Network Editor
+## LOFT-Edit
 
-Networks are authored with the **LOFT-Sim Airspace Network Editor**, a
-JOSM-based authoring toolchain documented as part of this site:
+Networks are authored with **LOFT-Edit**, a JOSM-based authoring toolchain
+maintained in its own [repository](https://github.com/michigan-traffic-lab/LOFT-Edit) and documented as part
+of this site:
 
-[Open the Airspace Network Editor chapter](../airspace-editor/).
+[Open the LOFT-Edit manual](../airspace-editor/).
 
 The editor chapter documents launching the editor, the map style,
 the Object Schema panel, filtering, validation and diagnostics, the

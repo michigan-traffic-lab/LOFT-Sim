@@ -362,5 +362,5 @@ aliases, and model parameters placed at the wrong hierarchy. Binding reports
 class names or `element_id` overrides that do not match the loaded network.
 
 See [Simulation Configuration](../simulation-config/) for runtime settings and
-the [Airspace Network Editor chapter]({{ '/airspace-editor/' | relative_url }})
+the [LOFT-Edit manual]({{ '/airspace-editor/' | relative_url }})
 for the static network tag reference.

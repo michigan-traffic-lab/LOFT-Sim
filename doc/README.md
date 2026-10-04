@@ -8,7 +8,7 @@ builds and deploys it with GitHub Pages on every push to `main` that touches
 
 The site must stay consistent with the root `README.md`, the runnable examples
 under `example/`, the implementation under `loft/`, and the editor repository
-(LOFT-Edit, <https://github.com/cherryh2021/LOFT-Sim-Airspace-Editor>).
+(LOFT-Edit, <https://github.com/michigan-traffic-lab/LOFT-Edit>).
 
 ## Size discipline
 
@@ -135,6 +135,7 @@ When the simulator, the editor or the paper changes, update:
   methods or semantics change
 - `airspace-editor/**` when LOFT-Edit menus, dialogs, presets, validation
   rules or the exported package change (check the plugin's `tr("...")`
-  labels and `tools/airspace_ide.py` in the editor repository)
+  labels under `plugin/src/main/java/` and the launcher and command-line
+  tools under `src/loft_edit/` in the LOFT-Edit repository)
 - `_data/docs_nav.yml` and `_config.yml` `header_pages` when pages are added,
   renamed or removed

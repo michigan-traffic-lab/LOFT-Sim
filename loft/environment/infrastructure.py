@@ -1,7 +1,7 @@
 """CNS infrastructure-site models and support-condition derivation.
 
 This module owns the "device parameters -> service quality" mapping the
-Airspace Network Editor used to run at export time. A CNS site is a
+airspace editor (now LOFT-Edit) used to run at export time. A CNS site is a
 GEOGRAPHIC OBJECT, so its position and its parameters live together on one
 element of one file: the ``input.infrastructure_file`` OSM document
 (``network/infrastructure.osm``). It is a normal ``.osm`` layer — JOSM opens
@@ -28,8 +28,10 @@ coverage ids. The support dimension of every site derives from its section /
 ``node_type`` (``comm_site`` -> comm, ``nav_site`` -> nav,
 ``surv_site`` -> surv).
 
-The site models are faithful ports of the editor implementations
-(``tools/airspace_ide.py``): radius_decay and rtk_single_base (navigation),
+The site models are faithful ports of the original editor implementations,
+and this module is now their only copy: LOFT-Edit calls
+:func:`derive_infrastructure_support` instead of carrying its own. They are
+radius_decay and rtk_single_base (navigation),
 ppp_2d_sinr with the finite_blocklength_direct and cellular_c2_simplified
 protocols (communication), and radius_decay and remote_id_network_receiver
 (surveillance). Vehicle-velocity error stds are not authorable site

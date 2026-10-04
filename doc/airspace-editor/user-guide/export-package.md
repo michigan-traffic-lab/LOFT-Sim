@@ -21,10 +21,18 @@ Run validation first when you want the package to represent a reviewed scenario.
 
 ## Run in LOFT-Sim
 
-1. Open LOFT-Sim.
-2. Select or point the simulator to the exported scenario package.
-3. Run the simulation using the package's `simulation_config.xml`.
-4. Inspect the viewer and output files.
+LOFT-Sim has no project picker; it runs from the command line against the
+package's `config/simulation_config.xml`.
+
+1. Open a terminal in the LOFT-Sim repository root with its environment active.
+2. Validate the package:
+   `loft-sim validate -c <package>/config/simulation_config.xml`.
+3. Run it: `loft-sim run -c <package>/config/simulation_config.xml --gui`
+   opens the browser viewer. Without `--gui` the run is headless, because
+   the editor writes `gui=false` into the `simulation_config.xml` it
+   generates.
+4. Inspect the viewer and the output files, which are written to the output
+   paths in the config (`export/sim_outputs/` inside the package).
 
 ![Run simulation]({{ '/figures/editor/run-simulation.webp' | relative_url }})
 

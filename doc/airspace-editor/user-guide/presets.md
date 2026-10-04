@@ -63,7 +63,7 @@ approach/departure segment represents the terminal connection.
 | Object | How to create it |
 | --- | --- |
 | Vertiport | Select a terminal node and apply **Vertiport**. |
-| Contingency landing site | Select an isolated emergency landing node and apply **Contingency Landing Site**. The dialog exposes `node_id`, `altitude`, `emergency_only`, `smoothing_anchor`, and `smoothing_weight`; the plugin stamps `vehicle_access=all` and `max_landing_rate_per_hour=10` at creation, and you change them later in the **Object Schema** panel. Do not use it as an ordinary OD origin. |
+| Contingency landing site | Select an isolated emergency landing node and apply **Contingency Landing Site**. The dialog's required fields are `node_id`, `altitude`, `vehicle_access` (default `all`), and `max_landing_rate_per_hour` (default `10`); its optional fields are `emergency_only`, `smoothing_anchor`, and `smoothing_weight`. Do not use it as an ordinary OD origin. |
 | Corridor | Select a raw way, right-click, and choose **Create from LOFT Preset > Corridor**. |
 | Vertiport terminal | Split the approach/departure segment when necessary, select it, and apply **Vertiport Terminal**. |
 | Intersection | Select the crossing or multi-branch node and apply **Controlled Node**. |

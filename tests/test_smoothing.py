@@ -648,7 +648,7 @@ def test_preserve_vertiport_interfaces_skips_terminal_ways(tmp_path) -> None:
 
 def test_preserve_vertiport_interfaces_defaults_to_the_editor_value(tmp_path) -> None:
     # The Editor writes preserve_vertiport_interfaces=true by default
-    # (tools/airspace_geometry.py `_should_smooth`), so an additional config
+    # (LOFT-Edit loft_edit/geometry.py `_should_smooth`), so an additional config
     # that omits the key must behave the same way in the simulator.
     network, authored = _smoothed_network(tmp_path)
     assert network.corridors["term"].path_points == authored["term"]

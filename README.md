@@ -9,10 +9,11 @@ open-source fast-time simulator for structured low-altitude UAM operations.
 It combines a digital 3-D airspace network, request demand, layered operation
 management, and closed-loop Vehicle execution.
 
-Airspace networks are authored with the separate
-[LOFT-Sim Airspace Network Editor](https://github.com/cherryh2021/LOFT-Sim-Airspace-Editor),
-a JOSM-based toolchain that exports the scenario packages this simulator
-consumes (see `example/scenarios/`).
+Airspace networks are authored in
+[LOFT-Edit](https://github.com/michigan-traffic-lab/LOFT-Edit), a separate
+JOSM-based editor that exports the scenario packages this simulator
+consumes (see `example/scenarios/`). To author networks, install LOFT-Edit
+next to this checkout as described in [Installation](doc/installation.md).
 
 ## Architecture
 
@@ -69,7 +70,7 @@ operation management.
 
 ```xml
 <input>
-  <operation_strategy_file>operation_strategy.xml</operation_strategy_file>
+  <operation_strategy_file value="operation_strategy.xml" />
 </input>
 ```
 
@@ -254,6 +255,7 @@ deleted automatically.
 
 ## Documentation
 
+- [Installation](doc/installation.md) (LOFT-Sim and LOFT-Edit)
 - [Getting started](doc/getting-started.md)
 - [Configuration](doc/configuration.md)
 - [Simulation architecture](doc/simulation/architecture.md)
@@ -276,8 +278,9 @@ The full case-study pipeline behind the paper is under
 
 ## Related repositories
 
-- [LOFT-Sim Airspace Network Editor](https://github.com/cherryh2021/LOFT-Sim-Airspace-Editor)
-  — JOSM-based authoring toolchain for the digital airspace network.
+- [LOFT-Edit](https://github.com/michigan-traffic-lab/LOFT-Edit)
+  — JOSM-based airspace network editor: networks, demand, configuration,
+  validation and scenario-package export.
 - [LOFT-Sim-UI](https://github.com/zihaooo/LOFT-Sim-UI) — browser telemetry
   viewer, fetched automatically by `loft-sim ui fetch`.
 

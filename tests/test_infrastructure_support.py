@@ -1,8 +1,10 @@
 """Infrastructure-site CNS support derivation.
 
-Model unit tests are ported from the Airspace Network Editor
-(``tests/test_semantic_id_interfaces.py``) so the simulator-side port of the
-site models stays behaviorally identical to the editor's export-time math.
+Model unit tests were ported from the original editor's test suite
+(``tests/test_semantic_id_interfaces.py``, before the editor became LOFT-Edit)
+so the simulator-side port of the site models stays behaviorally identical to
+the export-time math the editor used to run. LOFT-Edit now calls these models
+instead of carrying its own copy.
 Integration tests cover the canonical input contract — one node per CNS site
 in the ``input.infrastructure_file`` ``.osm`` layer, carrying its position and
 every device parameter as node tags — the derived ``uncertainty.*`` mapping,

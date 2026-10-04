@@ -366,7 +366,7 @@ def test_preflight_schedule_rows_carry_the_originating_flow(tmp_path):
 def test_public_flow_vocabulary_mirrors_the_compiler_key_sets():
     """The exported FLOW_* sets are the editor's source of truth.
 
-    The Airspace Network Editor generates its per-attribute demand flow
+    LOFT-Edit's schema generator builds its per-attribute demand flow
     record from these public names and fails generation on any mismatch, so
     they must stay equal to the private sets the flow compiler actually
     reads. A drift here is a drift in every downstream editing surface.

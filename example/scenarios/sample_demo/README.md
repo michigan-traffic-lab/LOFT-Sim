@@ -7,11 +7,12 @@ infrastructure layer, and standalone contingency landing sites. Of the
 maintained scenarios it exercises the most input features, so it is the one
 to read when you want to see every document kind in use.
 
-Authored in the Airspace Network Editor (LOFT-Edit); its editable project
-lives in that repository under `workspace/sample_demo/`. This copy is the
-simulator-side import: the editor-only project files (`scenario.json`, the
-`export/` tree) are not part of the simulator input contract and are not
-imported, and `background_osm_file` points at the shared
+Authored in LOFT-Edit; its editable project lives in the
+[LOFT-Edit repository](https://github.com/michigan-traffic-lab/LOFT-Edit) under
+`examples/sample_demo/`. This copy is the simulator-side import: the
+editor-only project files (`scenario.json`, the `export/` tree) are not part
+of the simulator input contract and are not imported, and
+`background_osm_file` points at the shared
 [`example/basemap/`](../../basemap/README.md) map instead of carrying its own
 14 MB copy.
 
@@ -50,12 +51,12 @@ loft-sim run -c example/scenarios/sample_demo/config/simulation_config.xml --nog
 Generated outputs land in this folder's `outputs/` directory and are never
 committed.
 
-## Import notes (differences from the editor workspace copy)
+## Import notes (differences from the editor copy at import time)
 
-The editor workspace copy could not be loaded by the simulator as of its
+The editor's copy could not be loaded by the simulator as of its
 import (2026-08-19); the loader rejects it with *"Duplicate OSM semantic id
-'node_051'"*. Three data defects were fixed here, and only here — the editor
-copy still carries them until its owner fixes them:
+'node_051'"*. Three data defects were fixed here at import, and LOFT-Edit's
+`examples/sample_demo/` has since adopted the same renames:
 
 - two waypoints (OSM `-29050`, `-29059`) both carried `node_id=node_051`;
   the second is renamed `node_056`.

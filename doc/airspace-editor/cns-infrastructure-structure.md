@@ -53,12 +53,14 @@ two-file contract (minimal site nodes in the network plus
 sections in `additional.xml`) is retired, as are the point-level
 `infrastructure_support_points.json` sidecar and
 `input.infrastructure_support_file`; strict simulator config validation
-rejects them. Run `python tools/migrate_cns_workspace.py <scenario>` to move
-an old workspace onto this layout.
+rejects them. LOFT-Edit does not convert a project written in that layout:
+re-create its sites in `network/infrastructure.osm` with
+**Presets > LOFT-Edit Objects > Infrastructure** and remove the retired site
+sections and keys.
 
 Parameter keys carry no unit suffix: SI base units are implicit, and each
-key's unit is documented in `schema/airspace_tag_schema.md` rather than
-encoded in its name.
+key's unit is documented in `docs/airspace_tag_schema.md` of the LOFT-Edit
+repository rather than encoded in its name.
 
 Short distinction:
 

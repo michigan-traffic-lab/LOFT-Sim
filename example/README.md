@@ -14,17 +14,18 @@ is display data and not a simulation input.
 
 ## Scenarios
 
-Every scenario is the same self-contained unit the Airspace Network Editor
-(LOFT-Edit) produces: `config/` holds the four input documents, `network/`
-the OSM layers, and generated outputs land in a scenario-local `outputs/`
-directory that is never committed.
+Every scenario is the same self-contained unit
+[LOFT-Edit](https://github.com/michigan-traffic-lab/LOFT-Edit) produces:
+`config/` holds the four input documents, `network/` the OSM layers, and
+generated outputs land in a scenario-local `outputs/` directory that is never
+committed.
 
 | Scenario | Status | Use it for |
 | --- | --- | --- |
 | [`scenarios/default/`](scenarios/default/README.md) | Evolving | The recommended-defaults showcase. When a default improves, this scenario adopts it. |
 | [`scenarios/case_study/`](scenarios/case_study/README.md) | Evolving | The paper's case study: its network, demand and operation strategy, run by the corrected simulator. Its numbers therefore differ from the published ones — for those, use the `archive/paper-reproduction` branch. |
 | [`scenarios/sample_demo/`](scenarios/sample_demo/README.md) | Evolving | **What a bare `loft-sim run` executes.** The editor's flagship export: multi-route network with merging/diverging, all built-in UAV profiles, a declared CNS infrastructure layer, and contingency landing sites. The most feature-complete input set in the repo. |
-| [`scenarios/m_air/`](scenarios/m_air/README.md) | Early | A long-corridor regional network (Ann Arbor → Willow Run → Dearborn → Detroit). Runs, but its inputs are still being completed in the editor. |
+| [`scenarios/m_air/`](scenarios/m_air/README.md) | Early | A long-corridor regional network (Ann Arbor → Willow Run → Dearborn → Detroit). Runs, but its inputs are still incomplete. |
 
 `default`, `case_study` and `sample_demo` are fingerprinted by
 `tests/golden/`; `m_air` is not (yet). The `sample_demo_1` editor export that used to

@@ -10,8 +10,9 @@ W3C XML Schema (XSD 1.0) for every configuration file LOFT-Sim defines.
 | `operation_strategy.xsd` | `operation_strategy*.xml` | `<operation_strategy>` |
 
 Network and infrastructure inputs are OpenStreetMap documents, not LOFT
-formats, and are not covered here. The editor repository generates
-`schema/airspace_schema.json` for their tag vocabulary.
+formats, and are not covered here. LOFT-Edit generates
+`src/loft_edit/resources/schema/airspace_schema.json` in its repository for
+their tag vocabulary.
 
 ## These files are generated
 

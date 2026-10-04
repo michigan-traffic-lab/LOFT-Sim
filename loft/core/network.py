@@ -317,7 +317,7 @@ class AirspaceNetwork:
         way_types = self._cfg_set(
             smoothing_cfg.get("way_types", defaults["way_types"])
         )
-        # Editor parity (tools/airspace_geometry.py `_should_smooth`): terminal
+        # Editor parity (LOFT-Edit loft_edit/geometry.py `_should_smooth`): terminal
         # ways keep their authored vertical geometry by default.
         preserve_vertiport_interfaces = self._cfg_bool(
             smoothing_cfg.get("preserve_vertiport_interfaces"),
@@ -802,7 +802,7 @@ class AirspaceNetwork:
                 "  loft-sim run -c <scenario>/config/simulation_config.xml\n"
                 "The shipped scenarios (example/scenarios/case_study and "
                 "example/scenarios/default) live in the repository; clone it, or "
-                "author a scenario with the Airspace Network Editor."
+                "author a scenario with LOFT-Edit."
             )
         print(f"Loading network from {filepath}...")
         network, buildings, map_bounds = cls._load_osm_airspace(filepath, context_osm_file)

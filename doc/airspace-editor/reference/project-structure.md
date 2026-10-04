@@ -10,6 +10,11 @@ A project folder must contain `scenario.json` and
 `network/airspace_network.osm`. New projects also receive the current config and
 infrastructure files.
 
+The project launcher creates new projects under `workspace/` in the LOFT-Edit
+checkout, a folder git ignores. Any other folder with this layout can be opened
+with **Open Existing Project**. The maintained sample project is
+`examples/sample_demo/` in the LOFT-Edit repository.
+
 ```text
 project-name/
 |-- scenario.json

@@ -44,7 +44,7 @@ routes all live in `demand_config.xml` and are authored in the `Demand Panel`.
 | None | `none` | No strategic model. Flights follow the arrival processes in `demand_config.xml` directly; tactical and last-resort models still handle queues, spacing, conflicts and contingencies. |
 | 4D volume | `4d_volume` | Planning horizon, corridor/node separation, departure search step, maximum departure delay, and optional maximum flights. |
 | 4D volume optimized | `4d_volume_opt` | The 4D volume settings plus rolling/batch planning, replan interval, announce lead, commit horizon, optimize iterations, and optimize patience. |
-| Capacity-limited departure | `capacity_limited_departure` | Capacity scope, default capacity, metering interval, maximum ground delay, and hold/reject policy. |
+| Capacity-limited departure | `capacity_limited_departure` | Capacity scope, default capacity, burst window, maximum ground delay, and hold/reject policy. |
 | Element-centric DCB | `element_centric_dcb` | Capacity per hour, capacity window, search horizon, release step, metering interval, default speed, maximum departure delay, and optional maximum flights. |
 | Element-centric DCB optimized | `element_centric_dcb_opt` | The DCB settings plus smoothing weight, spread target, spread tolerance, optimize iterations, and optimize patience. |
 

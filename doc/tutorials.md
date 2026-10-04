@@ -14,7 +14,7 @@ be run from the repository root:
 3. [Toy Simulation](./toy-simulation/): submit one request through ACI, advance the simulator, and read state.
 4. [ACI Runtime Control](./aci-runtime-control/): build a controller that observes requests/elements/vehicles and applies runtime overrides.
 
-For a from-zero workflow that starts in the Airspace Network Editor, use
+For a from-zero workflow that starts in LOFT-Edit, use
 [Getting Started]({{ '/getting-started/' | relative_url }}).
 
 ## Before You Start

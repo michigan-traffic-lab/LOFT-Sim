@@ -11,7 +11,7 @@ permalink: /airspace-editor/
 
 <section class="docs-intro-section" aria-labelledby="what-is-loft-edit">
   <p><strong>LOFT-Edit</strong> is the airspace-network editing and scenario-authoring component of the LOFT-Sim platform. Built on <a href="https://josm.openstreetmap.de/">JOSM</a>, it gives you a map-based environment for drawing structured low-altitude airspace over a real base map, defining routes and traffic demand, writing the simulation configuration, reviewing the scenario with validation and visual overlays, and exporting a package that LOFT-Sim runs directly.</p>
-  <p>A project keeps the airspace network, the CNS infrastructure layer, demand, smoothing settings and simulation configuration in separate files. The editor's menus, presets, side panels and overlays work on those files through one consistent interface, and every panel has a help button that opens the matching page of this manual.</p>
+  <p>A project keeps the airspace network, the CNS infrastructure layer, demand, smoothing settings and simulation configuration in separate files. The editor's menus, presets, side panels and overlays work on those files through one consistent interface, and the help buttons of the <strong>Object Schema</strong> and <strong>Demand Panel</strong> panels open the matching pages of this manual.</p>
 
   <figure class="docs-intro-figure">
     <img src="{{ '/figures/editor/sample-demo-project.webp' | relative_url }}" alt="LOFT-Edit showing the Ann Arbor North Campus sample scenario">
@@ -24,7 +24,7 @@ permalink: /airspace-editor/
   <div class="docs-user-links">
     <a href="{{ '/installation/' | relative_url }}#install-loft-edit"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-download"/></svg>Install</strong><span>Install LOFT-Edit next to the simulator, bind it to that checkout, and launch it.</span></a>
     <a href="{{ '/airspace-editor/user-guide/end-to-end/' | relative_url }}"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-rocket"/></svg>End-to-End Workflow</strong><span>From a new project to an exported package and a LOFT-Sim run, step by step.</span></a>
-    <a href="{{ '/airspace-editor/tutorials/real-world-project/' | relative_url }}"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-map"/></svg>Real-World Project</strong><span>The Ann Arbor North Campus sample and the regional M-Air project as worked examples.</span></a>
+    <a href="{{ '/airspace-editor/tutorials/real-world-project/' | relative_url }}"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-map"/></svg>Real-World Project</strong><span>The Ann Arbor North Campus sample project as a worked example, and the regional M-Air network.</span></a>
   </div>
 </section>
 

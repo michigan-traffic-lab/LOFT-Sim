@@ -7,7 +7,7 @@ permalink: /airspace-editor/reference/validation-rules/
 
 # Validation Rules Reference
 
-This page is generated from the current validator implementation, not from the older handover notes. Use it when a validation report shows a `LOFT-V-*` code and you need to know what it means.
+This page is maintained against the current validator implementation, not the older handover notes. Use it when a validation report shows a `LOFT-V-*` code and you need to know what it means.
 
 ## How to Read Rule Codes
 
@@ -16,13 +16,13 @@ This page is generated from the current validator implementation, not from the o
 | `LOFT-V-Hxx` | Hard validation group. These checks mirror the simulator loader, schema contract, route-demand consistency, and strict safety constraints. The message level can still be `info`, `warning`, or `error`. |
 | `LOFT-V-Sxx` | Soft diagnostic group. These checks are engineering review aids for geometry, speed, capacity ranges, CNS-site parameters, and spacing margins. |
 
-Severity is decided by the check, not by the `H` or `S` prefix alone, and it is decided by one question: **does the condition make the simulator's loader reject the network?** The classification lives in `CHECK_SEVERITY` in `tools/validate_airspace_network.py`, one row per rule, naming the rejecting line of the simulator's own loader for every `error`. Every validation report carries that table and any message that disagrees with it, so a misclassification shows up where the findings are.
+Severity is decided by the check, not by the `H` or `S` prefix alone, and it is decided by one question: **does the condition make the simulator's loader reject the network?** The classification lives in `CHECK_SEVERITY` in `src/loft_edit/validation/tag_level.py` in the LOFT-Edit repository, one row per rule, naming the rejecting line of the simulator's own loader for every `error`. Every validation report carries that table and any message that disagrees with it, so a misclassification shows up where the findings are.
 
 * `error` -- `AirspaceNetwork.load_osm` raises. The network does not load at all.
 * `warning` -- the network loads; something is probably not as intended, or the finding is a judgement you have to make.
 * `info` -- purely informational: a default applying, a loader notice, an auto-split the loader performs for you.
 
-Two rules are deliberate exceptions and say so in the table: `LOFT-V-H40` is an `error` although nothing rejects, because the simulator reads a missing `coverage_radius` as `0` and the site then loads and silently supports nothing; and no `LOFT-V-Sxx` rule may ever be an `error`, because a plausibility judgement cannot claim the loader rejects. `LOFT-V-H12` is an informational default message; `LOFT-V-H34` is a **warning**, not an error -- its numbers come from an assumed in-trail headway the message itself labels as an assumption.
+Two rules are deliberate exceptions and say so in the table: `LOFT-V-H40` is an `error` although nothing rejects, because the simulator reads a missing `coverage_radius` as `0` and the site then loads and silently supports nothing; and no `LOFT-V-Sxx` rule may ever be an `error`, because a plausibility judgement cannot claim the loader rejects. `LOFT-V-H12` is an informational default message. `LOFT-V-H30` and `LOFT-V-H31` are **warnings**, not errors -- their capacities come from an assumed in-trail headway the message itself labels as an assumption (`LOFT-V-H30` keeps an `error` branch for a demand file that cannot be parsed or a flow naming a route that does not exist). `LOFT-V-H34` is a **warning** because the loader has no opinion on corridor clearance. `LOFT-V-H06`, `LOFT-V-H13`, and `LOFT-V-H17` are **warnings** because the loader parses `pad_count`, `nominal_speed`, and `geofencing_buffer` leniently: a malformed value is ignored with one loader warning and the element falls back to its default.
 
 ## Strict Errors
 
@@ -32,10 +32,7 @@ Fix these before exporting or running a simulation.
 | --- | --- | --- | --- |
 | `LOFT-V-H01` | node, way, relation | A semantic ID is missing or blank: `node_id`, `corridor_id`, or `route_id`. | Add the correct per-kind ID. Use `n*` for nodes, `c*` for corridors, and `r*` for routes, or another unique readable ID. |
 | `LOFT-V-H02` | node | `node_type` is not one of the supported airspace node values. | Use `waypoint`, `vertiport`, `cont_site`, `intersection`, or `diverging_point`. |
-| `LOFT-V-H06` | vertiport node | `pad_count` exists but is not positive. | Delete it to use simulator default `1`, or set a positive number. |
 | `LOFT-V-H07` | contingency landing site node | Required contingency landing site tags are missing or invalid: `vehicle_access` and `max_landing_rate_per_hour`. | Add allowed vehicle profiles and a positive emergency landing rate. |
-| `LOFT-V-H13` | corridor way | `nominal_speed` exists but is not positive. | Delete it to use the simulator default, or set a positive speed in m/s. |
-| `LOFT-V-H17` | corridor way | `geofencing_buffer` exists but is not positive. | Set a positive buffer distance in meters. |
 | `LOFT-V-H26` | network IDs | The same semantic ID is reused by multiple objects. | Make every `node_id`, `corridor_id`, and `route_id` unique across the whole network. |
 | `LOFT-V-H27` | network | The simulator loader rejects the network. | Read the loader message in the report, then fix the referenced schema or geometry issue. |
 | `LOFT-V-H32` | airspace node | A corridor node, waypoint, intersection, diverging point, or vertiport is missing `altitude`, or the value cannot be parsed. | Add a finite altitude value. Use meters by default, or include a supported unit such as `ft`. |
@@ -45,7 +42,7 @@ Fix these before exporting or running a simulation.
 
 ## Warnings
 
-Warnings do not always block loading, but they usually mean the simulator will ignore something or the authored network may behave differently than expected.
+Warnings do not block loading, but they usually mean the simulator will ignore something or the authored network may behave differently than expected.
 
 | Rule | Object | Trigger | Fix or review action |
 | --- | --- | --- | --- |
@@ -53,7 +50,10 @@ Warnings do not always block loading, but they usually mean the simulator will i
 | `LOFT-V-H31` | corridor way | Multiple route flows sharing one corridor add up above that corridor's assumed capacity. A **warning**, for the same reason as `LOFT-V-H30`. | Lower one or more route flows, raise capacity, or redesign routes to reduce shared load. |
 | `LOFT-V-H34` | corridor pair | Two different corridors have geofencing buffers that overlap while their altitude separation is below the vertical threshold. A **warning**: the loader has no opinion on corridor clearance. | Move one corridor, reduce buffer, or separate the corridors vertically. |
 | `LOFT-V-H04` | topology node | A waypoint, vertiport, intersection, or diverging point is not touched by any corridor way. | Connect it to a corridor, or delete the orphan topology node. CNS sites and contingency landing sites are standalone point assets and are not checked this way. |
+| `LOFT-V-H06` | vertiport node | `pad_count` is present but is not a positive integer. The simulator ignores it with a warning and uses the default `1`. | Delete it to use the default `1`, or set a positive integer. |
 | `LOFT-V-H10` | way | A way has `airspace=yes` but no recognized airspace way gate tag. | Convert it to a corridor or terminal link with `way_type`, or remove `airspace=yes`. |
+| `LOFT-V-H13` | corridor way | `nominal_speed` is present but cannot be parsed or is not greater than `0`. The simulator ignores it with a warning and uses the vehicle cruise speed. | Delete it to use the vehicle cruise speed, or set a positive speed in m/s. |
+| `LOFT-V-H17` | corridor way | `geofencing_buffer` is present but cannot be parsed or is negative (`0` is accepted). The simulator ignores it with a warning and uses the configured `separation.geofencing_buffer`. | Delete it to use `separation.geofencing_buffer`, or set a non-negative distance in meters. |
 | `LOFT-V-H18` | corridor way | `vehicle_access` names a vehicle profile not known to the current simulator environment. | Use `all` or a valid profile such as the profiles available in the project vehicle configuration. |
 | `LOFT-V-H21` | route relation | A route relation member is not a way. | Keep route relation members as corridor ways only. |
 | `LOFT-V-H22` | route relation | A route relation has no corridor way members. | Recreate the route from selected corridors. |
@@ -110,4 +110,4 @@ route, `LOFT-V-H30` emits an error rather than its normal capacity warning.
 
 ## Thresholds
 
-Soft-check ranges come from `schema/validation_thresholds.json`. If a warning is technically correct but too strict for a research scenario, adjust the threshold file deliberately and record the reason in the scenario notes.
+Soft-check ranges come from `src/loft_edit/resources/schema/validation_thresholds.json` in the LOFT-Edit repository. If a warning is technically correct but too strict for a research scenario, adjust the threshold file deliberately and record the reason in the scenario notes.

@@ -173,8 +173,8 @@ ALTITUDE_DATUM_DESCRIPTION = (
 )
 
 #: The ``altitude`` declaration as one record, for a documentation or schema
-#: generator that reads the vocabulary out of this module (the Airspace Network
-#: Editor's ``schema/airspace_schema.json`` names this module as its source of
+#: generator that reads the vocabulary out of this module (LOFT-Edit's
+#: generated ``airspace_schema.json`` names this module as its source of
 #: truth). ``unit`` and ``datum`` travel together: an altitude with a unit and
 #: no datum is not a position.
 ALTITUDE_DECLARATION = {
@@ -186,7 +186,7 @@ ALTITUDE_DECLARATION = {
 # ``way_type`` is the canonical STRUCTURAL classification of an airspace way,
 # and the ONLY way classification any behaviour keys on: the smoothing filter,
 # operation-strategy class defaults, and terminal-zone handling all read it.
-# Exported for the Airspace Network Editor.
+# Exported for LOFT-Edit.
 #
 # - absent way_type  -> "corridor" (silent default)
 # - unknown way_type -> one warning, treated as "corridor"

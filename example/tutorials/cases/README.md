@@ -1,8 +1,7 @@
 # Canonical Fast-Time Simulator Cases
 
 These cases focus on the simulator deliverable itself. They use the checked-in
-North Campus digital airspace network and can be run without the Airspace
-Network IDE.
+North Campus digital airspace network and can be run without LOFT-Edit.
 
 ## Config-only stochastic demand
 

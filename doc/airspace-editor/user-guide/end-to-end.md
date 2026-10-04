@@ -11,10 +11,13 @@ This walkthrough follows the Editor workflow from project creation to a runnable
 
 ## 1. Create or Open a Project
 
-1. Run the launcher: `launch_airspace_ide_windows.cmd` on Windows,
-   `open LOFT-Edit.app` on macOS, or `python launch_airspace_ide.py`.
+1. Run the launcher from the `LOFT-Edit` checkout: `launchers\loft-edit.cmd`
+   on Windows, `open launchers/LOFT-Edit.app` on macOS,
+   `launchers/loft-edit.sh` on Linux, or `loft-edit-launch` from any terminal
+   where the editor's Python environment is active. See
+   [Installation]({{ '/installation/' | relative_url }}#launch-loft-edit).
 2. Click **New Project** and enter a project name. The project is created
-   under `workspace/`.
+   under `workspace/` in the LOFT-Edit checkout.
 3. In **Project Map Mode**, choose **Synthetic blank canvas**, **Real-world OSM background**, or **Ann Arbor sample project**.
 
 ## 2. Establish Geographic Context
@@ -162,8 +165,10 @@ exported `simulation_config.xml`.
 1. Open a terminal in the LOFT-Sim repository root with its environment active.
 2. Validate the package:
    `loft-sim validate -c <package>/config/simulation_config.xml`.
-3. Run it: `loft-sim run -c <package>/config/simulation_config.xml` opens the
-   browser viewer; add `--nogui` for a headless run.
+3. Run it: `loft-sim run -c <package>/config/simulation_config.xml --gui`
+   opens the browser viewer. Without `--gui` the run is headless, because
+   the editor writes `gui=false` into the `simulation_config.xml` it
+   generates.
 4. Outputs are written to the output paths in the config
    (`export/sim_outputs/` inside the package).
 

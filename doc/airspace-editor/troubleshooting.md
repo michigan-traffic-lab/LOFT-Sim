@@ -9,17 +9,39 @@ permalink: /airspace-editor/troubleshooting/
 ## JOSM Jar Not Found
 
 Install JOSM, or set `JOSM_JAR` to its jar. This error concerns JOSM itself,
-not the already-built plugin jar.
+not the LOFT-Edit plugin jar. See
+[Install JOSM]({{ '/installation/' | relative_url }}#install-josm).
+
+## Plugin Build Failed
+
+The launcher builds the LOFT-Edit plugin, `plugin/dist/loft-edit.jar`, with the
+local JDK on the first launch and whenever the plugin sources change. When it
+reports that the JOSM plugin build failed, run the build by hand from the
+`LOFT-Edit` checkout to see the reason:
+
+```bash
+python plugin/build_plugin.py
+```
+
+The usual cause is a missing JDK: install Java 17 or newer as a JDK, or set
+`JAVA_HOME`. Without a JDK, place the `loft-edit.jar` from the matching
+[LOFT-Edit release](https://github.com/michigan-traffic-lab/LOFT-Edit/releases)
+in `plugin/dist/`. If the build reports that the jar is locked, close the
+running JOSM and launch again.
 
 ## LOFT-Sim Import or Contract Error
 
 The Editor and LOFT-Sim share one Python vocabulary and must be updated
 together. Pull both repositories, install the current simulator checkout into
-the launcher's Python environment, and run:
+the launcher's Python environment, and run from the `LOFT-Edit` checkout:
 
-```powershell
-python tools/check_setup.py
+```bash
+loft-edit doctor
 ```
+
+Each finding names its fix; the setup is sound when the last line reads
+`Setup is usable.` The launcher runs the same check before it opens anything
+and does not open the editor while the binding is broken.
 
 Do not add fallback spellings when a simulator import fails. An old binding can
 otherwise make the Editor write files the current simulator rejects.

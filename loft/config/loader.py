@@ -1320,8 +1320,8 @@ FLOW_IDENTITY_KEY = "flow_id"
 # ---------------------------------------------------------------------------
 # The COMPLETE <flow> record vocabulary, exported publicly.
 #
-# The Airspace Network Editor's schema generator
-# (tools/generate_schema.py in the editor repository) builds its per-attribute
+# The LOFT-Edit schema generator
+# (dev-tools/generate_schema.py in that repository) builds its per-attribute
 # demand flow record FROM these sets and fails generation when its records and
 # these sets disagree, so the editor cannot hand-list the vocabulary and drift
 # from the loader (the way a hand-made list once shipped without ``end``).
