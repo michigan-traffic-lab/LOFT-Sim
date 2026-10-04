@@ -10,7 +10,7 @@
       <script>window.location.replace("{{ page.redirect_to | relative_url }}");</script>
     {% endif %}
     <link rel="icon" type="image/png" href="{{ '/assets/img/loft-sim-icon.png' | relative_url }}">
-    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}">
   </head>
   {%- assign is_landing = false -%}
   {%- if page.url == '/' -%}{%- assign is_landing = true -%}{%- endif -%}
@@ -183,6 +183,6 @@
     </footer>
 
     <script>window.LOFT_SEARCH_INDEX_URL = "{{ '/search-index.json' | relative_url }}";</script>
-    <script src="{{ '/assets/js/docs.js' | relative_url }}" defer></script>
+    <script src="{{ '/assets/js/docs.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}" defer></script>
   </body>
 </html>
