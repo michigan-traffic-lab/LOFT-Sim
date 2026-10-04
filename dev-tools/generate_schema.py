@@ -1449,9 +1449,8 @@ _SITE_TYPE_PRESETS = (
 #: one specific airspace object with a glyph of its own.
 #:
 #: It is the LOFT-Sim product icon, scaled to 64 px from
-#: ``loft_edit/resources/icons/loft-edit-256.png`` (the same file the docs site serves as
-#: ``doc/assets/img/loft-sim-editor-icon.png`` and the plugin sets as the JOSM
-#: window and taskbar icon). It replaces ``airspace.svg``, a generic triangle
+#: ``loft_edit/resources/icons/loft-edit-256.png`` (the same file the plugin sets
+#: as the JOSM window and taskbar icon). It replaces ``airspace.svg``, a generic triangle
 #: that said nothing about what the palette contains. 64 px because JOSM renders
 #: a preset icon through ``ImageResource.attachImageIcon``, which scales to
 #: SMALLICON (16) for the menu row and LARGEICON (24) for the dialog, doubled
