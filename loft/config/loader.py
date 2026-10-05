@@ -1695,13 +1695,23 @@ _OPTIONAL_INPUT_CONVENTIONS = {
     "infrastructure.osm": "infrastructure_file",
 }
 
+# Options that may name several files at once. Only for these can a declared
+# option still leave the conventional file unread; a single-valued option that
+# names another file (``operation_strategy_file`` set to
+# ``operation_strategy_4d_volume.xml``) is a deliberate choice of input, not a
+# forgotten one.
+_MULTI_VALUED_OPTIONAL_INPUTS = frozenset({"additional_file"})
+
 
 def unreferenced_optional_config_files(config_path, *, base_dir=None):
     """Optional config files next to *config_path* that it never references.
 
     Returns a list of ``(config_path, input_key, unreferenced_file_path)``
     triples, one per recognised optional input file that exists in the
-    scenario's config directory but is not named by the simulation config.
+    scenario's config directory while the simulation config omits its option
+    entirely, or (for a multi-valued option such as ``additional_file``)
+    lists other files but not this one. A single-valued option that is
+    declared, whatever it names, is a deliberate choice and is not reported.
     """
     resolved = resolve_path(config_path, base_dir=base_dir)
     if not resolved or not os.path.exists(resolved):
@@ -1723,6 +1733,12 @@ def unreferenced_optional_config_files(config_path, *, base_dir=None):
         if key not in declared:
             findings.append((os.path.abspath(str(resolved)), key, candidate))
             continue
+        if key not in _MULTI_VALUED_OPTIONAL_INPUTS:
+            # A declared single-valued option is a deliberate choice: naming
+            # operation_strategy_4d_volume.xml means "load THAT strategy",
+            # and the conventional operation_strategy.xml beside it is simply
+            # another scenario variant, not a forgotten input.
+            continue
         # A multi-valued option (additional_file) may name several files, so
         # "declared" is not enough: this particular file has to be among them.
         # An option declared EMPTY stays the explicit "deliberately not loaded".
@@ -1735,14 +1751,38 @@ def unreferenced_optional_config_files(config_path, *, base_dir=None):
     return findings
 
 
+def _option_is_declared(config, key) -> bool:
+    try:
+        raw = load_simulation_document(config)
+    except Exception:
+        return False
+    declared = raw.get("input") if isinstance(raw, dict) else None
+    return isinstance(declared, dict) and key in declared
+
+
+def _unreferenced_reason(config, key) -> str:
+    """Why an optional input is unread: the option is absent, or omits it."""
+    if _option_is_declared(config, key):
+        return f"{config} lists input.{key} without it"
+    return f"{config} declares no input.{key} option"
+
+
 def _warn_unreferenced_optional_inputs(config_path) -> None:
     for config, key, unreferenced in unreferenced_optional_config_files(config_path):
+        name = os.path.basename(unreferenced)
+        if _option_is_declared(config, key):
+            remedy = (
+                f"Add {name} to the comma-separated <{key}> value to load it"
+            )
+        else:
+            remedy = (
+                f"Add <{key} value=\"{name}\"/> to <input> to load it, or "
+                f"<{key} value=\"\"/> to record that it is deliberately unused"
+            )
         warnings.warn(
-            f"{unreferenced} exists but is NOT loaded: {config} declares no "
-            f"input.{key} option, so the simulation runs as if that file "
-            f"were absent. Add <{key} value=\"{os.path.basename(unreferenced)}\"/> "
-            f"to <input> to load it, or <{key} value=\"\"/> to record that it is "
-            "deliberately unused.",
+            f"{unreferenced} exists but is NOT loaded: "
+            f"{_unreferenced_reason(config, key)}, so the simulation runs as "
+            f"if that file were absent. {remedy}.",
             UserWarning,
             stacklevel=3,
         )
@@ -1885,7 +1925,18 @@ def get_vehicle_types(demand_file=None, *, base_dir=None):
 
 
 def load_simulation_config(path=None):
-    """Load the canonical nested simulation configuration with defaults applied."""
+    """Load the canonical nested simulation configuration with defaults applied.
+
+    An explicitly named *path* must exist. Falling back to the built-in
+    defaults for a mistyped path used to start a complete run on the default
+    network with no operation strategy and no outputs, and no complaint.
+    """
+    if path not in {None, ""}:
+        resolved = resolve_path(path)
+        if not resolved or not os.path.exists(resolved):
+            raise FileNotFoundError(
+                f"Missing simulation config file: {resolved or path}"
+            )
     return _load_config(
         path,
         DEFAULT_SIMULATION_CONFIG,
@@ -1961,8 +2012,8 @@ def validate_simulation_config(path=None) -> dict:
     # file that exists, looks authored, and is never read.
     for config, key, unreferenced in unreferenced_optional_config_files(resolved_path):
         warnings.append(
-            f"{unreferenced} exists but is NOT loaded: {config} declares no "
-            f"input.{key} option."
+            f"{unreferenced} exists but is NOT loaded: "
+            f"{_unreferenced_reason(config, key)}."
         )
 
     for dotted, minimum in SIMULATION_EXCLUSIVE_MINIMUMS.items():

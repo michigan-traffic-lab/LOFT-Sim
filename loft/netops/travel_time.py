@@ -326,6 +326,37 @@ def estimate_element_etas(
     return etas
 
 
+def corridor_traversal_s(corridor, profile_row=None, default_speed_mps: float = 10.0) -> float:
+    """Planned traversal time of one corridor, as :func:`estimate_element_etas` uses it."""
+    traversal_s = _profile_duration_s(profile_row)
+    if traversal_s is None:
+        speed = _corridor_speed(corridor, profile_row, default_speed_mps)
+        traversal_s = float(corridor.length) / max(speed, 0.1)
+    return float(traversal_s)
+
+
+def remaining_traversal_s(
+    corridor,
+    profile_row,
+    distance_on_corridor: float,
+    default_speed_mps: float = 10.0,
+) -> float:
+    """Planned time still needed to leave *corridor* from *distance_on_corridor*.
+
+    The elapsed share follows the profile's speed samples, so a vehicle part
+    way through a corridor that accelerates or decelerates is charged for the
+    slow part it still has to fly, not for an even share of the total.
+    """
+    total_s = corridor_traversal_s(corridor, profile_row, default_speed_mps)
+    length = max(0.0, float(getattr(corridor, "length", 0.0) or 0.0))
+    if length <= 1e-9:
+        return 0.0
+    fraction = _elapsed_fraction_at_distance(
+        profile_row, max(0.0, float(distance_on_corridor)), length
+    )
+    return max(0.0, total_s * (1.0 - fraction))
+
+
 def _profile_duration_s(profile_row) -> float | None:
     if profile_row is None:
         return None

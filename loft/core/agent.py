@@ -637,6 +637,30 @@ class Drone:
                 self.hold_reason = "vertiport pad capacity"
         return False
 
+    def _yield_departure_resources(self, current_time) -> None:
+        """Give back the pad queue entry/slot and node grant of a held IDLE vehicle."""
+        departure_zone = (
+            self.path_corridors[0].departure_terminal_zone if self.path_corridors else None
+        )
+        node = departure_zone.node if departure_zone is not None else None
+        if node is not None and (
+            self in getattr(node, "vertiport_queue", ())
+            or self in getattr(node, "vertiport_slots", ())
+        ):
+            self.ops.release_vertiport_slot(node, self)
+            self._held_terminal_slots.pop(node, None)
+        self.vertiport_hold = False
+        node = self.departure_node
+        if node is not None:
+            # Leave the stop-line FCFS queue as well: a held vehicle at its
+            # head would otherwise block every later departure through it.
+            queue = getattr(node, "queue", None)
+            if queue is not None and self in queue:
+                queue.remove(self)
+            if self.departure_node_reserved:
+                self.ops.release_node_access(node, self, current_time, force=True)
+                self.departure_node_reserved = False
+
     def _forget_vertiport_slot(self, node) -> None:
         """Synchronize local ownership when a node releases/reclaims a slot."""
         self._held_terminal_slots.pop(node, None)
@@ -1087,8 +1111,15 @@ class Drone:
                 # Tactics read this to adapt their behaviour to the local rule.
                 "active_airspace_unit": self._current_airspace_unit(current_corridor),
                 # Per-flight operational input from the network operation
-                # layer: the local operating rules of the active element.
-                "operational_input": self.ops.operational_input(self, current_corridor),
+                # layer: the local operating rules of the active element,
+                # resolved at the same position that selects the primary
+                # tactic below (_current_airspace_unit), so the rule always
+                # belongs to the tactic that consumes it.
+                "operational_input": self.ops.operational_input(
+                    self,
+                    current_corridor,
+                    distance_on_path=self.dynamics.true_state.dist_on_path,
+                ),
                 "environment": env_sample,
                 # Controller uses the estimator's IMPERFECT wind estimate
                 # (shared belief), not true wind.
@@ -1303,6 +1334,17 @@ class Drone:
 
         if self.state == DroneState.IDLE:
             if current_time >= self.start_time:
+                if self.aci_hold_active:
+                    # An ACI hold on a vehicle still at its origin keeps it on
+                    # the ground: it neither queues for nor occupies a pad,
+                    # holds no departure-node grant, and does not record a
+                    # departure until resume(). The IDLE branch used to ignore
+                    # the hold, so the vehicle took its pad and corridor entry
+                    # as if released and then hovered at the pad, with its
+                    # spawn time reported as the actual departure.
+                    self._yield_departure_resources(current_time)
+                    self.hold_reason = str(self.aci_hold_reason or "ACI hold")
+                    return
                 first_corridor = self.path_corridors[0]
                 if not self.ops.can_enter_corridor(first_corridor, self, current_time):
                     self.closure_hold = True

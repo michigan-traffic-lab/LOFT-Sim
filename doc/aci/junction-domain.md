@@ -19,9 +19,9 @@ is not exposed as an ACI domain.
 | 3D position | `aci.junction.getPosition3D(junctionID)` |
 | Incoming corridors | `aci.junction.getIncomingCorridorIDs(junctionID)` |
 | Outgoing corridors | `aci.junction.getOutgoingCorridorIDs(junctionID)` |
-| Vehicles in the control zone | `aci.junction.getVehicleIDs(junctionID)` |
-| Current queue | `aci.junction.getQueue(junctionID)` |
-| Occupancy | `aci.junction.getOccupancy(junctionID)` |
+| Vehicle holding the junction access grant (at most one) | `aci.junction.getVehicleIDs(junctionID)` |
+| Vehicles registered for access at the stop line, in FCFS order | `aci.junction.getQueue(junctionID)` |
+| Whether a vehicle holds the access grant | `aci.junction.getOccupancy(junctionID)` |
 | Effective closure state, reason, and source | `aci.junction.getClosure(junctionID)` |
 | Closure source only | `aci.junction.getClosureSource(junctionID)` |
 | Effective tactical rule | `aci.junction.getTacticalRule(junctionID)` |
@@ -39,11 +39,22 @@ is not exposed as an ACI domain.
 | Override the local tactical rule | `aci.junction.setTacticalRule(junctionID, rule)` |
 | Return to the operation-strategy/internal rule | `aci.junction.clearTacticalRule(junctionID)` |
 
+`getVehicleIDs()` lists the vehicle that currently holds the junction's
+access grant, not every vehicle inside the intersection zone. The grant is
+released 25 m past the junction (`protected_exit_distance`), while the
+intersection zone extends 40 m. Under `uncontrolled`, the grant is taken at
+braking distance, before the vehicle enters the zone. `getQueue()` lists
+only the vehicles registered for access at the stop line. Vehicles stopped
+behind them are still on the incoming corridors: read them with
+`aci.corridor.getVehicleIDs()` on `getIncomingCorridorIDs()`, and check their
+state with `aci.vehicle.getEffectiveHold()`.
+
 As with corridors, `open()` creates an explicit open override;
 `clearClosureOverride()` restores the current baseline.
 
-`duration=None` keeps a closure override active until it is cleared; a
-finite positive duration expires automatically, and a zero, negative, or
+`duration=None` keeps a closure override active until it is cleared, through
+the final step of the run; a finite positive duration expires automatically
+(an expiry is not logged as an ACI intervention), and a zero, negative, or
 non-finite duration is rejected. Tactical `rule` is either
 `fcfs` or `uncontrolled`. The uncontrolled baseline removes ordinary FCFS
 sequencing but retains the non-bypassable hard node-conflict guard.

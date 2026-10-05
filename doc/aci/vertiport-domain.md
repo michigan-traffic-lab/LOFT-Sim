@@ -46,8 +46,9 @@ zones. No special corridor tag is required.
 `open()` is an explicit ACI open override. Clearing the closure override
 restores the internal/XML state, which may still be closed.
 
-`duration=None` keeps a closure override active until it is cleared; a
-finite positive duration expires automatically, and a zero, negative, or
+`duration=None` keeps a closure override active until it is cleared, through
+the final step of the run; a finite positive duration expires automatically
+(an expiry is not logged as an ACI intervention), and a zero, negative, or
 non-finite duration is rejected. Pad capacity must be a
 positive integer. Tactical `rule` is one of `newell`, `idm`, or
 `constant_speed` and applies inside automatically derived terminal zones;

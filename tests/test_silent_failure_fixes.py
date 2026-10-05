@@ -204,6 +204,58 @@ def test_default_scenario_references_its_additional_file():
     assert unreferenced_optional_config_files(config) == []
 
 
+@pytest.mark.parametrize("scenario", ["default", "case_study"])
+def test_a_declared_single_valued_input_is_a_choice_not_a_forgotten_file(scenario):
+    """sim_config_preflight.xml names operation_strategy_4d_volume.xml.
+
+    The operation_strategy.xml beside it is another variant of the same
+    scenario. The check used to apply the multi-file "is this file among the
+    listed ones" test to single-valued options, so every load warned that the
+    config "declares no input.operation_strategy_file option" -- false, and its
+    advice would have switched off the strategy the Hello World tutorial runs.
+    """
+    from loft.config.loader import load_simulation_config
+
+    config = os.path.join(
+        REPO_ROOT, "example", "scenarios", scenario, "config",
+        "sim_config_preflight.xml",
+    )
+    assert unreferenced_optional_config_files(config) == []
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        load_simulation_config(config)
+    messages = [str(w.message) for w in caught if w.category is UserWarning]
+    assert not any("NOT loaded" in m for m in messages), messages
+
+
+def test_a_multi_valued_input_that_omits_the_file_is_still_reported(tmp_path):
+    from loft.config.loader import load_simulation_config
+
+    config = tmp_path / "simulation_config.xml"
+    config.write_text(
+        "<simulation_config><input>"
+        "<network_file value=\"net.osm\"/>"
+        "<additional_file value=\"smoothing.xml\"/>"
+        "<operation_strategy_file value=\"other_strategy.xml\"/>"
+        "</input></simulation_config>",
+        encoding="utf-8",
+    )
+    (tmp_path / "additional.xml").write_text("<additional/>", encoding="utf-8")
+    (tmp_path / "operation_strategy.xml").write_text("<operation_strategy/>", encoding="utf-8")
+    findings = unreferenced_optional_config_files(str(config))
+    assert [key for _config, key, _path in findings] == ["additional_file"]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            load_simulation_config(str(config))
+        except Exception:
+            pass  # only the advisory warning matters here
+    messages = [str(w.message) for w in caught if "NOT loaded" in str(w.message)]
+    assert len(messages) == 1, messages
+    assert "lists input.additional_file without it" in messages[0]
+    assert "declares no" not in messages[0]
+
+
 def test_loading_an_unreferenced_scenario_warns_and_names_both_paths(tmp_path):
     from loft.config.loader import load_simulation_config
 

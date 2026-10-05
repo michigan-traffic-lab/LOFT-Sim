@@ -96,12 +96,12 @@ def build_vehicle_snapshot(sim, vehicle) -> dict:
         except ValueError:
             requested_departure = None
     actual_departure = getattr(vehicle, "depart_time", None)
+    effective_hold_active, effective_hold_reason = _effective_hold(vehicle)
     departure_delay = (
         max(0.0, float(actual_departure) - float(requested_departure))
         if actual_departure is not None and requested_departure is not None
         else 0.0
     )
-    speed_for_eta = max(float(getattr(state, "along_path_speed", 0.0)), baseline_speed, 0.1)
     return {
         "id": str(vehicle.drone_id),
         "request_id": request_id,
@@ -127,7 +127,7 @@ def build_vehicle_snapshot(sim, vehicle) -> dict:
         "requested_departure_time": requested_departure,
         "actual_departure_time": actual_departure,
         "departure_delay": departure_delay,
-        "eta": float(sim.time) + remaining_distance / speed_for_eta,
+        "eta": _estimated_arrival_time(sim, vehicle, corridor, route_index),
         "leader_id": str(getattr(leader, "drone_id", "")),
         "follower_id": str(getattr(follower, "drone_id", "")),
         "time_headway": (
@@ -143,11 +143,13 @@ def build_vehicle_snapshot(sim, vehicle) -> dict:
         "control_source": _vehicle_control_source(sim, vehicle),
         "aci_hold_active": bool(getattr(vehicle, "aci_hold_active", False)),
         "aci_hold_reason": str(getattr(vehicle, "aci_hold_reason", "")),
-        "effective_hold_active": bool(getattr(vehicle, "is_tactical_hold", False)),
-        "effective_hold_reason": _effective_hold_reason(vehicle),
+        "effective_hold_active": effective_hold_active,
+        "effective_hold_reason": effective_hold_reason,
         "is_tactical_hold": bool(getattr(vehicle, "is_tactical_hold", False)),
+        # The tactical constraint currently shaping the vehicle's speed, held
+        # or not (e.g. "approaching node J closed" while still decelerating).
         "hold_reason": _effective_hold_reason(vehicle),
-        "stopped": bool(float(getattr(state, "speed", 0.0)) < 0.1),
+        "stopped": _stopped(state, effective_hold_active),
         "waiting_time": float(getattr(vehicle, "total_waiting_time_s", 0.0)),
         "energy_consumed": float(getattr(vehicle, "energy_consumed", 0.0)),
         "soc": float(getattr(vehicle, "soc", 0.0)),
@@ -217,16 +219,21 @@ def build_corridor_snapshot(sim, corridor) -> dict:
             for point in getattr(corridor, "path_points", [])
         ],
         "active_vehicles": [str(vehicle.drone_id) for vehicle in active],
-        "occupancy": int(monitored.get("occupancy", len(active))),
-        "density_veh_per_km": float(monitored.get("density_per_km", len(active) / length_km)),
+        # Occupancy and density are counted live, like active_vehicles and
+        # corridor_output. The element state monitor refreshes only every
+        # monitoring interval, so its occupancy lagged the vehicle list by up
+        # to one interval. Flow is inherently windowed and stays monitored.
+        "occupancy": len(active),
+        "density_veh_per_km": len(active) / length_km,
         "flow_veh_per_hour": float(monitored.get("entry_flow_per_hour", 0.0)),
         "speed_limit": speed,
         "speed_limit_source": control_sources["speed_limit"],
         "effective_restriction": deepcopy(override),
         "capacity_veh_per_hour": capacity,
         "capacity_source": control_sources["capacity"],
+        "capacity_consumed": _capacity_consumed(sim),
         "closed": closed,
-        "closed_until": float(getattr(corridor, "closed_until_s", 0.0)),
+        "closed_until": _reported_closed_until(corridor, override),
         "closure_reason": closure_reason,
         "closure_source": control_sources["closure"],
         "tactical_rule": tactical_rule,
@@ -280,7 +287,7 @@ def build_node_snapshot(sim, node) -> dict:
         "incoming_corridor_ids": [str(c.corridor_id) for c in incoming],
         "outgoing_corridor_ids": [str(c.corridor_id) for c in outgoing],
         "closed": closed,
-        "closed_until": float(getattr(node, "closed_until_s", 0.0)),
+        "closed_until": _reported_closed_until(node, override),
         "closure_reason": closure_reason,
         "closure_source": control_sources["closure"],
         "tactical_rule": tactical_rule,
@@ -403,6 +410,57 @@ def _remaining_distance(vehicle, corridor, route_index: int) -> float:
     )
 
 
+def _estimated_arrival_time(sim, vehicle, corridor, route_index: int) -> float:
+    """Arrival estimate from the vehicle's own planned speed profile.
+
+    The remaining part of the current corridor is charged at the profile's
+    remaining share of that corridor's planned duration, and every later
+    corridor at its full planned duration. Dividing the whole remaining
+    distance by one speed (the old estimate) charged the slow climb-out speed
+    for the entire trip at departure and the cruise speed for the slow
+    landing segment mid-route: errors of several minutes either way.
+
+    A vehicle still at its origin is charged from its scheduled start time.
+    Tactical holds and ACI speed commands are not forecast; the estimate is
+    the planned free-flow arrival from the current position.
+    """
+    from loft.netops.travel_time import corridor_traversal_s, remaining_traversal_s
+
+    now = float(sim.time)
+    route = list(getattr(vehicle, "path_corridors", []) or [])
+    profile = list(getattr(vehicle, "speed_profile", []) or [])
+    default_speed = float(settings.active.vehicle.cruise_speed)
+
+    def row_for(index, item):
+        if 0 <= index < len(profile):
+            row = profile[index]
+            if str(row.get("corridor_id", "")) == str(getattr(item, "corridor_id", "")):
+                return row
+        corridor_id = str(getattr(item, "corridor_id", ""))
+        return next(
+            (row for row in profile if str(row.get("corridor_id", "")) == corridor_id),
+            None,
+        )
+
+    if corridor is None:
+        start = getattr(vehicle, "start_time", None)
+        start_s = max(now, float(start)) if start is not None else now
+        return start_s + sum(
+            corridor_traversal_s(item, row_for(index, item), default_speed)
+            for index, item in enumerate(route)
+        )
+    distance = float(getattr(vehicle.dynamics.true_state, "dist_on_path", 0.0))
+    remaining_s = remaining_traversal_s(
+        corridor, row_for(route_index, corridor), distance, default_speed
+    )
+    remaining_s += sum(
+        corridor_traversal_s(item, row_for(index, item), default_speed)
+        for index, item in enumerate(route)
+        if index > route_index
+    )
+    return now + remaining_s
+
+
 def _baseline_speed(vehicle, corridor, route_index: int) -> float:
     profile = list(getattr(vehicle, "speed_profile", []) or [])
     if 0 <= route_index < len(profile):
@@ -454,6 +512,75 @@ def _requested_target_speed(vehicle, current_time_s: float) -> float | None:
     else:
         value = getattr(vehicle, "manual_speed_command", None)
     return None if value is None else float(value)
+
+
+#: Below this 3-D speed (m/s) a vehicle whose tactical constraint commands a
+#: stop counts as held. A hold is a zero-speed reference, not a position lock:
+#: a held hovering vehicle keeps a residual drift of a few cm/s to ~0.35 m/s.
+_HELD_SPEED_TOLERANCE_MPS = 0.5
+#: Horizontal ground speed (m/s) below which any vehicle counts as stopped.
+_STOPPED_SPEED_MPS = 0.1
+
+
+def _speed_3d(state) -> float:
+    return math.sqrt(
+        float(getattr(state, "vx", 0.0)) ** 2
+        + float(getattr(state, "vy", 0.0)) ** 2
+        + float(getattr(state, "vz", 0.0)) ** 2
+    )
+
+
+def _effective_hold(vehicle, _depth: int = 0) -> tuple[bool, str]:
+    """Whether the vehicle is held for any reason right now, and why.
+
+    The engine's own hold flag (``is_tactical_hold``) covers ACI holds,
+    junction sequencing, vertiport pad capacity and the vehicle at a closed
+    boundary. A vehicle stopped further back is just as held but carries no
+    flag of its own. It counts here when it has come to a stop and either a
+    tactical constraint names a reason (``approaching ... closed``,
+    ``leader queue spacing``, ``hard separation floor``) or it is queued at
+    following distance behind a leader on the same corridor that is itself
+    held. The reason is empty whenever the hold is inactive.
+    """
+    if bool(getattr(vehicle, "is_tactical_hold", False)):
+        return True, _effective_hold_reason(vehicle)
+    if getattr(vehicle, "depart_time", None) is None:
+        return False, ""
+    state = vehicle.dynamics.true_state
+    if _speed_3d(state) >= _HELD_SPEED_TOLERANCE_MPS:
+        return False, ""
+    reason = str(getattr(vehicle, "hold_reason", "") or "")
+    if reason:
+        return True, reason
+    if _depth >= 64:
+        return False, ""
+    corridor = _current_corridor(vehicle)
+    leader, _follower = _adjacent_vehicles(vehicle, corridor)
+    if leader is None:
+        return False, ""
+    gap = _space_gap(vehicle, leader)
+    spacing = float(
+        getattr(corridor, "min_headway", None)
+        or settings.active.separation.safe_headway
+    ) + float(
+        getattr(corridor, "queue_gap", None)
+        or settings.active.separation.queue_gap
+    )
+    if gap is None or gap > spacing + 1.0:
+        return False, ""
+    leader_held, _leader_reason = _effective_hold(leader, _depth + 1)
+    if not leader_held:
+        return False, ""
+    return True, f"queued behind {getattr(leader, 'drone_id', '')}"
+
+
+def _stopped(state, effective_hold_active: bool) -> bool:
+    horizontal = float(getattr(state, "speed", 0.0))
+    if horizontal < _STOPPED_SPEED_MPS:
+        return True
+    # A held vehicle that has braked keeps drifting slightly around its hold
+    # point; it is stopped for as long as the hold lasts.
+    return bool(effective_hold_active) and _speed_3d(state) < _HELD_SPEED_TOLERANCE_MPS
 
 
 def _effective_hold_reason(vehicle) -> str:
@@ -585,6 +712,18 @@ def _effective_corridor_capacity(sim, corridor, derived_capacity, override):
         None if derived_capacity is None else float(derived_capacity),
         "derived",
     )
+
+
+def _capacity_consumed(sim) -> bool:
+    reader = getattr(sim, "corridor_capacity_consumed", None)
+    return bool(reader()) if callable(reader) else False
+
+
+def _reported_closed_until(element, override) -> float:
+    """An ACI closure reports its own end (the run end when open-ended)."""
+    if override.get("closure_state") == "closed" and override.get("closed_until") is not None:
+        return float(override["closed_until"])
+    return float(getattr(element, "closed_until_s", 0.0))
 
 
 def _nullable_float(value) -> float | None:

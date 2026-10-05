@@ -123,6 +123,11 @@ def apply_infrastructure_support(cfg, network, additional_cfg, *, config_file=No
     return effective
 
 
+#: One tolerance for "the clock has reached the end time", shared with
+#: :meth:`AirspaceSimulation.step` and the request-horizon checks.
+END_TIME_TOLERANCE_S = 1e-9
+
+
 class SimulationClosed(RuntimeError):
     """Raised when a UI-backed simulation session closes before completion."""
 
@@ -184,8 +189,11 @@ class SimulationSession:
         if not math.isfinite(dt) or dt <= 0.0:
             raise ValueError("Simulation step must be a finite number greater than zero.")
         remaining = float(self.total_duration) - float(self.sim.time)
-        if remaining <= 1e-12:
-            # Avoid a floating-point livelock in callers using
+        if remaining <= END_TIME_TOLERANCE_S:
+            # The accumulated clock (``time += dt``) falls short of the end by
+            # a few 1e-12 s after N configured steps. Snap instead of running a
+            # whole policy/ledger/vehicle cycle with dt ~ 1e-11 s, and avoid a
+            # floating-point livelock in callers using
             # ``while session.time < session.total_duration``.
             self.sim.time = float(self.total_duration)
             return
@@ -238,8 +246,8 @@ class SimulationSession:
         lines = saturation_registry().summary_lines()
         if lines:
             print(
-                f"Saturation report: {len(lines)} clamped quantity/quantities "
-                "silently altered a configured value in this run."
+                f"Saturation report (informational): {len(lines)} "
+                "quantity/quantities were clamped to a model limit in this run."
             )
             for line in lines:
                 print(f"  {line}")
@@ -369,6 +377,27 @@ def start_simulation_session(
         random_streams=random_streams,
     )
 
+    _record_session_configuration(
+        sim,
+        step_s=step_s,
+        begin_s=begin_s,
+        end_s=duration_s,
+        seed=seed,
+        visualization_backend=visualization_backend,
+        network_file=resolved_network_file if network_file else None,
+        demand_file=resolved_demand_file if demand_file else None,
+        overrides={
+            "time_step": time_step,
+            "begin_time": begin_time,
+            "total_duration": total_duration,
+            "random_seed": random_seed,
+            "network_file": network_file,
+            "demand_file": demand_file,
+            "arrival_rate_per_sec": arrival_rate_per_sec,
+            "demand_rate_per_hour": demand_rate_per_hour,
+        },
+    )
+
     app = None
     visualizer = None
     web_runtime = None
@@ -433,8 +462,67 @@ def start_simulation_session(
     )
 
 
+def _record_session_configuration(
+    sim,
+    *,
+    step_s,
+    begin_s,
+    end_s,
+    seed,
+    visualization_backend,
+    network_file=None,
+    demand_file=None,
+    overrides=None,
+) -> None:
+    """Write the session's effective values into the resolved configuration.
+
+    ``AirspaceSimulation`` builds ``resolved_configuration`` from the
+    configuration file, but a session constructor may override the step, the
+    time window, the seed and the input files. Without this, a controller
+    reading ``getResolvedConfiguration()`` saw the file's 0.2 s step while
+    ``getDeltaT()`` reported the 0.5 s it was actually running.
+    """
+    resolved = getattr(sim, "resolved_configuration", None)
+    if not isinstance(resolved, dict):
+        return
+    time_cfg = resolved.setdefault("time", {})
+    time_cfg["step"] = float(step_s)
+    time_cfg["begin"] = float(begin_s)
+    time_cfg["end"] = float(end_s)
+    time_cfg["total_duration"] = float(end_s) - float(begin_s)
+    runtime_cfg = resolved.setdefault("runtime", {})
+    runtime_cfg["random_seed"] = int(seed)
+    runtime_cfg["gui"] = str(visualization_backend) != "none"
+    input_cfg = resolved.setdefault("input", {})
+    if network_file:
+        input_cfg["network_file"] = str(network_file)
+    if demand_file:
+        input_cfg["demand_file"] = str(demand_file)
+    applied = {
+        key: value
+        for key, value in (overrides or {}).items()
+        if value is not None
+    }
+    # Keyword overrides given to the session constructor (aci.start(...)),
+    # recorded as given; their effect is already folded into the sections
+    # above. An empty mapping means the file's values were used unchanged.
+    resolved["session_overrides"] = applied
+
+
 class SimulationProgressReporter:
-    """Print compact progress updates for headless CLI runs."""
+    """Print compact progress updates for headless CLI runs.
+
+    A line is due when either the simulation-time interval or the step
+    interval has elapsed. The clock accumulates ``time += dt``, so the two
+    triggers can come due on adjacent steps (step 1000 lands at
+    199.99999... s, the 200 s time mark one step later); a line whose
+    rendered percentage equals the previous one is therefore not printed
+    again.
+    """
+
+    #: Slack for the time trigger, in seconds: absorbs the floating-point
+    #: shortfall of an accumulated clock against an exact interval mark.
+    _TIME_TOLERANCE_S = 1e-6
 
     def __init__(self, *, total_duration: float, interval_s: float, interval_steps: int, begin_time: float = 0.0):
         self.begin_time = max(0.0, float(begin_time))
@@ -443,25 +531,32 @@ class SimulationProgressReporter:
         self.interval_steps = max(0, int(interval_steps))
         self.bar_width = 36
         self.step_count = 0
-        self._next_time = self.interval_s if self.interval_s > 0.0 else None
+        self._next_time = (
+            self.begin_time + self.interval_s if self.interval_s > 0.0 else None
+        )
         self._next_step = self.interval_steps if self.interval_steps > 0 else None
+        self._last_line: str | None = None
 
     def start(self, *, current_time: float, delta_t: float) -> None:
         """Print the initial progress line."""
-        self._print("Progress", float(current_time))
+        current_time = float(current_time)
+        if self.interval_s > 0.0:
+            self._next_time = current_time + self.interval_s
+        self._print("Progress", current_time)
 
     def step(self, current_time: float) -> None:
         """Print progress when the configured interval has elapsed."""
         self.step_count += 1
         current_time = float(current_time)
-        due_by_time = self._next_time is not None and current_time >= self._next_time
+        reached = current_time + self._TIME_TOLERANCE_S
+        due_by_time = self._next_time is not None and reached >= self._next_time
         due_by_step = self._next_step is not None and self.step_count >= self._next_step
         if not (due_by_time or due_by_step):
             return
 
         self._print("Progress", current_time)
         if self._next_time is not None:
-            while current_time >= self._next_time:
+            while reached >= self._next_time:
                 self._next_time += self.interval_s
         if self._next_step is not None:
             while self.step_count >= self._next_step:
@@ -470,14 +565,19 @@ class SimulationProgressReporter:
     def finish(self, *, current_time: float, completed: bool) -> None:
         """Print the final completion or stopped line."""
         label = "Complete" if completed else "Stopped"
-        self._print(label, float(current_time))
+        self._print(label, float(current_time), force=True)
 
-    def _print(self, label: str, current_time: float) -> None:
+    def _line(self, label: str, current_time: float) -> str:
         span = max(0.0, self.total_duration - self.begin_time)
         pct = 100.0 if span <= 0.0 else min(100.0, 100.0 * (current_time - self.begin_time) / span)
+        pct = max(0.0, pct)
         filled = min(self.bar_width, max(0, round(self.bar_width * pct / 100.0)))
         bar = "#" * filled + "-" * (self.bar_width - filled)
-        print(
-            f"{label}: 0% [{bar}] {pct:.1f}% 100%",
-            flush=True,
-        )
+        return f"{label}: [{bar}] {pct:5.1f}%"
+
+    def _print(self, label: str, current_time: float, *, force: bool = False) -> None:
+        line = self._line(label, current_time)
+        if not force and line == self._last_line:
+            return
+        self._last_line = line
+        print(line, flush=True)

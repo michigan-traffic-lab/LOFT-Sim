@@ -76,7 +76,7 @@ class OperationToExecutionInterface:
     # Per-flight operational input (downward)
     # ------------------------------------------------------------------
 
-    def operational_input(self, flight, corridor) -> dict:
+    def operational_input(self, flight, corridor, *, distance_on_path=None) -> dict:
         """Per-flight operational input a_op_i(t) for the active element.
 
         The paper defines this input as the flight's assignment, active
@@ -84,10 +84,21 @@ class OperationToExecutionInterface:
         operating rules of the active element. Returned as part of the
         tactic context so the vehicle layer executes what the network layer
         resolved, rather than reading element attributes itself.
+
+        *distance_on_path* is the position that decides which element is
+        active. The vehicle passes the same position it uses to choose
+        between its corridor and vertiport tactics, so the rule it receives
+        always belongs to the tactic that runs: with two different positions
+        (true for the tactic, estimated here) the corridor tactic could be
+        handed a vertiport terminal rule near a zone boundary, and the
+        vertiport tactic could receive no active zone and fall back to the
+        corridor rule. Without it, the flight's estimated position is used.
         """
         end_node = getattr(corridor, "end_node", None)
         zone_at = getattr(corridor, "terminal_zone_at", None)
-        distance_on_path = _flight_distance_on_path(flight)
+        if distance_on_path is None:
+            distance_on_path = _flight_distance_on_path(flight)
+        distance_on_path = float(distance_on_path)
         active_terminal_zone = (
             zone_at(distance_on_path) if callable(zone_at) else None
         )

@@ -49,6 +49,16 @@ normal studies.
 | `demand_rate_per_hour` | `float` | Override the aggregate demand arrival rate in requests/hour (preflight batch strategic models only, see below) |
 | `random_seed` | `int` | Override the random seed |
 
+Every path must exist. A `config_file` or `network_file` that is not found
+raises `FileNotFoundError` before any simulation is built; a mistyped path
+never falls back to the built-in default scenario.
+
+The keyword overrides are part of the session's configuration:
+`aci.simulation.getResolvedConfiguration()` reports the effective `time.step`,
+`time.begin`, `time.end`, `time.total_duration` and `runtime.random_seed`, and
+the resolved `input.network_file` / `input.demand_file` when they were
+overridden. It also lists the keywords as given under `session_overrides`.
+
 An aggregate rate names a number of flights and nothing else, so it can only
 drive a strategic model that generates its own batch from that rate: the
 preflight batch models (`4d_volume`, `4d_volume_opt`, `element_centric_dcb_opt`).
@@ -90,4 +100,17 @@ browser-side pause/speed controls are display-only.
 Each explicit step must be finite and greater than zero. If the last requested
 step would cross the configured end time, ACI performs one shorter final step
 and stops exactly at the horizon; it never advances simulation state beyond
-that boundary.
+that boundary. The clock reaches the end time exactly after the configured
+number of steps, so a `while aci.simulation.getTime() < end` loop runs that
+many steps and no extra one. `getMinExpectedNumber()` is `0` at that instant
+at the latest, and earlier once no vehicle or releasable request remains.
+
+## Comparing Runs
+
+Demand arrivals are drawn for the whole run horizon from one random stream.
+Two runs with the same seed but a different `total_duration` (or end time)
+therefore realise different demand, even in their first minute, and a shorter
+run is not a prefix of a longer one. When comparing a control run with a
+treatment run, use the same configuration, `random_seed` and
+`total_duration` for both, and stop the treatment's analysis window early if
+needed instead of shortening its horizon.

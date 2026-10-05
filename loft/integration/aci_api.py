@@ -772,6 +772,7 @@ class _EnvironmentDomain:
         *,
         time: float | None = None,
         vicinity_density_veh_per_km: float = 0.0,
+        corridor_id: str | None = None,
     ) -> dict:
         return self._api._require_mapping(
             self._api._call_sim(
@@ -781,6 +782,7 @@ class _EnvironmentDomain:
                 z,
                 time=time,
                 vicinity_density_veh_per_km=vicinity_density_veh_per_km,
+                corridor_id=corridor_id,
             ),
             "environment sample",
         )

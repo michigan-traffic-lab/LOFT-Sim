@@ -470,6 +470,16 @@ class RequestLedger:
             record.status = "CANCELLED"
 
 
+#: Parameter spellings accepted from internal models, mapped to the one key
+#: every public decision payload uses. The 4-D, DCB and capacity-meter models
+#: once wrote ``scheduled_departure_time_s``, which the ledger never read: the
+#: request kept its requested time as its schedule, and a controller reading
+#: ``decision["scheduled_departure_time"]`` got a KeyError under those models.
+_DECISION_KEY_ALIASES = {
+    "scheduled_departure_time_s": "scheduled_departure_time",
+}
+
+
 def _decision(action: str, source: str, time_s: float, parameters: dict) -> dict[str, Any]:
     normalized = str(action).strip().lower()
     if normalized not in OVERRIDE_ACTIONS:
@@ -479,7 +489,13 @@ def _decision(action: str, source: str, time_s: float, parameters: dict) -> dict
         "source": str(source or "internal"),
         "time": float(time_s),
     }
-    decision.update({key: value for key, value in parameters.items() if value is not None})
+    for key, value in parameters.items():
+        if value is None:
+            continue
+        key = _DECISION_KEY_ALIASES.get(key, key)
+        if key == "scheduled_departure_time":
+            value = float(value)
+        decision[key] = value
     return decision
 
 

@@ -30,12 +30,12 @@ applies to restrictions, capacity, and tactical rules.
 | Start element | `aci.corridor.getFromElementID(corridorID)` |
 | End element | `aci.corridor.getToElementID(corridorID)` |
 | Vehicles currently on the corridor | `aci.corridor.getVehicleIDs(corridorID)` |
-| Current vehicle occupancy/count | `aci.corridor.getOccupancy(corridorID)` |
-| Density (`vehicle/km`) | `aci.corridor.getDensity(corridorID)` |
-| Flow (`vehicle/hour`) | `aci.corridor.getFlow(corridorID)` |
+| Number of vehicles currently on the corridor | `aci.corridor.getOccupancy(corridorID)` |
+| Current density, occupancy / length (`vehicle/km`) | `aci.corridor.getDensity(corridorID)` |
+| Entry flow over the last 300 s (`vehicle/hour`) | `aci.corridor.getFlow(corridorID)` |
 | Effective speed limit | `aci.corridor.getSpeedLimit(corridorID)` |
 | Speed-limit source | `aci.corridor.getSpeedLimitSource(corridorID)` |
-| Effective operational restriction | `aci.corridor.getEffectiveRestriction(corridorID)` |
+| Active ACI overrides on this corridor (see below) | `aci.corridor.getEffectiveRestriction(corridorID)` |
 | Effective capacity (`vehicle/hour`) | `aci.corridor.getCapacity(corridorID)` |
 | Capacity source | `aci.corridor.getCapacitySource(corridorID)` |
 | Effective closure state, reason, and source | `aci.corridor.getClosure(corridorID)` |
@@ -51,6 +51,31 @@ derived from this geometry; it is not inferred from any special corridor tag.
 `getControlSources()` returns separate entries for `closure`, `speed_limit`,
 `capacity`, and `tactical_rule`. Changing one property through ACI does not
 change the reported source of the other properties.
+
+`getOccupancy()` and `getDensity()` are live: they count the same vehicles as
+`getVehicleIDs()` at the same instant. `getFlow()` is the entry flow over the
+last 300 s, scaled to vehicles per hour. It is taken from the element-state
+monitor, which refreshes once per second of simulation time, so it can be up
+to 1 s old.
+
+`getEffectiveRestriction()` returns only the overrides ACI has active on the
+corridor, as a dictionary with any of the keys `closure_state` (`"closed"` or
+`"open"`), `closed_until`, `closure_reason`, `speed_limit`, `capacity` and
+`tactical_rule`. It is `{}` when ACI has no override on the corridor. It does
+not report an internal or XML closure, the baseline speed limit or the
+strategy capacity. Read the effective values, whatever their source, with
+`getClosure()`, `getSpeedLimit()`, `getCapacity()` and `getTacticalRule()`.
+
+Not every strategic model reads a corridor capacity. A capacity override
+takes effect only under `element_centric_dcb`, or under
+`capacity_limited_departure` with `capacity_scope` set to `route_bottleneck`
+or `resource_path`. Under any other setup the override is recorded and
+reported, by `getCapacity()` with source `aci`, but nothing meters on it.
+That covers running with no strategic model, the `route` and `origin` meter
+scopes, and the `4d_volume`, `4d_volume_opt` and `element_centric_dcb_opt`
+preflight models. `setCapacity()` returns `consumed` (`True` or `False`) to
+say whether the active model reads the value, and the corridor snapshot
+carries the same flag as `capacity_consumed`.
 
 ## Change State
 
@@ -69,10 +94,12 @@ change the reported source of the other properties.
 Typed methods make the scope, units, validation, and clearing behavior explicit.
 There is no generic corridor parameter store in the public ACI.
 
-`duration=None` closes the corridor for the rest of the run
-(`getClosure()["closed_until"]` reports the run end time) until
-`clearClosureOverride()`; a finite positive duration expires automatically and
-reveals the latest internal closure state. `open()` likewise remains an ACI
+`duration=None` closes the corridor for the rest of the run, the final step
+included, until `clearClosureOverride()`; `getClosure()["closed_until"]`
+reports the run end time. A finite positive duration expires automatically
+and reveals the latest internal closure state. An automatic expiry is not a
+controller command: it is not added to the intervention log and does not
+count in `aci.simulation.getStatistics()["aci_interventions"]`. `open()` likewise remains an ACI
 open override until it is cleared. Closure durations, speed restrictions, and
 capacity overrides must be finite and greater than zero. Tactical `rule` is one of `newell`,
 `idm`, or `constant_speed`; hard separation remains active for every rule.

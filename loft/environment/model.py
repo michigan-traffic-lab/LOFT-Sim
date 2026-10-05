@@ -87,6 +87,13 @@ class CorridorEnvironmentModel:
         # Onboard-sensing (visual / DAA) channel quality: degraded by fog / rain / snow /
         # night / glare. Driven at runtime via this knob (1.0 = clear). Independent of comm.
         self.base_visibility_quality = 1.0
+        # Base qualities set by an ACI override. Precedence for a vehicle's
+        # sample is: ACI override > corridor infrastructure support >
+        # configured base. Without this set the corridor support silently
+        # replaced an overridden base quality in every vehicle sample, so
+        # setOverride(base_comm_quality=...) changed getSample() but no
+        # vehicle in a scenario with an infrastructure layer.
+        self.overridden_qualities: set[str] = set()
         # Whether the cooperative communication channel exists at all. False = no comm module
         # (e.g. onboard-only support level): traffic awareness then relies on onboard sensing
         # (+ surveillance if present). base_comm_quality only matters when this is True.
@@ -130,7 +137,9 @@ class CorridorEnvironmentModel:
         its ``nav_quality`` / ``comm_quality`` replace the model's base
         qualities for this sample: infrastructure sets the baseline, the
         environment modifiers below still degrade it. Without an attachment
-        (or with ``corridor=None``) behavior is unchanged.
+        (or with ``corridor=None``) behavior is unchanged. A base quality
+        named in :attr:`overridden_qualities` (an ACI override) is not
+        replaced: the override applies on every corridor.
         """
         field_x, field_y = self.field_position(x, y)
         gust_phase = 2.0 * math.pi * self.gust_frequency * t
@@ -158,10 +167,16 @@ class CorridorEnvironmentModel:
         )
         if support:
             corridor_nav_quality = support.get("nav_quality")
-            if corridor_nav_quality is not None:
+            if (
+                corridor_nav_quality is not None
+                and "base_nav_quality" not in self.overridden_qualities
+            ):
                 base_nav_quality = float(corridor_nav_quality)
             corridor_comm_quality = support.get("comm_quality")
-            if corridor_comm_quality is not None:
+            if (
+                corridor_comm_quality is not None
+                and "base_comm_quality" not in self.overridden_qualities
+            ):
                 base_comm_quality = float(corridor_comm_quality)
 
         local_density = max(0.0, vicinity_density_vehpkm)

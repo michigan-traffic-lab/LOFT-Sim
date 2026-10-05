@@ -24,7 +24,16 @@ for one simulation instant. It does not attempt higher-level analysis such as
 automatically identifying bottlenecks.
 
 `getStatistics()` is intended for controller feedback and health checks.
-Detailed evaluation metrics remain in the configured output files.
+Detailed evaluation metrics remain in the configured output files. Its
+`aci_interventions` counter counts controller commands only; automatic
+expiries of finite closures or holds are not interventions.
+
+`getResolvedConfiguration()` is the configuration the session actually runs
+with. It is the configuration file merged over the defaults, plus the
+keyword overrides given to `aci.start()` (step, time window, seed, input
+files), which are also listed under `session_overrides`. Runtime ACI
+overrides such as closures and speed restrictions are not part of it; read
+those from the element domains.
 
 At the configured end time, `getMinExpectedNumber()` returns zero even if an
 out-of-horizon request was present in malformed legacy input. This makes the

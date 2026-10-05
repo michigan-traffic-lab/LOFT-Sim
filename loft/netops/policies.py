@@ -15,6 +15,7 @@ Three module families mirror the paper's layered operation-management split:
 
 from __future__ import annotations
 
+import inspect
 import math
 from dataclasses import dataclass, field
 
@@ -200,8 +201,12 @@ class ThresholdClosurePolicy(ContingencyPolicy):
         for corridor in network.corridors.values():
             x, y, z = corridor.get_coords(0.5 * corridor.length)
             density = corridor_vicinity_density_vehpkm(corridor)
+            # corridor= gives the policy the corridor's infrastructure-support
+            # qualities, i.e. the conditions vehicles on it actually fly in.
             reasons = self._contingency_reasons(
-                environment_model.sample(x, y, z, current_time, vicinity_density_vehpkm=density)
+                _sample_on_corridor(
+                    environment_model, x, y, z, current_time, density, corridor
+                )
             )
             self._update_resource(
                 f"corridor:{corridor.corridor_id}",
@@ -266,6 +271,31 @@ class ThresholdClosurePolicy(ContingencyPolicy):
                 time_s=current_time,
             ))
 
+
+
+def _accepts_corridor(sample) -> bool:
+    try:
+        parameters = inspect.signature(sample).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(
+        parameter.name == "corridor" or parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters
+    )
+
+
+def _sample_on_corridor(environment_model, x, y, z, time_s, density, corridor):
+    """Sample as a vehicle on *corridor* would, when the model supports it.
+
+    :class:`loft.environment.model.CorridorEnvironmentModel` takes the corridor
+    and applies its infrastructure-support qualities; a model whose ``sample``
+    has no ``corridor`` parameter is sampled at the position alone.
+    """
+    if _accepts_corridor(environment_model.sample):
+        return environment_model.sample(
+            x, y, z, time_s, vicinity_density_vehpkm=density, corridor=corridor
+        )
+    return environment_model.sample(x, y, z, time_s, vicinity_density_vehpkm=density)
 
 
 def _public_node_id(node) -> str:

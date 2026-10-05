@@ -28,8 +28,8 @@ ACI previously held.
 
 | Information | Python method |
 | --- | --- |
-| Vehicle IDs, optionally filtered by state | `aci.vehicle.getIDList(state=None)` |
-| Vehicle count, optionally filtered by state | `aci.vehicle.getCount(state=None)` |
+| Vehicle IDs, optionally filtered by execution state | `aci.vehicle.getIDList(state=None)` |
+| Vehicle count, optionally filtered by execution state | `aci.vehicle.getCount(state=None)` |
 | Complete JSON-compatible record | `aci.vehicle.getSnapshot(vehicleID)` |
 | Source request ID | `aci.vehicle.getRequestID(vehicleID)` |
 | Vehicle type | `aci.vehicle.getType(vehicleID)` |
@@ -38,18 +38,34 @@ ACI previously held.
 | Active control source | `aci.vehicle.getControlSource(vehicleID)` |
 | Explicit ACI hold record | `aci.vehicle.getHold(vehicleID)` |
 | Effective hold after combining ACI, tactical, resource, and closure constraints | `aci.vehicle.getEffectiveHold(vehicleID)` |
-| Stopped state | `aci.vehicle.getStopped(vehicleID)` |
+| Stopped state (see below) | `aci.vehicle.getStopped(vehicleID)` |
+
+The execution state is one of `IDLE` (at the origin, not yet departed),
+`TAKEOFF`, `CRUISE`, `LANDING` and `WAITING`. The `state` filter of
+`getIDList()` and `getCount()` takes these values, case-insensitively. A value
+outside this list, such as `ACTIVE`, matches no vehicle and returns `[]` or
+`0`. A completed vehicle leaves the vehicle domain.
+
+`getFlightPhase()` (`climb`, `cruise`, `descend`) and the matching
+`TAKEOFF`/`CRUISE`/`LANDING` states are classified from the onboard
+estimator's vertical speed, not the true one. The classification uses
+`vehicle.climb_rate_threshold` (0.5 m/s by default) with a
+`vehicle.flight_mode_hysteresis` band (0.1 m/s). Estimator noise can therefore
+switch the phase briefly during level flight, and the phase can disagree for
+a moment with the sign of `getVerticalSpeed()`. Do not treat a single
+`LANDING` sample as the start of the approach; use the route position
+(`getRouteIndex()`, `getDistanceOnElement()`) instead.
 
 ### Motion and Position
 
 | Information | Python method |
 | --- | --- |
-| 3D position | `aci.vehicle.getPosition3D(vehicleID)` |
-| Velocity vector | `aci.vehicle.getVelocity(vehicleID)` |
-| Ground/path speed | `aci.vehicle.getSpeed(vehicleID)` |
-| Estimated vertical speed | `aci.vehicle.getVerticalSpeed(vehicleID)` |
-| Acceleration | `aci.vehicle.getAcceleration(vehicleID)` |
-| Heading | `aci.vehicle.getHeading(vehicleID)` |
+| 3D position (map frame, m) | `aci.vehicle.getPosition3D(vehicleID)` |
+| Velocity vector (map frame, m/s) | `aci.vehicle.getVelocity(vehicleID)` |
+| Horizontal ground speed, `hypot(vx, vy)` (m/s) | `aci.vehicle.getSpeed(vehicleID)` |
+| Vertical speed: the true map-frame `vz` (m/s, positive up) | `aci.vehicle.getVerticalSpeed(vehicleID)` |
+| Acceleration magnitude of the 3D velocity change (m/s², never negative; compare successive `getSpeed()` values for the sign) | `aci.vehicle.getAcceleration(vehicleID)` |
+| Heading: body yaw (rad, counter-clockwise from the map +x axis, in (-π, π]); differs from the ground track by the wind crab angle | `aci.vehicle.getHeading(vehicleID)` |
 | Remaining route distance | `aci.vehicle.getRemainingDistance(vehicleID)` |
 | Waiting time | `aci.vehicle.getWaitingTime(vehicleID)` |
 
@@ -62,7 +78,7 @@ ACI previously held.
 | Distance along the current element | `aci.vehicle.getDistanceOnElement(vehicleID)` |
 | Ordered corridor route | `aci.vehicle.getRoute(vehicleID)` |
 | Current route index | `aci.vehicle.getRouteIndex(vehicleID)` |
-| Route validity | `aci.vehicle.getRouteValid(vehicleID)` |
+| Route connectivity: consecutive corridors are connected | `aci.vehicle.getRouteValid(vehicleID)` |
 | Origin | `aci.vehicle.getOrigin(vehicleID)` |
 | Destination | `aci.vehicle.getDestination(vehicleID)` |
 
@@ -73,7 +89,7 @@ ACI previously held.
 | Requested departure time | `aci.vehicle.getRequestedDepartureTime(vehicleID)` |
 | Actual departure time | `aci.vehicle.getActualDepartureTime(vehicleID)` |
 | Departure delay | `aci.vehicle.getDepartureDelay(vehicleID)` |
-| Estimated arrival time | `aci.vehicle.getETA(vehicleID)` |
+| Planned free-flow arrival time from the current position | `aci.vehicle.getETA(vehicleID)` |
 | Leader vehicle ID | `aci.vehicle.getLeaderID(vehicleID)` |
 | Follower vehicle ID | `aci.vehicle.getFollowerID(vehicleID)` |
 | Time headway | `aci.vehicle.getTimeHeadway(vehicleID)` |
@@ -83,7 +99,7 @@ ACI previously held.
 | Raw target requested through ACI, or `None` | `aci.vehicle.getRequestedTargetSpeed(vehicleID)` |
 | Tactical baseline speed | `aci.vehicle.getBaselineSpeed(vehicleID)` |
 
-`getTargetSpeed()` is the current effective **ground-speed** target after
+`getTargetSpeed()` is the current effective **along-path speed** target after
 tactical and safety constraints. It never echoes an infeasible raw request.
 For example, after `setTargetSpeed(vehicleID, 999)`, the effective target still
 respects the active corridor, resource, separation, and vehicle envelope. Use
@@ -93,8 +109,31 @@ diagnostics.
 `getHold()` reports exactly the state installed by `aci.vehicle.hold()`, so it
 changes immediately when `hold()` or `resume()` is called. In contrast,
 `getEffectiveHold()` reports whether the vehicle is currently held for *any*
-reason, including controlled-junction sequencing, vertiport capacity, and a
-closed downstream element.
+reason. This includes an ACI hold, controlled-junction sequencing, vertiport
+pad capacity and a closed downstream element. It also includes a vehicle that
+has stopped in the queue behind such a vehicle, whether that queue is behind
+a held leader on the same corridor or behind the vehicles waiting at a closed
+element. `reason` names the constraint and is empty while `active` is
+`False`.
+
+`getWaitingTime()` (and `waiting_time` in the trip output) counts only the
+time a vehicle spends in the `WAITING` state. A vehicle enters `WAITING` only
+under one of the vehicle's own holds: an ACI hold, junction sequencing, a
+vertiport pad, or a closure at the boundary it has reached. A vehicle stopped
+further back in a queue reports an active effective hold, but its waiting
+time does not grow.
+
+`getStopped()` is `True` when the horizontal ground speed is below 0.1 m/s.
+It is also `True` while an effective hold is active and the 3D speed is below
+0.5 m/s. A hold is a zero-speed reference, not a position lock: a held,
+hovering vehicle keeps drifting at a few cm/s to a few dm/s.
+
+`getETA()` is the planned free-flow arrival time from the current position.
+The rest of the current corridor and every later corridor are charged at the
+vehicle's own planned speed profile. A vehicle still at its origin is charged
+from its scheduled departure time. The estimate does not forecast tactical
+holds, queues or ACI speed commands, so it moves later while the vehicle is
+held.
 
 ### Energy
 
@@ -110,10 +149,10 @@ closed downstream element.
 
 | Command | Python method |
 | --- | --- |
-| Hold an active vehicle | `aci.vehicle.hold(vehicleID, reason="aci")` |
+| Hold a vehicle, airborne or still at its origin | `aci.vehicle.hold(vehicleID, reason="aci")` |
 | Resume from an ACI hold | `aci.vehicle.resume(vehicleID)` |
 | Set a persistent target-speed override | `aci.vehicle.setTargetSpeed(vehicleID, speed)` |
-| Linearly transition from the current ground speed to a target, then restore tactical control | `aci.vehicle.slowDown(vehicleID, speed, duration)` |
+| Linearly transition from the current along-path speed to a target, then restore tactical control | `aci.vehicle.slowDown(vehicleID, speed, duration)` |
 | Restore tactical-model speed selection | `aci.vehicle.clearTargetSpeed(vehicleID)` |
 | Set a target distance headway | `aci.vehicle.setTargetHeadway(vehicleID, headway)` |
 | Restore the tactical-model headway | `aci.vehicle.clearTargetHeadway(vehicleID)` |
@@ -122,9 +161,21 @@ Speed and headway targets remain subordinate to hard dynamic and safety
 constraints. `resume()` clears an ACI hold; it does not confirm or release the
 request that originally created the vehicle.
 
+`hold()` on a vehicle that is still `IDLE` at its origin keeps it on the
+ground. The vehicle leaves the pad queue, gives back any pad slot or
+departure-node grant it held, and records no departure. After `resume()` it
+queues for its pad again and departs normally. `getActualDepartureTime()` and
+`getDepartureDelay()` then report the real takeoff.
+
+Speed targets, the effective target from `getTargetSpeed()` included, are
+along-path speeds: the speed along the corridor centreline. In level cruise
+this equals `getSpeed()`. It differs during climbs and descents, and while
+the vehicle is pinned at a corridor end.
+
 `slowDown()` requires a finite `duration > 0`. During that interval its raw
-ACI request is linearly interpolated from the vehicle's ground speed when the
-command is issued to `speed`. Every point on the transition remains subject to
+ACI request is linearly interpolated from the vehicle's along-path speed when
+the command is issued to `speed`. The result's `start_speed` reports that
+starting value. Every point on the transition remains subject to
 tactical/resource safety limits. At the end instant the temporary command
 expires and the tactical model resumes speed selection; use
 `setTargetSpeed()` when the final target should remain in force.
@@ -147,6 +198,19 @@ is touched: an invalid or unroutable `setRoute()`, `reroute()`,
 `changeDestination()`, or `divert()` raises `ACIException` and leaves the
 vehicle's route, destination, and held resources exactly as they were, so
 `getRoute()` and `getDestination()` still report the previous route.
+
+A successful route command replaces the route from the current corridor
+onward. Afterwards `getRoute()` starts at the current corridor, so its first
+element no longer starts at `getOrigin()`, and `getRouteIndex()` restarts at
+0. The corridors already flown are no longer listed. Trip output still counts
+them, so `route_length`, `mean_speed`, `unimpeded` and `airborne_delay` cover
+the whole trip. Each command records its own action in the result and the
+intervention log (`vehicle_set_route`, `vehicle_reroute`,
+`vehicle_change_destination`, `vehicle_divert`).
+
+`getRouteValid()` checks only that consecutive corridors are connected. It is
+not a closure or vehicle-compatibility check, and it stays `True` while a
+downstream corridor is closed. Use `aci.corridor.getClosure()` for closures.
 
 ### Intentionally Unsupported Controls
 

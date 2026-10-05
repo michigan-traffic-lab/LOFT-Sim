@@ -23,6 +23,15 @@ decision even if that decision has not yet been finalized.
 vehicle execution. A controller does not release a request or a vehicle
 directly.
 
+The metering models write their confirmation only at the moment they release
+a request. Under `element_centric_dcb` a queued request stays `PENDING` with
+no default decision, and under `capacity_limited_departure` it stays `HELD`
+with a default `hold`. In both cases the internal `confirm`, and with it
+DCB's planned release time, appears in the same step that creates the vehicle.
+A controller therefore never sees that confirmation while the request is still
+pending. To steer such a request, apply an override while it is pending; do
+not wait for the internal decision first.
+
 ## Decision Vocabulary
 
 | Decision | Meaning |
@@ -115,7 +124,8 @@ strategic baseline:
 - with no strategic model, the default decision is confirmation at the
   requested time;
 - with `capacity_limited_departure` or `element_centric_dcb`, it enters that
-  internal controller;
+  internal controller. The departure meter takes the request at its requested
+  departure time, so a request for a later time is not released early;
 - with rolling `4d_volume_opt`, it enters the same rolling planner as
   file-based demand;
 - with a static/batch preflight model, `4d_volume` (including `4d_volume_opt`
@@ -132,13 +142,22 @@ be earlier than the current simulation time and must fall before the configured
 end time. `max_delay` and priority ranks are validated rather than silently
 clamped or truncated.
 
+`max_delay` (seconds) is how long after its requested time a confirmed request
+may keep waiting for a feasible release. A release attempt is infeasible when
+the route or an endpoint is closed or the vehicle type is not allowed on the
+route. With `max_delay=0`, the default for `submit()`, the request is declined
+at the first infeasible attempt. Otherwise it is retried every step until
+`requested_departure_time + max_delay` and declined after that. Requests from
+the demand file use the operation strategy's `max_departure_delay` (900 s
+unless the strategy sets another value).
+
 ### Decision Overrides
 
 | Command | Python method |
 | --- | --- |
 | Accept a request, optionally scheduling/routing it | `aci.request.confirm(requestID, scheduled_departure_time=None, route=None, reason="aci")` |
 | Hold a request in the pending set | `aci.request.hold(requestID, until=None, reason="aci")` |
-| Delay relative to the current schedule or set an absolute time | `aci.request.delay(requestID, delay=None, scheduled_departure_time=None, reason="aci")` |
+| Delay by `delay` seconds from the later of the current schedule and the current time, or set an absolute `scheduled_departure_time` | `aci.request.delay(requestID, delay=None, scheduled_departure_time=None, reason="aci")` |
 | Reject a request as an operator decision | `aci.request.decline(requestID, reason="aci")` |
 | Withdraw an ACI-submitted request as its demand owner | `aci.request.cancel(requestID, reason="aci")` |
 | Return to the internal/default decision | `aci.request.clearDecisionOverride(requestID)` |
@@ -172,6 +191,8 @@ started as shown in [Session lifecycle](../lifecycle/).
 <!-- loft-example: skip - control-loop body, assumes an open session -->
 ```python
 for request_id in aci.request.getPendingIDList():
+    if aci.request.getDecisionOverride(request_id) is not None:
+        continue  # already decided on an earlier step
     priority = aci.request.getPriority(request_id)
     if priority["rank"] > 0:
         aci.request.confirm(request_id)
@@ -181,3 +202,8 @@ for request_id in aci.request.getPendingIDList():
             scheduled_departure_time=aci.simulation.getTime() + 30,
         )
 ```
+
+The `getDecisionOverride()` guard decides each request once. Without it, the
+loop would delay the same request again on every step. Each delay moves the
+schedule 30 s past the current time, so a rank-0 request would never reach
+its departure time.

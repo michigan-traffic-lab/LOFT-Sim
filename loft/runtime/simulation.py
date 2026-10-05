@@ -80,6 +80,9 @@ PREFLIGHT_DCB_OPT_MODES = {"element_centric_dcb_opt"}
 PREFLIGHT_BATCH_MODES = PREFLIGHT_4D_MODES | PREFLIGHT_DCB_OPT_MODES
 _MISSING = object()
 _NO_BASELINE = object()
+# How far past the run end an open-ended ACI closure keeps its element closed
+# internally. Any positive value works: no step ever reaches it.
+_OPEN_ENDED_CLOSURE_MARGIN_S = 1.0
 
 # Identity of the aggregate arrival process used when a scenario configures no
 # demand flows at all.
@@ -235,6 +238,12 @@ class AirspaceSimulation:
         self._demand_request_counter = 0
         self._strategic_request_payloads = {}
         self._preplanned_request_ids = set()
+        # Runtime (ACI) requests for the capacity-limited departure meter
+        # whose requested time is still in the future. The meter treats every
+        # queued request as due and releases it at the next token, so a
+        # request joins it only once its requested departure time arrives,
+        # exactly like a scripted demand request.
+        self._deferred_capacity_records = []
         self._counted_decline_request_ids = set()
         self._aci_overrides = {
             "corridor": {},
@@ -248,6 +257,9 @@ class AirspaceSimulation:
             "vertiport": {},
             "environment": {},
         }
+        # (domain, element_id) of closures set with duration=None. They last
+        # for the rest of the run, so the run end must not expire them.
+        self._aci_open_ended_closures = set()
 
         self.drones = []
         self.time = float(begin_time_s or 0.0)
@@ -1029,7 +1041,15 @@ class AirspaceSimulation:
         return self._reroute_vehicle(vehicle, destination_node, "vehicle_change_destination")
 
     def vehicle_divert(self, vehicle_id, *, vertiport_id) -> dict:
-        return self.vehicle_change_destination(vehicle_id, destination=vertiport_id)
+        vehicle = self._require_vehicle(vehicle_id)
+        destination_node = self.network.find_node(vertiport_id)
+        if destination_node is None:
+            raise ValueError(f"Unknown destination node: {vertiport_id}")
+        if destination_node.node_type != NodeType.VERTIPORT:
+            raise ValueError("A vehicle destination must be a vertiport.")
+        # Same mechanics as changeDestination(), logged under its own action
+        # so the intervention log can tell a diversion from a new destination.
+        return self._reroute_vehicle(vehicle, destination_node, "vehicle_divert")
 
     def _reroute_vehicle(self, vehicle, destination_node, action) -> dict:
         current = vehicle._current_corridor()
@@ -1075,13 +1095,30 @@ class AirspaceSimulation:
             speed_profile=speed_profile,
         )
         was_active = vehicle._current_corridor() is not None
+        # Trip accounting covers the whole trip, not only the replacement
+        # route: corridors already flown stay in route_length and in the
+        # unimpeded (free-flow) baseline. Both used to be reset to the new
+        # route alone, so tripinfo route_length, mean_speed, unimpeded and
+        # airborne_delay were wrong for every rerouted vehicle.
+        flown_index = int(vehicle.current_corridor_idx) if was_active else 0
+        flown_corridors = list(vehicle.path_corridors[:flown_index])
+        kept_corridors = list(vehicle.path_corridors[: flown_index + 1]) if was_active else []
+        unimpeded_s = _route_unimpeded_duration_s(
+            kept_corridors,
+            vehicle.speed_profile,
+            corridors[1:] if was_active else corridors,
+            speed_profile,
+        )
         self._release_stale_route_resources(vehicle, corridors)
         vehicle.path_corridors = corridors
         vehicle.end_node = destination_node
         vehicle.current_corridor_idx = 0 if was_active else -1
         vehicle.speed_profile = speed_profile
         vehicle.mission_plan = mission_plan
-        vehicle.route_length_m = sum(corridor.length for corridor in corridors)
+        vehicle.route_length_m = sum(
+            corridor.length for corridor in flown_corridors
+        ) + sum(corridor.length for corridor in corridors)
+        vehicle.unimpeded_duration_s = unimpeded_s
         vehicle.aci_route_override = True
 
     def _release_stale_route_resources(self, vehicle, new_corridors) -> None:
@@ -1226,7 +1263,30 @@ class AirspaceSimulation:
         self._element_override("corridor", corridor)["capacity"] = value
         if self.dcb_controller is not None:
             self.dcb_controller.set_capacity_override(corridor.corridor_id, value)
-        return self._aci_result("corridor_set_capacity", corridor_id, capacity=value)
+        return self._aci_result(
+            "corridor_set_capacity",
+            corridor_id,
+            capacity=value,
+            consumed=self.corridor_capacity_consumed(),
+        )
+
+    def corridor_capacity_consumed(self) -> bool:
+        """Whether the active strategic model meters on corridor capacity.
+
+        Only ``element_centric_dcb`` and ``capacity_limited_departure`` with
+        ``capacity_scope`` ``route_bottleneck`` or ``resource_path`` read a
+        corridor capacity. Under any other setup (no strategic model, the
+        ``route``/``origin`` meter scopes, the 4-D and batch-DCB preflight
+        models) a capacity override is recorded and reported but changes
+        nothing, and ``corridor.setCapacity()`` says so through ``consumed``.
+        """
+        if self.dcb_controller is not None:
+            return True
+        meter = self.capacity_departure_controller
+        if meter is None:
+            return False
+        scope = str(getattr(meter, "capacity_scope", "") or "").strip().lower()
+        return scope in {"route_bottleneck", "resource_path"}
 
     def corridor_clear_capacity(self, corridor_id) -> dict:
         corridor = self._require_corridor(corridor_id)
@@ -1328,6 +1388,7 @@ class AirspaceSimulation:
         *,
         time=None,
         vicinity_density_veh_per_km=0.0,
+        corridor_id=None,
     ) -> dict:
         sample_x = _finite_float(x, "Environment sample x")
         sample_y = _finite_float(y, "Environment sample y")
@@ -1342,12 +1403,21 @@ class AirspaceSimulation:
             "Vicinity density",
             minimum=0.0,
         )
+        # With corridor_id the sample is what a vehicle on that corridor
+        # experiences: its infrastructure-support qualities replace the base
+        # nav/comm qualities, exactly as in the vehicle's own sample.
+        corridor = (
+            self._require_corridor(corridor_id)
+            if corridor_id not in {None, ""}
+            else None
+        )
         sample = self.environment_model.sample(
             sample_x,
             sample_y,
             sample_z,
             sample_time,
             vicinity_density_vehpkm=density,
+            corridor=corridor,
         )
         return {
             "wind_mps": [float(sample.wind_x), float(sample.wind_y), float(sample.wind_z)],
@@ -1388,12 +1458,15 @@ class AirspaceSimulation:
         for name in ("base_nav_quality", "base_comm_quality", "base_visibility_quality"):
             if name in validated and not 0.0 <= validated[name] <= 1.0:
                 raise ValueError(f"Environment parameter {name} must be between 0 and 1.")
+        overridden = getattr(self.environment_model, "overridden_qualities", None)
         for public_name, numeric in validated.items():
             attr = mapping[public_name]
             if public_name not in self._aci_baselines["environment"]:
                 self._aci_baselines["environment"][public_name] = getattr(self.environment_model, attr)
             setattr(self.environment_model, attr, numeric)
             self._aci_overrides["environment"][public_name] = numeric
+            if overridden is not None and public_name in {"base_nav_quality", "base_comm_quality"}:
+                overridden.add(public_name)
         return self._aci_result("environment_set_override", "environment", updated=validated)
 
     def environment_clear_override(self, *, parameter_names=None) -> dict:
@@ -1415,6 +1488,7 @@ class AirspaceSimulation:
             raise ValueError(
                 "Unknown environment override parameter(s): " + ", ".join(unknown)
             )
+        overridden = getattr(self.environment_model, "overridden_qualities", None)
         for name in names:
             if name in self._aci_baselines["environment"]:
                 setattr(
@@ -1423,6 +1497,8 @@ class AirspaceSimulation:
                     self._aci_baselines["environment"].pop(name),
                 )
             self._aci_overrides["environment"].pop(name, None)
+            if overridden is not None:
+                overridden.discard(name)
         return self._aci_result("environment_clear_override", "environment", cleared=names)
 
     def _require_vehicle(self, vehicle_id):
@@ -1454,7 +1530,7 @@ class AirspaceSimulation:
             raise ValueError(f"Unknown vertiport_id: {vertiport_id}")
         return node
 
-    def _aci_result(self, action, target_id, **fields) -> dict:
+    def _aci_result(self, action, target_id, *, log=True, **fields) -> dict:
         result = {
             "ok": True,
             "action": str(action),
@@ -1462,7 +1538,10 @@ class AirspaceSimulation:
             "time": float(self.time),
             **fields,
         }
-        self.intervention_log.append(dict(result))
+        # The intervention log (and getStatistics()["aci_interventions"])
+        # counts controller commands only; an automatic expiry is not one.
+        if log:
+            self.intervention_log.append(dict(result))
         return result
 
     def _element_override(self, domain, element) -> dict:
@@ -1503,11 +1582,25 @@ class AirspaceSimulation:
         entry = self._element_override(domain, element)
         entry["closure_state"] = "closed" if closed else "open"
         entry["closure_reason"] = str(reason or "aci")
+        key = (domain, _public_element_id(element))
+        if closed and duration is None:
+            self._aci_open_ended_closures.add(key)
+        else:
+            self._aci_open_ended_closures.discard(key)
         if closed:
             until_s = self.time + effective_duration
             entry["closed_until"] = until_s
+            # An open-ended closure is reported as lasting until the run end,
+            # but the element itself stays closed past it: an element whose
+            # closure ends exactly at the run end reopens on the final step,
+            # so vehicles held behind it were released at t = end.
+            element_duration = (
+                effective_duration + _OPEN_ENDED_CLOSURE_MARGIN_S
+                if duration is None
+                else effective_duration
+            )
             self.netops.element_manager.close_element(
-                element, self.time, effective_duration, entry["closure_reason"]
+                element, self.time, element_duration, entry["closure_reason"]
             )
         else:
             entry["closed_until"] = None
@@ -1520,7 +1613,8 @@ class AirspaceSimulation:
             reason=entry["closure_reason"],
         )
 
-    def _clear_closure_override(self, domain, element) -> dict:
+    def _clear_closure_override(self, domain, element, *, log=True) -> dict:
+        self._aci_open_ended_closures.discard((domain, _public_element_id(element)))
         entry = self._element_override(domain, element)
         entry.pop("closure_state", None)
         entry.pop("closed_until", None)
@@ -1532,7 +1626,7 @@ class AirspaceSimulation:
         if baseline_reason is not _NO_BASELINE:
             element.closure_reason = str(baseline_reason)
         return self._aci_result(
-            f"{domain}_clear_closure_override", _public_element_id(element)
+            f"{domain}_clear_closure_override", _public_element_id(element), log=log
         )
 
     def _enforce_aci_element_overrides(self) -> None:
@@ -1573,8 +1667,13 @@ class AirspaceSimulation:
                     self.netops.element_manager.open_element(element)
                     continue
                 until_s = float(entry.get("closed_until", self.time))
-                if self.time >= until_s - 1e-9:
-                    self._clear_closure_override(domain, element)
+                if (domain, element_id) in self._aci_open_ended_closures:
+                    until_s = (
+                        max(until_s, self.simulation_end_s)
+                        + _OPEN_ENDED_CLOSURE_MARGIN_S
+                    )
+                elif self.time >= until_s - 1e-9:
+                    self._clear_closure_override(domain, element, log=False)
                     continue
                 element.closed_until_s = until_s
                 element.closure_reason = str(entry.get("closure_reason", "aci"))
@@ -1820,7 +1919,10 @@ class AirspaceSimulation:
             record.vehicle_type = planning_vehicle_type
             self._strategic_request_payloads[record.request_id] = rolling_request
         elif self.strategic_model in CAPACITY_LIMITED_DEPARTURE_MODES:
-            self.capacity_departure_controller.add_request_record(record, sim=self)
+            if requested_departure > self.time + 1e-9:
+                self._deferred_capacity_records.append(record)
+            else:
+                self.capacity_departure_controller.add_request_record(record, sim=self)
         return self._aci_result(
             "request_submit",
             record.request_id,
@@ -2633,7 +2735,7 @@ class AirspaceSimulation:
             "confirm",
             current_time_s=self.time,
             source=f"internal:{self.strategic_model}",
-            scheduled_departure_time_s=float(flight.departure_time_s),
+            scheduled_departure_time=float(flight.departure_time_s),
         )
         payload = self._strategic_request_payloads.get(record.request_id)
         if payload is not None:
@@ -2768,7 +2870,7 @@ class AirspaceSimulation:
                 "confirm",
                 current_time_s=self.time,
                 source=f"internal:{self.strategic_model}",
-                scheduled_departure_time_s=float(request.get("release_time_s", self.time)),
+                scheduled_departure_time=float(request.get("release_time_s", self.time)),
             )
             spawned = self._release_request_record(record)
             if spawned:
@@ -2776,6 +2878,20 @@ class AirspaceSimulation:
                 self.netops.policy_manager.decision_log.append(executed)
             else:
                 self.dcb_controller.requeue_release(request)
+
+    def _submit_due_capacity_records(self) -> None:
+        """Hand runtime requests to the departure meter at their requested time."""
+        if not self._deferred_capacity_records:
+            return
+        waiting = []
+        for record in self._deferred_capacity_records:
+            if record.execution_finalized:
+                continue
+            if record.requested_departure_time_s > self.time + 1e-9:
+                waiting.append(record)
+                continue
+            self.capacity_departure_controller.add_request_record(record, sim=self)
+        self._deferred_capacity_records = waiting
 
     def _demand_snapshot(self) -> dict:
         """Demand information D(t) exposed to the policy modules."""
@@ -2795,12 +2911,18 @@ class AirspaceSimulation:
 
     def step(self, dt):
         dt = _finite_float(dt, "Simulation step", minimum=0.0, inclusive=False)
-        if self.time >= self.simulation_end_s - 1e-12:
+        # Same 1e-9 s end-time tolerance as get_min_expected_number and the
+        # request-horizon checks: a clock that is short of the end only by
+        # accumulated rounding has reached it, and must not run one more
+        # policy/ledger/vehicle cycle with a ~1e-11 s step.
+        if self.time >= self.simulation_end_s - 1e-9:
             self.time = self.simulation_end_s
             return
         dt = min(dt, self.simulation_end_s - self.time)
         self._step_index += 1
         self.time += dt
+        if abs(self.simulation_end_s - self.time) <= 1e-9:
+            self.time = self.simulation_end_s
         # Public commands synchronize immediately, and this sweep also covers
         # finite holds that expired inside the previous ledger execution.
         self._sync_all_dcb_request_states()
@@ -2872,6 +2994,7 @@ class AirspaceSimulation:
                     )
                 )
         elif self.strategic_model in CAPACITY_LIMITED_DEPARTURE_MODES:
+            self._submit_due_capacity_records()
             self.capacity_departure_controller.step(self, dt)
         elif self.strategic_model in DCB_STRATEGIC_MODES:
             pass  # handled by the policy cycle above
@@ -2924,6 +3047,36 @@ class AirspaceSimulation:
         for w in self._writers:
             w.close()
         self._writers.clear()
+
+
+def _route_unimpeded_duration_s(
+    kept_corridors, kept_profile, new_corridors, new_profile
+) -> float:
+    """Free-flow duration of a trip whose route was replaced in flight.
+
+    ``kept_corridors`` (flown, plus the corridor being flown) keep the speed
+    profile they were planned with; ``new_corridors`` (the replacement after
+    the current corridor) use the replacement profile.
+    """
+    from loft.netops.travel_time import estimate_element_etas
+
+    total = 0.0
+    for corridors, profile in (
+        (kept_corridors, kept_profile),
+        (new_corridors, new_profile),
+    ):
+        if not corridors:
+            continue
+        etas = [
+            eta
+            for eta in estimate_element_etas(
+                list(corridors), 0.0, speed_profile=profile
+            )
+            if eta.element_kind == "corridor"
+        ]
+        if etas:
+            total += float(etas[-1].exit_time_s)
+    return total
 
 
 def _public_node_id(node) -> str:
