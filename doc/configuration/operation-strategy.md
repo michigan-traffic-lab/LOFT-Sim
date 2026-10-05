@@ -344,9 +344,11 @@ Old `operating_policy.xml` files must be converted once:
 | `external_policy` / `external_aci` | Remove; ACI requires no XML selection |
 | Retired shared-ID field in `element_overrides` | `element_id` attribute on the `<element>` row (value is the element's semantic `node_id` or `corridor_id`) |
 
-The network loader also rejects legacy operation tags in OSM. Use the one-time
-network migration tool to extract valid local rules into the operation-strategy
-file and to materialize explicit 3D paths for old two-dimensional networks.
+The network loader ignores legacy operation tags in OSM: it prints one warning
+per affected element and never applies their values. A two-dimensional network
+whose corridor nodes carry no altitude is rejected. Use the one-time network
+migration tool to extract valid local rules into the operation-strategy file and
+to materialize explicit 3D paths for old two-dimensional networks.
 Simulation Core does not infer an operation strategy or silently insert vertical
 geometry at runtime.
 

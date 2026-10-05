@@ -88,38 +88,46 @@
 
     summary_output   Simulation-wide aggregates at each interval.
                      Window: begin, end, interval.
-                     time_s, loaded, running, waiting, arrived,
-                     mean_speed_mps, mean_soc, total_power_w,
-                     total_energy_consumed_j
+                     time, loaded, running, waiting, arrived,
+                     mean_speed, mean_soc, total_power,
+                     total_energy_consumed
     fcd_output       Per-vehicle kinematic and energy snapshot at each
-                     interval. time_s, id, vehicle_type, x_m, y_m, z_m,
-                     speed_mps, heading_rad, roll_rad, pitch_rad, yaw_rad,
-                     roll_rate_radps, pitch_rate_radps, yaw_rate_radps,
-                     airspeed_mps, vertical_speed_mps, accel_mps2,
-                     energy_j, soc, power_w, flight_mode, corridor_id, state
+                     interval. Window: begin, end, interval.
+                     time, id, vehicle_type, x, y, z, speed, heading,
+                     roll, pitch, yaw, roll_rate, pitch_rate, yaw_rate,
+                     airspeed, vertical_speed, accel, energy, soc, power,
+                     flight_mode, corridor_id, state
     tripinfo_output  Per-vehicle mission summary written on completion.
                      Window: begin, end (which completions are
                      recorded); no interval.
-                     id, origin, destination, depart_s, arrive_s, duration_s,
-                     route_length_m, mean_speed_mps, waiting_time_s,
-                     node_hold_count, energy_consumed_j, soc_final
+                     id, origin, destination, depart, arrive, duration,
+                     route_length, mean_speed, waiting_time,
+                     node_hold_count, energy_consumed, soc_final
     corridor_output  Per-corridor traffic snapshot at each interval.
                      Window: begin, end, interval.
-                     time_s, corridor_id, from_node, to_node, length_m,
-                     altitude_m, vehicle_count, density_per_km,
-                     mean_speed_mps, mean_power_w
+                     time, corridor_id, from_node, to_node, length,
+                     altitude, vehicle_count, density_per_km,
+                     mean_speed, mean_power
     element_output   (window: begin, end, interval) Monitored
                      element-state history from the network
                      operation layer. Corridor rows: occupancy,
-                     reported_count, mean_reported_speed_mps, density_per_km,
-                     closed, closure_reason. Node rows: queue_length,
-                     occupied or pad usage, closed, closure_reason
+                     reported_count, mean_reported_speed, density_per_km,
+                     entry_flow_per_hour, exit_flow_per_hour, closed,
+                     closure_reason. Node rows: queue_length, occupied
+                     (junctions) or slots_in_use and pad_count
+                     (vertiports), closed, closure_reason
     safety_metrics_output  End-of-run separation metrics;
                      separation_threshold overrides the configured safe
                      headway. Window: begin, end (what is accumulated);
                      no interval.
-    preflight_schedule  The resolved pre-flight departure schedule.
-                     Resolved before the clock advances: no window.
+    preflight_schedule  The resolved pre-flight departure schedule,
+                     written only when the operation strategy plans one
+                     before the clock advances (e.g. 4d_volume): no window.
+
+    The lists above name the main XML attributes of each output. SI base
+    units are implicit and carry no suffix; only a non-SI unit is spelled
+    out (density_per_km, entry_flow_per_hour). The full reference is
+    doc/simulation/output-files.md.
 
     <output>
       <summary_output file="../outputs/summary.xml" interval="60.0"/>

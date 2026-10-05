@@ -61,8 +61,9 @@ observable while the effective strategic decision is resolved.
 `should_accept` below stands in for your policy. Anything that reads the
 request and returns a bool will do; this one meters everything the internal
 model was not already going to confirm. `getDefaultDecision()` returns `None`
-while the internal model has not decided yet (the DCB and batch 4-D
-strategies), so the policy must tolerate a missing decision.
+while the internal model has not decided yet, for example under DCB or for a
+request submitted after a batch 4-D schedule was built, so the policy must
+tolerate a missing decision.
 
 <!-- loft-example: continue -->
 ```python
@@ -76,12 +77,22 @@ for pending_id in aci.request.getPendingIDList():
     if should_accept(pending_id, default):
         aci.request.confirm(pending_id)
     else:
-        aci.request.delay(
-            pending_id,
-            scheduled_departure_time=aci.simulation.getTime() + 30,
-            reason="controller_metering",
-        )
+        aci.request.delay(pending_id, delay=30, reason="controller_metering")
 ```
+
+`delay=30` moves the request 30 s past its current schedule (or past the
+current time, if that is later). The absolute form,
+`scheduled_departure_time=...`, must name a time later than the request's
+current schedule. Either way the new departure must fall before the end of
+the run; otherwise ACI raises `aci.ACIException`.
+
+With the bundled `default` scenario the internal model confirms every
+request, so this loop only calls `confirm()`. To reach the `delay()` branch,
+run it against `example/scenarios/default/config/sim_config_preflight.xml`, a
+batch 4-D strategy. The batch schedule has already confirmed every request
+from the demand file, but the request you submitted in step 2 has no internal
+decision yet (`getDefaultDecision()` returns `None`), so the loop delays it by
+30 s.
 
 `confirm` is an operator/ACI acceptance. `decline` is an operator rejection,
 while `cancel` represents demand-owner withdrawal. Request release is an
@@ -93,15 +104,27 @@ internal result.
 
 ## 4. Apply Element or Vehicle Overrides
 
+Nothing is airborne yet at t=0, so first advance the clock until a vehicle is
+flying the corridor you want to close (in the `default` scenario that takes
+about 300 simulated seconds):
+
 <!-- loft-example: continue -->
 ```python
 corridor_id = aci.corridor.getIDList()[0]
+
+while not aci.corridor.getVehicleIDs(corridor_id) and aci.simulation.getTime() < 900:
+    aci.simulationStep()
+
 aci.corridor.close(corridor_id, duration=60, reason="weather")
 
 for vehicle_id in aci.vehicle.getIDList():
     if aci.vehicle.getCurrentCorridorID(vehicle_id) == corridor_id:
-        aci.vehicle.reroute(vehicle_id)
+        print(aci.vehicle.reroute(vehicle_id))
 ```
+
+Each reroute returns a result such as
+`{'ok': True, 'action': 'vehicle_reroute', 'target_id': 'D16', ..., 'route': [...]}`.
+In a real controller this check belongs inside the step loop of step 5.
 
 An ACI `open()` command is an explicit open override. To stop overriding the
 internal/XML closure state, call `clearClosureOverride()` instead. Vehicle
@@ -122,3 +145,20 @@ finally:
 
 Read [ACI Runtime Control](../../simulation/aci-runtime-control/) for the
 architecture and [ACI Reference](../../aci/) for every domain.
+
+## Runnable Scripts
+
+`example/tutorials/aci/` holds three complete scripts that use these calls
+against a scenario with an empty demand file. Run them from the repository
+root:
+
+```bash
+python example/tutorials/aci/01_basic_live_state.py
+python example/tutorials/aci/02_request_override_strategy.py
+python example/tutorials/aci/03_runtime_control_strategy.py
+```
+
+`01` submits a request and reads live state, `02` overrides request decisions
+with a priority-first policy, and `03` applies typed vehicle, corridor and
+environment overrides. [Example Cases](../../simulation/example-cases/) lists
+them with the configuration-only cases.

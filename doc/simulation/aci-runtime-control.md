@@ -27,8 +27,6 @@ aci.start(
 )
 try:
     for _ in range(500):
-        now = aci.simulation.getTime()
-
         for request_id in aci.request.getPendingIDList():
             if aci.request.getDecisionOverride(request_id) is not None:
                 continue
@@ -36,7 +34,7 @@ try:
             if priority["rank"] > 0:
                 aci.request.confirm(request_id)
             else:
-                aci.request.delay(request_id, scheduled_departure_time=now + 30)
+                aci.request.delay(request_id, delay=30)
 
         aci.simulationStep()
 finally:

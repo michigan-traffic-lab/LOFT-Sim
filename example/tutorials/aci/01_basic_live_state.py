@@ -30,6 +30,15 @@ def main() -> None:
                 f"state={vehicle['state']}, speed={vehicle['speed']:.2f} m/s, "
                 f"corridor={vehicle['current_corridor_id']}"
             )
+
+        # The same vehicle through the typed Vehicle domain.
+        for vehicle_id in aci.vehicle.getIDList():
+            print(
+                f"aci.vehicle {vehicle_id}: "
+                f"phase={aci.vehicle.getFlightPhase(vehicle_id)}, "
+                f"speed={aci.vehicle.getSpeed(vehicle_id):.2f} m/s, "
+                f"route={aci.vehicle.getRoute(vehicle_id)}"
+            )
     finally:
         close()
 

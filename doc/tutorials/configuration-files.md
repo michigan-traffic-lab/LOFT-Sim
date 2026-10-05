@@ -13,23 +13,47 @@ settings separate:
 | --- | --- | --- |
 | Simulation configuration | `example/scenarios/default/config/simulation_config.xml` | Input references, run time, vehicle/environment/physical settings, viewer, and outputs |
 | Airspace network | `example/scenarios/default/network/airspace_network_enriched.osm` | Element IDs, classes, 3D geometry, topology, physical/resource attributes, and vehicle eligibility |
-| Demand configuration | `example/scenarios/default/config/demand_config.xml` | OD/route request streams, arrival processes, rates, time windows, and request defaults |
+| Demand configuration | `example/scenarios/default/config/demand_config.xml` | OD/route request streams (`<flows>`), arrival models, rates, time windows, and vehicle types (`<vTypes>`) |
 | Operation strategy | `example/scenarios/default/config/operation_strategy.xml` | Strategic model, local tactical rules, and contingency model |
 
-Optional supporting inputs include background OSM context, smoothing settings,
-and custom vehicle profiles. Paths are resolved relative to
-`simulation_config.xml`.
+Optional supporting inputs include a background OSM map for the viewer,
+`additional.xml` (corridor smoothing and measured per-corridor CNS overrides),
+and a CNS infrastructure layer. Custom vehicle profiles are `<vType>` rows in
+`demand_config.xml`. Paths are resolved relative to `simulation_config.xml`.
 
 ## Run and Validate
 
 ```bash
 loft-sim validate -c example/scenarios/default/config/simulation_config.xml
-loft-sim run -c example/scenarios/default/config/simulation_config.xml
+loft-sim run -c example/scenarios/default/config/simulation_config.xml --nogui
 ```
 
 The runtime loads the network, applies optional geometry processing, loads
 demand, resolves the optional operation strategy, advances Simulation Core,
-and writes configured outputs.
+and writes configured outputs. `--nogui` runs headless, which takes about
+7 minutes for this one-hour scenario; without it the browser viewer opens and
+plays the scenario at real time.
+
+## Choose the Outputs
+
+The `<output>` section of the simulation configuration decides which files a
+run writes, one element per output kind; a kind that is not listed is not
+written. In `example/scenarios/default/config/simulation_config.xml` the whole
+`<output>` block is commented out, so the run above writes no files. To get
+results, uncomment that block, or add a smaller one inside
+`<simulation_config>`:
+
+```xml
+<output>
+  <summary_output file="../outputs/summary.xml" interval="60.0"/>
+  <tripinfo_output file="../outputs/tripinfo.xml"/>
+</output>
+```
+
+Output paths are resolved relative to the configuration file, so these two
+land in `example/scenarios/default/outputs/`, and the run ends by listing them
+under `Generated output files:`. [Output Files](../../simulation/output-files/)
+describes every output kind and its fields.
 
 ## Bind an Operation Strategy
 
@@ -63,7 +87,7 @@ available. Network-level contingency operation is disabled by default.
 
 ## Keep Demand and Strategy Separate
 
-`poisson`, deterministic, and scheduled arrivals belong in
+`poisson`, `uniform`, `probability`, and `count` arrivals belong in
 `demand_config.xml`. Admission, metering, 4D reservation, and DCB belong in
 `operation_strategy.xml`. A strategy never becomes a demand generator.
 
@@ -74,9 +98,18 @@ network: geometry, topology, nominal speed/capacity, eligibility, pad count
 strategy: following/sequencing, active headway, queues, reservations, DCB
 ```
 
-The runtime rejects legacy policy tags in the network. Convert an old 2D map
-once with `scripts/migrate_legacy_network.py` to materialize explicit 3D paths
-and extract supported local rules.
+The runtime ignores legacy policy tags in the network: loading prints one
+warning per affected element and never applies the tag values, and
+`loft-sim validate` does not report them. Convert an old 2D map once with the
+migration script. Without `--write` it is a dry run that reports what would
+change; with `--write` it writes the explicit 3D network and moves supported
+local rules, such as a corridor's `min_headway`, into the operation strategy's
+`<element_overrides>`:
+
+```bash
+python scripts/migrate_legacy_network.py path/to/network.osm
+python scripts/migrate_legacy_network.py path/to/network.osm --write --output path/to/migrated.osm --operation-strategy-output path/to/operation_strategy.xml
+```
 
 ## Attach ACI Without Configuration
 

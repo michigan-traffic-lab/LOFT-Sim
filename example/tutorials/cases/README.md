@@ -70,12 +70,13 @@ flies here — it is the schema default for a flow's `vehicle_type` and no flow
 overrides it.
 
 The override is observable rather than merely parsed. Over the same 120 s of
-traffic (9 vehicles, seed 2002), with and without the `<vTypes>` block:
+traffic (6 vehicles, seed 2002, no additional files), with and without the
+`<vTypes>` block, the summary row at t = 120 s reads:
 
 | | `total_power` (W) | `total_energy_consumed` (J) |
 | --- | --- | --- |
-| built-in `hybrid` | 26735.54 | 1491643.03 |
-| overridden | 30485.54 | 1685988.03 |
+| built-in `hybrid` | 23250.44 | 1862897.06 |
+| overridden | 26100.44 | 2011607.06 |
 
 Defining a brand-new type instead requires the complete field set; see
 [Additional Configuration](../../../doc/configuration/vehicle-profile-config.md).
@@ -88,8 +89,8 @@ additional files, comma separated as SUMO's `additional-files` option is:
 ```
 
 Both are applied — corridor smoothing and the measured per-corridor CNS
-support — and the shipped case as configured runs at `total_power` 52943.13 W
-and `total_energy_consumed` 2833017.81 J. Files are read left to right, and a
+support — and the shipped case as configured runs at `total_power` 45553.37 W
+and `total_energy_consumed` 2258029.4 J. Files are read left to right, and a
 section
 declared in two of them, or two rows claiming the same object, is an error naming
 both files rather than one silently winning.
@@ -97,9 +98,7 @@ both files rather than one silently winning.
 ## Batch smoke case
 
 ```bash
-loft-sim batch -c example/tutorials/cases/config_batch_smoke.xml \
-  --batch-runs 4 --batch-workers 2 \
-  --batch-output-dir outputs/examples/batch_smoke
+loft-sim batch -c example/tutorials/cases/config_batch_smoke.xml --batch-runs 4 --batch-workers 2 --batch-output-dir outputs/examples/batch_smoke
 ```
 
 Runs short independent replications for regression checks and workflow demos.

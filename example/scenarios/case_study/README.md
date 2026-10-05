@@ -71,21 +71,23 @@ they are ids, not the retired flag, and they stay.
 
 ## `config/additional.xml` is present but NOT loaded
 
-`config/simulation_config.xml` carries no `additional_file` attribute, so
-`config/additional.xml` has never been read by the golden run or by
-`experiments/run_ops_mode_comparison.py`. Its `network_smoothing
-enabled="true"` block therefore never applied: the published runs flew the
-corridors exactly as authored, unsmoothed. The same is true of
+`config/simulation_config.xml` declares `<additional_file value=""/>`, an
+explicit empty choice, so `config/additional.xml` has never been read by the
+golden run or by `experiments/run_ops_mode_comparison.py`. Its
+`network_smoothing enabled="true"` block therefore never applied: the published
+runs flew the corridors exactly as authored, unsmoothed. The same is true of
 `config/sim_config_default.xml` and `config/sim_config_baseline.xml`; only
 `config/sim_config_preflight.xml` loads it.
 
 This is a real defect in the published setup, and the file is kept as it was so
 that the defect stays visible. Wiring it up would enable smoothing and move both
 this scenario's numbers and its fingerprint again, so it is a deliberate decision
-to make, not a cleanup. The loader warns whenever a recognised optional config
-file sits unreferenced next to a simulation config, so this scenario emits that
-warning on every load. The warning is expected here and is the documentation of
-the defect, not something to silence.
+to make, not a cleanup. The loader warns when a recognised optional config file
+sits next to a simulation config that does not declare the option at all. The
+empty declaration in `simulation_config.xml` records the choice, so the golden
+entry point loads without that warning. `sim_config_default.xml` and
+`sim_config_baseline.xml` omit the option, so loading either of them still
+prints the "exists but is NOT loaded" warning; it is expected here.
 
 `config/additional.xml` used to carry one more smoothing-era reproduction pin
 (`legacy_samples_per_segment="30"`). It was removed: the file is not loaded by

@@ -63,8 +63,8 @@ following, FCFS junction sequencing, and no network-level contingency model.
 ### 01 — Basic live state
 
 Submits one request through `aci.request`, advances the simulation, and reads
-the resulting Vehicle through `aci.vehicle` and
-`aci.simulation.getSnapshot()`.
+the resulting Vehicle from `aci.simulation.getSnapshot()` and through
+`aci.vehicle` queries (flight phase, speed, route).
 
 ### 02 — Request decision overrides
 

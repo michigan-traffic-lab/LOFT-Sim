@@ -112,8 +112,11 @@ holding the others fixed is how policy comparisons stay comparable. The
 (`config_capacity_limited_departure.xml`), a CNS-degraded environment
 (`config_cns_degraded.xml`), a vehicle-type override and a batch smoke test.
 `example/tutorials/aci/` holds three Python scripts that drive the simulator
-through the Airspace Control Interface. The [Tutorials]({{ '/tutorials/' | relative_url }})
-walk through them in order.
+through the Airspace Control Interface.
+[Example Cases]({{ '/simulation/example-cases/' | relative_url }}) lists every
+case and script with its command, and the
+[Tutorials]({{ '/tutorials/' | relative_url }}) teach the same ACI calls step
+by step.
 
 ## 5. Build your own scenario
 
