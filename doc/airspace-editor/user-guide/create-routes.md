@@ -69,4 +69,4 @@ Multiple routes may use the same corridor. **Visualization > Demand Flow** sums
 all explicit route flows on every shared corridor, and validation compares that
 combined load with the corridor's assumed capacity.
 
-![Select a route relation]({{ '/figures/editor/demand-panel-flow-selected.webp' | relative_url }})
+![Demand Flow overlay summing route flows on shared corridors]({{ '/figures/editor/demand-flow-overlay.webp' | relative_url }})

@@ -38,7 +38,7 @@ If the run produced soft diagnostics, one informational row in the window says h
 many of them are in that report. It is a pointer rather than a finding: no object,
 no fix, and never an error or a warning.
 
-![Validation panel entrance]({{ '/figures/editor/validation-menu.png' | relative_url }})
+![Validation Results toggle on the left toolbar]({{ '/figures/editor/validation-menu.png' | relative_url }})
 
 ![View validation report]({{ '/figures/editor/validation-report.webp' | relative_url }})
 

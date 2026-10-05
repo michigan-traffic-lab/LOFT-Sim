@@ -20,6 +20,8 @@ This walkthrough follows the Editor workflow from project creation to a runnable
    under `workspace/` in the LOFT-Edit checkout.
 3. In **Project Map Mode**, choose **Synthetic blank canvas**, **Real-world OSM background**, or **Ann Arbor sample project**.
 
+![Choose the project map mode]({{ '/figures/editor/launcher-project-mode.webp' | relative_url }})
+
 ## 2. Establish Geographic Context
 
 For a real-world project:
@@ -142,7 +144,7 @@ Demand** when the row is ready.
    HTML report. Findings that need design judgement must still be corrected
    manually.
 
-![Open the validation panel]({{ '/figures/editor/validation-menu.png' | relative_url }})
+![Validation Results toggle on the left toolbar]({{ '/figures/editor/validation-menu.png' | relative_url }})
 
 ![Open the validation report]({{ '/figures/editor/validation-report.webp' | relative_url }})
 

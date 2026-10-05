@@ -2,6 +2,87 @@
 
 ## Unreleased
 
+- **The browser viewer's source lives in this repository, under `ui/`.** The
+  TypeScript/Vite/three.js viewer that `loft-sim run` serves was developed and
+  released on its own; its history up to v0.10.0, the build `loft-sim` pins,
+  is now imported into `ui/`, with its working docs in `ui/docs/` and its
+  development, test and release guide in `ui/README.md`. The project now has
+  two parts: LOFT-Sim (simulator and viewer) and LOFT-Edit (editor). Nothing
+  changes for users: `loft/telemetry/web_ui_pin.py` still pins the published
+  v0.10.0 archive with the same SHA-256 and the same download URL, so a GUI
+  run installs exactly the files it did before. CI now builds and unit-tests
+  `ui/` on pushes to main and on every pull request.
+
+- **`loft-sim ui build` builds the viewer from source.** In a source checkout
+  with Node.js 20.19+ or 22.12+ (Node 22 LTS recommended) it runs `npm ci`
+  and `npm run build` in `ui/` and prints the `ui/dist` folder to point
+  `LOFT_UI_DIR` at. `--install` instead serves the build in place of the
+  pinned release until `loft-sim ui fetch` or a pin change replaces it;
+  `loft-sim ui status` labels such an install with its version and source
+  commit. `--source DIR` builds the given `ui/` folder (for example
+  `--source ../other-checkout/ui`), and `--skip-npm-ci` skips `npm ci`.
+
+- **Viewer releases are cut from this repository with `ui-vX.Y.Z` tags.**
+  `.github/workflows/ui-release.yml` checks the tag against `ui/package.json`,
+  builds and tests `ui/`, and attaches `loft-ui-vX.Y.Z.tar.gz` and its
+  `.sha256` to that tag's GitHub Release. Shipping a release to users is a
+  change of the three constants in `web_ui_pin.py` (`WEB_UI_REPO`,
+  `WEB_UI_VERSION`, `WEB_UI_SHA256`): the download URL follows the `ui-` tag
+  prefix for this repository and keeps its old form for the v0.10.0 pin.
+  Plain `v*` tags stay reserved for `loft-sim` package releases.
+
+- **The airspace network editor is LOFT-Edit, at
+  `michigan-traffic-lab/LOFT-Edit`.** It is an installable package cloned and
+  installed next to this checkout (`loft-edit doctor` checks the binding;
+  launchers live in its `launchers/` folder). The README, the installation
+  guide, Getting Started, the LOFT-Edit manual and the product page point at
+  the new repository.
+
+- **ACI methods were verified one by one against running simulations, and
+  the defects found are fixed.** 21 behaviour tests in
+  `tests/test_aci_behaviour.py` and `tests/test_aci_behaviour_session.py` pin
+  the results. The changes a controller can observe:
+  - An `environment.setOverride()` of navigation or communication quality now
+    takes precedence over a corridor's infrastructure support, so it works in
+    scenarios with an `infrastructure_file`; `getSample()` accepts
+    `corridor_id=`.
+  - `getETA()` follows the vehicle's speed profile (mean error on the default
+    scenario: 5 s, previously about 100 s).
+  - Under DCB and the capacity meter, `getScheduledDepartureTime()` returns the
+    release time, and a request submitted through ACI joins the meter only at
+    its requested time instead of being released early.
+  - `getResolvedConfiguration()` reports the overrides passed to `aci.start()`.
+  - `hold()` on a vehicle still on the ground keeps it there until `resume()`;
+    a vehicle stopped behind a held leader reports an active hold, and
+    `getStopped()` no longer flickers during a hold.
+  - Corridor occupancy and density are counted live; `corridor.setCapacity()`
+    reports whether a strategic model consumes the value.
+  - An open-ended closure stays closed through the final step, and automatic
+    expiries are not counted as interventions.
+  - After a reroute, `route_length_m` and `unimpeded_duration_s` keep the
+    corridors already flown; `divert()` logs `vehicle_divert`.
+  - The clock stops exactly at the configured end time.
+
+  Three behaviours are documented rather than changed, because changing them
+  moves every scenario's outputs and the golden fingerprints: queue time behind
+  a held leader is not counted as waiting time, flight-phase labels can switch
+  back and forth near a phase boundary, and generated demand depends on the
+  run's end time (`doc/aci/lifecycle.md`, "Comparing Runs").
+
+- **Fewer misleading console messages.** A simulation config that declares
+  `operation_strategy_file` or `infrastructure_file`, even with an empty value,
+  no longer triggers the "exists but is NOT loaded" warning. A mistyped `-c`
+  path makes `loft-sim run`, `batch` and `dump-effective-config` print one
+  `error:` line and exit 1 instead of a traceback. The headless progress bar
+  prints each percentage once, `Generated output files:` lists only files the
+  run wrote, and the saturation summary is labelled as informational.
+
+- **Tutorials were run end to end in a clean environment.** Every command in
+  Hello World, Configuration Files, Toy Simulation, ACI Runtime Control,
+  Getting Started and Example Cases now runs as written, including in Windows
+  PowerShell (no line continuations), and the pages state the Python 3.12+
+  prerequisite, run times, output locations and expected console messages.
+
 - **Contingency landing sites are accepted as passive airspace-network nodes.**
   The OSM contract and runtime now recognize
   `node_type=cont_site`, including standalone sites with no

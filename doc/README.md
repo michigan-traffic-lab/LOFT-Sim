@@ -7,8 +7,9 @@ builds and deploys it with GitHub Pages on every push to `main` that touches
 `doc/`.
 
 The site must stay consistent with the root `README.md`, the runnable examples
-under `example/`, the implementation under `loft/`, and the editor repository
-(LOFT-Edit, <https://github.com/michigan-traffic-lab/LOFT-Edit>).
+under `example/`, the implementation under `loft/`, the browser viewer under
+`ui/`, and the editor repository (LOFT-Edit,
+<https://github.com/michigan-traffic-lab/LOFT-Edit>).
 
 ## Size discipline
 
@@ -17,7 +18,7 @@ This repository keeps its full history, so nothing large goes in here:
 - Screenshots are re-encoded before they are added: at most ~1800 px wide,
   WebP for map/UI screenshots, optimised PNG for diagrams and small dialogs.
   A page figure should be well under 1 MB; the whole `figures/` tree is about
-  12 MB.
+  8 MB.
 - Videos are never committed. The landing-page demo is referenced by URL.
 - Generated outputs, build products (`_site/`) and local tooling stay out.
 
@@ -33,8 +34,8 @@ doc/
   _sass/_product.scss    product-page typography, diagrams and desktop layout
   assets/js/docs.js      navigation, landing-page tabs/reveal, section numbers, TOC, search
   assets/img/            LOFT-Sim icons
-  figures/landing/       landing-page diagrams and the case-study figure
-  figures/simulator/     simulator screenshots and the framework figure
+  figures/landing/       landing-page diagrams, architecture figure and demo poster
+  figures/simulator/     simulator screenshots
   figures/editor/        LOFT-Edit screenshots
   search-index.json      Liquid template that emits the search index at build time
 
@@ -129,6 +130,9 @@ When the simulator, the editor or the paper changes, update:
   and the install/binding procedure of both repositories
 - `simulation/*.md` for the CLI, viewer, default models, batch replication,
   outputs and architecture
+- `simulation/runtime.md`, `simulation/cli.md`, `installation.md` and
+  `../ui/README.md` when the browser viewer in `../ui/`, the `loft-sim ui`
+  commands or the pinned viewer release change
 - `configuration/*.md` and `airspace-network.md` when an XML or OSM contract
   changes (keys, defaults, retired spellings)
 - `aci.md` and `aci/*.md` together with `../example/tutorials/aci/` when ACI
@@ -139,3 +143,30 @@ When the simulator, the editor or the paper changes, update:
   tools under `src/loft_edit/` in the LOFT-Edit repository)
 - `_data/docs_nav.yml` and `_config.yml` `header_pages` when pages are added,
   renamed or removed
+
+## Browser viewer releases
+
+The browser viewer's source is `../ui/` (see `../ui/README.md`). Its build is
+not committed: `loft-sim` downloads the release pinned in
+`loft/telemetry/web_ui_pin.py`. Viewer releases use `ui-vX.Y.Z` tags; plain
+`v*` tags are reserved for `loft-sim` package releases. Paths below are from
+the repository root.
+
+1. Set the new version in `ui/package.json` and `ui/package-lock.json`
+   (`npm version X.Y.Z --no-git-tag-version` inside `ui/` updates both
+   without creating a commit or a `vX.Y.Z` tag) and merge the change to
+   `main`.
+2. Tag that commit `ui-vX.Y.Z` and push the tag.
+   `.github/workflows/ui-release.yml` checks that the tag matches
+   `ui/package.json`, builds and tests `ui/`, and attaches
+   `loft-ui-vX.Y.Z.tar.gz` and `loft-ui-vX.Y.Z.tar.gz.sha256` to the
+   `ui-vX.Y.Z` GitHub Release.
+3. Users keep the previous viewer until the pin changes. To ship the new one,
+   set the three constants in `loft/telemetry/web_ui_pin.py` together, as the
+   workflow's run summary prints them:
+   `WEB_UI_REPO = "michigan-traffic-lab/LOFT-Sim"`,
+   `WEB_UI_VERSION = "vX.Y.Z"` (without the `ui-` prefix) and
+   `WEB_UI_SHA256` (the published checksum). Check the pin with
+   `loft-sim ui fetch --force`.
+4. Record the change in `../CHANGELOG.md`, and update `simulation/runtime.md`
+   when the viewer's panels or controls changed.

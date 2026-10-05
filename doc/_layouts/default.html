@@ -9,8 +9,8 @@
       <meta http-equiv="refresh" content="0; url={{ page.redirect_to | relative_url }}">
       <script>window.location.replace("{{ page.redirect_to | relative_url }}");</script>
     {% endif %}
-    <link rel="icon" type="image/png" href="{{ '/assets/img/loft-sim-icon.png' | relative_url }}">
-    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+    <link rel="icon" type="image/png" href="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}">
+    <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}">
   </head>
   {%- assign is_landing = false -%}
   {%- if page.url == '/' -%}{%- assign is_landing = true -%}{%- endif -%}
@@ -52,7 +52,7 @@
     <header class="site-header">
       <div class="site-header-inner">
         <a class="site-title" href="{% if is_landing %}{{ '/' | relative_url }}{% else %}{{ '/documentation/' | relative_url }}{% endif %}">
-          <img class="site-logo" src="{{ '/assets/img/loft-sim-icon.png' | relative_url }}" alt="">
+          <img class="site-logo" src="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}" alt="">
           <span>{% if is_landing %}{{ site.title | escape }}{% else %}LOFT-Sim Documentation{% endif %}</span>
         </a>
         <div class="site-header-actions">
@@ -143,7 +143,7 @@
       <div class="site-footer-inner">
         <section class="footer-brand" aria-label="LOFT-Sim">
           <div class="footer-brand-heading">
-            <img src="{{ '/assets/img/loft-sim-icon.png' | relative_url }}" alt="">
+            <img src="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}" alt="">
             <strong>LOFT-Sim</strong>
           </div>
           <p>A project by the University of Michigan<br>Mobility Transformation Lab</p>
@@ -183,6 +183,6 @@
     </footer>
 
     <script>window.LOFT_SEARCH_INDEX_URL = "{{ '/search-index.json' | relative_url }}";</script>
-    <script src="{{ '/assets/js/docs.js' | relative_url }}" defer></script>
+    <script src="{{ '/assets/js/docs.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}" defer></script>
   </body>
 </html>

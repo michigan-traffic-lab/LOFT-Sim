@@ -28,13 +28,13 @@
   <path d="M264 49 356 122 448 195" stroke="#8acdea" stroke-width="3" stroke-linecap="round"/>
   <g fill="#18334a" stroke="#8acdea" stroke-width="1.8"><circle cx="142" cy="86" r="5"/><circle cx="570" cy="158" r="5"/></g>
   <g fill="#18334a" stroke="#8acdea" stroke-width="1.8"><circle cx="264" cy="49" r="5"/><circle cx="448" cy="195" r="5"/></g>
-  <circle cx="356" cy="122" r="17" fill="#3f3923" stroke="#d9b85c" stroke-opacity=".55"/>
-  <circle cx="356" cy="122" r="7" fill="#e5c874" stroke="#ab8c3e" stroke-width="2"/>
+  <circle cx="356" cy="122" r="17" fill="#8acdea" fill-opacity=".08" stroke="#8acdea" stroke-opacity=".45"/>
+  <circle cx="356" cy="122" r="7" fill="#18334a" stroke="#8acdea" stroke-width="2"/>
   <use href="#flight" transform="translate(240 102) rotate(100)"/><use href="#flight" transform="translate(467 141) rotate(-80)"/>
   <g font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="600">
     <text x="147" y="55" fill="#b4daed">Corridor C1</text><path d="M197 61v25" stroke="#60899f"/>
     <text x="287" y="38" fill="#b4daed">C2</text>
-    <path d="M370 114 403 72h61" stroke="#b49b57" stroke-width="1.3"/><text x="474" y="78" fill="#e1cb8c">Junction J1</text>
+    <path d="M370 114 403 72h61" stroke="#60899f" stroke-width="1.3"/><text x="474" y="78" fill="#b4daed">Junction J1</text>
     <text x="90" y="295" fill="#b4c9da">Vertiport V1</text><path d="M143 270v7" stroke="#60899f"/>
     <text x="535" y="295" fill="#b4c9da">Vertiport V2</text><path d="M586 267v10" stroke="#60899f"/>
   </g>

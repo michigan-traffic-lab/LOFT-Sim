@@ -224,7 +224,7 @@ the tag load with the same warn-and-ignore treatment.
   (`input.infrastructure_file`), so a site node left in an old network file is
   just another unreferenced node.
 
-![LOFT-Edit workflow from base map to separate strategy and simulation-ready package]({{ '/figures/editor/network-editor-workflow.svg' | relative_url }})
+![LOFT-Edit design workflow: define the study area, create the airspace elements, smooth the network geometry, create the support services, validate and export]({{ '/figures/landing/edit-design-workflow.webp' | relative_url }})
 
 *High-level LOFT-Edit workflow for turning a base map and study
 area into a network and simulation-ready scenario package.*

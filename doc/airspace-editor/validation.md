@@ -25,7 +25,7 @@ runs only the LOFT hard checks, then writes the findings into JOSM's
 6. Click **Open Report**, or use **Validation > Open Validation
    Report**, for the full scenario-wide HTML report and soft diagnostics.
 
-![Validation panel entrance]({{ '/figures/editor/validation-menu.png' | relative_url }})
+![Validation Results toggle on the left toolbar]({{ '/figures/editor/validation-menu.png' | relative_url }})
 
 One run checks the current scenario across the network, infrastructure, demand,
 and referenced configuration files. You do not need to validate every layer

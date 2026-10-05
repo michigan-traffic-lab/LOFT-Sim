@@ -69,7 +69,7 @@ saved into `network/airspace_network.osm`.
 
 To remove a flow, select it in the Demand Panel and click **Delete**.
 
-![Click a demand entry]({{ '/figures/editor/demand-panel.webp' | relative_url }})
+![Demand Panel with a flow selected and its route highlighted]({{ '/figures/editor/demand-panel-flow-selected.webp' | relative_url }})
 
 ## Important Distinctions
 

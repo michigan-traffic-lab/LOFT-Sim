@@ -96,7 +96,7 @@ left blank remain absent from the file and are still visible in the
 - The green check mark in JOSM's Layers panel identifies the active editable
   layer; highlighting a layer row does not necessarily activate it.
 
-![Infrastructure layer and site tags]({{ '/figures/editor/infrastructure-layer.webp' | relative_url }})
+![Communication, navigation and surveillance sites on the infrastructure layer]({{ '/figures/editor/infrastructure-layer.webp' | relative_url }})
 
 ## Presets Are Not Demand
 

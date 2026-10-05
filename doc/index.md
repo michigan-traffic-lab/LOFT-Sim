@@ -27,7 +27,7 @@ permalink: /
       </div>
     </div>
     <figure class="landing-hero-visual">
-      <img src="{{ '/figures/simulator/sample-demo-web-viewer.webp' | relative_url }}" alt="LOFT-Sim browser viewer running the Ann Arbor sample scenario" width="1800" height="1060" loading="eager" decoding="async">
+      <img src="{{ '/figures/simulator/sample-demo-web-viewer.webp' | relative_url }}" alt="LOFT-Sim browser viewer running the Ann Arbor sample scenario" width="1799" height="1000" loading="eager" decoding="async">
       <figcaption>The LOFT-Sim browser viewer running the Ann Arbor North Campus sample scenario.</figcaption>
     </figure>
   </div>
@@ -60,13 +60,13 @@ permalink: /
       <img src="{{ '/figures/editor/sample-demo-project.webp' | relative_url }}" alt="LOFT-Edit showing corridors, vertiports and routes drawn over the Ann Arbor base map" width="1800" height="1066" loading="lazy" decoding="async">
     </figure>
     <div class="landing-spotlight-copy">
-      <p class="landing-kicker"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-map"/></svg>Geospatial anchor</p>
+      <p class="landing-kicker"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-map"/></svg>Real-world geography</p>
       <h3>Airspace designed over the real world</h3>
       <p>Networks are drawn in LOFT-Edit directly on OpenStreetMap. Land use, buildings and the road network underneath tell you where corridors, vertiports and contingency sites belong.</p>
       <ul class="landing-check-list">
-        <li>Any study area: export a map extract and start drawing</li>
-        <li>Corridors, vertiports, crossing points, CNS sites, contingency sites</li>
-        <li>Smoothed geometry, validation and one-click export</li>
+        <li>Start from any study area by exporting an OpenStreetMap extract</li>
+        <li>Draw corridors, vertiports, crossing points, CNS sites and contingency landing sites</li>
+        <li>Smooth the geometry, validate the scenario and export it in one click</li>
       </ul>
     </div>
   </article>
@@ -78,7 +78,7 @@ permalink: /
         <img src="{{ '/figures/landing/airspace-resources.svg' | relative_url }}" alt="Two air corridors meet at junction J1, with flight paths connecting a rooftop vertiport and a ground-level vertiport" width="720" height="310" loading="lazy" decoding="async">
         <div class="landing-resource-states" aria-label="Illustrative resource states">
           <div><span>Corridor C1</span><strong>04 <small>vehicles</small></strong><span class="landing-state-label">Open to traffic</span></div>
-          <div><span>Junction J1</span><strong>01 <small>waiting</small></strong><span class="landing-state-label landing-state-maize">FCFS sequencing</span></div>
+          <div><span>Junction J1</span><strong>01 <small>waiting</small></strong><span class="landing-state-label">FCFS sequencing</span></div>
           <div><span>Vertiport V1</span><strong>1 / 3 <small>pads</small></strong><span class="landing-state-label">Capacity available</span></div>
         </div>
       </div>
@@ -96,7 +96,7 @@ permalink: /
               <div><dt>Position / x, y</dt><dd>128.4, 64.2 <small>m</small></dd></div>
               <div><dt>Altitude / z</dt><dd>60.0 <small>m</small></dd></div>
               <div><dt>Ground speed</dt><dd>12.5 <small>m/s</small></dd></div>
-              <div><dt>Flight mode</dt><dd class="landing-telemetry-mode">Cruise</dd></div>
+              <div><dt>Flight mode</dt><dd>Cruise</dd></div>
             </dl>
           </div>
         </div>
@@ -108,9 +108,9 @@ permalink: /
       <h3>Airspace resources are simulation objects</h3>
       <p>A network operation layer runs above vehicle execution. Corridors, vertiports and junctions, defined in LOFT-Edit, are directly managed simulation objects: inside the simulation loop you retrieve their state and control it.</p>
       <ul class="landing-check-list">
-        <li>Monitored states: occupancy, flow, queues, closures</li>
-        <li>Policies act on resources and translate into per-flight instructions</li>
-        <li>Same access from XML strategies or from Python through the ACI</li>
+        <li>Monitor occupancy, flow, queues and closures for every resource</li>
+        <li>Apply policies to resources and turn them into per-flight instructions</li>
+        <li>Control resources from XML strategies or from Python through the ACI</li>
       </ul>
     </div>
   </article>
@@ -202,9 +202,8 @@ loft-sim run</code></pre>
       <p>A paper describing LOFT-Sim is being written. Citation details will appear here when it is published; until then, please cite the repository.</p>
     </div>
     <div class="landing-repo-grid">
-      <a href="https://github.com/michigan-traffic-lab/LOFT-Sim"><strong>LOFT-Sim</strong><span>Simulator, ACI, example scenarios, documentation</span></a>
+      <a href="https://github.com/michigan-traffic-lab/LOFT-Sim"><strong>LOFT-Sim</strong><span>Simulator, browser viewer, ACI, examples and documentation</span></a>
       <a href="https://github.com/michigan-traffic-lab/LOFT-Edit"><strong>LOFT-Edit</strong><span>JOSM-based airspace network editor</span></a>
-      <a href="https://github.com/zihaooo/LOFT-Sim-UI"><strong>LOFT-Sim-UI</strong><span>Browser telemetry viewer</span></a>
     </div>
   </div>
 </section>
