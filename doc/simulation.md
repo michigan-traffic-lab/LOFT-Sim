@@ -30,7 +30,7 @@ selecting a special configuration mode.
 - [Architecture](./architecture/): scenario input contracts, coupled network-operation and vehicle-execution layers, policy cycle, closed-loop vehicle model, and environment/CNS interfaces.
 - [Default Model Library](./model-library/): built-in strategic, tactical, and contingency models and how they relate to ACI overrides.
 - [Simulation CLI](./cli/): stable `loft-sim` commands for runs, batches, validation, and effective configs.
-- [Runtime and Viewer](./runtime/): how to run the simulator, choose a visualization backend, and run headless.
+- [Runtime and Viewer](./runtime/): how to run the simulator, choose a visualization backend, run headless, and where the browser viewer's files come from (pinned download, `LOFT_UI_DIR`, building `ui/` from source).
 - [Example Cases](./example-cases/): canonical simulator-only cases for core operating modes.
 - [ACI Runtime Control](./aci-runtime-control/): how an external controller observes, acts, and steps the simulator through ACI.
 - [Batch Replication](./batch-replication/): how to run independent random seeds in parallel and interpret the batch metrics.

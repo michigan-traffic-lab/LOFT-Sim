@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as THREE from "three";
 import { parseRoutes } from "./routes";
@@ -14,7 +14,12 @@ beforeAll(async () => {
 
 const origin = { lat: 42.0, lon: -83.0 };
 const root = resolve(__dirname, "../..");
-const airCorridorOsm = readFileSync(resolve(root, "public/data/network/airspace_network.osm"), "utf8");
+const networkOsmPath = resolve(root, "public/data/network/airspace_network.osm");
+// The bundled airspace network is a local asset that is not committed (ui/.gitignore keeps only the
+// public/data directory skeleton). Tests that read it run where the file is present and are skipped in a
+// checkout without it, so `npm test` passes on a fresh clone.
+const networkMissing = !existsSync(networkOsmPath);
+const airCorridorOsm = networkMissing ? "" : readFileSync(networkOsmPath, "utf8");
 
 // Two corridor ways that meet at node 3; a relation chains them into one route in member order.
 const routeOsm = `
@@ -66,7 +71,7 @@ describe("parseRoutes", () => {
     expect(new Set(componentIds).size).toBe(componentIds.length);
   });
 
-  it("parses every route relation in the provided air corridor file", () => {
+  it.skipIf(networkMissing)("parses every route relation in the provided air corridor file", () => {
     const routes = parseRoutes(parseOsm(airCorridorOsm), origin);
 
     expect(routes).toHaveLength(6);
@@ -86,7 +91,7 @@ describe("parseRoutes", () => {
   // Topology check: under the "member order is correct, no flipping" assumption, each member way must
   // start where the previous one ended. A reversed or disconnected way would render as a kink — this
   // catches it without rendering anything.
-  it("builds every route from contiguous head-to-tail member ways", () => {
+  it.skipIf(networkMissing)("builds every route from contiguous head-to-tail member ways", () => {
     const { ways, relations } = parseOsm(airCorridorOsm);
     const wayById = new Map(ways.map((way) => [way.id, way]));
     const routeRelations = relations.filter((relation) => relation.tags.has("route_id"));
@@ -116,7 +121,7 @@ describe("parseRoutes", () => {
 
   // Geometry check: build the actual render objects headlessly and assert each route produced a
   // non-empty centerline + envelope, grouped under its own toggleable, correctly-named subgroup.
-  it("createRouteGroup yields one named, non-empty subgroup per route", () => {
+  it.skipIf(networkMissing)("createRouteGroup yields one named, non-empty subgroup per route", () => {
     // buildAirPathLines reads window.innerWidth to size fat-line strokes; stub it for this headless build.
     vi.stubGlobal("window", { innerWidth: 1280, innerHeight: 720 });
     try {

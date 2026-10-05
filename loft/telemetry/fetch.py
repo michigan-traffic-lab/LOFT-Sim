@@ -1,8 +1,8 @@
 """Resolve and fetch the browser UI assets at runtime.
 
-The UI is not committed to this repository; it is downloaded on demand from a
-pinned LOFT-Sim-UI release (see :mod:`loft.telemetry.web_ui_pin`) and cached
-locally. Resolution order:
+The UI's source lives in ``ui/`` of this repository, but its build is not
+committed; it is downloaded on demand from a pinned UI release (see
+:mod:`loft.telemetry.web_ui_pin`) and cached locally. Resolution order:
 
 1. ``LOFT_UI_DIR`` env var — a local build (for UI development).
 2. The packaged ``loft/web_ui`` directory, if already populated.
@@ -12,6 +12,13 @@ locally. Resolution order:
 Downloads target the packaged directory when it is writable (typical editable
 install) and fall back to the user cache dir when it is not (e.g. a read-only
 system install).
+
+Each managed install carries a ``.loft_ui_version`` marker. A downloaded release
+records its version (``v0.10.0``). A build of ``ui/`` installed with
+``loft-sim ui build --install`` records ``source:<pinned version>:<label>``: it
+never equals a release version, so ``loft-sim ui fetch`` replaces it with the
+pinned release, and it names the pin it was installed under, so a later pin
+change refetches instead of keeping the stale local build.
 """
 
 from __future__ import annotations
@@ -32,6 +39,7 @@ from . import web_ui_pin
 
 ENV_OVERRIDE = "LOFT_UI_DIR"
 _MARKER = ".loft_ui_version"
+_SOURCE_MARKER_PREFIX = "source:"
 _DOWNLOAD_TIMEOUT_S = 60
 
 
@@ -70,6 +78,28 @@ def _installed_version(directory: Path) -> str | None:
     return None
 
 
+def source_build_marker(pin_version: str, label: str) -> str:
+    """Return the marker for a local ``ui/`` build standing in for *pin_version*."""
+    return f"{_SOURCE_MARKER_PREFIX}{pin_version}:{label}"
+
+
+def parse_source_build_marker(marker: str | None) -> tuple[str, str] | None:
+    """Return ``(pinned version, label)`` for a local-build marker, else ``None``."""
+    if not marker or not marker.startswith(_SOURCE_MARKER_PREFIX):
+        return None
+    pin_version, _, label = marker[len(_SOURCE_MARKER_PREFIX) :].partition(":")
+    return pin_version, label
+
+
+def describe_install(marker: str | None) -> str:
+    """Return a human-readable description of an install's version marker."""
+    source = parse_source_build_marker(marker)
+    if source is not None:
+        pin_version, label = source
+        return f"local build {label} from ui/ (installed in place of {pin_version})"
+    return marker or "unknown"
+
+
 def current_install() -> tuple[Path | None, str | None]:
     """Return the (directory, version) of the active UI install, if any."""
     override = os.environ.get(ENV_OVERRIDE)
@@ -101,7 +131,17 @@ def resolve_web_ui_dir(*, auto_fetch: bool = True, verbose: bool = True) -> Path
             marker = _installed_version(candidate)
             if marker is None or marker == pin_version:
                 return candidate
-            # A managed install of a different version: fall through and refetch.
+            source = parse_source_build_marker(marker)
+            if source is not None and source[0] == pin_version:
+                if verbose:
+                    print(
+                        f"Using the local web UI build {source[1]} at {candidate} "
+                        f"(`loft-sim ui fetch` restores the pinned {pin_version}).",
+                        file=sys.stderr,
+                    )
+                return candidate
+            # A managed install of a different version, or a local build
+            # installed under an earlier pin: fall through and refetch.
 
     if not auto_fetch:
         raise WebUIError(
@@ -139,6 +179,36 @@ def ensure_web_ui(
     _extract(data, target, version)
     if verbose:
         print(f"Web UI {version} installed at {target}.", file=sys.stderr)
+    return target
+
+
+def install_local_build(
+    build_dir: str | os.PathLike[str],
+    *,
+    label: str,
+    dest: str | os.PathLike[str] | None = None,
+) -> Path:
+    """Copy a local UI build into the managed location in place of the pinned release.
+
+    The copy is marked as a local build made under the current pin (see the
+    module docstring), so it is served by ``loft-sim run`` until ``loft-sim ui
+    fetch`` or a pin change replaces it, and it is never taken for a release.
+    """
+    build_dir = Path(build_dir).expanduser()
+    if not _is_present(build_dir):
+        raise WebUIError(f"{build_dir} does not contain a built web UI (missing index.html).")
+    pin_version = web_ui_pin.WEB_UI_VERSION
+    target = Path(dest).expanduser() if dest is not None else _choose_writable_target(pin_version)
+    if build_dir.resolve() == target.resolve():
+        raise WebUIError(f"{build_dir} is already the managed web UI location.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix=".web_ui.tmp.", dir=target.parent))
+    try:
+        staged = tmp / "web_ui"
+        shutil.copytree(build_dir, staged)
+        _move_into_place(staged, target, source_build_marker(pin_version, label))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     return target
 
 
@@ -212,12 +282,16 @@ def _extract(data: bytes, target: Path, version: str) -> None:
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
             _safe_extractall(tar, tmp)
         root = _locate_root(tmp)
-        (root / _MARKER).write_text(version, encoding="utf-8")
-        if target.exists():
-            shutil.rmtree(target)
-        os.replace(root, target)
+        _move_into_place(root, target, version)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _move_into_place(staged: Path, target: Path, marker: str) -> None:
+    (staged / _MARKER).write_text(marker, encoding="utf-8")
+    if target.exists():
+        shutil.rmtree(target)
+    os.replace(staged, target)
 
 
 def _safe_extractall(tar: tarfile.TarFile, dest: Path) -> None:

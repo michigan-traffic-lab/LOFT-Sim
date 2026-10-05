@@ -20,7 +20,10 @@ def add_webui_arguments(parser) -> None:
     parser.add_argument(
         "--webui",
         action="store_true",
-        help="Run headless, serve ui/ in a browser, and stream telemetry to it.",
+        help=(
+            "Run headless, serve the browser viewer, and stream telemetry to it "
+            "(alias for --visualization web)."
+        ),
     )
     parser.add_argument(
         "--webui-host",

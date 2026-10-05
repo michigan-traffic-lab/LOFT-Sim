@@ -1,6 +1,6 @@
 # Rendering Pipeline
 
-This document describes the full rendering pipeline for LOFT-Sim-UI, broken down into the two big phases — **load-time scene assembly** (runs once) and **per-frame render loop** (runs at ~60 Hz). For each step the input, output, and where the data lives (CPU memory vs. GPU buffers / cache) are noted.
+This document describes the full rendering pipeline of the LOFT-Sim browser viewer (the ui/ folder of the LOFT-Sim repository), broken down into the two big phases — **load-time scene assembly** (runs once) and **per-frame render loop** (runs at ~60 Hz). For each step the input, output, and where the data lives (CPU memory vs. GPU buffers / cache) are noted.
 
 The app runs in one of two data modes (chosen at startup, see Phase A Step 2): **telemetry-backed** (scene network from the backend `/configs`, live UAV state over a `/ws` websocket) and **standalone demo** (bundled assets, UAVs scheduled in the browser). The rendering pipeline below is identical in both; only the *source of UAV instances* differs (Phase B Step 2).
 

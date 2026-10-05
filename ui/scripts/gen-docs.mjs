@@ -19,13 +19,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { marked } from "marked";
 import ts from "typescript";
 
-const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 // Markdown sources and generated HTML share this directory; only the HTML is gitignored.
 const DOCS_DIR = path.join(ROOT, "docs");
-const REPO_URL = "https://github.com/michigan-traffic-lab/LOFT-Sim-UI";
+const REPO_URL = "https://github.com/michigan-traffic-lab/LOFT-Sim";
 
 const warnings = [];
 const warn = (msg) => warnings.push(msg);
@@ -36,6 +37,9 @@ const warn = (msg) => warnings.push(msg);
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
 const HEAD_SHA = git("rev-parse", "HEAD");
 const SHA_SHORT = HEAD_SHA.slice(0, 7);
+// The UI lives in the ui/ folder of the LOFT-Sim repository. `git ls-files` below lists paths relative to
+// that folder, so GitHub links put this prefix ("ui/") back in front of them.
+const REPO_PREFIX = git("rev-parse", "--show-prefix");
 if (!git("branch", "-r", "--contains", HEAD_SHA)) {
   warn(`HEAD ${SHA_SHORT} is not on any remote branch — GitHub links will 404 until you push.`);
 }
@@ -46,8 +50,8 @@ for (const f of trackedFiles) {
   if (!basenameIndex.has(b)) basenameIndex.set(b, []);
   basenameIndex.get(b).push(f);
 }
-const blobUrl = (file, line) => `${REPO_URL}/blob/${HEAD_SHA}/${file}${line ? `#L${line}` : ""}`;
-const treeUrl = (dir) => `${REPO_URL}/tree/${HEAD_SHA}/${dir}`;
+const blobUrl = (file, line) => `${REPO_URL}/blob/${HEAD_SHA}/${REPO_PREFIX}${file}${line ? `#L${line}` : ""}`;
+const treeUrl = (dir) => `${REPO_URL}/tree/${HEAD_SHA}/${REPO_PREFIX}${dir}`;
 /** Docs often write paths relative to a directory named in prose (`scene/cameraRig.ts` for
  *  `src/scene/cameraRig.ts`). Resolve those against tracked files by unique path suffix. */
 const uniqueTrackedSuffix = (rel) => {
@@ -508,7 +512,7 @@ function sidebarHtml(currentPage, headings) {
     .map((h) => `<a class="d${h.depth}" href="#${h.id}">${escapeHtml(h.text)}</a>`)
     .join("\n      ");
   return `<aside>
-    <div class="site"><a href="index.html">LOFT-Sim-UI Docs</a></div>
+    <div class="site"><a href="index.html">LOFT-Sim Web UI Docs</a></div>
     <nav class="docs">
       ${docNav}
     </nav>
@@ -528,7 +532,7 @@ function pageHtml({ title, page, headings, bodyHtml, sourceName }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)} · LOFT-Sim-UI Docs</title>
+<title>${escapeHtml(title)} · LOFT-Sim Web UI Docs</title>
 <style>${CSS}</style>
 </head>
 <body>
@@ -570,7 +574,7 @@ const indexHtml = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LOFT-Sim-UI Docs</title>
+<title>LOFT-Sim Web UI Docs</title>
 <style>${CSS}
 body { display: block; }
 .wrap { max-width: 46rem; margin: 0 auto; padding: 3.5rem 1.5rem 4rem; }
@@ -584,7 +588,7 @@ a.card .meta { margin-top: 0.5rem; font-size: 0.78rem; color: var(--muted); }
 </head>
 <body>
 <div class="wrap">
-<h1>LOFT-Sim-UI Docs</h1>
+<h1>LOFT-Sim Web UI Docs</h1>
 <p>Human-friendly rendering of the <code>docs/*.md</code> working docs — with source-code links pinned to <a href="${REPO_URL}/commit/${HEAD_SHA}" target="_blank" rel="noopener"><code>${SHA_SHORT}</code></a> and hoverable explanations of 3D/rendering jargon.</p>
 <div class="cards">
 ${cards.map((c) => `<a class="card" href="${c.page}"><h2>${escapeHtml(c.title)}</h2><p>${escapeHtml(c.excerpt)}</p><div class="meta">${c.sections} sections · source: docs/${Object.entries(DOC_PAGES).find(([, p]) => p === c.page)[0]}</div></a>`).join("\n")}

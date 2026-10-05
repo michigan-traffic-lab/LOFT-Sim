@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import time
 from pathlib import Path
 
 from loft.config.loader import (
@@ -30,7 +32,16 @@ def main(argv=None, *, prog: str | None = None, default_command: str | None = No
     """Dispatch the LOFT-Sim command line interface."""
     argv = list(sys.argv[1:] if argv is None else argv)
     prog = prog or "loft-sim"
+    try:
+        return _dispatch(argv, prog=prog, default_command=default_command)
+    except FileNotFoundError as exc:
+        # A mistyped -c path (or a config that names a missing input file) is a
+        # user error, not a crash: one line on stderr instead of a traceback.
+        print(f"{prog}: error: {exc}", file=sys.stderr)
+        return 1
 
+
+def _dispatch(argv: list[str], *, prog: str, default_command: str | None) -> int:
     if default_command == "run":
         return _run_command(argv, prog=prog)
 
@@ -273,6 +284,7 @@ def _run_command(argv: list[str], *, prog: str) -> int:
     completed = False
     stopped_early = False
     enabled_outputs = _get_enabled_outputs(cfg, base_dir=config_base_dir)
+    run_started_at = time.time()
 
     try:
         try:
@@ -358,12 +370,31 @@ def _run_command(argv: list[str], *, prog: str) -> int:
         )
         print(f"{status}: sim_time={final_time:.1f}/{total_duration:.1f}s", flush=True)
 
-    if enabled_outputs:
+    written_outputs = _outputs_written_since(enabled_outputs, run_started_at)
+    if written_outputs:
         print("Generated output files:")
-        for name, path in enabled_outputs.items():
+        for name, path in written_outputs.items():
             print(f"  {name}: {path}")
 
     return 0
+
+
+def _outputs_written_since(outputs: dict, started_at: float) -> dict:
+    """The configured outputs this run actually wrote.
+
+    An output can be enabled and still not be written, e.g. the pre-flight
+    schedule of a run without a 4-D strategy. A file left over from an earlier
+    run is older than ``started_at`` (one second of slack for coarse
+    file-system timestamps) and is not listed either.
+    """
+    written = {}
+    for name, path in outputs.items():
+        try:
+            if os.path.getmtime(path) >= started_at - 1.0:
+                written[name] = path
+        except OSError:
+            continue
+    return written
 
 
 def _batch_command(argv: list[str], *, prog: str) -> int:
@@ -398,7 +429,7 @@ def _ui_command(argv: list[str], *, prog: str) -> int:
 
     parser = argparse.ArgumentParser(
         prog=prog,
-        description="Manage the downloaded browser UI assets.",
+        description="Manage the browser UI assets: download the pinned build, or build ui/ from source.",
     )
     sub = parser.add_subparsers(dest="action")
     fetch_parser = sub.add_parser("fetch", help="Download the pinned web UI build.")
@@ -414,6 +445,35 @@ def _ui_command(argv: list[str], *, prog: str) -> int:
     )
     sub.add_parser("status", help="Show the installed web UI location and version.")
     sub.add_parser("clear", help="Remove downloaded web UI assets.")
+    build_parser = sub.add_parser(
+        "build",
+        help="Build the web UI from the ui/ folder of a source checkout (needs Node.js).",
+        description=(
+            "Run `npm ci` and `npm run build` in ui/ and report the build folder. "
+            "Point LOFT_UI_DIR at it to run the simulator with it, or pass --install."
+        ),
+    )
+    build_parser.add_argument(
+        "--source",
+        metavar="DIR",
+        default=None,
+        help="The ui/ folder to build. Default: ui/ of the checkout this loft package runs from.",
+    )
+    build_parser.add_argument(
+        "--skip-npm-ci",
+        dest="install_dependencies",
+        action="store_false",
+        help="Skip `npm ci` and build with the dependencies already in ui/node_modules.",
+    )
+    build_parser.add_argument(
+        "--install",
+        action="store_true",
+        help=(
+            "Also copy the build into the managed location, so `loft-sim run` serves it "
+            f"in place of the pinned {web_ui_pin.WEB_UI_VERSION} until `loft-sim ui fetch` "
+            "or a pin change replaces it."
+        ),
+    )
     args = parser.parse_args(argv)
 
     if args.action == "fetch":
@@ -429,7 +489,7 @@ def _ui_command(argv: list[str], *, prog: str) -> int:
         path, version = fetch.current_install()
         print(f"pinned version: {web_ui_pin.WEB_UI_VERSION}")
         if path is not None and fetch._is_present(path):
-            print(f"installed:      {version or 'unknown'} at {path}")
+            print(f"installed:      {fetch.describe_install(version)} at {path}")
         else:
             print("installed:      none (run `loft-sim ui fetch`)")
         return 0
@@ -443,8 +503,46 @@ def _ui_command(argv: list[str], *, prog: str) -> int:
             print("nothing to remove")
         return 0
 
+    if args.action == "build":
+        return _ui_build(args)
+
     parser.print_help()
     return 1
+
+
+def _ui_build(args) -> int:
+    from loft.telemetry import build, fetch, web_ui_pin
+
+    try:
+        result = build.build_ui(args.source, install_dependencies=args.install_dependencies)
+    except build.UIBuildError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(f"Web UI {result.label} built at {result.dist}")
+
+    if args.install:
+        try:
+            target = fetch.install_local_build(result.dist, label=result.label)
+        except (fetch.WebUIError, OSError) as exc:
+            print(f"Could not install the build: {exc}", file=sys.stderr)
+            return 1
+        print(f"Installed at {target} in place of the pinned {web_ui_pin.WEB_UI_VERSION}.")
+        print("`loft-sim ui fetch` restores the pinned release.")
+        if os.environ.get(fetch.ENV_OVERRIDE):
+            print(
+                f"Note: {fetch.ENV_OVERRIDE} is set and takes precedence over the installed build.",
+                file=sys.stderr,
+            )
+        return 0
+
+    if sys.platform == "win32":
+        how = f'$env:{fetch.ENV_OVERRIDE} = "{result.dist}"   (PowerShell)'
+    else:
+        how = f'export {fetch.ENV_OVERRIDE}="{result.dist}"'
+    print("To run the simulator with this build, set:")
+    print(f"  {how}")
+    print("or run `loft-sim ui build --install` to use it in place of the pinned release.")
+    return 0
 
 
 def _validate_command(argv: list[str], *, prog: str) -> int:

@@ -6,9 +6,15 @@ outputs/
 example/outputs/
 *.log
 
-# Browser UI assets are downloaded at runtime from a pinned LOFT-Sim-UI release
+# The built browser viewer is downloaded at runtime from the pinned release
 # (see loft/telemetry/web_ui_pin.py), not committed to this repo.
 /loft/web_ui/
+
+# Browser viewer source (ui/) build products. ui/.gitignore already ignores
+# these; they are repeated here so the root file alone describes what a build
+# leaves behind.
+/ui/node_modules/
+/ui/dist/
 
 # ---------------------------------------------------------------------------
 # Python

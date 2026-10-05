@@ -1,13 +1,13 @@
 # Project Context
 
-This project is a Vite + TypeScript + Three.js frontend for visualizing a large UAV/UAM fleet in a 3D urban scene. It is the web front-end for **[LOFT-Sim](https://github.com/cherryh2021/LOFT-Sim)** (the Low-altitude Operations Fast-Time Simulator): the simulator owns the airspace network and vehicle state, and this app renders the fleet and provides interactive controls.
+This project is a Vite + TypeScript + Three.js frontend for visualizing a large UAV/UAM fleet in a 3D urban scene. It is the browser viewer of **LOFT-Sim** (the Low-altitude Fast-time Traffic Simulator) and lives in the ui/ folder of the [LOFT-Sim repository](https://github.com/michigan-traffic-lab/LOFT-Sim): the simulator owns the airspace network and vehicle state, and this app renders the fleet and provides interactive controls. Paths in this document are relative to that folder.
 
 The app picks a data source at startup (see [Runtime Flow](#runtime-flow)):
 
 - **Telemetry-backed (default).** The scene network is fetched from the simulator's `/configs` endpoint and live UAV state streams over a `/ws` websocket. This is what you get when LOFT-Sim serves the UI.
 - **Standalone demo.** With no backend (e.g. `npm run dev`), it falls back to bundled assets under `public/data/` and schedules UAV departures in the browser from a demand-flow file. The control panel also offers frontend-only demo presets and custom file uploads.
 
-`PLAN.md` describes the original MVP target; the implementation has since been refactored, so **this document uses the current code as the source of truth**. `RENDER.md` covers the load-time + per-frame rendering pipeline in detail.
+**This document uses the current code as the source of truth.** `RENDER.md` covers the load-time + per-frame rendering pipeline in detail; the [README](../README.md) covers development, testing, and the release procedure.
 
 ## Current Stack
 
@@ -73,7 +73,7 @@ Core shared types are in `src/types.ts`. Telemetry DTOs are in `src/telemetry/pr
 - `AirPath` — a colored 3D polyline plus per-node metadata: `points`, `nodeIds`, `vertiportFlags`, `componentId`, `color`, `envelopeRadius`, `length`, `cumulativeLengths`, `from`/`to`/`name`/`id`. `AirCorridor` and `AirRoute` are both aliases of `AirPath`:
   - **Corridors** are ways carrying a `corridor_id` (the airspace schema's required gate tag), grouped into connected components by shared **non-vertiport** nodes (union-find in `assignCorridorComponents`). Vertiports are hard terminals that break connectivity. All corridors in a component share one color and fuse into one flight envelope.
   - **Routes** are relations carrying a `route_id`, whose member ways are stitched (in member order) into one polyline. **Each route is its own component**, so its envelope is built and colored independently of every other route and corridor.
-  - Ids come from the simulator schema's stable tags — `corridor_id` for ways, `route_id` for relations, `node_id` for vertiports (e.g. `c3`, `r1`, `mair`) — never from the OSM-native element id, so they match what telemetry and demand flows reference. (Schema source of truth: `../LOFT-Sim-Airspace-Editor/schema/airspace_schema.json`; the pre-v1 `airspace=yes` / `object_type` / `object_id` vocabulary is no longer supported.)
+  - Ids come from the simulator schema's stable tags — `corridor_id` for ways, `route_id` for relations, `node_id` for vertiports (e.g. `c3`, `r1`, `mair`) — never from the OSM-native element id, so they match what telemetry and demand flows reference. (Schema source of truth: the [airspace schema](https://github.com/michigan-traffic-lab/LOFT-Edit/blob/main/src/loft_edit/resources/schema/airspace_schema.json) in the LOFT-Edit repository; the pre-v1 `airspace=yes` / `object_type` / `object_id` vocabulary is no longer supported.)
 - `BuildingFootprint`, `RoadPath`, `TreePoint`, `VertiportPoint` — static map geometry.
 - `ContingencySite` — an optional contingency landing site (`node_type` = `cont_site`), a standalone emergency-landing node rendered exactly like a vertiport marker. Never referenced by corridor ways, so it carries no connectivity; its `altitude` tag is ground elevation (the marker stays on the ground plane) and sim-side tags (`max_landing_rate_per_hour`, `vehicle_access`) are ignored by the UI, like a vertiport's `pad_counts`. Its `node_id` is a display label only — the schema reuses values across node types — so nothing may key on it.
 - `CnsSite` — an optional CNS ground station (`node_type` = `nav_site` / `comm_site` / `surv_site`; the simulator authors these in a separate infrastructure `.osm` layer whose site nodes the telemetry backend merges into the served network document) with a `coverageRadius` in meters (0 = the node carried no usable `coverage_radius` tag, so it renders as a marker without a coverage dome).

@@ -111,6 +111,11 @@ loft-sim ui fetch
 loft-sim ui status
 ```
 
+The viewer's source is the `ui/` folder of the LOFT-Sim repository. To build
+it from your checkout instead (Node.js 20.19+ or 22.12+, Node 22 LTS
+recommended), use `loft-sim ui build`; see
+[Web Viewer Files]({{ '/simulation/runtime/' | relative_url }}#web-viewer-files).
+
 ## Install LOFT-Edit
 
 Still in `LOFT-Edit`, with the same environment active, install the editor in
@@ -354,7 +359,7 @@ the jar from the matching release.
 | The launcher reports that the JOSM plugin build failed | `python plugin/build_plugin.py` | Install a JDK 17+ or set `JAVA_HOME`/`JAVAC`; or place the release `loft-edit.jar` in `plugin/dist/`. |
 | JOSM cannot be found | Check the installed JOSM path | Set `JOSM_JAR`, `JOSM_HOME`, or `JOSM_APP`. |
 | JOSM opens without the LOFT-Edit menus | Was JOSM started by a LOFT-Edit launcher? | Start JOSM through a launcher; only its dedicated profile loads the plugin. |
-| Browser viewer files are unavailable | `loft-sim ui status` | Run `loft-sim ui fetch` while online. Headless runs do not require the viewer bundle. |
+| Browser viewer files are unavailable | `loft-sim ui status` | Run `loft-sim ui fetch` while online, or point `LOFT_UI_DIR` at a folder with a built viewer. Headless runs do not require the viewer bundle. |
 
 The LOFT-Edit manual has a
 [Troubleshooting]({{ '/airspace-editor/troubleshooting/' | relative_url }})

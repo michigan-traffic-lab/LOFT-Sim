@@ -163,8 +163,11 @@ loft-sim run            # runs example/scenarios/sample_demo in the browser web 
 loft-sim run --nogui    # headless
 ```
 
-The first GUI run downloads the pinned web-viewer bundle from the
-LOFT-Sim-UI release (one time, cached); headless runs never need it.
+The first GUI run downloads the pinned web-viewer bundle (one time,
+cached); headless runs never need it. The viewer's source is in
+[`ui/`](ui/README.md); with Node.js 20.19+ or 22.12+ (Node 22 LTS
+recommended), `loft-sim ui build` builds it from this checkout instead (see
+[Runtime and Viewer](doc/simulation/runtime.md#web-viewer-files)).
 
 Bundled scenarios and example configs are referenced relative to the
 repository root, so run `loft-sim` from the repository checkout (or pass an
@@ -240,6 +243,7 @@ deleted automatically.
 |   |-- core/                      # Vehicle agent and network representation
 |   |-- runtime/                   # simulation/session/request lifecycle
 |   `-- integration/               # ACI domains
+|-- ui/                            # browser viewer source (TypeScript, Vite, three.js)
 |-- example/
 |   |-- basemap/                   # shared viewer background map (not a sim input)
 |   |-- tutorials/                 # feature lessons: cases/ (config-only), aci/ (Python runtime API)
@@ -281,8 +285,8 @@ The full case-study pipeline behind the paper is under
 - [LOFT-Edit](https://github.com/michigan-traffic-lab/LOFT-Edit)
   — JOSM-based airspace network editor: networks, demand, configuration,
   validation and scenario-package export.
-- [LOFT-Sim-UI](https://github.com/zihaooo/LOFT-Sim-UI) — browser telemetry
-  viewer, fetched automatically by `loft-sim ui fetch`.
+
+The browser viewer is part of this repository, under [`ui/`](ui/README.md).
 
 ## License
 

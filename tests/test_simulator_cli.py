@@ -654,3 +654,37 @@ def test_batch_writes_canonical_run_config(tmp_path):
     assert "mean_active_vehicles_step" in metrics
     assert "vehicle_step_updates" in metrics
     assert not any("drone" in key for key in metrics)
+
+
+@pytest.mark.parametrize("command", ["run", "batch", "dump-effective-config"])
+def test_missing_config_file_is_a_one_line_error(command, capsys):
+    from loft import cli
+
+    rc = cli.main([command, "-c", "no/such/simulation_config.xml"])
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert "Traceback" not in err
+    assert err.strip().splitlines() == [
+        "loft-sim: error: Missing simulation config file: no/such/simulation_config.xml"
+    ]
+
+
+def test_generated_output_list_skips_files_this_run_did_not_write(tmp_path):
+    import os
+    import time
+
+    from loft.cli import _outputs_written_since
+
+    fresh = tmp_path / "summary.xml"
+    stale = tmp_path / "preflight_schedule.xml"
+    fresh.write_text("<summary/>")
+    stale.write_text("<preflight_schedule/>")
+    started = time.time()
+    os.utime(stale, (started - 3600, started - 3600))
+    os.utime(fresh, (started + 1, started + 1))
+    outputs = {
+        "summary_output": str(fresh),
+        "preflight_schedule_output": str(stale),
+        "tripinfo_output": str(tmp_path / "never_written.xml"),
+    }
+    assert _outputs_written_since(outputs, started) == {"summary_output": str(fresh)}

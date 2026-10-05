@@ -20,6 +20,7 @@ compatibility wrapper for `loft-sim run`.
 | `loft-sim validate` | Check config parseability, referenced files, numeric fields, and model selections |
 | `loft-sim dump-effective-config` | Print the canonical config after built-in defaults are applied |
 | `loft-sim ui fetch\|status\|clear` | Download the pinned browser-viewer build (`--version`, `--force`), show the installed location and version, or remove the downloaded assets |
+| `loft-sim ui build` | Build the browser viewer from `ui/` of a source checkout with Node.js 20.19+ or 22.12+ (`--install`, `--source DIR` for another `ui/` folder, `--skip-npm-ci`) |
 
 ## Single Run
 
@@ -36,6 +37,30 @@ loft-sim run --visualization none   # headless
 
 `--webui` remains available as a compatibility alias for
 `--visualization web`.
+
+## Browser Viewer Files
+
+The web viewer's built files are downloaded once from the pinned release and
+cached; `loft-sim ui` manages them:
+
+```bash
+loft-sim ui fetch     # download the pinned build ahead of time
+loft-sim ui status    # pinned version, installed version and location
+loft-sim ui clear     # remove the managed install
+```
+
+In a source checkout with Node.js 20.19+ or 22.12+ (Node 22 LTS recommended),
+`loft-sim ui build` builds the viewer from `ui/` instead:
+
+```bash
+loft-sim ui build             # npm ci and npm run build in ui/, prints ui/dist
+loft-sim ui build --install   # also serve this build in place of the pinned release
+```
+
+Setting the `LOFT_UI_DIR` environment variable to a folder that contains a
+built viewer (`index.html`) makes every run serve that folder. See
+[Runtime and Viewer](../runtime/#web-viewer-files) for the resolution order,
+offline use and the build options.
 
 ## Batch
 

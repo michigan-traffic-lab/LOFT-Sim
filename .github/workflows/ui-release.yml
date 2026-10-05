@@ -1,0 +1,138 @@
+name: Release web UI
+
+# Builds the browser viewer in ui/ when a ui-v* tag is pushed and attaches a
+# checksummed tarball to that tag's GitHub Release. The simulator downloads
+# this asset at runtime (loft/telemetry/fetch.py), so the names and the archive
+# layout are a contract with loft/telemetry/web_ui_pin.py:
+#
+#   tag       ui-vX.Y.Z                      (must match ui/package.json)
+#   archive   loft-ui-vX.Y.Z.tar.gz          (archive root holds index.html)
+#   checksum  loft-ui-vX.Y.Z.tar.gz.sha256   (sha256sum format)
+#
+# Publishing a UI release does not change what users get. loft-sim keeps
+# downloading the build it pins until web_ui_pin.py is updated to the new
+# version and SHA-256 and a loft-sim release ships that pin.
+#
+# Python package releases use plain v* tags (release.yml). Tag filters match
+# the whole tag name from its first character, and ui-v* tags start with "u",
+# so the two workflows never fire on each other's tags.
+
+on:
+  push:
+    tags: ["ui-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build and release ui/
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      # ui-v0.11.0 -> v0.11.0. Refuse a tag that disagrees with package.json,
+      # so a release name always says which source version it was built from.
+      - name: Resolve the UI version from the tag
+        id: version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#ui-}"
+          PACKAGE_VERSION="v$(node -p "require('./package.json').version")"
+          if [ "${VERSION}" != "${PACKAGE_VERSION}" ]; then
+            echo "::error::Tag ${TAG} does not match ui/package.json (${PACKAGE_VERSION}). Set the version in ui/package.json and tag ui-${PACKAGE_VERSION}, or fix the tag."
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "asset=loft-ui-${VERSION}.tar.gz" >> "${GITHUB_OUTPUT}"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test
+
+      # Archive the contents of dist/ so the archive root holds index.html,
+      # the layout loft/telemetry/fetch.py extracts. Sorted names, a fixed
+      # owner and the tagged commit's time as every mtime make the archive
+      # bytes depend only on dist/, so rebuilding a tag reproduces its SHA-256.
+      - name: Package checksummed archive
+        env:
+          ASSET: ${{ steps.version.outputs.asset }}
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          OUT="${RUNNER_TEMP}/ui-release"
+          mkdir -p "${OUT}"
+          EPOCH="$(git log -1 --format=%ct)"
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+            --mtime="@${EPOCH}" -C dist -cf - . | gzip -9n > "${OUT}/${ASSET}"
+          ( cd "${OUT}" && sha256sum "${ASSET}" > "${ASSET}.sha256" )
+          tar -tzf "${OUT}/${ASSET}" | grep -x './index.html' > /dev/null
+          ls -l "${OUT}"
+
+      - name: Publish release assets
+        working-directory: ${{ runner.temp }}/ui-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          ASSET: ${{ steps.version.outputs.asset }}
+        run: |
+          set -euo pipefail
+          SHA256="$(cut -d' ' -f1 "${ASSET}.sha256")"
+          cat > notes.md <<EOF
+          Browser viewer ${VERSION}, built from ui/ at ${GITHUB_SHA}.
+
+          SHA-256 of ${ASSET}: \`${SHA256}\`
+
+          loft-sim downloads this build once loft/telemetry/web_ui_pin.py pins
+          WEB_UI_VERSION = "${VERSION}" with the SHA-256 above.
+          EOF
+          # --latest=false keeps the repository's "Latest release" on the
+          # loft-sim package rather than on a viewer build.
+          gh release create "${TAG}" "${ASSET}" "${ASSET}.sha256" \
+              --title "Web UI ${VERSION}" --notes-file notes.md --latest=false \
+            || gh release upload "${TAG}" "${ASSET}" "${ASSET}.sha256" --clobber
+
+      - name: Report the checksum to pin
+        working-directory: ${{ runner.temp }}/ui-release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ASSET: ${{ steps.version.outputs.asset }}
+        run: |
+          set -euo pipefail
+          SHA256="$(cut -d' ' -f1 "${ASSET}.sha256")"
+          echo "${ASSET} SHA-256: ${SHA256}"
+          echo "::notice title=Update loft/telemetry/web_ui_pin.py::To ship this build, set WEB_UI_REPO = \"${GITHUB_REPOSITORY}\", WEB_UI_VERSION = \"${VERSION}\" and WEB_UI_SHA256 = \"${SHA256}\" in loft/telemetry/web_ui_pin.py."
+          {
+            echo "## Web UI ${VERSION}"
+            echo
+            echo "| Asset | SHA-256 |"
+            echo "| --- | --- |"
+            echo "| \`${ASSET}\` | \`${SHA256}\` |"
+            echo
+            echo "Users are unaffected until loft/telemetry/web_ui_pin.py is updated:"
+            echo
+            echo '```python'
+            echo "WEB_UI_REPO = \"${GITHUB_REPOSITORY}\""
+            echo "WEB_UI_VERSION = \"${VERSION}\""
+            echo "WEB_UI_SHA256 = \"${SHA256}\""
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"

@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 _SPLIT_SEGMENT_SUFFIX = re.compile(r"__s\d+$")
 
 # The web UI renders exactly three element classes from the background map:
-# building footprints, roads, and trees (LOFT-Sim-UI src/data/map.ts). Roads
+# building footprints, roads, and trees (ui/src/data/map.ts). Roads
 # are kept for every highway class rather than the UI's styled subset so a
 # road style added there never needs a matching change here.
 _BACKGROUND_WAY_TAGS = ("building", "building:part", "highway")

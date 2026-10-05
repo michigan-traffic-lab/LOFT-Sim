@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as THREE from "three";
 import type { AirCorridor, ScenePoint } from "../types";
@@ -15,7 +15,12 @@ beforeAll(async () => {
 });
 
 const root = resolve(__dirname, "../..");
-const corridorOsm = parseOsm(readFileSync(resolve(root, "public/data/network/airspace_network.osm"), "utf8"));
+const networkOsmPath = resolve(root, "public/data/network/airspace_network.osm");
+// The bundled airspace network is a local asset that is not committed (ui/.gitignore keeps only the
+// public/data directory skeleton). Tests that read it run where the file is present and are skipped in a
+// checkout without it, so `npm test` passes on a fresh clone.
+const networkMissing = !existsSync(networkOsmPath);
+const corridorOsm = parseOsm(networkMissing ? "" : readFileSync(networkOsmPath, "utf8"));
 
 /** Builds a minimal AirCorridor; only componentId/color/points/envelopeRadius/nodeIds/vertiportFlags are read. */
 function fakeCorridor(
@@ -142,7 +147,7 @@ describe("corridor envelope decomposition (verification)", () => {
     expect(boundaryEdgeCount(tube!)).toBe(2 * 18); // two open end rings
   });
 
-  it("builds one watertight envelope per connected component without CSG fallback", () => {
+  it.skipIf(networkMissing)("builds one watertight envelope per connected component without CSG fallback", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const corridors = parseAirCorridors(corridorOsm);
     const envelopes = buildComponentEnvelopeGeometries(corridors);
@@ -161,7 +166,7 @@ describe("corridor envelope decomposition (verification)", () => {
     warn.mockRestore();
   });
 
-  it("every component envelope comes out watertight", () => {
+  it.skipIf(networkMissing)("every component envelope comes out watertight", () => {
     const corridors = parseAirCorridors(corridorOsm);
     const envelopes = buildComponentEnvelopeGeometries(corridors);
 

@@ -9,6 +9,9 @@ name: Build and release package
 # repository variable PUBLISH_TO_PYPI to "true"
 # (repo Settings -> Secrets and variables -> Actions -> Variables).
 
+# v* is reserved for loft-sim package releases. The browser viewer in ui/ is
+# released on ui-v* tags by ui-release.yml; a tag filter matches the whole tag
+# name from its first character, so "ui-v0.11.0" never matches "v*" here.
 on:
   push:
     tags: ["v*"]
