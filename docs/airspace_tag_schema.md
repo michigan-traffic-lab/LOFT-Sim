@@ -1,9 +1,9 @@
 # Airspace Tag Schema
 
-This page records the tag and attribute contract LOFT-Edit authors against:
-which OSM tags each airspace object carries, which of them are required, what
-the editor writes when an object is created, and what the simulator does with
-everything else. It is written for contributors. Users have the same material,
+This page records the tag and attribute contract LOFT-Edit follows when it
+writes files: which OSM tags each airspace object carries, which of them are
+required, what the editor writes when an object is created, and what the
+simulator does with everything else. It is written for contributors. Users have the same material,
 task by task, in the manual's
 [Tags and Relations](https://michigan-traffic-lab.github.io/LOFT-Sim/airspace-editor/reference/tags-and-relations/)
 page.
@@ -55,7 +55,7 @@ in the network, whatever the kind. A duplicate is a validator error
 (`LOFT-V-H26`) with a `mint_ids` quick fix. The plugin mints IDs at creation:
 `n0`, `n1`, ... for nodes, `c0`, `c1`, ... for ways, `r0`, `r1`, ... for
 routes, in creation order, skipping values already taken. Users may rename
-them. `Auto-Split Corridors` keeps the authored `corridor_id` on the first
+them. `Auto-Split Corridors` keeps the original `corridor_id` on the first
 segment of a split way and mints new IDs for the others.
 
 The retired shared tag `object_id` is not read: the loader warns and ignores
@@ -74,13 +74,13 @@ operation-strategy class defaults, terminal handling):
 - `corridor`: the default class. A way with a gate tag but no `way_type`
   loads as a corridor silently; an unknown value loads as a corridor with one
   warning. The validator flags both (`LOFT-V-H42`, `LOFT-V-H41`).
-- `vertiport_terminal`: a terminal leg at a vertiport. It must be authored
+- `vertiport_terminal`: a terminal leg at a vertiport. It must be set
   explicitly; nothing derives it.
 
 The editor always writes `way_type`. Ways carry no altitude; altitude lives on
 the way's nodes.
 
-## Authoring contract
+## Creation contract
 
 Creating an object writes its class discriminator, its required attributes
 and a minted semantic ID, and nothing else:
@@ -151,8 +151,8 @@ anything else.
 
 An unset `nominal_speed` or `geofencing_buffer` delegates to the scenario
 configuration, so a corridor that leaves it unset follows a retuned scenario
-and an authored value pins that one corridor. The travel direction of a way is
-its authored node order.
+and setting a value pins that one corridor. The travel direction of a way is
+the order of its nodes in the file (the OSM nd order).
 
 ## Route relations
 
@@ -210,7 +210,7 @@ default when absent:
 | `min_quality` | `nav_model=rtk_single_base` | float | dimensionless | `0.20` | Lower bound of the RTK quality band (0-1). |
 | `comm_protocol` | `comm_model=ppp_2d_sinr` | enum | | `finite_blocklength_direct` | Protocol abstraction after SINR: `finite_blocklength_direct` or `cellular_c2_simplified`. |
 | `transmit_power` | `comm_model=ppp_2d_sinr` | float | dBm | `30` | Site transmit power. |
-| `path_loss_exponent` | `comm_model=ppp_2d_sinr` | float | dimensionless | `3.0` | 2-D path-loss exponent. |
+| `path_loss_exponent` | `comm_model=ppp_2d_sinr` | float | dimensionless | `3.0` | 2D path-loss exponent. |
 | `path_loss_constant` | `comm_model=ppp_2d_sinr` | float | dB | `30` | Constant path-loss term. |
 | `noise_power` | `comm_model=ppp_2d_sinr` | float | dBm | `-100` | Receiver noise power. |
 | `min_link_distance` | `comm_model=ppp_2d_sinr` | float | m | `10` | Path-loss near-field floor. |
@@ -278,7 +278,7 @@ name (`coverage_radius_m`, `transmit_power_dbm`, ...); the full map is
 `infrastructure_sites.renamed_keys` in the JSON. The retired keys
 `infrastructure_type`, `support_dimension`, `support_level` and the
 vehicle-velocity error keys are dropped; velocity error is a simulator
-built-in and not authorable. A site parameter outside the vocabulary is
+built-in and cannot be set. A site parameter outside the vocabulary is
 reported as a soft finding (`LOFT-V-S30`).
 
 ## Retired and non-network tags
@@ -295,13 +295,13 @@ never honours the value. The editor never writes them.
 | `pad_counts`, `nominal_speed_mps`, `geofencing_buffer_m`, `vehicle_class` | any element | `LOFT-V-H35` | Legacy spellings of `pad_count`, `nominal_speed`, `geofencing_buffer`, `vehicle_access`. |
 | `object_id` | any element | `LOFT-V-H35` | Replaced by the per-kind semantic ID. |
 | `altitude`, `corridor_altitude` | ways | `LOFT-V-H39` | Altitude lives on nodes. |
-| `follow_path_altitude`, `insert_endpoint_vertical_legs`, `legacy_endpoint_interface` | any element | `LOFT-V-H39` | Legacy geometry flags; altitude profiles are authored as 3-D waypoints. |
+| `follow_path_altitude`, `insert_endpoint_vertical_legs`, `legacy_endpoint_interface` | any element | `LOFT-V-H39` | Legacy geometry flags; altitude profiles come from the 3D waypoints. |
 | Operation-strategy tags such as `control_rule`, `min_headway`, `queue_gap`, `reservation_buffer`, `sequencing_rule`, `node_occupancy_time` | any element | the loader's own warning, surfaced as `LOFT-V-H27` info | Operational control belongs in `operation_strategy.xml`, not in the network. |
 
 `dev-tools/check_conventions.py` fails when any retired network tag, legacy
 spelling, legacy geometry flag, `object_id`, retired `node_type` value or
-`type=route` is authored or matched in the presets, MapCSS, Python, the Java
-plugin, schema or examples. The editor's own list of tags it never authors
+`type=route` is written or matched in the presets, MapCSS, Python, the Java
+plugin, schema or examples. The editor's own list of tags it never writes
 (`retired_network_tags` in the JSON) adds the dead CNS level tags
 `comm_level`, `nav_level`, `surv_level` and `surveillance_level` (CNS support
 is derived from the infrastructure layer), `object_type`, and the old
@@ -327,12 +327,12 @@ JSON).
 vehicle_type="..." .../>` rows and one `<flows>` list of `<flow .../>` rows. A
 flow declares its path exactly one way: `route` (naming a route relation's
 `route_id`) or `origin` + `destination` (semantic node IDs), optionally with
-`routing_mode`, `routes` or `route_distribution` for an OD flow. It authors
+`routing_mode`, `routes` or `route_distribution` for an OD flow. It carries
 exactly one arrival parameter (`arrival_rate`, `arrival_rate_per_hour`,
 `period`, `probability` or `count`), and may set `arrival_model` (`poisson`,
 `uniform`, `probability`, `count`), `begin`, `end`, `vehicle_type`,
 `priority_class`, `priority_rank` and `service_class`. `flow_id` leads the row
-when authored; blank rows are named `f0`, `f1`, ... in document order. On a
+when set; blank rows are named `f0`, `f1`, ... in document order. On a
 flow, `route_id` and `route_ids` are retired spellings of `route` and
 `routes`; the full rename map is `demand.renamed_keys` in the JSON. The
 simulator's
@@ -348,7 +348,7 @@ it rewrites the smoothing block:
 | `enabled` | boolean | | `false` | `true`, `false` |
 | `method` | enum | | `catmull_rom` | `catmull_rom`, `bspline`, `nurbs`, `chaikin` |
 | `resolution` | float | m | `10` | > 0; target spacing of the output polyline |
-| `tension` | float | dimensionless | `0` | higher hugs the authored polyline more tightly |
+| `tension` | float | dimensionless | `0` | higher hugs the drawn polyline more tightly |
 | `parameterization` | enum | | `centripetal` | `centripetal`, `uniform` |
 | `chaikin_iterations` | integer | dimensionless | `2` | for `method=chaikin` |
 | `smooth_z` | boolean | | `false` | `true`, `false` |

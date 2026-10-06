@@ -16,7 +16,7 @@ runner, and verify the binding:
 git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
 git clone https://github.com/michigan-traffic-lab/LOFT-Edit.git
 cd LOFT-Edit
-python3.12 -m venv .venv
+python3.13 -m venv .venv               # or python3.12; Windows: py -3.13 -m venv .venv
 source .venv/bin/activate              # Windows: .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ../LOFT-Sim
@@ -88,9 +88,9 @@ packaged into `loft-edit.jar`, and a test checks that.
 **Convention checker** (`python dev-tools/check_conventions.py`, `--quiet` for
 violations only) is a mechanical gate over the presets, MapCSS, Python, the
 Java plugin sources (string literals and tag writes), generated schema and
-example files: no retired network tag is authored or matched, no authored key
-carries an SI unit suffix, CNS dimensions abbreviate as `comm` / `nav` /
-`surv`, and booleans are `true` / `false`. Comments in the Java sources are
+example files: no retired network tag is written or matched, no key the
+editor writes carries an SI unit suffix, CNS dimensions abbreviate as `comm` /
+`nav` / `surv`, and booleans are `true` / `false`. Comments in the Java sources are
 excluded, so a comment may still explain a retirement. The retired vocabulary
 is imported from the simulator's registries through `loft_edit.contract`,
 never copied. Every exception is recorded in the checker with a reason, and
@@ -112,7 +112,8 @@ push to `main` and every pull request.
   CI), and `examples/sample_demo` (regenerated and diffed in CI). Commit the
   regenerated files together with the change that caused them.
 - The plugin jar is not committed. `plugin/dist/` and `plugin/build/` are
-  ignored; the launcher builds the jar, and releases publish it as an asset.
+  ignored; the launcher builds the jar, and a release attaches it as an asset
+  (see the release checklist).
 - No ad-hoc projects in the tree. `examples/sample_demo` is the one maintained
   project. Create scratch projects with the start screen (they go to the
   ignored `workspace/`) or with `loft-edit init-scenario <dir>` outside the
@@ -152,9 +153,10 @@ push to `main` and every pull request.
    release notes.
 5. Commit, tag `vX.Y.Z`, push the tag.
 6. Create the GitHub release for the tag and attach
-   `plugin/dist/loft-edit.jar` as `loft-edit.jar`. Users without a JDK
-   download it from there (see the README, "The plugin jar"), so a release
-   without the asset leaves them unable to start the editor.
+   `plugin/dist/loft-edit.jar` as `loft-edit.jar`. No release has carried the
+   jar yet, so the README ("The plugin jar") and the LOFT-Sim installation
+   page say a JDK is required. With the first release that has the asset, add
+   download steps for users without a JDK to both pages.
 7. Update the manual on the LOFT-Sim site (`LOFT-Sim/doc/airspace-editor/`
    and `doc/installation.md`) for anything the release changed for users, and
    publish the site.

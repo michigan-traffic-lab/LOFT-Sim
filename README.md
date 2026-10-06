@@ -2,7 +2,7 @@
 
 LOFT-Edit is the airspace network editor of the LOFT-Sim platform. It runs as a
 plugin inside [JOSM](https://josm.openstreetmap.de/) and turns the map editor
-into an authoring environment for structured low-altitude airspace: corridors,
+into a tool for building structured low-altitude airspace: corridors,
 vertiports, intersections and diverging points, route relations, demand flows,
 CNS infrastructure sites and the simulation configuration that ties them
 together. The result is a scenario package that
@@ -34,17 +34,18 @@ the manual.
 
 ### Python 3.12 or newer
 
-- **Windows:** install Python 3.12 or 3.13 from <https://www.python.org/downloads/>.
+- **Windows:** install Python 3.13 (or 3.12) from <https://www.python.org/downloads/>.
   The installer includes Tk and the `py` launcher. Check with
-  `py -3.12 --version`.
+  `py -3.13 --version` (or `py -3.12 --version`).
 - **macOS:** the python.org installer includes Tk. With Homebrew, install Tk
-  separately: `brew install python@3.12 python-tk@3.12`. Check with
-  `python3.12 --version`.
+  separately: `brew install python@3.13 python-tk@3.13` (or the `@3.12`
+  pair). Check with `python3.13 --version` (or `python3.12 --version`).
 - **Linux:** use your distribution's packages, for example on Debian or Ubuntu
-  `sudo apt install python3.12 python3.12-venv python3-tk`. Check with
-  `python3.12 --version`.
-- **Conda** works too: `conda create -n loft python=3.12`, then
-  `conda activate loft` and skip the `venv` step below.
+  `sudo apt install python3.13 python3.13-venv python3-tk`, or the
+  `python3.12` packages on a release that ships 3.12. Check with
+  `python3.13 --version` (or `python3.12 --version`).
+- **Conda** works too: `conda create -n loft python=3.13` (or `python=3.12`),
+  then `conda activate loft` and skip the `venv` step below.
 
 Tk is only needed for the project start screen. Without it,
 `loft-edit-launch --josm --scenario <folder>` still opens a project directly.
@@ -55,8 +56,9 @@ JOSM runs on Java, and the plugin is compiled for Java 17, so Java 17 or newer
 must be installed even if your JOSM installer bundles its own runtime: the
 launcher starts JOSM with the Java it finds, not with JOSM's bundled one. A full
 JDK (one that includes `javac`) is needed to build the plugin jar, which the
-launcher does on first launch. If you only have a Java runtime, see
-[The plugin jar](#the-plugin-jar) for the prebuilt download.
+launcher does on first launch. LOFT-Edit does not publish a prebuilt
+`loft-edit.jar` yet, so a JDK is required: without one the build fails and the
+launcher stops (see [The plugin jar](#the-plugin-jar)).
 
 Recommended: an Eclipse Temurin JDK, 17 or 21, from <https://adoptium.net/>.
 
@@ -133,9 +135,8 @@ If no JOSM is installed at all, you can skip installing one: on first launch
 the plugin build downloads the pinned revision from josm.openstreetmap.de into
 `runtime/josm/` to compile against (or `josm-tested.jar` if that revision is no
 longer published), and the launcher then runs JOSM from that same jar (the last
-row above), with no `JOSM_JAR` needed. This needs a JDK and network access the
-first time; with the prebuilt plugin jar nothing is built, so nothing is
-downloaded and JOSM must be installed.
+row above), with no `JOSM_JAR` needed. That download needs network access the
+first time.
 
 ## Install
 
@@ -164,7 +165,7 @@ Windows (PowerShell):
 
 ```powershell
 cd LOFT-Edit
-py -3.12 -m venv .venv
+py -3.13 -m venv .venv    # or py -3.12: any installed Python 3.12 or newer
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 ```
@@ -173,7 +174,7 @@ macOS or Linux:
 
 ```bash
 cd LOFT-Edit
-python3.12 -m venv .venv
+python3.13 -m venv .venv  # or python3.12: any Python 3.12 or newer
 source .venv/bin/activate
 python -m pip install --upgrade pip
 ```
@@ -210,7 +211,7 @@ shortened):
 ```text
 LOFT-Edit -- doctor
 
-  Python                 3.12.x  (.../LOFT-Edit/.venv/...)
+  Python                 3.13.x  (.../LOFT-Edit/.venv/...)
   loft-edit              1.0.0rc1  (repository .../LOFT-Edit)
   OK    third-party packages present
 
@@ -238,25 +239,17 @@ than the editor. Update the simulator.
 
 ### The plugin jar
 
-The plugin jar, `plugin/dist/loft-edit.jar`, is not committed. There are two
-ways to get it:
+The plugin jar, `plugin/dist/loft-edit.jar`, is not committed. The launcher
+runs `plugin/build_plugin.py` on every launch; it builds the jar with the
+local JDK when the jar is missing or older than its sources, and does nothing
+otherwise. To build it yourself:
 
-- **Build it (needs a JDK).** The launcher runs `plugin/build_plugin.py` on
-  every launch; it builds the jar when it is missing or older than its sources
-  and does nothing otherwise. To build it yourself:
+```bash
+python plugin/build_plugin.py
+```
 
-  ```bash
-  python plugin/build_plugin.py
-  ```
-
-- **Download it (no JDK).** Open the
-  [releases page](https://github.com/michigan-traffic-lab/LOFT-Edit/releases),
-  pick the release whose version matches `version` in `pyproject.toml`, download
-  `loft-edit.jar` from its assets and save it as `plugin/dist/loft-edit.jar`
-  (create the `dist` folder). The jar is judged stale by modification time, so
-  download it after cloning, and again after any pull that changes
-  `plugin/`; a jar older than the plugin sources makes the launcher try to
-  rebuild it, which needs a JDK.
+LOFT-Edit does not publish a prebuilt `loft-edit.jar` yet, so a JDK is
+required: without one the build fails and the launcher stops.
 
 ### Which simulator is imported
 
@@ -349,8 +342,8 @@ contains a complete network, routes, demand flows, CNS sites and a base map.
 Then follow the
 [End-to-End Workflow](https://michigan-traffic-lab.github.io/LOFT-Sim/airspace-editor/user-guide/end-to-end/)
 in the manual, which goes from a new project to an exported package and a
-simulator run. The help buttons of the `Object Schema` and `Demand Panel`
-panels open the matching manual pages.
+simulator run. The help buttons of the `Object Schema`, `Demand Panel` and
+`Locate Object` panels open the matching manual pages.
 
 ## Troubleshooting
 
@@ -363,7 +356,7 @@ panels open the matching manual pages.
 | `Could not find Python` (`loft-edit.cmd`) or `Could not find a Python interpreter` (`loft-edit.sh`) | Install Python 3.12+, create `.venv` as above, or set `LOFT_EDIT_PYTHON` to the interpreter. |
 | `No module named 'tkinter'` | Install Tk (see Python above), or open a project with `loft-edit-launch --josm --scenario <folder>`. |
 | `error: could not find java` | Install Java 17+, or set `JAVA_HOME` or `JAVA`. |
-| `error: no JDK 17+ found (javac and java)` or `the JOSM plugin build failed (exit 3)` | Install a JDK, or download `loft-edit.jar` from the release (see [The plugin jar](#the-plugin-jar)). |
+| `error: no JDK 17+ found (javac and java)` or `the JOSM plugin build failed (exit 3)` | Install Java 17 or newer as a JDK, or set `JAVA_HOME` (or `JAVAC`) to one, and launch again. LOFT-Edit does not publish a prebuilt jar yet, so the launcher needs a JDK (see [The plugin jar](#the-plugin-jar)). |
 | `the JOSM plugin build failed (exit 4)` | No JOSM jar was found and downloading the pinned revision failed. Install JOSM or set `JOSM_JAR`. |
 | `the JOSM plugin build failed (exit 7)` | A running JOSM holds the jar open. Close JOSM and launch again. |
 | `error: JOSM jar not found. Install JOSM or set JOSM_JAR.` | The launcher prints every path it checked. Install JOSM in one of them or set `JOSM_JAR`. |

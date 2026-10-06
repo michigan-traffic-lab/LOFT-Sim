@@ -177,7 +177,7 @@ no vocabulary for per-element strategy attributes and does not validate them.
 module-level tactical defaults, and `export-package` carries along whatever
 `operation_strategy_file` a config references.
 
-## 3. Element identity and the minimal-authoring rule
+## 3. Element identity and the minimal-tagging rule
 
 Each airspace object has exactly one editable semantic ID tag:
 
@@ -195,7 +195,7 @@ private plumbing for `<nd>` and `<member>` references. Users may rename an ID
 to something readable; the tags share one uniqueness namespace, which the
 validator enforces.
 
-The minimal-authoring rule: creating an object writes the class discriminator
+The minimal-tagging rule: creating an object writes the class discriminator
 and the schema's required attributes, and nothing else. A vertiport gets
 `node_type=vertiport`, a minted `node_id` and `altitude=0`; a corridor gets
 `way_type=corridor` and a minted `corridor_id`; a CNS site gets `node_type`,
@@ -327,7 +327,7 @@ authoritative.
 
 ## 6. Smoothing preview and the CNS infrastructure layer
 
-The authored OSM geometry is waypoint-to-waypoint and stays editable. Corridor
+The drawn OSM geometry is waypoint-to-waypoint and stays editable. Corridor
 smoothing is a derived layer: `Configuration > Configure Corridor Smoothing`
 writes the `<network_smoothing .../>` record to `config/additional.xml` and
 opens the preview; `Visualization > Smoothing Preview` switches it off and on,
@@ -354,7 +354,7 @@ and `core_radius` dashed.
 
 | Package | Holds |
 | --- | --- |
-| (root) | `LoftEditPlugin` (entry point: installs menus, panels, sidebar and popup items, tag synchronizers, the upload guard, startup imagery), `PluginState` (shared mutable state), `HelpLinks` (documentation URLs, the route-authoring hint, the panel help-button redirect). |
+| (root) | `LoftEditPlugin` (entry point: installs menus, panels, sidebar and popup items, tag synchronizers, the upload guard, startup imagery), `PluginState` (shared mutable state), `HelpLinks` (documentation URLs, the route-creation hint, the panel help-button redirect). |
 | `bridge/` | `PythonBridge` (runs `python -m loft_edit <subcommand>` from `loft.edit.repo` with `loft.edit.python`; holds the `loft.edit.*` preference keys and parses the sentinel lines), `NetworkLayers` (which open layer is the network, and its scenario folder), `LayerSnapshots` (saves layers before a subprocess reads them; finds reports and manifests), `DesktopOpener`, `Log`. |
 | `menu/` | `Menus` (the four menus and overlay checkmark bookkeeping), `AirspaceAction`, `OverlayToggleAction` (Visualization checkboxes whose state is read from the layer manager), `RoutePopup` (map right-click items), `SidebarButtons`, `StartupImagery`. |
 | `menu/actions/` | One class per action: `RunValidationAction`, `OpenValidationReportAction`, `WorkflowChecklistAction`, `ConfigureSmoothingAction`, `WriteSimulationConfigAction`, `ExportPackageAction`, `AutoSplitCorridorsAction`, `EditDemandAction`, and the overlay toggles `AltitudeColoringAction`, `DemandFlowAction`, `CnsInfrastructureCoverageAction`, `SmoothingPreviewAction`. |
@@ -398,9 +398,9 @@ would write files the simulator refuses to load. `loft-edit doctor` runs the
 same checks on demand, reports the binding and names the fix.
 
 The same principle governs `dev-tools/check_conventions.py`: it imports the
-simulator's retirement registries to confirm that no retired tag is authored
+simulator's retirement registries to confirm that no retired tag is written
 or matched in the presets, MapCSS, Python, the Java plugin, schema or
-examples, that no authored key carries an SI unit suffix, that CNS dimensions
+examples, that no key the editor writes carries an SI unit suffix, that CNS dimensions
 abbreviate (`comm`, `nav`, `surv`), and that booleans are `true`/`false`. In
 the Java plugin (`plugin/src/main/java`) it reads the string literals and the
 `put("key", "yes")`-style tag writes, with comments excluded; no harness

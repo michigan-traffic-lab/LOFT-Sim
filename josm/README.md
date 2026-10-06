@@ -9,7 +9,7 @@ profile is never touched.
 | Path | What it is |
 | --- | --- |
 | `presets/loft_airspace_presets.xml` | The `LOFT-Edit Objects` preset palette: airspace nodes and ways, CNS infrastructure sites and the route relation. **Generated** by `python dev-tools/generate_schema.py`; do not edit by hand. |
-| `validator/loft_airspace.ignoretags.cfg` | Keys whose authored values JOSM's own tag checker must not compare against the preset (free-text and multi-select fields). **Generated** from the preset. |
+| `validator/loft_airspace.ignoretags.cfg` | Keys whose values JOSM's own tag checker must not compare against the values listed in the preset (free-text and multi-select fields). **Generated** from the preset. |
 | `validator/loft_airspace.validator.mapcss` | The few tag rules the Python validator does not report into JOSM's Validation Results window. |
 | `styles/loft_airspace.mapcss` | Map paint style for airspace objects. |
 | `icons/` | SVG/PNG icons used by the presets and the style, and the plugin's panel icons (bundled into the jar by `plugin/build_plugin.py`). |

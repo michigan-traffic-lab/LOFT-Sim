@@ -66,15 +66,16 @@ sample_demo/
 
 Simulator outputs go to `export/sim_outputs/`, which git ignores.
 
-Every file here except the base map is maintained by
+Every file listed above except the base map is maintained by
 `python dev-tools/build_sample_demo.py`, run from the repository root. The
 builder owns the content (routes, demand, CNS sites, contingency sites and the
-optional attributes the scenario authors), refreshes the tags of the two
-network layers and writes the config files through the editor's own writers.
-It never touches node positions or way geometry. Regenerating must leave the tree unchanged, which
-CI checks, so edit the builder rather than these files. Following the
-editor's minimal-authoring rule, the network carries only required tags plus
-the attributes the builder declares; everything else is a simulator default.
+optional attributes the scenario sets), refreshes the tags of the two network
+layers and writes the config files through the editor's own writers. It never
+touches node positions or way geometry. Regenerating must leave the tree
+unchanged, which CI checks, so edit the builder rather than these files.
+Following the editor's minimal-tagging rule, the network carries only required
+tags plus the attributes the builder declares; everything else is a simulator
+default.
 
 ## Open and verify
 
