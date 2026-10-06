@@ -53,7 +53,7 @@ python -c "import xmlschema, sys; \
 ```
 
 Most editors also accept a schema mapping by filename pattern, which is the
-recommended way to get completion and inline errors while authoring.
+recommended way to get completion and inline errors while editing.
 
 ## What the schemas encode
 

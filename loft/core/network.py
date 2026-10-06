@@ -1316,7 +1316,8 @@ class AirspaceNetwork:
         if not semantic_id:
             raise ValueError(
                 f"OSM {label} is missing required semantic {id_tag}; "
-                "run Editor Enrich or scripts/migrate_legacy_network.py"
+                "apply the LOFT-V-H01 Fix in LOFT-Edit (Validation > Validate) "
+                "or run scripts/migrate_legacy_network.py"
             )
         if is_legacy_raw_derived_semantic_id(semantic_id):
             raise ValueError(
@@ -1541,8 +1542,8 @@ class AirspaceNetwork:
         boundary, so the way is split there: the node becomes the end node of
         one segment and the start node of the next. Returns the ordered list
         of ref-list segments (a single segment when no split is required) —
-        the same canonicalization the editor's Enrich action and
-        scripts/migrate_legacy_network.py perform ahead of time.
+        the same canonicalization scripts/migrate_legacy_network.py performs
+        ahead of time.
         """
         segments = []
         current = [refs[0]]

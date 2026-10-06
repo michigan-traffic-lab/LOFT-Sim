@@ -224,21 +224,31 @@ def reset_vehicle_profiles() -> None:
     restore_vehicle_profiles(BUILTIN_VEHICLE_PROFILES)
 
 
+#: Other spellings a flow may use for a built-in type. They are names of the
+#: built-in, not types of their own, so a ``<vType>`` row may not take one (see
+#: :func:`register_vehicle_types`).
+VEHICLE_TYPE_ALIASES = {
+    "quad": VEHICLE_TYPE_QUADROTOR,
+    "multirotor": VEHICLE_TYPE_QUADROTOR,
+    "multi_rotor": VEHICLE_TYPE_QUADROTOR,
+    "fixedwing": VEHICLE_TYPE_FIXED_WING,
+    "fixed_wing": VEHICLE_TYPE_FIXED_WING,
+    "fixed-wing": VEHICLE_TYPE_FIXED_WING,
+    "passenger_evtol": VEHICLE_TYPE_HYBRID,
+    "hybrid_vtol": VEHICLE_TYPE_HYBRID,
+    "vtol": VEHICLE_TYPE_HYBRID,
+    "emergency": VEHICLE_TYPE_HYBRID,
+}
+
+
+def _spelled_vehicle_type(vehicle_type: str | None) -> str:
+    """A type name with case and the dash/underscore spelling normalized."""
+    return str(vehicle_type or DEFAULT_VEHICLE_TYPE).strip().lower().replace("-", "_")
+
+
 def canonicalize_vehicle_type(vehicle_type: str | None) -> str:
-    normalized = str(vehicle_type or DEFAULT_VEHICLE_TYPE).strip().lower().replace("-", "_")
-    aliases = {
-        "quad": VEHICLE_TYPE_QUADROTOR,
-        "multirotor": VEHICLE_TYPE_QUADROTOR,
-        "multi_rotor": VEHICLE_TYPE_QUADROTOR,
-        "fixedwing": VEHICLE_TYPE_FIXED_WING,
-        "fixed_wing": VEHICLE_TYPE_FIXED_WING,
-        "fixed-wing": VEHICLE_TYPE_FIXED_WING,
-        "passenger_evtol": VEHICLE_TYPE_HYBRID,
-        "hybrid_vtol": VEHICLE_TYPE_HYBRID,
-        "vtol": VEHICLE_TYPE_HYBRID,
-        "emergency": VEHICLE_TYPE_HYBRID,
-    }
-    return aliases.get(normalized, normalized)
+    normalized = _spelled_vehicle_type(vehicle_type)
+    return VEHICLE_TYPE_ALIASES.get(normalized, normalized)
 
 
 def _deep_update(base: dict, updates: dict) -> dict:
@@ -395,7 +405,10 @@ def register_vehicle_types(records, source: str = "") -> list[str]:
 
     A row naming a built-in type (``quadrotor`` / ``fixed_wing`` / ``hybrid``)
     overrides only the fields it lists; a row naming a new type must carry the
-    complete performance and dynamics field set.
+    complete performance and dynamics field set. A row may not take one of the
+    :data:`VEHICLE_TYPE_ALIASES` names: an alias is another spelling of a
+    built-in, so such a row used to change that built-in for every flow instead
+    of defining the type its name suggests.
     """
     registered: list[str] = []
     for index, record in enumerate(records or []):
@@ -409,6 +422,22 @@ def register_vehicle_types(records, source: str = "") -> list[str]:
             raise ValueError(
                 f"vehicle type record #{index + 1} requires a vehicle_type attribute "
                 "naming the type a flow can reference."
+            )
+        canonical = canonicalize_vehicle_type(vehicle_type)
+        if canonical != _spelled_vehicle_type(vehicle_type):
+            reserved = sorted(
+                {
+                    _spelled_vehicle_type(alias)
+                    for alias, builtin in VEHICLE_TYPE_ALIASES.items()
+                    if _spelled_vehicle_type(alias) != builtin
+                }
+            )
+            raise ValueError(
+                f"<vType vehicle_type={vehicle_type!r}> is an alias of the built-in "
+                f"type {canonical!r}, so the row would change {canonical!r} for every "
+                f"flow instead of defining a new type. Name the row {canonical!r} to "
+                "override the built-in, or choose a name that is not an alias "
+                f"({', '.join(reserved)}) for a new type."
             )
         label = repr(vehicle_type)
         performance, dynamics, display_label = _vehicle_type_record_blocks(

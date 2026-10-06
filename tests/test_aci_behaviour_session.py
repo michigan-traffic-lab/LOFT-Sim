@@ -84,10 +84,37 @@ def test_resolved_configuration_reports_start_keyword_overrides():
         assert os.path.samefile(resolved["input"]["demand_file"], EMPTY_DEMAND)
         assert resolved["session_overrides"]["time_step"] == 0.5
         assert resolved["session_overrides"]["random_seed"] == 7
+        # Only the keywords the caller passed are listed: the demand file was
+        # given (and is recorded resolved), the network file was not.
+        assert set(resolved["session_overrides"]) == {
+            "time_step",
+            "begin_time",
+            "total_duration",
+            "random_seed",
+            "demand_file",
+        }
+        assert os.path.samefile(resolved["session_overrides"]["demand_file"], EMPTY_DEMAND)
         # The snapshot carries the same resolved configuration.
         assert snapshot["resolved_configuration"]["time"]["step"] == pytest.approx(0.5)
         assert snapshot["begin_time"] == pytest.approx(10.0)
         assert snapshot["end_time"] == pytest.approx(110.0)
+    finally:
+        aci.close()
+
+
+def test_session_overrides_are_empty_when_start_is_given_only_a_config():
+    """Input files read from the config are not keyword overrides.
+
+    ``aci.start`` used to resolve both input files from the config and pass them
+    on, so every session listed ``network_file`` and ``demand_file`` under
+    ``session_overrides`` although the caller named neither.
+    """
+    from loft import aci
+
+    aci.start(config_file=DEFAULT_CONFIG, gui=False, total_duration=1.0)
+    try:
+        resolved = aci.simulation.getResolvedConfiguration()
+        assert resolved["session_overrides"] == {"total_duration": 1.0}
     finally:
         aci.close()
 

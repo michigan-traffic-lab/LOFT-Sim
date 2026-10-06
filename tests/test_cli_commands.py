@@ -187,6 +187,13 @@ def test_validate_json_reports_a_valid_config(tmp_path, capsys):
             "time.begin must be numeric.",
             id="text-begin",
         ),
+        # Every absolute time is nonnegative. The bound used to be an exclusive
+        # -1.0, so a start time of -0.5 s validated.
+        pytest.param(
+            '<time><begin value="-0.5"/><total_duration value="60"/></time>',
+            "time.begin must be greater than or equal to 0.0.",
+            id="negative-begin",
+        ),
     ],
 )
 def test_validate_json_reports_an_invalid_time_window(tmp_path, capsys, time_xml, message):
@@ -195,6 +202,191 @@ def test_validate_json_reports_an_invalid_time_window(tmp_path, capsys, time_xml
     report = json.loads(capsys.readouterr().out)
     assert report["ok"] is False
     assert message in report["errors"]
+
+
+def test_validate_rejects_an_empty_demand_file_and_the_missing_file_message_agrees(tmp_path, capsys):
+    """``input.demand_file`` is required; "no scripted demand" is a document with no flows.
+
+    The missing-file message used to advise leaving ``input.demand_file`` empty
+    to run with no scripted demand, which ``validate`` rejects and a run cannot
+    load. The advice it gives now has to work.
+    """
+    from loft.config.loader import load_demand_config
+
+    config = _write_config(tmp_path)
+    text = config.read_text(encoding="utf-8")
+    config.write_text(
+        text.replace(f'<demand_file value="{EMPTY_DEMAND.as_posix()}"/>', '<demand_file value=""/>'),
+        encoding="utf-8",
+    )
+    assert cli.main(["validate", "-c", str(config), "--json"]) == 1
+    assert "input.demand_file is required." in json.loads(capsys.readouterr().out)["errors"]
+
+    with pytest.raises(FileNotFoundError) as missing:
+        load_demand_config(str(tmp_path / "no_such_demand.xml"))
+    message = str(missing.value)
+    assert "leave input.demand_file empty" not in message
+    assert "no <flow> rows" in message
+    # ...and a document with no <flow> rows is a valid, empty demand.
+    config = _write_config(tmp_path, demand=EMPTY_DEMAND)
+    assert cli.main(["validate", "-c", str(config), "--json"]) == 0
+    capsys.readouterr()
+
+
+# ---------------------------------------------------------------------------
+# A rejected configuration is a one-line error, not a traceback
+# ---------------------------------------------------------------------------
+
+def _config_with_a_retired_key(tmp_path: Path) -> Path:
+    config = _write_config(tmp_path)
+    text = config.read_text(encoding="utf-8")
+    config.write_text(
+        text.replace("<simulation_config>", '<simulation_config><network_file value="x.osm"/>', 1),
+        encoding="utf-8",
+    )
+    return config
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param(["run", "--nogui", "--no-progress"], id="run"),
+        pytest.param(["dump-effective-config"], id="dump-effective-config"),
+        pytest.param(["batch", "--batch-runs", "1", "--batch-workers", "1"], id="batch"),
+    ],
+)
+def test_a_rejected_config_is_reported_in_one_line(tmp_path, capsys, command):
+    config = _config_with_a_retired_key(tmp_path)
+    argv = [command[0], "-c", str(config), *command[1:]]
+    if command[0] == "batch":
+        argv += ["--batch-output-dir", str(tmp_path / "batch")]
+    assert cli.main(argv) == 1
+    err = capsys.readouterr().err
+    assert f"loft-sim {command[0]}: error: Retired simulation configuration key(s): network_file" in err
+    assert "Traceback" not in err
+    assert not (tmp_path / "batch").exists()
+
+
+def test_a_rejection_while_the_session_starts_is_reported_in_one_line(tmp_path, capsys):
+    """A <vType> typo is only seen when the session registers the vehicle types."""
+    demand = tmp_path / "demand_config.xml"
+    demand.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<demand_config><vTypes><vType vehicle_type="hybrid" mas="3"/></vTypes></demand_config>',
+        encoding="utf-8",
+    )
+    config = _write_config(tmp_path, demand=demand)
+    assert cli.main(["run", "-c", str(config), "--nogui", "--no-progress"]) == 1
+    err = capsys.readouterr().err
+    assert "loft-sim run: error: Vehicle type 'hybrid' carries the unrecognised attribute(s) mas" in err
+
+
+def test_a_value_error_inside_the_step_loop_still_raises(tmp_path, monkeypatch):
+    """Only configuration rejections are shortened; a defect mid-run keeps its traceback."""
+
+    class FailingSession:
+        time = 0.0
+        time_step = 0.2
+        total_duration = 2.0
+        closed = False
+
+        def step(self):
+            raise ValueError("a defect inside the step loop")
+
+        def close(self):
+            FailingSession.closed = True
+
+    monkeypatch.setattr(cli, "start_simulation_session", lambda **_: FailingSession())
+    config = _write_config(tmp_path)
+    with pytest.raises(ValueError, match="a defect inside the step loop"):
+        cli.main(["run", "-c", str(config), "--nogui", "--no-progress"])
+    assert FailingSession.closed
+
+
+# ---------------------------------------------------------------------------
+# LOFT_DEBUG=1 turns the one-line error back into the full traceback
+# ---------------------------------------------------------------------------
+
+_ONE_LINE_COMMANDS = [
+    pytest.param(["run", "--nogui", "--no-progress"], id="run"),
+    pytest.param(["dump-effective-config"], id="dump-effective-config"),
+    pytest.param(["batch", "--batch-runs", "1", "--batch-workers", "1"], id="batch"),
+]
+
+
+def _argv(command: list[str], config: Path, tmp_path: Path) -> list[str]:
+    argv = [command[0], "-c", str(config), *command[1:]]
+    if command[0] == "batch":
+        argv += ["--batch-output-dir", str(tmp_path / "batch")]
+    return argv
+
+
+@pytest.mark.parametrize("command", _ONE_LINE_COMMANDS)
+def test_the_one_line_error_says_how_to_get_the_traceback(tmp_path, capsys, monkeypatch, command):
+    monkeypatch.delenv(cli.DEBUG_ENV, raising=False)
+    config = _config_with_a_retired_key(tmp_path)
+    assert cli.main(_argv(command, config, tmp_path)) == 1
+    err = capsys.readouterr().err
+    errors = [line for line in err.splitlines() if ": error: " in line]
+    assert len(errors) == 1
+    assert errors[0].startswith(f"loft-sim {command[0]}: error: Retired simulation configuration key(s)")
+    assert errors[0].endswith(" (set LOFT_DEBUG=1 for a traceback)")
+    assert "Traceback" not in err
+
+
+@pytest.mark.parametrize("command", _ONE_LINE_COMMANDS)
+def test_loft_debug_reraises_a_rejected_config_with_its_traceback(tmp_path, capsys, monkeypatch, command):
+    import traceback
+
+    monkeypatch.setenv(cli.DEBUG_ENV, "1")
+    config = _config_with_a_retired_key(tmp_path)
+    with pytest.raises(ValueError, match=r"Retired simulation configuration key\(s\): network_file") as raised:
+        cli.main(_argv(command, config, tmp_path))
+    # The traceback reaches down to the loader that rejected the file.
+    frames = traceback.extract_tb(raised.value.__traceback__)
+    assert any(Path(frame.filename).name == "loader.py" for frame in frames)
+    assert ": error: " not in capsys.readouterr().err
+    assert not (tmp_path / "batch").exists()
+
+
+def _session_that_fails_to_build(**_):
+    raise ValueError("a defect while building the session")
+
+
+def test_a_value_error_while_the_session_builds_points_at_loft_debug(tmp_path, capsys, monkeypatch):
+    """The case the switch exists for: a defect that would read as a rejected input."""
+    monkeypatch.delenv(cli.DEBUG_ENV, raising=False)
+    monkeypatch.setattr(cli, "start_simulation_session", _session_that_fails_to_build)
+    config = _write_config(tmp_path)
+    assert cli.main(["run", "-c", str(config), "--nogui", "--no-progress"]) == 1
+    err = capsys.readouterr().err
+    assert (
+        "loft-sim run: error: a defect while building the session"
+        " (set LOFT_DEBUG=1 for a traceback)"
+    ) in err
+    assert "Traceback" not in err
+
+    monkeypatch.setenv(cli.DEBUG_ENV, "1")
+    with pytest.raises(ValueError, match="a defect while building the session") as raised:
+        cli.main(["run", "-c", str(config), "--nogui", "--no-progress"])
+    import traceback
+
+    names = [frame.name for frame in traceback.extract_tb(raised.value.__traceback__)]
+    assert "_session_that_fails_to_build" in names
+
+
+def test_loft_debug_other_values_keep_the_one_line_error(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv(cli.DEBUG_ENV, "0")
+    config = _config_with_a_retired_key(tmp_path)
+    assert cli.main(["dump-effective-config", "-c", str(config)]) == 1
+    assert "(set LOFT_DEBUG=1 for a traceback)" in capsys.readouterr().err
+
+
+def test_loft_debug_reraises_a_missing_config_file(monkeypatch, capsys):
+    monkeypatch.setenv(cli.DEBUG_ENV, "1")
+    with pytest.raises(FileNotFoundError, match="no/such/simulation_config.xml"):
+        cli.main(["dump-effective-config", "-c", "no/such/simulation_config.xml"])
+    assert ": error: " not in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------

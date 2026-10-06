@@ -143,6 +143,42 @@ def test_an_unknown_attribute_is_rejected_by_name(tmp_path):
         register_vehicle_types(get_vehicle_types(path), source=path)
 
 
+@pytest.mark.parametrize(
+    ("name", "builtin"),
+    [
+        ("emergency", "hybrid"),
+        ("VTOL", "hybrid"),
+        ("passenger_evtol", "hybrid"),
+        ("quad", "quadrotor"),
+        ("multi-rotor", "quadrotor"),
+        ("fixedwing", "fixed_wing"),
+    ],
+)
+def test_a_row_named_after_a_builtin_alias_is_rejected(tmp_path, name, builtin):
+    """An alias name must not silently rewrite the built-in it stands for.
+
+    ``emergency`` (like ``vtol`` or ``quad``) is accepted on a FLOW as another
+    spelling of a built-in. As a ``<vType>`` name it used to register onto that
+    built-in, so a row meant to define an "emergency" type changed ``hybrid``
+    for every flow and defined nothing.
+    """
+    before = deepcopy(VEHICLE_PROFILES)
+    row = dict(COMPLETE_ROW, vehicle_type=name, hover_power="9999")
+    path = _demand(tmp_path, f"<vTypes>{_row_markup(row)}</vTypes>")
+    with pytest.raises(ValueError, match=rf"alias of the built-in type '{builtin}'"):
+        register_vehicle_types(get_vehicle_types(path), source=path)
+    assert VEHICLE_PROFILES == before
+
+
+@pytest.mark.parametrize("name", ["hybrid", "Hybrid", "fixed-wing", "FIXED_WING"])
+def test_a_builtin_name_in_another_case_or_dash_spelling_still_overrides(tmp_path, name):
+    """Case and the dash/underscore spelling are not aliases: the row overrides."""
+    path = _demand(tmp_path, f'<vTypes><vType vehicle_type="{name}" hover_power="3100"/></vTypes>')
+    registered = register_vehicle_types(get_vehicle_types(path), source=path)
+    assert registered[0] in {"hybrid", "fixed_wing"}
+    assert get_vehicle_profile(registered[0])["performance"]["hover_power"] == pytest.approx(3100.0)
+
+
 # ---------------------------------------------------------------------------
 # Partial override with inheritance: the common case, and what is required
 # ---------------------------------------------------------------------------

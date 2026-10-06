@@ -221,3 +221,17 @@ def test_cli_build_install_stands_in_for_the_pin_until_fetch(
     assert f"pinned version: {web_ui_pin.WEB_UI_VERSION}" in status
     assert "local build v1.2.3" in status
     assert str(managed_dirs) in status
+
+
+def test_the_viewer_page_is_titled_after_the_product():
+    """The browser tab of `loft-sim run` reads LOFT-Sim, not the pre-release name.
+
+    The page shipped as "UAM Simulator". Checked on the source in ``ui/``, which is
+    what the next ``ui-v*`` release builds; the pinned release keeps its own title
+    until the pin moves.
+    """
+    import re
+
+    index = Path(__file__).resolve().parents[1] / "ui" / "index.html"
+    titles = re.findall(r"<title>(.*?)</title>", index.read_text(encoding="utf-8"))
+    assert titles == ["LOFT-Sim Viewer"]

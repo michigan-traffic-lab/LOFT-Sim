@@ -74,20 +74,6 @@
       </xs:simpleType>
     </xs:union>
   </xs:simpleType>
-  <xs:simpleType name="sim_time_begin">
-    <xs:union>
-      <xs:simpleType>
-        <xs:restriction base="xs:double">
-          <xs:minExclusive value="-1.0"/>
-        </xs:restriction>
-      </xs:simpleType>
-      <xs:simpleType>
-        <xs:restriction base="xs:string">
-          <xs:length value="0"/>
-        </xs:restriction>
-      </xs:simpleType>
-    </xs:union>
-  </xs:simpleType>
   <xs:simpleType name="sim_time_step">
     <xs:union>
       <xs:simpleType>
@@ -159,6 +145,20 @@
     </xs:union>
   </xs:simpleType>
   <xs:simpleType name="sim_separation_vertiport_terminal_time">
+    <xs:union>
+      <xs:simpleType>
+        <xs:restriction base="xs:double">
+          <xs:minInclusive value="0.0"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:length value="0"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:union>
+  </xs:simpleType>
+  <xs:simpleType name="sim_time_begin">
     <xs:union>
       <xs:simpleType>
         <xs:restriction base="xs:double">

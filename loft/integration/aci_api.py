@@ -903,26 +903,32 @@ class _ACIAPI:
         else:
             visualization_backend = "web" if gui else "none"
 
-        network_file = resolve_path(
-            network_file or cfg["input"]["network_file"],
-            base_dir=config_base_dir,
+        # Only the files the caller named are passed on as overrides: the
+        # session reads the others from the config itself, and an input file
+        # the caller did not give is not a keyword override (it would be
+        # listed under session_overrides).
+        network_override = (
+            resolve_path(network_file, base_dir=config_base_dir) if network_file else None
         )
-        demand_file = resolve_path(
-            demand_file or cfg["input"].get("demand_file"),
+        demand_override = (
+            resolve_path(demand_file, base_dir=config_base_dir) if demand_file else None
+        )
+        resolved_network_file = network_override or resolve_path(
+            cfg["input"]["network_file"],
             base_dir=config_base_dir,
         )
         self.gui_enabled = visualization_backend != "none"
         seed = None if random_seed is None else int(random_seed)
 
-        if not os.path.exists(network_file):
-            raise FileNotFoundError(f"Missing network file: {network_file}")
+        if not os.path.exists(resolved_network_file):
+            raise FileNotFoundError(f"Missing network file: {resolved_network_file}")
 
         self.session = start_simulation_session(
             config_file=parsed_config_file,
-            network_file=network_file,
+            network_file=network_override,
             demand_rate_per_hour=demand_rate_per_hour,
             arrival_rate_per_sec=arrival_rate_per_sec,
-            demand_file=demand_file,
+            demand_file=demand_override,
             visualization_backend=visualization_backend,
             time_step=time_step,
             total_duration=total_duration,

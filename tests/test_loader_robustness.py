@@ -285,6 +285,30 @@ def test_standalone_cont_site_keeps_network_validation(
         )
 
 
+def test_a_missing_semantic_id_names_a_fix_that_exists(tmp_path):
+    """The rejection must point at a repair the user can actually run.
+
+    It used to say "run Editor Enrich", a LOFT-Edit step that no longer exists.
+    LOFT-Edit reports this rejection as LOFT-V-H27 beside the LOFT-V-H01 finding
+    whose Fix mints the missing ID.
+    """
+    with pytest.raises(ValueError) as rejected:
+        _load(
+            tmp_path,
+            """<osm version="0.6">
+  <bounds minlat="42" minlon="-83" maxlat="42.01" maxlon="-82.99"/>
+  <node id="1" lat="42" lon="-83"><tag k="altitude" v="50"/><tag k="node_id" v="A"/></node>
+  <node id="2" lat="42.005" lon="-82.995"><tag k="altitude" v="50"/><tag k="node_id" v="B"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><tag k="way_type" v="corridor"/></way>
+</osm>""",
+        )
+    message = str(rejected.value)
+    assert "missing required semantic corridor_id" in message
+    assert "Enrich" not in message
+    assert "LOFT-V-H01" in message
+    assert "scripts/migrate_legacy_network.py" in message
+
+
 def test_standalone_cont_site_requires_structural_id(tmp_path):
     with pytest.raises(ValueError, match="has no structural id"):
         _load(

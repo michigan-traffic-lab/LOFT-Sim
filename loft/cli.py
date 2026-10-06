@@ -27,6 +27,11 @@ from loft.telemetry.webui import WebUIRuntime, add_webui_arguments
 
 COMMANDS = {"run", "batch", "validate", "dump-effective-config", "ui"}
 
+#: Environment variable that turns the one-line input errors back into full
+#: tracebacks: set it to 1 when a "<prog>: error: ..." line may hide a defect
+#: rather than report a rejected input (doc/simulation/cli.md, "Errors").
+DEBUG_ENV = "LOFT_DEBUG"
+
 
 def main(argv=None, *, prog: str | None = None, default_command: str | None = None) -> int:
     """Dispatch the LOFT-Sim command line interface."""
@@ -37,8 +42,29 @@ def main(argv=None, *, prog: str | None = None, default_command: str | None = No
     except FileNotFoundError as exc:
         # A mistyped -c path (or a config that names a missing input file) is a
         # user error, not a crash: one line on stderr instead of a traceback.
-        print(f"{prog}: error: {exc}", file=sys.stderr)
-        return 1
+        return _report_config_error(prog, exc)
+
+
+def _report_config_error(prog: str, exc: Exception) -> int:
+    """Print a rejected input as one ``prog: error: ...`` line; exit status 1.
+
+    Must be called from the ``except`` block that caught ``exc``. Used for
+    FileNotFoundError anywhere, and for the ValueError the loaders raise when
+    they reject a configuration (a retired or unknown key, a bad value, a
+    malformed <vType>). Building the session also runs code that is not a
+    loader, so a ValueError from a defect there would look like a rejected
+    input: the line therefore says how to get the traceback, and with
+    ``LOFT_DEBUG=1`` the exception is re-raised with its full traceback instead.
+    A ValueError raised once the simulation is stepping is never caught here
+    and always keeps its traceback.
+    """
+    if os.environ.get(DEBUG_ENV, "").strip() == "1":
+        raise exc
+    # A missing file is fully described by its path; the hint is for the
+    # ValueError rejections, where a traceback can tell a defect apart.
+    hint = "" if isinstance(exc, FileNotFoundError) else f" (set {DEBUG_ENV}=1 for a traceback)"
+    print(f"{prog}: error: {exc}{hint}", file=sys.stderr)
+    return 1
 
 
 def _dispatch(argv: list[str], *, prog: str, default_command: str | None) -> int:
@@ -257,18 +283,22 @@ def _run_command(argv: list[str], *, prog: str) -> int:
     if args.batch:
         if args.webui or args.visualization in {"vispy", "web"} or args.gui is True:
             parser.error("--batch runs headless and cannot be combined with GUI or web visualization.")
-        return _run_batch_from_args(args)
+        return _run_batch_from_args(args, prog=prog)
 
     if args.webui and args.gui is not None:
         parser.error("--webui cannot be combined with --gui or --nogui; use --visualization web instead.")
     if args.webui and args.visualization not in {None, "web"}:
         parser.error("--webui cannot be combined with --visualization other than 'web'.")
 
-    cfg = load_simulation_config(args.config)
-    config_base_dir = config_dir_for_path(args.config)
+    try:
+        cfg = load_simulation_config(args.config)
+        config_base_dir = config_dir_for_path(args.config)
+        _, begin_s, configured_end_s = resolve_time_window(cfg)
+        enabled_outputs = _get_enabled_outputs(cfg, base_dir=config_base_dir)
+    except ValueError as exc:
+        return _report_config_error(prog, exc)
     visualization_backend = _resolve_visualization_backend(args, cfg)
     session_backend = "vispy" if visualization_backend == "vispy" else "none"
-    _, begin_s, configured_end_s = resolve_time_window(cfg)
     progress_reporter = None
     if visualization_backend == "none":
         progress_reporter = SimulationProgressReporter(
@@ -283,7 +313,6 @@ def _run_command(argv: list[str], *, prog: str) -> int:
     final_time = 0.0
     completed = False
     stopped_early = False
-    enabled_outputs = _get_enabled_outputs(cfg, base_dir=config_base_dir)
     run_started_at = time.time()
 
     try:
@@ -295,6 +324,13 @@ def _run_command(argv: list[str], *, prog: str) -> int:
         except RuntimeError as exc:
             print(str(exc), file=sys.stderr)
             return 1
+        except ValueError as exc:
+            # Building the session loads the network, the additional files,
+            # the operation strategy and the <vType> rows: a ValueError here
+            # is almost always one of those inputs being rejected. It also
+            # builds the simulation (the 4D or DCB preflight schedule among
+            # it), so LOFT_DEBUG=1 brings the traceback back when it is not.
+            return _report_config_error(prog, exc)
         final_time = session.time
 
         if visualization_backend == "web":
@@ -400,12 +436,18 @@ def _outputs_written_since(outputs: dict, started_at: float) -> dict:
 def _batch_command(argv: list[str], *, prog: str) -> int:
     parser = _build_batch_parser(prog)
     args = parser.parse_args(argv)
-    return _run_batch_from_args(args)
+    return _run_batch_from_args(args, prog=prog)
 
 
-def _run_batch_from_args(args) -> int:
+def _run_batch_from_args(args, *, prog: str) -> int:
     from loft.runtime.batch import run_batch_simulations
 
+    # The configuration is checked here, before any worker starts, so a rejected
+    # file is one line rather than a traceback relayed out of the process pool.
+    try:
+        load_simulation_config(args.config)
+    except ValueError as exc:
+        return _report_config_error(prog, exc)
     summary = run_batch_simulations(
         config_path=args.config,
         runs=args.batch_runs,
@@ -564,7 +606,10 @@ def _validate_command(argv: list[str], *, prog: str) -> int:
 def _dump_effective_config_command(argv: list[str], *, prog: str) -> int:
     parser = _build_dump_effective_parser(prog)
     args = parser.parse_args(argv)
-    cfg = load_simulation_config(args.config)
+    try:
+        cfg = load_simulation_config(args.config)
+    except ValueError as exc:
+        return _report_config_error(prog, exc)
     text = json.dumps(cfg, indent=2) + "\n"
     if args.output:
         output_path = Path(args.output)

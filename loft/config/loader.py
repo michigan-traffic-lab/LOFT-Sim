@@ -293,7 +293,6 @@ _RETIRED_OUTPUT_KINDS = {
 #: bound, enforced by :func:`validate_simulation_config` and emitted as
 #: ``xs:minExclusive`` facets by ``tools/generate_xsd.py``.
 SIMULATION_EXCLUSIVE_MINIMUMS = {
-    "time.begin": -1.0,
     "time.step": 0.0,
     "vehicle.cruise_speed": 0.0,
     "vehicle.climb_rate_threshold": 0.0,
@@ -303,8 +302,11 @@ SIMULATION_EXCLUSIVE_MINIMUMS = {
     "dynamics.update_rate": 0.0,
 }
 
-#: Dotted simulation-config keys that must not be negative.
+#: Dotted simulation-config keys that must not be negative. ``time.begin`` is an
+#: absolute simulation time, and no absolute time is negative (it used to carry
+#: an exclusive minimum of -1.0, which let a start time of -0.5 s validate).
 SIMULATION_NONNEGATIVE_KEYS = (
+    "time.begin",
     "vehicle.flight_mode_hysteresis",
     "vehicle.planned_vertical_slope_threshold",
     "separation.vertiport_terminal_distance",
@@ -2007,8 +2009,8 @@ def load_demand_config(path=None, *, base_dir=None):
     if path and not os.path.exists(resolved):
         raise FileNotFoundError(
             f"Missing demand config file: {resolved}. A demand document is a "
-            "list of <flow> rows; write one, or leave input.demand_file empty "
-            "to run with no scripted demand."
+            "list of <flow> rows; create one, and for a run with no scripted "
+            "demand give it no <flow> rows (input.demand_file itself is required)."
         )
     if (
         resolved

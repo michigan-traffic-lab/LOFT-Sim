@@ -323,3 +323,34 @@ def test_background_filter_returns_none_when_nothing_would_be_dropped():
 def test_background_filter_without_crop_box_or_background_returns_none():
     assert filter_background_osm(_BACKGROUND_OSM, '<osm version="0.6"></osm>') is None
     assert filter_background_osm("", _NETWORK_OSM) is None
+
+
+# ---------------------------------------------------------------------------
+# The way lookup tests Elements with ``is None``, never by truth value
+# ---------------------------------------------------------------------------
+
+
+def test_way_lookup_keeps_a_childless_way_for_the_exact_corridor_id():
+    """An Element with no children is falsy, so ``exact or parent`` would skip it."""
+    from loft.telemetry.network_export import _way_for_corridor
+
+    childless = ET.Element("way", {"id": "1"})
+    parent = ET.Element("way", {"id": "2"})
+    ET.SubElement(parent, "nd", {"ref": "9"})
+    ways = {"beta__s2": childless, "beta": parent}
+
+    assert len(childless) == 0
+    assert _way_for_corridor(ways, "beta__s2") is childless
+    # A derived segment id with no way of its own falls back to its parent's way.
+    assert _way_for_corridor(ways, "beta__s3") is parent
+    assert _way_for_corridor(ways, "alpha") is None
+
+
+def test_smoothed_export_tests_no_element_truth_value(tmp_path):
+    """The auto-split lookup used to warn "Testing an element's truth value"."""
+    import warnings
+
+    network = _smoothed_network(tmp_path, _NETWORK_OSM)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        assert smoothed_network_osm(network, _NETWORK_OSM) is not None

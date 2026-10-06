@@ -18,7 +18,7 @@ for a third supported scenario. The maintained set is exactly two:
   asserts this export's networks carry explicit 3D node altitudes and no
   retired tags, that its `simulation_config.xml` references the migrated
   `operation_strategy.xml`, and that the migrated strategy still binds the
-  spacing values it was authored with.
+  spacing values it was created with.
 - `tests/test_projection_frame.py` — this export carries a 59 x 75 km
   `<bounds>` display box around a 2.6 x 2.1 km network, so it is the network
   that would catch a regression re-anchoring the simulation frame to the

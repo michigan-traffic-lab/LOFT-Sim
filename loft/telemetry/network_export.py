@@ -81,7 +81,7 @@ def smoothed_network_osm(network: "AirspaceNetwork", raw_osm_text: str) -> str |
     Raises:
         ValueError: If the document and network disagree (a smoothed
             corridor's node chain cannot be found in its way) or a synthetic
-            node id would collide with an authored semantic id.
+            node id would collide with a semantic id already in the document.
     """
     projection = getattr(network, "projection", None)
     if projection is None:
@@ -113,9 +113,7 @@ def smoothed_network_osm(network: "AirspaceNetwork", raw_osm_text: str) -> str |
             continue
 
         chain = [str(item["node_id"]) for item in corridor.route_points]
-        way_elem = way_by_corridor_id.get(corridor.corridor_id) or way_by_corridor_id.get(
-            _SPLIT_SEGMENT_SUFFIX.sub("", corridor.corridor_id)
-        )
+        way_elem = _way_for_corridor(way_by_corridor_id, corridor.corridor_id)
         if way_elem is None or any(node_id not in ref_by_node_id for node_id in chain):
             raise ValueError(
                 f"{label} is not present in the document; "
@@ -127,8 +125,9 @@ def smoothed_network_osm(network: "AirspaceNetwork", raw_osm_text: str) -> str |
             synthetic_id = f"{corridor.corridor_id}_sm{index}"
             if synthetic_id in taken_ids or is_legacy_raw_derived_semantic_id(synthetic_id):
                 raise ValueError(
-                    f"Synthetic node id {synthetic_id!r} collides with an "
-                    "authored semantic id; rename the conflicting element"
+                    f"Synthetic node id {synthetic_id!r} collides with a "
+                    "semantic id already in the network file; rename the "
+                    "conflicting element"
                 )
             taken_ids.add(synthetic_id)
             synthetic_nodes.append((synthetic_id, x, y, z))
@@ -305,6 +304,19 @@ def _semantic_ids(root) -> set[str]:
     }
 
 
+def _way_for_corridor(way_by_corridor_id: dict, corridor_id: str):
+    """The ``<way>`` carrying *corridor_id*, else the way of its auto-split parent.
+
+    Both lookups are tested with ``is None``. An Element with no children is
+    falsy (and Python deprecates testing an Element's truth value), so
+    ``exact or parent`` would treat a way that exists as missing.
+    """
+    way_elem = way_by_corridor_id.get(corridor_id)
+    if way_elem is None:
+        way_elem = way_by_corridor_id.get(_SPLIT_SEGMENT_SUFFIX.sub("", corridor_id))
+    return way_elem
+
+
 def _splice_way_refs(way_elem, authored: list[str], densified: list[str], label: str) -> None:
     """Replace the contiguous run *authored* in the way's nd refs with *densified*.
 
@@ -323,8 +335,8 @@ def _splice_way_refs(way_elem, authored: list[str], densified: list[str], label:
     )
     if start is None:
         raise ValueError(
-            f"{label}: authored node run not found in its way; "
-            "the document and the network object disagree"
+            f"{label}: its node run from the network file was not found in its "
+            "way; the document and the network object disagree"
         )
 
     new_refs = [*refs[:start], *densified, *refs[start + len(authored):]]
