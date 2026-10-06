@@ -68,10 +68,6 @@ def _node_xyz_index(root: ET.Element) -> dict[str, tuple[float, float, float]]:
     return xyz
 
 
-def _node_xy_index(root: ET.Element) -> dict[str, tuple[float, float]]:
-    return {ref: (point[0], point[1]) for ref, point in _node_xyz_index(root).items()}
-
-
 def _polyline_length(refs: list[str], xy: dict[str, tuple[float, float]]) -> float | None:
     points = [xy[ref] for ref in refs if ref in xy]
     if len(points) < 2:
@@ -147,20 +143,87 @@ def _segment_distance(
     )
 
 
-def _polyline_distance(point_sets_a: list[list[tuple[float, float]]], point_sets_b: list[list[tuple[float, float]]]) -> float | None:
-    best = math.inf
-    for points_a in point_sets_a:
-        if len(points_a) < 2:
-            continue
-        for points_b in point_sets_b:
-            if len(points_b) < 2:
+#: One corridor segment for the proximity check: its 2-D end points, the
+#: altitude range it spans, and its 2-D bounding box (min x, min y, max x, max y).
+_Segment = tuple[
+    tuple[float, float],
+    tuple[float, float],
+    float,
+    float,
+    tuple[float, float, float, float],
+]
+
+#: The most altitude one proximity segment may span. A sloped segment is cut
+#: into pieces this tall, so its altitude RANGE stands for the altitude at each
+#: point: a vertiport terminal climbing 0-110 m in one segment would otherwise
+#: count as level with everything in that band along its whole length.
+_PROXIMITY_ALTITUDE_STEP_M = 1.0
+
+#: Horizontal distances this close count as equally close: below the 0.1 m the
+#: finding prints, and above the rounding noise of parallel segments.
+_PROXIMITY_TIE_M = 0.05
+
+
+def _segments_3d(point_sets: list[list[tuple[float, float, float]]]) -> list[_Segment]:
+    segments: list[_Segment] = []
+    for points in point_sets:
+        for p0, p1 in zip(points, points[1:]):
+            pieces = max(1, math.ceil(abs(p1[2] - p0[2]) / _PROXIMITY_ALTITUDE_STEP_M))
+            for k in range(pieces):
+                q0 = [p0[i] + (p1[i] - p0[i]) * k / pieces for i in range(3)]
+                q1 = [p0[i] + (p1[i] - p0[i]) * (k + 1) / pieces for i in range(3)]
+                segments.append((
+                    (q0[0], q0[1]),
+                    (q1[0], q1[1]),
+                    min(q0[2], q1[2]),
+                    max(q0[2], q1[2]),
+                    (min(q0[0], q1[0]), min(q0[1], q1[1]), max(q0[0], q1[0]), max(q0[1], q1[1])),
+                ))
+    return segments
+
+
+def _box_distance(
+    a: tuple[float, float, float, float],
+    b: tuple[float, float, float, float],
+) -> float:
+    dx = max(0.0, b[0] - a[2], a[0] - b[2])
+    dy = max(0.0, b[1] - a[3], a[1] - b[3])
+    return math.hypot(dx, dy)
+
+
+def _closest_approach(
+    segments_a: list[_Segment],
+    segments_b: list[_Segment],
+    vertical_threshold: float,
+    cutoff: float,
+) -> tuple[float, float] | None:
+    """The closest horizontal approach of two corridors where they are also close vertically.
+
+    Returns ``(horizontal distance, altitude gap)`` over the pairs of segments
+    whose altitude ranges are less than *vertical_threshold* apart, or None
+    when no such pair comes closer than *cutoff*. Pairs as close as the closest
+    one (within :data:`_PROXIMITY_TIE_M`) report their smallest gap, so two
+    parallel corridors report the worst gap along their shared stretch rather
+    than whichever segment happened to be measured first.
+    """
+    best_distance = cutoff
+    best_gap: float | None = None
+    for a0, a1, a_low, a_high, a_box in segments_a:
+        for b0, b1, b_low, b_high, b_box in segments_b:
+            vertical_gap = max(0.0, b_low - a_high, a_low - b_high)
+            if vertical_gap >= vertical_threshold:
                 continue
-            for a0, a1 in zip(points_a, points_a[1:]):
-                for b0, b1 in zip(points_b, points_b[1:]):
-                    best = min(best, _segment_distance(a0, a1, b0, b1))
-                    if best <= 1e-9:
-                        return 0.0
-    return best if math.isfinite(best) else None
+            if _box_distance(a_box, b_box) > best_distance + _PROXIMITY_TIE_M:
+                continue
+            distance = _segment_distance(a0, a1, b0, b1)
+            if distance >= cutoff:
+                continue
+            if best_gap is None or distance < best_distance - _PROXIMITY_TIE_M:
+                best_distance, best_gap = distance, vertical_gap
+            elif distance <= best_distance + _PROXIMITY_TIE_M:
+                best_distance = min(best_distance, distance)
+                best_gap = min(best_gap, vertical_gap)
+    return None if best_gap is None else (best_distance, best_gap)
 
 
 def _corridor_proximity_messages(
@@ -168,10 +231,27 @@ def _corridor_proximity_messages(
     thresholds: dict,
     additional_file: Path | None,
 ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """LOFT-V-H34 and LOFT-V-S19: corridors whose buffers come too close.
+
+    Altitude lives only on nodes (a way-level altitude tag is ignored by the
+    loader, LOFT-V-H39), and it may change along a corridor, so the vertical
+    rule is applied per segment: two segments conflict when their altitude
+    ranges are less than ``corridor_vertical_separation`` apart, and the
+    distance reported is the closest horizontal approach between conflicting
+    segments. The smoothed polyline, when the scenario smooths, carries the
+    altitudes the simulator will fly. Corridors sharing a node, and corridors
+    without an authored geofencing_buffer, are not compared.
+    """
     tree = ET.parse(path)
     root = tree.getroot()
     identity_maps = _public_identity_maps(root)
-    xy = _node_xy_index(root)
+    xyz = _node_xyz_index(root)
+    # _node_xyz_index reads a missing altitude as 0.0; here that would invent
+    # a vertical conflict, so such a corridor is not judged (LOFT-V-H32 is).
+    altitude_known = {
+        node.get("id", ""): parse_measurement_m(tags_of(node).get("altitude")) is not None
+        for node in root.findall("node")
+    }
     geometry_by_way = _smoothing_geometry_by_way(path, additional_file).by_way
     vertical_threshold = float(thresholds.get("corridor_vertical_separation", 30.0))
     margin = float(thresholds.get("corridor_proximity_margin", 10.0))
@@ -184,14 +264,15 @@ def _corridor_proximity_messages(
         way_id = way.get("id", "")
         refs = [nd.get("ref") for nd in way.findall("nd") if nd.get("ref")]
         geofence = _to_float(tags.get("geofencing_buffer"))
-        altitude = _to_float(tags.get("altitude"))
-        if not way_id or geofence is None or geofence <= 0.0 or altitude is None:
+        if not way_id or geofence is None or geofence <= 0.0:
             continue
-        raw_points = [xy[ref] for ref in refs if ref in xy]
+        if not refs or not all(altitude_known.get(ref, False) for ref in refs):
+            continue
+        raw_points = [xyz[ref] for ref in refs if ref in xyz]
         geometry = geometry_by_way.get(way_id, {})
-        point_sets = geometry.get("point_sets") if geometry else [raw_points]
-        point_sets = [points for points in point_sets if len(points) >= 2]
-        if not point_sets:
+        point_sets = geometry.get("point_sets_3d") if geometry else [raw_points]
+        segments = _segments_3d([points for points in point_sets if len(points) >= 2])
+        if not segments:
             continue
         label = str(
             tags.get("corridor_id")
@@ -202,8 +283,13 @@ def _corridor_proximity_messages(
             "label": label,
             "refs": set(refs),
             "geofence": geofence,
-            "altitude": altitude,
-            "point_sets": point_sets,
+            "segments": segments,
+            "box": (
+                min(s[4][0] for s in segments),
+                min(s[4][1] for s in segments),
+                max(s[4][2] for s in segments),
+                max(s[4][3] for s in segments),
+            ),
         })
 
     hard: list[dict[str, str]] = []
@@ -212,13 +298,20 @@ def _corridor_proximity_messages(
         for b in records[i + 1:]:
             if a["refs"] & b["refs"]:
                 continue
-            vertical_gap = abs(float(a["altitude"]) - float(b["altitude"]))
-            if vertical_gap >= vertical_threshold:
-                continue
-            distance = _polyline_distance(a["point_sets"], b["point_sets"])
-            if distance is None:
-                continue
             buffer_sum = float(a["geofence"]) + float(b["geofence"])
+            cutoff = buffer_sum + margin
+            if _box_distance(a["box"], b["box"]) >= cutoff:
+                continue
+            # Only the pieces near the other corridor can come within the cutoff.
+            approach = _closest_approach(
+                [s for s in a["segments"] if _box_distance(s[4], b["box"]) < cutoff],
+                [s for s in b["segments"] if _box_distance(s[4], a["box"]) < cutoff],
+                vertical_threshold,
+                cutoff,
+            )
+            if approach is None:
+                continue
+            distance, vertical_gap = approach
             pair_label = f"{a['label']} vs {b['label']}"
             detail = (
                 f"{pair_label}: horizontal distance {distance:.1f} m, "

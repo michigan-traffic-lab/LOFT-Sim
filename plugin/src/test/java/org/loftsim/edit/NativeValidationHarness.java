@@ -36,6 +36,7 @@ import org.loftsim.edit.demand.DemandMirrorLayer;
 import org.loftsim.edit.demand.DemandMirrorService;
 import org.loftsim.edit.menu.Menus;
 import org.loftsim.edit.menu.SidebarButtons;
+import org.loftsim.edit.menu.actions.RunValidationAction;
 import org.loftsim.edit.panels.SchemaView;
 import org.loftsim.edit.schema.AirspaceSchema;
 import org.loftsim.edit.schema.SemanticIds;
@@ -235,6 +236,36 @@ public final class NativeValidationHarness {
             removeCommand.executeCommand();
         }
         check("restated default removed", way.get("nominal_speed") == null);
+
+        // 5a. A finding about a PAIR names both objects, comma-separated:
+        //     LOFT-V-H34 reports two corridors whose buffers overlap as
+        //     "corridor_id:a,corridor_id:b". The single-token parser returns null
+        //     for a list, so such a row used to resolve to no object at all:
+        //     clicking it selected nothing and zoomed nowhere.
+        DataSet pairs = new DataSet();
+        Way pairFirst = corridorWay(pairs, "cA", 42.0);
+        Way pairSecond = corridorWay(pairs, "cB", 42.01);
+        MessageEntry pair = new MessageEntry("warning", "corridor_id:cA,corridor_id:cB",
+                "LOFT-V-H34 corridor geofencing buffers overlap at insufficient vertical separation");
+        check("a pair finding resolves BOTH corridors, in the validator's order",
+                FindingFixes.findingPrimitives(pairs, pair).equals(List.of(pairFirst, pairSecond)));
+        check("...and its single-object fields stay empty, as they always were for a list",
+                pair.idTag == null && pair.semanticId == null && pair.references.size() == 2);
+        MessageEntry single = new MessageEntry("warning", "corridor_id:cB",
+                "LOFT-V-H13 nominal_speed must be positive");
+        check("a single-object finding resolves exactly as before",
+                "corridor_id".equals(single.idTag) && "cB".equals(single.semanticId)
+                        && FindingFixes.findingPrimitives(pairs, single).equals(List.of(pairSecond)));
+        MessageEntry halfPlaceholder = new MessageEntry("warning",
+                "corridor_id:cA,corridor_id:<missing-corridor-id-4>", "LOFT-V-H34 ...");
+        check("a pair with a placeholder half resolves the one corridor that has an id",
+                FindingFixes.findingPrimitives(pairs, halfPlaceholder).equals(List.of(pairFirst)));
+        MessageEntry commaInId = new MessageEntry("warning", "corridor_id:cA,cB", "LOFT-V-H13 ...");
+        check("an id that merely contains a comma is not split into two objects",
+                FindingFixes.findingPrimitives(pairs, commaInId).isEmpty());
+        check("...nor is a whole-network finding given an object",
+                FindingFixes.findingPrimitives(pairs,
+                        new MessageEntry("info", "network", "LOFT-V-H27 ...")).isEmpty());
 
         // 6. A finding nothing can be applied to is NOT fixable, and JOSM's Fix
         //    button therefore stays dark - the honest form of the old bug.
@@ -863,6 +894,22 @@ public final class NativeValidationHarness {
                 surviving.stream().anyMatch(e -> e.getSeverity() == Severity.ERROR)
                         && surviving.stream().anyMatch(
                                 e -> e.getSeverity() == Severity.WARNING));
+        // 18a. THE RUN THE VALIDATE BUTTON SUBMITS (reported: LOFT-V-H27 printed
+        //      by the CLI, absent from the window). Everything above calls
+        //      startTest/visit/endTest directly, which skips
+        //      ValidationTask.realRun - where a PARTIAL validation drops every
+        //      error with no primitive in the validated set. A finding about the
+        //      whole network, or about an object named only by a placeholder id,
+        //      has none. So this runs the task both Validate entry points submit.
+        List<TestError> submitted = new ArrayList<>();
+        RunValidationAction.validationTask(broken.getDataSet(), submitted::addAll).run();
+        check("the submitted run delivers every error and warning the test produced: "
+                        + submitted.size() + " of " + surviving.size(),
+                submitted.size() == surviving.size());
+        check("...including the loader's rejection, which names no object (LOFT-V-H27)",
+                submitted.stream().anyMatch(e -> e.getSeverity() == Severity.ERROR
+                        && "LOFT-V-H27".equals(e.getMessage())
+                        && !e.getPrimitives().iterator().hasNext()));
         // The CONTROL: the informational rows really are the ones that preference
         // governs, so the claim above is about severity and not about the filter
         // being inert.
@@ -882,9 +929,11 @@ public final class NativeValidationHarness {
         //     in the report and how to open it.
         //
         //     The ROW'S SHAPE is measured on the real thing, built by the real
-        //     test instance. Neither committed sample happens to trip a soft check
-        //     (measured below, and it is why this is not left to a sample), so the
-        //     positive branch is exercised directly rather than hoped for.
+        //     test instance; the runs below then measure that the row APPEARS on
+        //     real networks, stating the count the report bears out. It never
+        //     did: the validator's --lines output used to carry the hard findings
+        //     only, so the count the row is gated on was always zero, and the
+        //     "pointer row iff soft findings" checks below compared 0 with 0.
         LoftValidationTest pointerTest =
                 (LoftValidationTest) OsmValidator.getTest(LoftValidationTest.class);
         TestError pointer = pointerTest.softReportPointer(7);
@@ -926,15 +975,30 @@ public final class NativeValidationHarness {
                         + "informational row (the launcher seeds that ON)",
                 withPointer.isEmpty());
 
-        // The IF-AND-ONLY-IF, on both committed samples. The row exists to say
-        // "there is more elsewhere"; saying it when there is not would be exactly
-        // the fake finding this was careful not to be.
+        // The IF-AND-ONLY-IF, on both committed samples, and the COUNT. The row
+        // exists to say "there is more elsewhere"; saying it when there is not
+        // would be exactly the fake finding this was careful not to be, and a
+        // number the report does not bear out would be no better. So the number
+        // is checked against the report the row points at, counted there. (The
+        // other branch, no soft findings and no row, is measured in 20b.)
         int brokenSoft = softFindingCount();
-        int brokenPointers = pointerRowCount(severityRun);
+        int brokenReportSoft = softRowsInLastReport();
+        int brokenPointers = pointerRowCount(severityRun.getErrors());
         System.out.println("      broken sample: " + brokenSoft + " soft finding(s), "
+                + brokenReportSoft + " LOFT-V-S* row(s) in its report, "
                 + brokenPointers + " pointer row(s)");
         check("the broken sample: pointer row iff soft findings",
                 brokenPointers == (brokenSoft > 0 ? 1 : 0));
+        check("...and it HAS soft findings, so that is not 0 == 0: " + brokenSoft,
+                brokenSoft > 0);
+        check("...every LOFT-V-S* row of its HTML report reaches the plugin: "
+                        + brokenSoft + " of " + brokenReportSoft,
+                brokenSoft == brokenReportSoft);
+        check("...the pointer row states that number: "
+                        + pointerStatedCount(severityRun.getErrors()),
+                pointerStatedCount(severityRun.getErrors()) == brokenReportSoft);
+        check("...and no soft finding became a row of its own",
+                softRowsInWindow(severityRun.getErrors()) == 0);
         severityRun.clear();
         Config.getPref().putBoolean("validator.other", true);
 
@@ -950,12 +1014,95 @@ public final class NativeValidationHarness {
         cleanRun.visit(new ArrayList<>(cleanLayer.getDataSet().allNonDeletedPrimitives()));
         cleanRun.endTest();
         int cleanSoft = softFindingCount();
-        int cleanPointers = pointerRowCount(cleanRun);
+        int cleanReportSoft = softRowsInLastReport();
+        int cleanPointers = pointerRowCount(cleanRun.getErrors());
         System.out.println("      sample_demo: " + cleanSoft + " soft finding(s), "
+                + cleanReportSoft + " LOFT-V-S* row(s) in its report, "
                 + cleanPointers + " pointer row(s)");
         check("sample_demo: pointer row iff soft findings",
                 cleanPointers == (cleanSoft > 0 ? 1 : 0));
+        check("...and it HAS soft findings too: " + cleanSoft, cleanSoft > 0);
+        check("...the pointer row states its report's count: "
+                        + pointerStatedCount(cleanRun.getErrors()) + " of " + cleanReportSoft,
+                cleanSoft == cleanReportSoft
+                        && pointerStatedCount(cleanRun.getErrors()) == cleanReportSoft);
+        // 19a. ...and on sample_demo, which has no error or warning, the
+        //      submitted run still delivers its informational whole-network rows
+        //      (the loader summary among them) with validator.other ON, as the
+        //      launcher seeds it. A partial run dropped them all: an empty window.
+        int cleanRows = cleanRun.getErrors().size();
+        List<TestError> cleanSubmitted = new ArrayList<>();
+        RunValidationAction.validationTask(cleanLayer.getDataSet(), cleanSubmitted::addAll).run();
+        check("sample_demo: the submitted run delivers every row the test produced: "
+                        + cleanSubmitted.size() + " of " + cleanRows,
+                cleanRows > 0 && cleanSubmitted.size() == cleanRows);
+        check("...including rows that name no object",
+                cleanSubmitted.stream().anyMatch(e -> !e.getPrimitives().iterator().hasNext()));
+        check("...the pointer row among them, exactly once",
+                pointerRowCount(cleanSubmitted) == 1);
         cleanRun.clear();
+
+        // 19b. A PAIR FINDING LOCATES BOTH OF ITS OBJECTS, on a real run. The
+        //      committed valid fixture has corridors whose geofencing buffers
+        //      overlap (LOFT-V-H34, object "corridor_id:a,corridor_id:b"), and
+        //      LOFT-V-S33 rows that the report lists in its HARD table while the
+        //      window, keyed on the check family, keeps them out with the rest of
+        //      the soft family: the pointer's count covers those too.
+        for (Layer open : new ArrayList<>(layers.getLayers())) {
+            layers.removeLayer(open);
+        }
+        OsmDataLayer validLayer = realLayer(
+                copiedFile(HarnessPaths.fixture("valid_airspace_network.osm")));
+        layers.addLayer(validLayer);
+        layers.setActiveLayer(validLayer);
+        List<TestError> validRows = new ArrayList<>();
+        RunValidationAction.validationTask(validLayer.getDataSet(), validRows::addAll).run();
+        List<TestError> pairRows = new ArrayList<>();
+        for (TestError row : validRows) {
+            if ("LOFT-V-H34".equals(row.getMessage())) {
+                pairRows.add(row);
+            }
+        }
+        check("the valid fixture raises pair findings (LOFT-V-H34): " + pairRows.size(),
+                !pairRows.isEmpty());
+        // The pair is read from the finding's TEXT ("a vs b"), not its object
+        // field, so this does not grade the parser with its own answer.
+        java.util.regex.Pattern pairText =
+                java.util.regex.Pattern.compile("; (\\S+) vs (\\S+): horizontal distance");
+        int located = 0;
+        String firstMiss = "";
+        for (TestError row : pairRows) {
+            java.util.regex.Matcher named = pairText.matcher(String.valueOf(row.getDescription()));
+            List<String> carried = new ArrayList<>();
+            for (OsmPrimitive primitive : row.getPrimitives()) {
+                carried.add(primitive instanceof Way ? primitive.get("corridor_id") : primitive.toString());
+            }
+            if (named.find() && carried.equals(List.of(named.group(1), named.group(2)))) {
+                located++;
+            } else if (firstMiss.isEmpty()) {
+                firstMiss = "; first miss: " + row.getDescription() + " -> " + carried;
+            }
+        }
+        check("every H34 row carries BOTH corridors it names, so clicking it selects "
+                        + "and zooms to the pair: " + located + " of " + pairRows.size() + firstMiss,
+                !pairRows.isEmpty() && located == pairRows.size());
+        int validSoft = softFindingCount();
+        int validReportSoft = softRowsInLastReport();
+        check("the valid fixture: ONE pointer row, stating the "
+                        + validReportSoft + " LOFT-V-S* row(s) its report lists: "
+                        + pointerRowCount(validRows) + " row(s) stating "
+                        + pointerStatedCount(validRows),
+                pointerRowCount(validRows) == 1 && validSoft == validReportSoft
+                        && pointerStatedCount(validRows) == validReportSoft);
+        check("...and no soft finding became a row of its own",
+                softRowsInWindow(validRows) == 0);
+        // Back to sample_demo, which the checks below run against.
+        for (Layer open : new ArrayList<>(layers.getLayers())) {
+            layers.removeLayer(open);
+        }
+        OsmDataLayer restoredLayer = realLayer(networkFile);
+        layers.addLayer(restoredLayer);
+        layers.setActiveLayer(restoredLayer);
 
         // 20b. A VALIDATOR THAT DID NOT RUN IS NOT AN ALL-CLEAR. validate exits 1
         //      for "hard errors found", but so does an interpreter without the
@@ -972,6 +1119,7 @@ public final class NativeValidationHarness {
         List<MessageEntry> notRunFindings;
         int notRunCode;
         int otherCommandCode;
+        List<TestError> notRunRows;
         try {
             Config.getPref().put(PythonBridge.PREF_PYTHON, javaLauncher.getAbsolutePath());
             notRunFindings = PythonBridge.collectValidatorFindings();
@@ -979,9 +1127,21 @@ public final class NativeValidationHarness {
                     List.of("validate", networkFile.getAbsolutePath(), "--lines"),
                     new ArrayList<>());
             otherCommandCode = PythonBridge.runOne(List.of("write-demand"));
+            // The pointer's OTHER branch: every network the validator reads has
+            // at least one soft finding (LOFT-V-S16 says which geometry the soft
+            // checks ran on), so a run with none is a run that produced nothing.
+            Test notRunTest = OsmValidator.getTest(LoftValidationTest.class);
+            notRunTest.initialize();
+            notRunTest.startTest(NullProgressMonitor.INSTANCE);
+            notRunTest.endTest();
+            notRunRows = new ArrayList<>(notRunTest.getErrors());
+            notRunTest.clear();
         } finally {
             Config.getPref().put(PythonBridge.PREF_PYTHON, harnessPython);
         }
+        check("a run with no soft findings adds no pointer row (nor any other): "
+                        + notRunRows.size() + " row(s)",
+                notRunRows.isEmpty() && pointerRowCount(notRunRows) == 0);
         check("the stand-in interpreter exists: " + javaLauncher, javaLauncher.isFile());
         check("validate exiting 1 with no report and no finding is DID_NOT_RUN, not "
                         + "'hard errors found': " + notRunCode,
@@ -1296,14 +1456,80 @@ public final class NativeValidationHarness {
     }
 
     /** How many soft-report pointer rows one run produced. */
-    private static int pointerRowCount(Test run) {
-        int rows = 0;
-        for (TestError finding : run.getErrors()) {
+    private static int pointerRowCount(List<TestError> rows) {
+        int pointers = 0;
+        for (TestError finding : rows) {
             if (finding.getCode() == LoftValidationTest.CODE_SOFT_REPORT_POINTER) {
-                rows++;
+                pointers++;
             }
         }
+        return pointers;
+    }
+
+    /** The count the run's pointer row states (its leading number), or -1 without one. */
+    private static int pointerStatedCount(List<TestError> rows) {
+        for (TestError finding : rows) {
+            if (finding.getCode() == LoftValidationTest.CODE_SOFT_REPORT_POINTER) {
+                String text = String.valueOf(finding.getDescription());
+                int space = text.indexOf(' ');
+                try {
+                    return Integer.parseInt(space < 0 ? text : text.substring(0, space));
+                } catch (NumberFormatException ex) {
+                    return -1;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /** How many rows of one run are soft (LOFT-V-S*) findings, which belong in the report. */
+    private static int softRowsInWindow(List<TestError> rows) {
+        int soft = 0;
+        for (TestError finding : rows) {
+            String group = finding.getMessage();
+            if (group != null && group.startsWith(LoftValidationTest.CHECK_ID_PREFIX)
+                    && !LoftValidationTest.isHardCheck(group)) {
+                soft++;
+            }
+        }
+        return soft;
+    }
+
+    /**
+     * How many LOFT-V-S* findings the last run's HTML report lists, counted in
+     * the report itself rather than in the stream the plugin parses: the pointer
+     * row's number is a claim about that page. Each finding is one table row
+     * whose check cell reads {@code <td><code>LOFT-V-S..}, in either the hard or
+     * the soft table ({@code _html_messages_table} in
+     * {@code loft_edit/validation/report.py}).
+     */
+    private static int softRowsInLastReport() throws IOException {
+        File report = PluginState.lastValidationReport;
+        if (report == null || !report.isFile()) {
+            return -1;
+        }
+        String html = java.nio.file.Files.readString(report.toPath(), StandardCharsets.UTF_8);
+        String marker = "<td><code>" + LoftValidationTest.CHECK_ID_PREFIX + "S";
+        int rows = 0;
+        for (int at = html.indexOf(marker); at >= 0; at = html.indexOf(marker, at + 1)) {
+            rows++;
+        }
         return rows;
+    }
+
+    /** A two-node corridor way carrying {@code corridor_id}, added to the data set. */
+    private static Way corridorWay(DataSet ds, String corridorId, double lat) {
+        Node from = new Node(new LatLon(lat, -83.0));
+        Node to = new Node(new LatLon(lat, -83.001));
+        ds.addPrimitive(from);
+        ds.addPrimitive(to);
+        Way way = new Way();
+        way.addNode(from);
+        way.addNode(to);
+        way.put("way_type", "corridor");
+        way.put("corridor_id", corridorId);
+        ds.addPrimitive(way);
+        return way;
     }
 
     /**

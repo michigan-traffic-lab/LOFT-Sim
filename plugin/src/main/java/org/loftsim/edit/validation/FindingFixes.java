@@ -124,12 +124,23 @@ public final class FindingFixes {
      * means the finding is about the network as a whole (or about ids that do
      * not exist yet), and the native error is then reported without primitives:
      * not clickable, not fixable, still listed.
+     *
+     * <p>A finding that names several objects (LOFT-V-H34: a pair of corridors)
+     * resolves to all of them, in the validator's order, so selecting the row
+     * selects the pair and zooming frames both.
      */
     public static List<OsmPrimitive> findingPrimitives(DataSet ds, MessageEntry finding) {
-        if (ds == null || finding == null || finding.semanticId == null) {
+        if (ds == null || finding == null) {
             return List.of();
         }
-        return SemanticIds.semanticIdMatches(ds, finding.idTag, finding.semanticId);
+        if (finding.semanticId != null) {
+            return SemanticIds.semanticIdMatches(ds, finding.idTag, finding.semanticId);
+        }
+        Set<OsmPrimitive> matches = new LinkedHashSet<>();
+        for (String[] reference : finding.references) {
+            matches.addAll(SemanticIds.semanticIdMatches(ds, reference[0], reference[1]));
+        }
+        return List.copyOf(matches);
     }
 
     /**

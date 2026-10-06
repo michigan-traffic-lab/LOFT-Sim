@@ -224,6 +224,54 @@ def test_the_loftmsg_wire_format_is_unchanged(tmp_path: Path) -> None:
     assert validation.LINE_MESSAGE_PREFIX == "LOFTMSG"
 
 
+def _line_text(msg: dict) -> str:
+    return f"{msg['check_id']} {msg['message']}" if msg.get("check_id") else msg["message"]
+
+
+def test_the_lines_carry_every_soft_diagnostic_the_report_holds(tmp_path: Path) -> None:
+    """The plugin's one "see the report" row counts the LOFT-V-S* lines.
+
+    It keeps every soft finding out of JOSM's window and states how many the
+    HTML report holds instead. ``--lines`` used to print the hard messages only,
+    so that count was always zero and the row the user guide promises never
+    appeared. The valid fixture has soft findings in both report tables: the
+    soft diagnostics, and LOFT-V-S33 rows that the report lists with the hard
+    messages.
+    """
+    network = Path(shutil.copy(FIXTURES / "valid_airspace_network.osm", tmp_path / "valid.osm"))
+    report_path = tmp_path / "report.html"
+    result = run_cli("validate", str(network), "--lines", "--html-report", str(report_path))
+    assert result.returncode == 0, result.stderr
+    lines = [line.split("\t") for line in result.stdout.splitlines() if line.startswith("LOFTMSG\t")]
+
+    report = validation.build_report(network, None)
+    hard = report["tag_report"]["messages"]
+    soft = report["soft_report"]["messages"]
+    assert soft, "the fixture no longer has soft diagnostics to stream"
+    # One line per finding: the hard ones first, unchanged, then every soft one.
+    assert [parts[3] for parts in lines] == [_line_text(msg) for msg in [*hard, *soft]]
+    # The plugin tells the families apart by the check id alone.
+    assert all(msg["check_id"].startswith("LOFT-V-S") for msg in soft)
+
+    # ...so the number the plugin states is the number of LOFT-V-S* rows the
+    # report it points at lists, whichever of its two tables a row is in.
+    soft_lines = [parts for parts in lines if parts[3].startswith("LOFT-V-S")]
+    html = report_path.read_text(encoding="utf-8")
+    assert len(soft_lines) == html.count("<td><code>LOFT-V-S")
+    assert len(soft_lines) > len(soft), "the S33 rows in the hard table count too"
+
+
+def test_a_soft_message_without_a_check_id_still_reads_as_soft(capsys) -> None:
+    # The plugin shows a line with no check id as a HARD finding; a soft one
+    # must stay out of the window, so it is filed under the report's own
+    # fallback id instead.
+    validation.print_lines_report({
+        "tag_report": {"messages": []},
+        "soft_report": {"messages": [{"level": "info", "object": "network", "message": "x", "check_id": ""}]},
+    })
+    assert capsys.readouterr().out.splitlines() == ["LOFTMSG\tinfo\tnetwork\tLOFT-V-S00 x"]
+
+
 def test_validator_offers_mint_ids_quick_fix_for_missing_and_duplicate_ids(tmp_path: Path) -> None:
     missing = tmp_path / "missing_id_network.osm"
     missing.write_text(
@@ -521,6 +569,130 @@ def test_the_editor_predicts_the_speed_cap_the_simulator_will_actually_apply() -
                 assert actual == expected, (path.name, corridor_id, vehicle_type, actual, expected)
     assert compared >= 100
     assert capped >= 20
+
+
+# ---------------------------------------------------------------------------
+# Corridor proximity (LOFT-V-H34 / LOFT-V-S19) reads the NODE altitudes
+# ---------------------------------------------------------------------------
+
+#: Metres north per degree of latitude, close enough to place corridors a
+#: chosen distance apart; the assertions allow for the projection's rounding.
+_M_PER_DEG_LAT = 111_000.0
+
+
+def _proximity_network(path: Path, corridors: list[list[tuple[float, float, str]]], buffer_m: str = "15") -> Path:
+    """Corridors given as (metres north of 42.28 N, longitude, node altitude) waypoints.
+
+    Altitude is authored on the nodes only, as the schema requires; no way
+    carries an altitude tag. Every corridor gets the same geofencing_buffer.
+    """
+    nodes, ways, next_id = [], [], 1
+    for index, waypoints in enumerate(corridors):
+        refs = []
+        for north_m, lon, altitude in waypoints:
+            nodes.append(_node(next_id, 42.28 + north_m / _M_PER_DEG_LAT, lon,
+                               {"node_id": f"n{next_id}", "node_type": "waypoint", "altitude": altitude}))
+            refs.append(next_id)
+            next_id += 1
+        ways.append(_way(100 + index, refs, {"way_type": "corridor", "corridor_id": f"c{index}",
+                                             "geofencing_buffer": buffer_m}))
+    path.write_text(_osm_document(nodes, ways), encoding="utf-8")
+    return path
+
+
+def _proximity_findings(network: Path) -> tuple[list[dict], list[dict]]:
+    report = validation.build_report(network, None)
+    hard = [m for m in report["tag_report"]["messages"] if m.get("check_id") == "LOFT-V-H34"]
+    soft = [m for m in report["soft_report"]["messages"] if m.get("check_id") == "LOFT-V-S19"]
+    return hard, soft
+
+
+def _level_pair(north_m: float, altitude_a: str = "100", altitude_b: str = "100") -> list[list[tuple[float, float, str]]]:
+    """Two parallel east-west corridors about 820 m long, *north_m* apart."""
+    return [
+        [(0.0, -83.740, altitude_a), (0.0, -83.730, altitude_a)],
+        [(north_m, -83.740, altitude_b), (north_m, -83.730, altitude_b)],
+    ]
+
+
+def test_corridors_closer_than_their_buffers_at_one_altitude_raise_h34(tmp_path: Path) -> None:
+    # 20 m apart, 15 m buffers each: the buffers overlap by 10 m. The check used
+    # to read altitude from the WAY's tags, which the schema forbids, so on a
+    # correctly authored network like this one it never ran at all.
+    network = _proximity_network(tmp_path / "close.osm", _level_pair(20.0))
+    hard, soft = _proximity_findings(network)
+    assert len(hard) == 1 and not soft, (hard, soft)
+    finding = hard[0]
+    assert finding["level"] == "warning"
+    assert "c0 vs c1" in finding["message"]
+    distance = float(re.search(r"horizontal distance ([\d.]+) m", finding["message"]).group(1))
+    assert distance == pytest.approx(20.0, abs=0.5)
+    assert "buffer sum 30.0 m" in finding["message"]
+    assert "altitude gap 0.0 m" in finding["message"]
+    # ...and it reaches the plugin's window: the hard family is what --lines emits.
+    result = run_cli("validate", str(network), "--no-scenario", "--lines")
+    assert any(line.startswith("LOFTMSG\twarning\t") and "LOFT-V-H34" in line
+               for line in result.stdout.splitlines()), result.stdout[-3000:]
+
+
+def test_corridors_inside_the_review_margin_raise_s19(tmp_path: Path) -> None:
+    # 35 m apart: clear of the 30 m buffer sum, inside it plus the 10 m margin.
+    hard, soft = _proximity_findings(_proximity_network(tmp_path / "margin.osm", _level_pair(35.0)))
+    assert not hard and len(soft) == 1, (hard, soft)
+    assert soft[0]["level"] == "warning"
+    assert "buffer sum 30.0 m" in soft[0]["message"]
+
+
+@pytest.mark.parametrize(("label", "corridors"), [
+    ("well separated", _level_pair(200.0)),
+    ("vertically separated", _level_pair(20.0, altitude_b="150")),
+    ("vertically separated in feet", _level_pair(20.0, altitude_b="500 ft")),
+    # The second corridor climbs to 200 m while still 300 m away and only then
+    # closes to 20 m. Judged per segment it never comes near the first one at a
+    # similar altitude; judged by its whole 100-200 m band it would.
+    ("climbs before it closes in", [
+        [(0.0, -83.740, "100"), (0.0, -83.735, "100"), (0.0, -83.730, "100")],
+        [(300.0, -83.740, "100"), (300.0, -83.737, "200"), (20.0, -83.735, "200"), (20.0, -83.730, "200")],
+    ]),
+])
+def test_separated_corridors_raise_neither_h34_nor_s19(tmp_path: Path, label: str, corridors) -> None:
+    hard, soft = _proximity_findings(_proximity_network(tmp_path / "separated.osm", corridors))
+    assert not hard and not soft, (label, hard, soft)
+
+
+def test_a_feet_altitude_is_converted_before_the_vertical_rule(tmp_path: Path) -> None:
+    # 300 ft is 91.44 m: 8.6 m below the corridor at 100 m, well inside the 30 m
+    # vertical threshold. The 500 ft case above passes even if feet were read as
+    # 0 m (a 100 m gap); this one passes only if they are converted.
+    hard, soft = _proximity_findings(
+        _proximity_network(tmp_path / "feet.osm", _level_pair(20.0, altitude_b="300 ft")))
+    assert len(hard) == 1 and not soft, (hard, soft)
+    assert "altitude gap 8.6 m" in hard[0]["message"]
+
+
+def test_a_corridor_that_descends_into_another_is_judged_where_it_arrives(tmp_path: Path) -> None:
+    # Level at 110 m for its second half, 20 m from a corridor at 100 m: the
+    # 10 m gap there is below the 30 m vertical threshold, whatever the first
+    # half's 200 m start says.
+    corridors = [
+        [(0.0, -83.740, "100"), (0.0, -83.735, "100"), (0.0, -83.730, "100")],
+        [(20.0, -83.740, "200"), (20.0, -83.735, "110"), (20.0, -83.730, "110")],
+    ]
+    hard, _soft = _proximity_findings(_proximity_network(tmp_path / "descends.osm", corridors))
+    assert len(hard) == 1, hard
+    assert "altitude gap 10.0 m" in hard[0]["message"]
+
+
+def test_a_corridor_with_an_unreadable_altitude_is_not_judged_for_proximity(tmp_path: Path) -> None:
+    # A missing altitude is LOFT-V-H32 (the loader rejects it); reading it as
+    # 0 m here would invent a vertical conflict with the corridor at ground level.
+    network = _proximity_network(tmp_path / "unknown.osm", _level_pair(20.0, altitude_a="100", altitude_b="0"))
+    text = network.read_text(encoding="utf-8").replace("<tag k='altitude' v='100'/>", "", 1)
+    network.write_text(text, encoding="utf-8")
+    report = validation.build_report(network, None)
+    assert any(m.get("check_id") == "LOFT-V-H32" for m in report["tag_report"]["messages"])
+    hard, soft = _proximity_findings(network)
+    assert not hard and not soft, (hard, soft)
 
 
 # ---------------------------------------------------------------------------

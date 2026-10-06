@@ -219,6 +219,9 @@ public class LoftValidationTest extends Test {
             int soft = 0;
             for (MessageEntry finding : findings) {
                 if (!isHardCheck(splitCheckId(finding.message)[0])) {
+                    // Counted, never shown: the validator streams the soft
+                    // diagnostics too, so this count is the one the pointer
+                    // row below states.
                     soft++;
                     continue;
                 }

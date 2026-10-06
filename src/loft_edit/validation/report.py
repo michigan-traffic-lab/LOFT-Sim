@@ -5,7 +5,8 @@ byte-identical to what it has always been::
 
     LOFTMSG\t<level>\t<object>\t<message>[\t<fix>]
 
-followed, when a report file was requested, by::
+one line per finding, hard and soft alike (see :func:`print_lines_report`),
+preceded, when a report file was requested, by::
 
     AIRSPACE_VALIDATION_REPORT\t<path>
 """
@@ -27,18 +28,39 @@ from loft_edit.validation.tag_level import _display_check
 LINE_MESSAGE_PREFIX = "LOFTMSG"
 
 
+#: The check id a soft diagnostic without one is filed under: the same
+#: fallback the report's per-check table (``soft_report["by_check"]``) uses.
+_UNCLASSIFIED_SOFT_CHECK = "LOFT-V-S00"
+
+
 def print_lines_report(report: dict) -> None:
     """Emit one machine-parseable line per validator message.
 
     Used by the JOSM plugin to build a clickable result list. The object field
     carries a ``node_id:``, ``corridor_id:``, or ``route_id:`` token so the host
-    can locate the element without exposing its internal OSM reference.
+    can locate the element without exposing its internal OSM reference; a
+    finding about a pair of objects (LOFT-V-H34) carries both, comma-separated.
+
+    The hard messages come first, then the soft diagnostics. The plugin keeps
+    every LOFT-V-S* finding out of its window, because they belong to the HTML
+    report, but it COUNTS them for the one informational row that tells the
+    user the report holds more. This used to print the hard messages only, so
+    that count was always zero and the promised row never appeared.
     """
     for msg in report["tag_report"]["messages"]:
-        text = f"{_display_check(msg)}{msg['message']}".replace("\t", " ").replace("\n", " ")
-        fix = str(msg.get("fix", "") or "").replace("\t", " ").replace("\n", " ")
-        suffix = f"\t{fix}" if fix else ""
-        print(f"{LINE_MESSAGE_PREFIX}\t{msg['level']}\t{msg['object']}\t{text}{suffix}")
+        _print_line(msg, _display_check(msg))
+    for msg in report.get("soft_report", {}).get("messages", []):
+        # The plugin sorts findings by check-id family and shows a line with no
+        # check id as a hard finding, so an unclassified soft message has to
+        # carry a soft id to stay out of the window.
+        _print_line(msg, _display_check(msg) or f"{_UNCLASSIFIED_SOFT_CHECK} ")
+
+
+def _print_line(msg: dict, check: str) -> None:
+    text = f"{check}{msg['message']}".replace("\t", " ").replace("\n", " ")
+    fix = str(msg.get("fix", "") or "").replace("\t", " ").replace("\n", " ")
+    suffix = f"\t{fix}" if fix else ""
+    print(f"{LINE_MESSAGE_PREFIX}\t{msg['level']}\t{msg['object']}\t{text}{suffix}")
 
 
 def print_text_report(report: dict) -> None:

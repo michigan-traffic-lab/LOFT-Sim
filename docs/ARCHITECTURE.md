@@ -305,10 +305,14 @@ AIRSPACE_VALIDATION_REPORT\t<path>
 LOFTMSG\t<level>\t<object>\t<message>[\t<fix>]
 ```
 
-`<level>` is `error`, `warning` or `info`; `<object>` is a `node_id:`,
-`corridor_id:` or `route_id:` token; `<message>` leads with the check ID
-(`LOFT-V-H26` and so on); the optional fifth column is the quick-fix spec.
-Tabs and newlines inside fields become spaces. The plugin parses only these
+`<level>` is `error`, `warning` or `info`. `<object>` is a `node_id:`,
+`corridor_id:` or `route_id:` token, a comma-separated list of such tokens for a
+finding about a pair (`corridor_id:a,corridor_id:b` for LOFT-V-H34 and S19), or
+`network` / `scenario` for a finding about the whole input. `<message>` leads
+with the check ID (`LOFT-V-H26` and so on); the optional fifth column is the
+quick-fix spec. The hard findings come first, then the soft (`LOFT-V-S*`) ones;
+the plugin shows the hard ones and counts the soft ones for its single pointer
+row. Tabs and newlines inside fields become spaces. The plugin parses only these
 two kinds of line and logs the rest, so the Python side may print freely.
 
 Tag-level checks read the OSM directly; loader checks dry-run the simulator's

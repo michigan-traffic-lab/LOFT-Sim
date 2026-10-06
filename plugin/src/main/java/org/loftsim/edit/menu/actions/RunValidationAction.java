@@ -2,9 +2,10 @@ package org.loftsim.edit.menu.actions;
 
 import java.awt.event.ActionEvent;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.openstreetmap.josm.data.osm.DataSet;
-import org.openstreetmap.josm.data.validation.Test;
+import org.openstreetmap.josm.data.validation.TestError;
 import org.openstreetmap.josm.data.validation.ValidationTask;
 import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.gui.layer.OsmDataLayer;
@@ -33,15 +34,29 @@ public class RunValidationAction extends AirspaceAction {
             return;
         }
         MainApplication.getLayerManager().setActiveLayer(layer);
-        DataSet dataSet = layer.getDataSet();
-        List<Test> tests = List.of(new LoftValidationTest());
-        ValidationTask task = new ValidationTask(
-                ValidatorDialogIntegration::showLoftValidationResults,
+        MainApplication.worker.submit(validationTask(
+                layer.getDataSet(), ValidatorDialogIntegration::showLoftValidationResults));
+    }
+
+    /**
+     * The whole-network run both Validate entry points submit.
+     *
+     * <p>The former-selection argument is null, as in JOSM's own whole-layer
+     * {@code ValidateAction}. Any non-null value, even an empty selection, makes
+     * {@code ValidationTask} treat the run as a partial validation and, under
+     * JOSM's default {@code validator.partial.removeIrrelevant=true}, drop every
+     * error with no primitive in the validated set. That dropped every finding
+     * that names no resolvable object: the whole-network rows (LOFT-V-H27, H12,
+     * H44, the soft-report pointer) and rows about an object known only by a
+     * placeholder id such as {@code node_id:<missing-node-id-3>}.
+     */
+    public static ValidationTask validationTask(DataSet dataSet, Consumer<List<TestError>> onFinish) {
+        return new ValidationTask(
+                onFinish,
                 NullProgressMonitor.INSTANCE,
-                tests,
+                List.of(new LoftValidationTest()),
                 dataSet.allNonDeletedPrimitives(),
-                dataSet.getAllSelected(),
+                null,
                 false);
-        MainApplication.worker.submit(task);
     }
 }
