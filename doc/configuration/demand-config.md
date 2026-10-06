@@ -26,7 +26,7 @@ unit (`arrival_rate_per_hour`).
 | `flow@origin` | `node_id` | OD flow only | Origin vertiport semantic `node_id` |
 | `flow@destination` | `node_id` | OD flow only | Destination vertiport semantic `node_id` |
 | `flow@route` | `route_id` | route flow only | The route relation the flow follows, referenced by its semantic `route_id` |
-| `flow@routing_mode` | name | `shortest_path` | OD flows only: `shortest_path`, `route`, or `route_distribution` |
+| `flow@routing_mode` | name | inferred | OD flows only: `shortest_path`, `route`, or `route_distribution`. When omitted: `route_distribution` if the flow sets `route_distribution`, `route` if it sets `routes`, otherwise `shortest_path` |
 | `flow@routes` | list | optional | OD flows only: comma-separated route references; requests are distributed uniformly |
 | `flow@route_distribution` | list | optional | OD flows only: weighted route list, e.g. `route_a:0.7,route_b:0.3` |
 | `flow@arrival_model` | name | inferred | `poisson`, `uniform`, `probability`, or `count` |
@@ -67,14 +67,14 @@ Two naming rules govern a `<flow>` row, and both match SUMO.
 
 **`flow_id` is the FIRST attribute.** A reader scanning a demand file is looking
 for WHICH flow a row is, not what it points at. `tools/check_conventions.py`
-RULE-11 enforces the position in every authored document. The loader accepts any
+RULE-11 enforces the position in every demand file under `example/` and `tests/data/`. The loader accepts any
 order XML hands it, deliberately: XML attribute order is not semantic, and a
 machine-written file must not be able to become unreadable-but-valid.
 
 **An attribute that DEFINES an identity is `<thing>_id`; one that REFERENCES
 another object is named after that object's TYPE, with no `_id` suffix.** This
 is SUMO's own split — `<route id="r0">` defines a route and
-`<vehicle route="r0">` references one — so a flow following an authored route
+`<vehicle route="r0">` references one — so a flow following a route
 says `route="r0"` while the route relation itself carries `route_id="r0"`, and
 the plural candidate list is `routes="r1,r2"`. The retired `route_id` /
 `route_ids` spellings on a flow are rejected with the replacement named.
@@ -93,7 +93,7 @@ A flow declares its path in exactly ONE of two ways:
 - **OD flow** — `origin` + `destination`. The simulator derives the path at
   request time (shortest travel time by default, or one of the route-choice
   modes through `routing_mode`).
-- **Route flow** — `route`. The flow follows that authored route exactly.
+- **Route flow** — `route`. The flow follows that route relation exactly.
 
 Neither form, or both forms on the same flow, is a hard error naming the flow:
 the path definition would be ambiguous and there is no sensible default. A
@@ -109,12 +109,12 @@ ignored).
     <!-- OD flow: the simulator derives the path. -->
     <flow flow_id="mair_to_mm_shortest" origin="M-Air" destination="Michigan Medicine"
           arrival_model="poisson" arrival_rate_per_hour="140"/>
-    <!-- OD flow choosing between two authored routes. -->
+    <!-- OD flow choosing between two route relations. -->
     <flow flow_id="nc_to_cc_spread" origin="North Campus" destination="Central Campus"
           arrival_model="uniform" arrival_rate_per_hour="220" vehicle_type="hybrid"
           routing_mode="route_distribution"
           route_distribution="nc_to_cc_main:0.8,nc_to_cc_alt:0.2"/>
-    <!-- Route flow: follows the authored route, no origin/destination. -->
+    <!-- Route flow: follows the named route, no origin/destination. -->
     <flow flow_id="mm_express_shuttle" route="mair_to_mm_express"
           arrival_model="uniform" period="120" vehicle_type="quadrotor"/>
     <!-- A second flow over the SAME route, with its own arrival process. -->
@@ -132,8 +132,8 @@ ignored).
   in document order over the single `<flows>` list. The OSM-format primitives
   (`id`, `lat`, `lon`, `k`, `v`, `ref`) keep their bare names in the network
   file; a demand flow is ours, so its identity attribute is `flow_id`.
-- Ids must be unique. A duplicate — between two authored ids, or between an
-  authored id and an auto-generated one — is a hard error.
+- Ids must be unique. A duplicate — between two explicit ids, or between an
+  explicit id and an auto-generated one — is a hard error.
 - The id is functional, not decorative: it names the flow in every demand
   diagnostic, and every generated request carries it (`demand_id`). The
   preflight-schedule output writes it as the `demand_id` attribute of each
@@ -158,7 +158,7 @@ ignored).
   `routes`. Values are the semantic node/route IDs from the network file.
 - The retired `<od_demand>`/`<od_pair>` and `<route_demand>`/`<route>` sections
   are rejected with a pointer to `<flows>`, and the retired `<traffic>` and
-  `<demand_defaults>` blocks are rejected likewise (author every flow's own
+  `<demand_defaults>` blocks are rejected likewise (set every flow's own
   attributes; the per-flow defaults above are fixed). A child-element value
   anywhere in the document is rejected with the attribute-style spelling of
   the same element.
@@ -238,6 +238,12 @@ rejection names every missing field at once.
 - A row naming a NEW type must carry the complete performance and dynamics field
   sets. A missing field is an error naming the field.
 - A row without `vehicle_type` is an error.
+- A row may not be named after an alias of a built-in type (`quad`,
+  `multirotor`, `multi_rotor`, `fixedwing`, `vtol`, `hybrid_vtol`,
+  `passenger_evtol`, `emergency`). A flow may use these names for the built-in,
+  so as a row name they would change that built-in rather than define a new
+  type; the row is an error. Case and `-`/`_` do not matter: `Hybrid` and
+  `fixed-wing` name the built-ins.
 - A row carrying an attribute that is not a profile field is an error naming the
   attribute. (It used to be ignored in silence, which meant a typo in a parameter
   name produced a type that looked configured and was not.)

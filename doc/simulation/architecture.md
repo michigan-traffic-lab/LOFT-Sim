@@ -145,9 +145,10 @@ execution model:
 | --- | --- |
 | no model | No strategic admission operation; demand still arrives from its configured process |
 | `4d_volume` | Flight-level pre-departure reservation of non-overlapping element time windows |
-| `4d_volume_opt` | Same 4-D constraints with seeded request-order optimization |
+| `4d_volume_opt` | Same 4D constraints with seeded request-order optimization |
 | `capacity_limited_departure` | Ground-hold/release metering by route, origin, or resource-path capacity |
 | `element_centric_dcb` | Element-level demand-capacity envelopes with monitored-state feedback |
+| `element_centric_dcb_opt` | Batch (announced-ahead) element-centric DCB with seeded request-order optimization |
 
 Poisson is a demand-arrival process, not a strategic operation model. ACI is a
 runtime override layer, not another table entry. `sim_config_preflight.xml` is
@@ -159,19 +160,19 @@ guidance.
 
 ## Static Network Loading And Policy Binding
 
-The canonical network is a JOSM-authored OSM file loaded through
+The canonical network is an OSM file, drawn in JOSM with LOFT-Edit, loaded through
 `AirspaceNetwork.load_osm`. The loader reads directed corridor ways, explicit
-altitude-tagged 3-D waypoint paths, airspace nodes, and ordered route relations.
+altitude-tagged 3D waypoint paths, airspace nodes, and ordered route relations.
 Each element carries its semantic ID tag (`node_id`, `corridor_id`, `route_id`),
 which is the identity used everywhere downstream. LOFT-Edit's **Auto-Split
 Corridors** sidebar action splits corridor ways at topology boundaries and
 assigns a stable `corridor_id` to every resulting way, so each way is one
 independent corridor and an operation-strategy `element_id` override targets
 exactly one element. Networks with unsplit interior junctions are
-auto-split at load time (the first segment keeps the authored ID, later
+auto-split at load time (the first segment keeps the original ID, later
 segments get derived `__sN` IDs); run Auto-Split Corridors (or the one-time
 `scripts/migrate_legacy_network.py` converter for old maps) when downstream
-configs need stable authored IDs for every segment. JSON and custom-XML network load/save
+configs need a stable ID in the file for every segment. JSON and custom-XML network load/save
 interfaces are not part of the maintained runtime contract.
 
 Network tags carry stable properties such as `way_type`, waypoint altitude,
@@ -184,9 +185,9 @@ Use `scripts/migrate_legacy_network.py` once to convert an older map and extract
 supported policy values before loading it.
 
 Optional post-load smoothing, configured with `input.additional_file`, replaces
-runtime/visualized path points without changing the authored OSM source. Its
-strict Editor-aligned method vocabulary is `catmull_rom`, `bspline`, `nurbs`,
-and `chaikin`.
+runtime/visualized path points without changing the OSM source file. Its
+strict method vocabulary, shared with LOFT-Edit, is `catmull_rom`, `bspline`,
+`nurbs`, and `chaikin`.
 
 ## Airspace Units And Tactic Dispatch
 
@@ -204,11 +205,11 @@ INTERSECTION > VERTIPORT_TERMINAL > CORRIDOR
 | Derived vertiport terminal zone | Corridor following plus Vertiport node `pad_count` admission, release, sequencing, and queueing |
 
 Departure and arrival terminal zones are derived at route-connected vertiport
-endpoints from the authored 3-D geometry and configurable distance, travel-time,
+endpoints from the corridor's 3D geometry and configurable distance, travel-time,
 and clearance-altitude extents. They are not whole-corridor classifications and
 do not require the user to draw a separate interface corridor. The only
-explicit way classification is `way_type=vertiport_terminal` (an authored
-vertiport interface leg); the retired `corridor_type` label is warned about
+explicit way classification is `way_type=vertiport_terminal` (a vertiport
+interface leg drawn as its own way); the retired `corridor_type` label is warned about
 and ignored, and neither controls climb or descent. Preflight reservation, DCB, mission
 execution, and pad queues consume the same derived zones and Vertiport node
 resources.
@@ -237,7 +238,8 @@ tactical decision, and local environment sample into a geometric motion target.
 Following, queueing, yielding, and FCFS access remain tactical decisions rather
 than hidden guidance behavior.
 
-Vehicles follow the local tangent of the authored 3-D waypoint path. The
+Vehicles follow the local tangent of the corridor's 3D path (the drawn
+waypoints, or the smoothed path when smoothing is enabled). The
 planned phase (`climb`, `cruise`, or `descend`) is derived from local path slope;
 the realized flight phase is classified separately from estimated vertical
 speed using a configurable threshold and hysteresis. Corridor type and terminal
@@ -265,7 +267,7 @@ neighbor's true state.
 
 The environment model supplies wind, density/temperature, navigation quality,
 and communication quality. These fields affect dynamics, estimation, traffic
-awareness, and contingency evaluation. Infrastructure-support labels authored
+awareness, and contingency evaluation. Infrastructure-support labels written
 on the network remain scenario metadata unless a runtime model explicitly maps
 them to environment/awareness parameters.
 
@@ -284,16 +286,17 @@ outputs.
 
 ## Runtime Inputs
 
-The maintained scenario combines:
+The sample scenario, `example/scenarios/sample_demo/`, combines:
 
-- `example/scenarios/default/network/airspace_network_enriched.osm` for the
-  static, simulation-ready airspace network;
-- `example/scenarios/default/config/demand_config.xml` for demand;
-- `example/scenarios/default/config/operation_strategy.xml` for strategic,
-  tactical, and contingency operation modules;
-- `example/scenarios/default/config/simulation_config.xml` for input wiring,
-  runtime/environment/vehicle settings and outputs;
+- `network/airspace_network.osm` for the static, simulation-ready airspace
+  network;
+- `network/infrastructure.osm` for the optional CNS infrastructure sites;
+- `config/demand_config.xml` for demand;
+- `config/operation_strategy.xml` for strategic, tactical, and contingency
+  operation modules;
+- `config/simulation_config.xml` for input wiring, runtime/environment/vehicle
+  settings and outputs;
 - the shared basemap `example/basemap/ann_arbor_north_campus.osm` as optional
   visualization context;
-- optional `example/scenarios/default/config/additional.xml` for post-load
-  geometry processing such as smoothing.
+- optional `config/additional.xml` for post-load geometry processing such as
+  smoothing.

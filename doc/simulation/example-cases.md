@@ -26,7 +26,7 @@ loft-sim run -c example/tutorials/cases/config_4d_volume.xml --nogui
 loft-sim run -c example/tutorials/cases/config_capacity_limited_departure.xml --nogui
 loft-sim run -c example/tutorials/cases/config_cns_degraded.xml --nogui
 loft-sim run -c example/tutorials/cases/config_vehicle_type_override.xml --nogui
-loft-sim batch -c example/tutorials/cases/config_batch_smoke.xml --batch-runs 4 --batch-workers 2
+loft-sim batch -c example/tutorials/cases/config_batch_smoke.xml --batch-runs 4 --batch-workers 2 --batch-output-dir outputs/examples/batch_smoke
 ```
 
 The Poisson arrival process belongs to demand. Its case therefore needs no
@@ -36,9 +36,10 @@ operation strategy to select an internal admission/scheduling model. The
 its corridors are smoothed; the Poisson and capacity-limited cases fly the
 unsmoothed network. The CNS-degraded case keeps the Poisson demand and
 degrades communication, navigation and surveillance. The vehicle-type
-override case changes two parameters of the built-in `hybrid` profile in its
-demand file and loads two additional files (corridor smoothing and measured
-corridor overrides). Each case is described in
+override case raises the built-in `hybrid` profile's `hover_power` in its
+demand file (it also sets `mass`, which is stored on the profile but does not
+change motion or energy in this release) and loads two additional files
+(corridor smoothing and measured corridor overrides). Each case is described in
 `example/tutorials/cases/README.md`.
 
 ## ACI Examples

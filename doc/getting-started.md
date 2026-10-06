@@ -11,11 +11,21 @@ JOSM, is on the [Installation]({{ '/installation/' | relative_url }}) page.
 
 ## 1. Install the simulator
 
+Install into a virtual environment, so that other Python packages cannot
+change the simulator's dependencies:
+
 ```bash
 git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
 cd LOFT-Sim
-pip install -e .
+python3 -m venv .venv           # Python 3.12 or newer; Windows: py -3.13 -m venv .venv
+source .venv/bin/activate       # Windows PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -e .
 ```
+
+This quick install covers the simulator only. To use LOFT-Edit as well,
+follow [Installation]({{ '/installation/' | relative_url }}) instead: it puts
+one environment in the LOFT-Edit checkout and installs both repositories into
+it.
 
 The core install contains the simulation engine, the `loft-sim` command and
 the server side of the browser viewer. Check that the shipped sample scenario
@@ -108,7 +118,7 @@ holding the others fixed is how policy comparisons stay comparable. The
 
 `example/tutorials/cases/` holds one configuration per feature, each run with
 `loft-sim run -c <file> --nogui`: stochastic demand (`config_poisson.xml`),
-4-D volume reservation (`config_4d_volume.xml`), capacity-limited departure
+4D volume reservation (`config_4d_volume.xml`), capacity-limited departure
 (`config_capacity_limited_departure.xml`), a CNS-degraded environment
 (`config_cns_degraded.xml`), a vehicle-type override and a batch smoke test.
 `example/tutorials/aci/` holds three Python scripts that drive the simulator
@@ -120,7 +130,7 @@ by step.
 
 ## 5. Build your own scenario
 
-Scenarios are authored in **LOFT-Edit**, a JOSM-based editor maintained in its
+Scenarios are built in **LOFT-Edit**, a JOSM-based editor maintained in its
 own [repository](https://github.com/michigan-traffic-lab/LOFT-Edit). The design workflow has five stages: define the study area on
 an OpenStreetMap base map, create the airspace elements, smooth the corridor
 geometry, place the support services, then validate and export.
@@ -130,9 +140,11 @@ geometry, place the support services, then validate and export.
   <figcaption>The LOFT-Edit design workflow on the Ann Arbor case-study network: element creation (left), smoothed corridor geometry (right), and the five stages from study area to export.</figcaption>
 </figure>
 
-1. Install LOFT-Edit next to the simulator checkout and verify the binding
-   with `loft-edit doctor`, as described under
-   [Installation]({{ '/installation/' | relative_url }}#install-loft-edit).
+1. Clone LOFT-Edit next to your LOFT-Sim checkout and install both into one
+   environment, as described under
+   [Installation]({{ '/installation/' | relative_url }}#clone-the-repositories)
+   (this replaces the quick install of step 1; you can keep the LOFT-Sim clone
+   you already have). Then verify the setup with `loft-edit doctor`.
 2. Follow the [End-to-End Workflow]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }})
    in the LOFT-Edit manual: create a project, draw the network, create
    corridors, vertiports and routes, add demand, write the simulation

@@ -6,14 +6,14 @@ permalink: /airspace-editor/reference/tags-and-relations/
 
 # Tags and Relations
 
-This page is a lookup table for the current schema. It is based on the generated schema and the current writer/export code, not on historical handover notes.
+This page is a lookup table for the current schema, based on the generated schema and the code that writes and exports the files.
 
 ## File Ownership
 
 | File | Owns | Does not own |
 | --- | --- | --- |
 | `network/airspace_network.osm` | Airspace nodes, corridor ways, and route relations. | CNS infrastructure site nodes, demand streams, smoothing configuration, operation strategy. |
-| `network/infrastructure.osm` | CNS service sites as OSM nodes with `node_id`, `node_type`, model key, position, and authored model parameters. | Corridors, vertiports, route relations, sampled support points. |
+| `network/infrastructure.osm` | CNS service sites as OSM nodes with `node_id`, `node_type`, model key, position, and the model parameters set on each site. | Corridors, vertiports, route relations, sampled support points. |
 | `config/demand_config.xml` | Vehicle-type definitions plus route and OD flows. | Route relation geometry. |
 | `config/additional.xml` | Network smoothing settings and supported additional records. | CNS sites and vehicle-type definitions. |
 | `config/operation_strategy.xml` | Tactical/strategic element defaults and overrides such as headway and node sequencing, when used by the simulator scenario. | Ordinary OSM tags on nodes or ways. |
@@ -50,7 +50,7 @@ Airspace nodes live in `network/airspace_network.osm`. They are OSM `<node>` ele
 
 `pad_count` is only meaningful on `node_type=vertiport`. A
 `node_type=cont_site` is landing-only: it should not be used as
-an ordinary OD origin, and route/demand authoring still treats regular
+an ordinary OD origin, and route and demand editing still treats regular
 vertiports as the normal terminals. `smoothing_weight` and `smoothing_anchor`
 are ordinary node tags because they control how the selected geometry node
 participates in smoothing.
@@ -104,11 +104,13 @@ CNS service sites live in `network/infrastructure.osm`, not in `airspace_network
 | `nav_model` | yes on nav sites | `radius_decay`, `rtk_single_base` | Navigation model selector. Always written by the preset; the preset default is `radius_decay`. |
 | `surv_model` | yes on surveillance sites | `radius_decay`, `remote_id_network_receiver` | Surveillance model selector. Always written by the preset; the preset default is `radius_decay`. |
 
-Retired CNS tags are stripped or warned about: `airspace`, `object_type`, `infrastructure_type`, `support_dimension`, and `support_level` should not be authored on current CNS sites.
+Retired CNS tags are stripped or warned about: `airspace`, `object_type`, `infrastructure_type`, `support_dimension`, and `support_level` should not be set on current CNS sites.
 
 ### Shared Radius-Decay Parameters
 
-These optional tags apply to `radius_decay` sites.
+These optional tags apply to `radius_decay` sites. In this table and the three
+below, *dimensionless* marks a ratio, probability or count, and *none (text)*
+a name rather than a number.
 
 | Tag | Unit | Default | Meaning |
 | --- | --- | --- | --- |
@@ -120,10 +122,31 @@ These optional tags apply to `radius_decay` sites.
 
 `node_type=comm_site` supports `comm_model=radius_decay` and `comm_model=ppp_2d_sinr`.
 
-| Model | Optional tags |
-| --- | --- |
-| `radius_decay` | `core_radius`, `max_quality`, `min_quality` |
-| `ppp_2d_sinr` | `comm_protocol`, `transmit_power`, `path_loss_exponent`, `path_loss_constant`, `noise_power`, `min_link_distance`, `max_interference_range`, `sinr_quality_min`, `sinr_quality_max`, `packet_size`, `blocklength`, `status_link_bandwidth`, `target_packet_error_rate`, `base_latency`, `retransmission_delay`, `min_update_rate`, `max_update_rate`, `channel_group`, `scheduler_interval`, `max_retransmissions`, `channel_load`, `desired_update_rate` |
+| Model | Tag | Unit |
+| --- | --- | --- |
+| `radius_decay` | `core_radius`, `max_quality`, `min_quality` | See [Shared Radius-Decay Parameters](#shared-radius-decay-parameters) |
+| `ppp_2d_sinr` | `comm_protocol` | none (text) |
+| `ppp_2d_sinr` | `transmit_power` | dBm |
+| `ppp_2d_sinr` | `path_loss_exponent` | dimensionless |
+| `ppp_2d_sinr` | `path_loss_constant` | dB |
+| `ppp_2d_sinr` | `noise_power` | dBm |
+| `ppp_2d_sinr` | `min_link_distance` | m |
+| `ppp_2d_sinr` | `max_interference_range` | m |
+| `ppp_2d_sinr` | `sinr_quality_min` | dB |
+| `ppp_2d_sinr` | `sinr_quality_max` | dB |
+| `ppp_2d_sinr` | `packet_size` | bit |
+| `ppp_2d_sinr` | `blocklength` | dimensionless |
+| `ppp_2d_sinr` | `status_link_bandwidth` | Hz |
+| `ppp_2d_sinr` | `target_packet_error_rate` | dimensionless |
+| `ppp_2d_sinr` | `base_latency` | s |
+| `ppp_2d_sinr` | `retransmission_delay` | s |
+| `ppp_2d_sinr` | `min_update_rate` | Hz |
+| `ppp_2d_sinr` | `max_update_rate` | Hz |
+| `ppp_2d_sinr` | `channel_group` | none (text) |
+| `ppp_2d_sinr` | `scheduler_interval` | s |
+| `ppp_2d_sinr` | `max_retransmissions` | dimensionless |
+| `ppp_2d_sinr` | `channel_load` | dimensionless |
+| `ppp_2d_sinr` | `desired_update_rate` | Hz |
 
 `comm_protocol` can be `finite_blocklength_direct` or `cellular_c2_simplified`.
 
@@ -131,19 +154,38 @@ These optional tags apply to `radius_decay` sites.
 
 `node_type=nav_site` supports `nav_model=radius_decay` and `nav_model=rtk_single_base`.
 
-| Model | Optional tags |
-| --- | --- |
-| `radius_decay` | `core_radius`, `max_quality`, `min_quality` |
-| `rtk_single_base` | `rtk_baseline_midpoint`, `rtk_baseline_transition`, `rtk_correction_quality`, `rtk_correction_link_quality`, `rtk_fixed_horizontal_error`, `standalone_horizontal_error`, `rtk_fixed_vertical_error`, `standalone_vertical_error`, `max_quality`, `min_quality` |
+| Model | Tag | Unit |
+| --- | --- | --- |
+| `radius_decay` | `core_radius`, `max_quality`, `min_quality` | See [Shared Radius-Decay Parameters](#shared-radius-decay-parameters) |
+| `rtk_single_base` | `rtk_baseline_midpoint` | m |
+| `rtk_single_base` | `rtk_baseline_transition` | m |
+| `rtk_single_base` | `rtk_correction_quality` | dimensionless |
+| `rtk_single_base` | `rtk_correction_link_quality` | dimensionless |
+| `rtk_single_base` | `rtk_fixed_horizontal_error` | m |
+| `rtk_single_base` | `standalone_horizontal_error` | m |
+| `rtk_single_base` | `rtk_fixed_vertical_error` | m |
+| `rtk_single_base` | `standalone_vertical_error` | m |
+| `rtk_single_base` | `max_quality` | dimensionless |
+| `rtk_single_base` | `min_quality` | dimensionless |
 
 ### Surveillance Site Parameters
 
 `node_type=surv_site` supports `surv_model=radius_decay` and `surv_model=remote_id_network_receiver`.
 
-| Model | Optional tags |
-| --- | --- |
-| `radius_decay` | `core_radius`, `max_quality`, `min_quality` |
-| `remote_id_network_receiver` | `remote_id_d50`, `remote_id_transition`, `receiver_availability`, `backend_success_rate`, `remote_id_nominal_rate`, `remote_id_min_update_rate`, `remote_id_base_latency`, `remote_id_extra_gap_latency`, `remote_id_latency_std`, `source_position_error_std`, `source_altitude_error_std` |
+| Model | Tag | Unit |
+| --- | --- | --- |
+| `radius_decay` | `core_radius`, `max_quality`, `min_quality` | See [Shared Radius-Decay Parameters](#shared-radius-decay-parameters) |
+| `remote_id_network_receiver` | `remote_id_d50` | m |
+| `remote_id_network_receiver` | `remote_id_transition` | m |
+| `remote_id_network_receiver` | `receiver_availability` | dimensionless |
+| `remote_id_network_receiver` | `backend_success_rate` | dimensionless |
+| `remote_id_network_receiver` | `remote_id_nominal_rate` | Hz |
+| `remote_id_network_receiver` | `remote_id_min_update_rate` | Hz |
+| `remote_id_network_receiver` | `remote_id_base_latency` | s |
+| `remote_id_network_receiver` | `remote_id_extra_gap_latency` | s |
+| `remote_id_network_receiver` | `remote_id_latency_std` | s |
+| `remote_id_network_receiver` | `source_position_error_std` | m |
+| `remote_id_network_receiver` | `source_altitude_error_std` | m |
 
 ## Demand XML
 
@@ -175,7 +217,7 @@ Operation strategy is not part of the airspace network. It lives in `config/oper
 
 Do not write these fields as OSM node or way tags. If one appears in a hand-edited network file, validation reports it as known-but-ignored input.
 
-## Minimal Authoring Rule
+## Minimal Tagging Rule
 
 Creation writes required tags plus any value the user explicitly sets. Optional defaults are not materialized into OSM just to make the file look complete.
 
@@ -190,7 +232,7 @@ The Schema panel is the discoverability surface for inherited defaults. If an op
 
 ## Retired Network Tags
 
-Do not author these in current projects:
+Do not write these tags in current projects:
 
 ```text
 airspace

@@ -7,7 +7,7 @@ permalink: /airspace-editor/user-guide/end-to-end/
 
 # End-to-End Workflow
 
-This walkthrough follows the Editor workflow from project creation to a runnable simulation package. Each step lists the UI action to perform.
+This walkthrough follows the LOFT-Edit workflow from project creation to a runnable simulation package. Each step lists the UI action to perform.
 
 ## 1. Create or Open a Project
 
@@ -22,7 +22,37 @@ This walkthrough follows the Editor workflow from project creation to a runnable
 
 ![Choose the project map mode]({{ '/figures/editor/launcher-project-mode.webp' | relative_url }})
 
+### The Workflow Checklist
+
+Once the project is open in JOSM, **Workflow Checklist > Workflow Checklist**
+opens a window that tracks the steps on this page for the current project:
+project setup, geometry, tags and IDs, smoothing, routes, demand, simulation
+configuration, validation, and the exported package. Each item is marked from
+the project's files; click **Refresh** after a change. Buttons beside the items
+run **Auto-Split Corridors**, **Configure Smoothing**, **Smoothing Preview**,
+**Add / Edit Demand**, **Write Simulation Config**, **Open Report** and
+**Export Package**. The window can stay open while you edit.
+
 ## 2. Establish Geographic Context
+
+### Prepare a study-area base map
+
+A real-world project starts from an OpenStreetMap extract (`.osm` file) of the
+study area. It is the map context shown under the network in JOSM and in the
+browser viewer (buildings, roads and other features); the simulation never
+reads it. To get one:
+
+- For a small area, use [openstreetmap.org](https://www.openstreetmap.org/):
+  zoom to the area, click **Export**, and save the `.osm` file. The site
+  refuses areas that contain too many objects.
+- For a larger area, download the data in JOSM (**File > Download data**) and
+  save the layer with **File > Save As**, or download it from an Overpass API
+  service.
+
+The **Real-world Project Bounds** step below (step 4 of the next list) clips
+the copy used by the project to the project bounds.
+
+### Open it in a new project
 
 For a real-world project:
 
@@ -68,9 +98,11 @@ You can also apply the same object presets from
 1. Open **Configuration > Configure Corridor Smoothing**.
 2. Select the smoothing method.
 3. Enter the smoothing parameters.
-4. Click **OK**.
-5. The preview opens with the form. Use **Visualization > Smoothing Preview**
-   to close it or bring it back.
+4. Click **OK**. LOFT-Edit writes `config/additional.xml` and opens the
+   smoothing preview (the **Smoothed Corridor Overlay** layer); with **Enable
+   smoothing** unticked it closes the preview instead.
+5. Use **Visualization > Smoothing Preview** to close the preview or bring it
+   back.
 6. Check that the preview layer appears above the editable network layer.
 
 ![Configure Corridor Smoothing dialog with smoothing enabled, method catmull_rom, 10 m resolution, tension 0 and centripetal parameterization]({{ '/figures/editor/configure-smoothing-dialog.webp' | relative_url }})
@@ -111,14 +143,18 @@ highlighted preview follows the intended corridor sequence.
 ![Choose OD or route flow]({{ '/figures/editor/add-flow-dialog.png' | relative_url }})
 
 For a route flow, select the route, choose the arrival model and source, and
-enter its value. The Editor automatically fills the route list, supported
-choices, and common defaults. Leave these values unchanged unless the scenario
+enter its value. LOFT-Edit fills in the route list, supported choices, and
+common defaults. Leave these values unchanged unless the scenario
 needs an override; a blank Flow ID is generated automatically. Click **Save
 Demand** when the row is ready.
 
 ![Edit route flow parameters]({{ '/figures/editor/edit-flow-panel.png' | relative_url }})
 
 ## 8. Write Simulation Config
+
+This step needs at least one saved demand flow. Until then the action reports
+`Add demand flows first; no OD or route flows were found.` and does not open
+its dialog.
 
 1. Open **Configuration > Write Simulation Config**.
 2. Select the **Strategic layer**: **None**, **4D volume**, **4D volume
@@ -134,15 +170,18 @@ Demand** when the row is ready.
 
 ## 9. Validate
 
-1. Select the editable airspace layer.
-2. Open **Validation > Validate**.
-3. Read the airspace findings in JOSM's **Validation Results** window.
-4. Select a finding and click **Fix** when the button is enabled. The Editor
-   automatically applies the supported repair through JOSM, so it remains
-   undoable.
-5. Run validation again, or click **Open Report** for the full scenario-wide
+1. Open **Validation > Validate**. It checks the whole project, whichever
+   layer is active.
+2. Read the airspace findings in JOSM's **Validation Results** window.
+3. Select a finding and click **Fix** when the button is enabled. LOFT-Edit
+   applies the supported repair through JOSM, so it remains undoable.
+4. Run validation again, or click **Open Report** for the full scenario-wide
    HTML report. Findings that need design judgement must still be corrected
    manually.
+5. Run JOSM's own validator as well (`Shift+V`), once with the airspace
+   layer active and once with the infrastructure layer active: a few LOFT tag
+   rules are checked only there (see
+   [Validation]({{ '/airspace-editor/user-guide/validate/' | relative_url }}#rules-only-the-josm-validator-checks)).
 
 ![The top Validation menu open, showing Validate and Open Validation Report]({{ '/figures/editor/validation-menu.webp' | relative_url }})
 
@@ -175,3 +214,14 @@ exported `simulation_config.xml`.
    (`export/sim_outputs/` inside the package).
 
 ![Run the exported scenario in LOFT-Sim]({{ '/figures/editor/run-simulation.webp' | relative_url }})
+
+## Next Steps
+
+- [Output Files]({{ '/simulation/output-files/' | relative_url }}) describes
+  each file written to `export/sim_outputs/`.
+- [Batch Replication]({{ '/simulation/batch-replication/' | relative_url }})
+  runs the package with several random seeds, for example
+  `loft-sim batch -c <package>/config/simulation_config.xml --batch-runs 4 --batch-workers 2`.
+- The [ACI Runtime Control tutorial]({{ '/tutorials/aci-runtime-control/' | relative_url }})
+  controls a running simulation from Python. Start the package with
+  `aci.start(config_file="<package>/config/simulation_config.xml", gui=False)`.

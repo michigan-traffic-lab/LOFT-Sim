@@ -1,11 +1,11 @@
 ---
 layout: default
-title: Tutorials
+title: LOFT-Edit Tutorials
 nav_title: Tutorials
 permalink: /airspace-editor/tutorials/
 ---
 
-# Tutorials
+# LOFT-Edit Tutorials
 
 Tutorials are focused examples and case studies. For the main project creation
 through export workflow, use the [End-to-End Workflow]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }}) in the User Guide.
@@ -19,7 +19,7 @@ connect LOFT-Edit scenarios with real-world UAM operating contexts.
 
 ## Focused Guides
 
-- [Routes and Smoothing]({{ '/airspace-editor/network-authoring/routes-and-smoothing/' | relative_url }})
+- [Routes and Smoothing]({{ '/airspace-editor/network-editing/routes-and-smoothing/' | relative_url }})
 - [Demand Configuration]({{ '/airspace-editor/configuration/demand/' | relative_url }})
 - [CNS Infrastructure]({{ '/airspace-editor/configuration/cns-infrastructure/' | relative_url }})
-- [Validation]({{ '/airspace-editor/validation/' | relative_url }})
+- [Validation Review]({{ '/airspace-editor/validation/' | relative_url }})

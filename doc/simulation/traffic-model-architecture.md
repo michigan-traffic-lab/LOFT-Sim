@@ -1,11 +1,11 @@
 ---
-layout: page
-title: Simulation Architecture Redirect
+layout: default
+title: Page moved
 permalink: /simulation/traffic-model/architecture/
+redirect_to: /simulation/architecture/
 search: false
 ---
 
-<meta http-equiv="refresh" content="0; url={{ '/simulation/architecture/' | relative_url }}">
-<link rel="canonical" href="{{ '/simulation/architecture/' | relative_url }}">
+# Page moved
 
-This page moved to [Simulation Architecture]({{ '/simulation/architecture/' | relative_url }}).
+This page is now [Simulation Architecture]({{ '/simulation/architecture/' | relative_url }}).

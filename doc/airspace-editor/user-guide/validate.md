@@ -6,31 +6,31 @@ permalink: /airspace-editor/user-guide/validate/
 
 # Validation
 
-Validation checks whether the current project can be interpreted by the Editor
+Validation checks whether the current project can be interpreted by LOFT-Edit
 and LOFT-Sim. Run it before export and again after large geometry, route, demand,
 or configuration changes.
 
 Supported findings include a one-click automatic repair. Select the finding
-and press JOSM's **Fix** button; the Editor applies the suggested change as a
+and press JOSM's **Fix** button; LOFT-Edit applies the suggested change as a
 normal, undoable JOSM edit. Findings that require design judgement remain
 manual.
 
 ## Run Validation
 
-1. Select any project layer.
-2. Open **Validation > Validate** from the top menu, or click **Validate** in
+1. Open **Validation > Validate** from the top menu, or click **Validate** in
    JOSM's `Validation Results` panel. Both entry points run the same LOFT-only
-   hard checks; they do not run JOSM's generic OSM tag checks. JOSM's own
-   Validation action (`Shift+V` by default) is not rewired and still runs
-   JOSM's generic OSM validator.
-3. Wait for the run to finish.
-4. Read the findings in JOSM's `Validation Results` window. Click a finding to
+   hard checks on the whole project, whichever layer is active; they do not run
+   JOSM's generic OSM tag checks. JOSM's own Validation action (`Shift+V` by
+   default) is not rewired and still runs JOSM's generic OSM validator (see
+   [Rules Only the JOSM Validator Checks](#rules-only-the-josm-validator-checks)).
+2. Wait for the run to finish.
+3. Read the findings in JOSM's `Validation Results` window. Click a finding to
    select the object it is about, and press the window's **Fix** button to apply
    the validator-suggested fix. `Fix` is only available for a finding that both
    carries a fix and names the objects to apply it to.
    Common quick fixes include minting missing semantic IDs, re-minting duplicate
    IDs, and removing retired tags that the simulator now ignores.
-5. Press **Open Report** in the `Validation Results` window's button row - beside
+4. Press **Open Report** in the `Validation Results` window's button row - beside
    `Select`, `Fix` and `Manage Ignore` - for the full HTML table. The same report
    opens from **Validation > Open Validation Report**.
 
@@ -50,21 +50,38 @@ report lists with the tag checks.
 
 | Level | JOSM severity | Meaning | What to do |
 | --- | --- | --- | --- |
-| Error | Error | The simulator's loader **rejects** the network: it does not load at all. | Fix before export or simulation. |
+| Error | Error | The simulator's loader **rejects** the network: it does not load at all. One exception: a CNS site without a positive `coverage_radius` is also an error, because the site would load but provide no support at all. | Fix before export or simulation. |
 | Warning | Warning | The network loads, but something is probably not as intended, or the finding is a judgement you have to make. | Inspect and fix when it affects the scenario. |
 | Info | Other | Purely informational: a default applying, a loader notice, an auto-split the loader performs for you. | Usually safe, but useful for documentation and QA. |
 
 Which level a check carries is decided by that one question -- does the loader
-reject? -- and is recorded per check in
+reject? -- apart from that one exception, and is recorded per check in
 [Validation Rules Reference]({{ '/airspace-editor/reference/validation-rules/' | relative_url }}).
 
 JOSM hides its `Other` severity unless **Show informational level** is enabled
-(the `validator.other` preference). The Editor's launcher enables it, which is
-also what makes the remaining rules in
-`josm/validator/loft_airspace.validator.mapcss` visible. That preference no
-longer decides whether the findings that *matter* are visible: an error and a
-warning reach the window whatever it is set to, and only the informational rows
-depend on it.
+(the `validator.other` preference). The LOFT-Edit launcher enables it, so the
+informational rows appear in the window. Errors and warnings reach the window
+whatever it is set to.
+
+### Rules Only the JOSM Validator Checks
+
+**Validate** runs the LOFT checks only. A few LOFT tag rules, kept in
+`josm/validator/loft_airspace.validator.mapcss`, are checked only by JOSM's
+own validator (`Shift+V` by default, which also runs JOSM's generic OSM
+checks):
+
+- a node tagged `airspace=yes` without `node_type` (it silently loads as a
+  waypoint);
+- a relation tagged `type=route` instead of `type=air_route`;
+- retired CNS site keys, such as `surveillance_model` or the unit-suffixed
+  `coverage_radius_m`;
+- `comm_level`, `nav_level`, `surv_level` or `surveillance_level` on a node or
+  way, which the simulator never reads;
+- a CNS site or contingency landing site node that is part of a way.
+
+JOSM's own validator checks only the active layer, so run it once before
+export with each project layer active in turn (`airspace_network.osm`, then
+`infrastructure.osm`).
 
 ## One Run Covers the Whole Project
 

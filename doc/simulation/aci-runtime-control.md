@@ -10,7 +10,7 @@ ACI (Airspace Control Interface) is the only public interface for an external
 Python controller to observe and intervene in a running LOFT-Sim simulation.
 It supports strategic request decisions, tactical vehicle/element overrides,
 and contingency-style interventions such as closures without requiring changes
-to Simulation Core.
+to the simulator.
 
 ACI is a runtime override layer, not a model selected in configuration. Do not
 declare ACI in `operation_strategy.xml`. The same scenario configuration can

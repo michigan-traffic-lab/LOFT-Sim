@@ -7,7 +7,7 @@ permalink: /airspace-editor/user-guide/
 
 # User Guide
 
-The User Guide groups the Editor's day-to-day functions by task.
+The User Guide groups LOFT-Edit's day-to-day functions by task.
 
 ## Main Workflow
 
@@ -35,7 +35,7 @@ The User Guide groups the Editor's day-to-day functions by task.
   <article class="docs-card">
     <h3>Airspace Objects</h3>
     <p>Understand vertiports, contingency landing sites, corridors, terminal links, branch nodes, and CNS sites.</p>
-    <a href="{{ '/airspace-editor/network-authoring/objects/' | relative_url }}">Open airspace objects</a>
+    <a href="{{ '/airspace-editor/network-editing/objects/' | relative_url }}">Open airspace objects</a>
   </article>
 </div>
 
@@ -48,9 +48,9 @@ The User Guide groups the Editor's day-to-day functions by task.
     <a href="{{ '/airspace-editor/user-guide/create-routes/' | relative_url }}">Open create routes</a>
   </article>
   <article class="docs-card">
-    <h3>Edit Demand</h3>
+    <h3>Demand Panel</h3>
     <p>Add and delete demand flows, then review or change their attributes through JOSM's Tags/Memberships panel.</p>
-    <a href="{{ '/airspace-editor/user-guide/edit-demand/' | relative_url }}">Open edit demand</a>
+    <a href="{{ '/airspace-editor/user-guide/edit-demand/' | relative_url }}">Open the Demand Panel page</a>
   </article>
 </div>
 

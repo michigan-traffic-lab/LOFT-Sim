@@ -31,13 +31,16 @@ the field is left blank.
 ## Use the Map Shortcut
 
 After drawing or selecting geometry, right-click the map and open **Create from
-LOFT Preset**. The submenu only offers presets that match the selection:
+LOFT Preset**. The submenu offers the presets that match the selection:
 
 | Selection | Available objects |
 | --- | --- |
 | Way | Corridor, Vertiport Terminal |
 | Node | Vertiport, Controlled Node, Diverging Point |
 | Isolated node | Contingency Landing Site and the three CNS site types, in addition to the applicable node choices |
+
+When the selected node belongs to a way, the items that need an isolated node
+(Contingency Landing Site and the three CNS sites) are shown greyed out.
 
 This shortcut opens the same JOSM preset form as the top menu; it does not use
 a separate object definition.
@@ -71,7 +74,7 @@ approach/departure segment represents the terminal connection.
 | CNS site | Activate `infrastructure.osm`, place an isolated node, and apply **Communication Site**, **Navigation Site**, or **Surveillance Site**. |
 
 There is no Waypoint preset. Intermediate nodes of a corridor are its
-waypoints. The Editor synchronizes semantic IDs and types after an object is
+waypoints. LOFT-Edit synchronizes semantic IDs and types after an object is
 created; use the **Object Schema** panel to inspect or change its complete
 attribute set.
 
@@ -85,7 +88,7 @@ their model selector and required coverage radius.
 
 Values you enter are written even when they equal a simulator default. Fields
 left blank remain absent from the file and are still visible in the
-[Schema Panel]({{ '/airspace-editor/user-guide/schema-panel/' | relative_url }}).
+[Object Schema Panel]({{ '/airspace-editor/user-guide/schema-panel/' | relative_url }}).
 
 ## Layer Requirements
 

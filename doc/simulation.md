@@ -7,7 +7,7 @@ permalink: /simulation/
 
 ## Overview
 
-The simulation platform loads a JOSM-authored static airspace network, binds an
+The simulation platform loads a static airspace network built in LOFT-Edit, binds an
 independent operation-strategy profile, generates or schedules flights from the
 configured demand model, and advances the scenario in time. Its coupled
 network-operation and vehicle-execution layers exchange element assignments,
@@ -36,17 +36,19 @@ selecting a special configuration mode.
 - [Batch Replication](./batch-replication/): how to run independent random seeds in parallel and interpret the batch metrics.
 - [Output Files](./output-files/): optional vehicle, trip, corridor, monitored-element, summary, and risk/queueing XML outputs.
 - [Traffic Model](./traffic-model/): the reduced-order network, queueing, and access-control assumptions behind the simulation.
+- [Airspace Network](../airspace-network/): the OSM network format the simulator loads (element IDs, `way_type`, tag units and tag policy).
 
 ## Runtime Inputs
 
 The simulation combines:
 
-- a saved network file such as `example/scenarios/default/network/airspace_network_enriched.osm`
-- a demand configuration such as `example/scenarios/default/config/demand_config.xml`
-- an operation strategy such as `example/scenarios/default/config/operation_strategy.xml`
-- a simulation configuration such as `example/scenarios/default/config/simulation_config.xml`
+- a saved network file such as `example/scenarios/sample_demo/network/airspace_network.osm`
+- a demand configuration such as `example/scenarios/sample_demo/config/demand_config.xml`
+- an operation strategy such as `example/scenarios/sample_demo/config/operation_strategy.xml`
+- a simulation configuration such as `example/scenarios/sample_demo/config/simulation_config.xml`
+- optionally, a CNS infrastructure layer such as `example/scenarios/sample_demo/network/infrastructure.osm`
 - optionally, a background OSM context file such as the shared basemap `example/basemap/ann_arbor_north_campus.osm`
-- optionally, an additional post-processing file such as `example/scenarios/default/config/additional.xml`
+- optionally, an additional post-processing file such as `example/scenarios/sample_demo/config/additional.xml`
 
 ## Typical Entry Points
 
@@ -64,7 +66,7 @@ loft-sim run --visualization web
 loft-sim run --nogui
 ```
 
-Strategic 4-D example:
+Strategic 4D example:
 
 ```bash
 loft-sim run -c example/scenarios/default/config/sim_config_preflight.xml --nogui

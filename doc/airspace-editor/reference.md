@@ -11,7 +11,7 @@ Use these pages when checking a file, tag, relation, or integration contract rat
 
 ## Project Structure
 
-Lists the folders and files required by the Editor and the exported LOFT-Sim package.
+Lists the folders and files required by LOFT-Edit and the exported LOFT-Sim package.
 
 [Open Project Structure]({{ '/airspace-editor/reference/project-structure/' | relative_url }})
 

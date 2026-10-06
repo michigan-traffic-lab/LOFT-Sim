@@ -61,7 +61,13 @@ needs grouped counts instead of individual records.
 decision can still be overridden. It may therefore include a request for which
 the internal model has already proposed confirmation, delay, or decline during
 the ACI override window; it is not limited to records whose literal state text
-is `pending`.
+is `PENDING`.
+
+State values are upper case (`PENDING`), while the keys of `getSummary()` and
+`getODSummary()` are lower case (`pending`); the `status` filter of
+`getIDList()` and `getCount()` accepts either. The `source` filter takes
+`demand` for requests from the demand file (or from an aggregate demand rate)
+and `aci` for requests made with `submit()`.
 
 ### Per-Request Information
 
@@ -86,12 +92,28 @@ The default, override, and effective decision are reported separately so a
 controller can distinguish its own intervention from the internal model's
 latest result.
 
+Return values:
+
+- `getPriority()` returns `{"class": ..., "rank": ...}`.
+- A decision (`getDefaultDecision()`, `getDecisionOverride()`,
+  `getEffectiveDecision()`) is a dictionary with `action`, `source` and `time`,
+  plus the parameters that apply, such as `scheduled_departure_time`,
+  `reason`, `until`, `delay` and `route`. `getDefaultDecision()` and
+  `getDecisionOverride()` return `None` when there is none.
+- `getDecisionHistory()` is a list of such records, each with a `kind`
+  (`default`, `override`, `override_cleared`, `override_expired` or
+  `transition`).
+
 ### Aggregate Information
 
 | Information | Python method |
 | --- | --- |
 | Counts grouped by lifecycle state, plus `total` | `aci.request.getSummary()` |
 | Per-origin/destination summary records | `aci.request.getODSummary()` |
+
+`getSummary()` returns a dictionary keyed by lower-case state (`active`,
+`pending`, ...) plus `total`. `getODSummary()` returns one record per OD pair:
+`{"origin": ..., "destination": ..., "count": ..., "states": {...}}`.
 
 ## Submit and Change State
 
@@ -140,7 +162,8 @@ automatically; callers cannot spoof a file or internal-model source label.
 Departure times use absolute simulation seconds. A submitted departure cannot
 be earlier than the current simulation time and must fall before the configured
 end time. `max_delay` and priority ranks are validated rather than silently
-clamped or truncated.
+clamped or truncated. `priority_rank` is a whole number of at least `0`
+(`0` for regular requests); a higher rank is served first.
 
 `max_delay` (seconds) is how long after its requested time a confirmed request
 may keep waiting for a feasible release. A release attempt is infeasible when
@@ -181,7 +204,11 @@ An absolute `confirm()` time cannot precede the current/requested time. A
 `delay()` must move the request later than its current schedule, and a finite
 `hold(..., until=...)` must name a future instant. All three times must remain
 inside the run horizon. Omitting `until` creates an indefinite hold that is
-released only by another ACI decision or `clearDecisionOverride()`.
+released only by another ACI decision or `clearDecisionOverride()`. When a
+finite hold's `until` passes, the hold override is removed (history kind
+`override_expired`) and the request returns to its default decision.
+`getDecisionOverride()` then returns `None`, so a controller that decides
+each request once (as in the example below) decides that request again.
 
 ## Minimal Example
 
@@ -197,13 +224,14 @@ for request_id in aci.request.getPendingIDList():
     if priority["rank"] > 0:
         aci.request.confirm(request_id)
     else:
-        aci.request.delay(
-            request_id,
-            scheduled_departure_time=aci.simulation.getTime() + 30,
-        )
+        aci.request.delay(request_id, delay=30)
 ```
 
 The `getDecisionOverride()` guard decides each request once. Without it, the
-loop would delay the same request again on every step. Each delay moves the
-schedule 30 s past the current time, so a rank-0 request would never reach
-its departure time.
+loop would delay the same request again on every step: each delay moves the
+schedule 30 s later, so a rank-0 request would never reach its departure time.
+`delay=30` counts from the request's current schedule (or from the current
+time, if that is later), so it also works for a request scheduled further
+ahead. An absolute `scheduled_departure_time` must be later than the current
+schedule; `getTime() + 30` would raise `ACIException` for a request already
+scheduled more than 30 s ahead.

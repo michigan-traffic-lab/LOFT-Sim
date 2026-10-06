@@ -1,6 +1,6 @@
 ---
 layout: default
-title: Simulation Configuration
+title: Simulation Configuration (LOFT-Edit)
 permalink: /airspace-editor/configuration/simulation-config/
 ---
 
@@ -8,7 +8,9 @@ permalink: /airspace-editor/configuration/simulation-config/
 
 `config/simulation_config.xml` is the LOFT-Sim run manifest. Open
 **Configuration > Write Simulation Config** after saving at least one demand
-flow; the workflow does not mark this step complete before demand exists.
+flow. Before that, the action does not open its dialog and reports `Add demand
+flows first; no OD or route flows were found.`, and the **Workflow Checklist**
+does not mark this step complete.
 
 ## Input Files
 
@@ -36,12 +38,12 @@ attribute.
 ## Strategic Layer
 
 The dialog's `Strategic layer` row picks the strategic model, and nothing
-else. It is not where demand is defined: arrival rates, vehicle types and
-routes all live in `demand_config.xml` and are authored in the `Demand Panel`.
+else. It is not where demand is defined: each flow's arrival rate, vehicle type and
+route are set in `demand_config.xml` and edited from the `Demand Panel`.
 
-| Dialog choice | Saved mode | Extra settings |
+| Dialog choice | Strategic model written | Extra settings |
 | --- | --- | --- |
-| None | `none` | No strategic model. Flights follow the arrival processes in `demand_config.xml` directly; tactical and last-resort models still handle queues, spacing, conflicts and contingencies. |
+| None | none: an empty `<strategic />` | No strategic model. Flights follow the arrival processes in `demand_config.xml` directly; the tactical models and the hard safety checks still handle queues, spacing and conflicts. |
 | 4D volume | `4d_volume` | Planning horizon, corridor/node separation, departure search step, maximum departure delay, and optional maximum flights. |
 | 4D volume optimized | `4d_volume_opt` | The 4D volume settings plus rolling/batch planning, replan interval, announce lead, commit horizon, optimize iterations, and optimize patience. |
 | Capacity-limited departure | `capacity_limited_departure` | Capacity scope, default capacity, burst window, maximum ground delay, and hold/reject policy. |
@@ -50,9 +52,9 @@ routes all live in `demand_config.xml` and are authored in the `Demand Panel`.
 
 Driving departures from outside the simulator needs no choice here: attach the
 policy through the ACI at run time and leave the strategic layer at `None`.
-The `--mode` flag still accepts the historical spellings `poisson`,
-`external_policy` and `external_aci` for older scripts; all three write exactly
-what `none` writes.
+The `loft-edit write-sim-config` command that the dialog runs also accepts
+the historical `--mode` spellings `poisson`, `external_policy` and
+`external_aci` for older scripts; all three write exactly what `none` writes.
 
 Capacity scope may be `route_bottleneck`, `route`, `origin`, or
 `resource_path`.
@@ -68,7 +70,7 @@ strategic layer.
 | 4D optimization | `fourd_rolling`, `fourd_replan_interval`, `fourd_announce_lead`, `fourd_commit_horizon`, `fourd_optimize_iterations`, `fourd_optimize_patience` |
 | Capacity-limited departure | `capacity_scope`, `queue_policy` (always written as `priority_fifo`), `default_capacity_per_hour`, `burst_window`, `max_ground_delay`, `reject_after_max_delay` |
 | Element-centric DCB | `dcb_capacity_per_hour`, `dcb_capacity_window`, `dcb_horizon`, `dcb_release_step`, `dcb_metering_interval`, `dcb_default_speed`, `max_departure_delay`, `max_flights` |
-| DCB optimization | `dcb_opt_smoothing_weight`, `dcb_opt_spread_target`, `dcb_opt_spread_tolerance`, `dcb_optimize_iterations`, `dcb_optimize_patience` |
+| DCB optimization | `dcb_opt_smoothing_weight`, `dcb_opt_spread_target`, `dcb_opt_spread_tolerance`, `fourd_optimize_iterations`, `fourd_optimize_patience` |
 
 `preflight_schedule` output is offered only for strategic modes that produce a
 preflight plan: `4d_volume`, `4d_volume_opt`, and
@@ -101,7 +103,7 @@ expose them:
 IDM headway/gap/acceleration/deceleration parameters and the contingency
 thresholds (nav/comm quality, wind, vertical wind, temperature, count
 threshold, evaluation interval, closure duration) are simulator defaults that
-the Editor never writes. A scenario that needs them must maintain its own
+LOFT-Edit never writes. A scenario that needs them must maintain its own
 `operation_strategy.xml` outside the Write Simulation Config workflow, or
 re-apply the edits after each run of the dialog.
 

@@ -4,8 +4,8 @@ title: Corridor Domain
 permalink: /aci/corridor-domain/
 ---
 
-The corridor domain exposes authored 3D paths and their current operational
-state. IDs are semantic `corridor_id` values from the network file.
+The corridor domain exposes each corridor's 3D path (the smoothed path when
+the scenario enables smoothing) and its current operational state. IDs are semantic `corridor_id` values from the network file.
 
 ## Baseline and Override
 
@@ -38,7 +38,7 @@ applies to restrictions, capacity, and tactical rules.
 | Active ACI overrides on this corridor (see below) | `aci.corridor.getEffectiveRestriction(corridorID)` |
 | Effective capacity (`vehicle/hour`) | `aci.corridor.getCapacity(corridorID)` |
 | Capacity source | `aci.corridor.getCapacitySource(corridorID)` |
-| Effective closure state, reason, and source | `aci.corridor.getClosure(corridorID)` |
+| Effective closure: `closed`, `closed_until`, `reason`, and `source` | `aci.corridor.getClosure(corridorID)` |
 | Closure source only | `aci.corridor.getClosureSource(corridorID)` |
 | Effective tactical rule | `aci.corridor.getTacticalRule(corridorID)` |
 | Tactical-rule source | `aci.corridor.getTacticalRuleSource(corridorID)` |
@@ -50,7 +50,15 @@ derived from this geometry; it is not inferred from any special corridor tag.
 
 `getControlSources()` returns separate entries for `closure`, `speed_limit`,
 `capacity`, and `tactical_rule`. Changing one property through ACI does not
-change the reported source of the other properties.
+change the reported source of the other properties. Because these properties
+normally come from different sources (for example `default`,
+`network_representation`, `derived` and `operation_strategy`), the aggregate
+`getControlSource()` is usually `mixed` even before any ACI command. To detect
+ACI involvement, check for `"aci"` in `getControlSources(corridorID).values()`
+or read `getEffectiveRestriction()`.
+
+`getClosure()` returns `{"closed": ..., "closed_until": ..., "reason": ...,
+"source": ...}`; `closed_until` is `0.0` while the corridor is open.
 
 `getOccupancy()` and `getDensity()` are live: they count the same vehicles as
 `getVehicleIDs()` at the same instant. `getFlow()` is the entry flow over the

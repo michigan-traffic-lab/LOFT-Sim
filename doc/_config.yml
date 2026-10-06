@@ -17,3 +17,6 @@ header_pages:
   - aci.md
 minima:
   social_links: []
+# Maintainer notes for this folder; not a page of the site.
+exclude:
+  - README.md

@@ -1,6 +1,6 @@
 ---
 layout: default
-title: Demand Configuration
+title: Demand Configuration (LOFT-Edit)
 permalink: /airspace-editor/configuration/demand/
 ---
 
@@ -30,7 +30,7 @@ singleton blocks.
 
 ## Flow Identity and Path
 
-`flow_id` identifies one stream. It is optional; the Editor generates `f0`,
+`flow_id` identifies one stream. It is optional; LOFT-Edit generates `f0`,
 `f1`, and so on in document order when it is omitted.
 
 A flow declares exactly one path form:
@@ -52,14 +52,17 @@ Every flow supplies exactly one arrival value:
 
 | Attribute | Unit | Meaning |
 | --- | --- | --- |
-| `arrival_rate` | vehicles/second | Poisson arrival rate. |
-| `arrival_rate_per_hour` | vehicles/hour | Poisson arrival rate expressed per hour. |
-| `period` | seconds | Regular spacing between arrivals. |
-| `probability` | dimensionless | Per-step arrival probability. |
+| `arrival_rate` | vehicles/second | Arrival rate. |
+| `arrival_rate_per_hour` | vehicles/hour | Arrival rate expressed per hour. |
+| `period` | seconds | Headway between arrivals: fixed for `uniform`, the mean for `poisson`. |
+| `probability` | dimensionless | Probability of one arrival in each second. |
 | `count` | vehicles | Fixed number of generated vehicles. |
 
 `arrival_model` accepts `poisson`, `uniform`, `probability`, or `count`. The
-selected model and arrival value must be compatible.
+selected model and arrival value must be compatible: `poisson` and `uniform`
+both take a rate or a `period`. The simulator's
+[Demand Configuration]({{ '/configuration/demand-config/' | relative_url }}#arrival-models-and-their-parameters)
+page lists which values each model accepts.
 
 ## Optional Flow Attributes
 
@@ -71,26 +74,24 @@ selected model and arrival value must be compatible.
 | `priority_rank` | Numeric order within the class. |
 | `service_class` | Optional mission or service category. |
 
-Unset optional values use simulator defaults. The Editor does not need to write
-those defaults into every flow.
+Unset optional values use simulator defaults. LOFT-Edit does not write those
+defaults into every flow.
 
 ## Vehicle Types
 
-Vehicle types now belong in the same demand document as the flows that reference
-them, under `<vTypes>`. They are not defined in `additional.xml` or a separate
+Vehicle types are defined in the same demand document as the flows that
+reference them, under `<vTypes>`. They are not defined in `additional.xml` or a separate
 `vehicle_profiles.json` file.
 
-## Editor Surfaces
+## Where to Edit Flows
 
 - **Demand Panel > Add** creates route or OD flows.
 - Selecting a saved flow displays its fields in **Tags/Memberships**.
 - Double-clicking a field there edits the XML through the schema-aware writer.
 - **Delete** removes the selected flow.
 
-The panel intentionally has no **Edit** button. Editing a flow means editing its
-fields in **Tags/Memberships**, which preserves JOSM undo, validation, and
-multi-select behavior. The removed button only reopened the flow-creation dialog
-and did not provide a separate editing surface.
+Edit a flow's fields in **Tags/Memberships**, which keeps JOSM undo,
+validation, and multi-select behavior.
 
-See [Edit Demand]({{ '/airspace-editor/user-guide/edit-demand/' | relative_url }}) for the UI
+See [Demand Panel]({{ '/airspace-editor/user-guide/edit-demand/' | relative_url }}) for the UI
 steps.

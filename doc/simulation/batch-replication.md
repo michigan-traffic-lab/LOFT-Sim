@@ -66,7 +66,9 @@ Each run keeps the XML outputs its configuration enables, written into its own
 `fcd_output.xml`, ...) rather than the `file` names in the configuration. The
 pre-flight configuration above enables six, about 27 MB per run.
 `--batch-disable-xml-outputs` leaves only `simulation_config.xml` and
-`metrics.json` in each run folder.
+`metrics.json` in each run folder, and the metrics derived from the XML
+outputs are then missing from `metrics.json` (see
+[Batch Metrics](../output-files/#batch-metrics)).
 
 Each `metrics.json` reports the seed, active model configuration, workload
 counts, timing breakdown, policy metadata, intervention count, and fast-time
@@ -76,6 +78,11 @@ per-run records, and mean, standard deviation, minimum, and maximum for numeric
 metrics.
 
 ## Paper Benchmark
+
+The numbers in this section were measured with the simulator version used for
+the paper. The branch `archive/paper-reproduction` keeps that behaviour.
+The simulator has been corrected since, so the current version gives different
+plan and delivery counts for the same scenario and seeds.
 
 The paper batch benchmark was run on a Linux x86_64 workstation with an AMD
 Ryzen 9 9950X processor using Python 3.13. The machine has 16 physical

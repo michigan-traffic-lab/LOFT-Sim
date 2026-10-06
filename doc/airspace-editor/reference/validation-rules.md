@@ -7,7 +7,7 @@ permalink: /airspace-editor/reference/validation-rules/
 
 # Validation Rules Reference
 
-This page is maintained against the current validator implementation, not the older handover notes. Use it when a validation report shows a `LOFT-V-*` code and you need to know what it means.
+This page follows the current validator. Use it when a validation report shows a `LOFT-V-*` code and you need to know what it means.
 
 ## How to Read Rule Codes
 
@@ -37,18 +37,18 @@ Fix these before exporting or running a simulation.
 | `LOFT-V-H27` | network | The simulator loader rejects the network. | Read the loader message in the report, then fix the referenced schema or geometry issue. |
 | `LOFT-V-H32` | airspace node | A corridor node, waypoint, intersection, diverging point, or vertiport is missing `altitude`, or the value cannot be parsed. | Add a finite altitude value. Use meters by default, or include a supported unit such as `ft`. |
 | `LOFT-V-H40` | CNS site node | A communication, navigation, or surveillance site is missing `coverage_radius`, or the radius is not positive. | Set a positive `coverage_radius`. |
-| `LOFT-V-H43` | demand flow | A `<flow>` row breaks the generated flow record: an unknown attribute, or a one-of group (path, arrival) not satisfied exactly once. | Author exactly one path choice and exactly one arrival parameter, and remove attributes the loader does not read. |
-| `LOFT-V-H45` | demand flow | A demand `origin`, `destination`, or `route` names a node or route the scenario does not contain. | Correct the demand reference, or author the missing node or route. |
+| `LOFT-V-H43` | demand flow | A `<flow>` row breaks the generated flow record: an unknown attribute, or a one-of group (path, arrival) not satisfied exactly once. | Set exactly one path choice and exactly one arrival parameter, and remove attributes the loader does not read. |
+| `LOFT-V-H45` | demand flow | A demand `origin`, `destination`, or `route` names a node or route the scenario does not contain. | Correct the demand reference, or create the missing node or route. |
 
 ## Warnings
 
-Warnings do not block loading, but they usually mean the simulator will ignore something or the authored network may behave differently than expected.
+Warnings do not block loading, but they usually mean the simulator will ignore something or the network you built may behave differently than expected.
 
 | Rule | Object | Trigger | Fix or review action |
 | --- | --- | --- | --- |
 | `LOFT-V-H30` | route relation | One route's demand exceeds its bottleneck corridor capacity. A **warning**, not an error: the capacity comes from an editor-assumed in-trail headway, and the simulator loads such a network without complaint. | Lower the route flow, raise the corridor speed, or accept it as a design point. |
 | `LOFT-V-H31` | corridor way | Multiple route flows sharing one corridor add up above that corridor's assumed capacity. A **warning**, for the same reason as `LOFT-V-H30`. | Lower one or more route flows, raise capacity, or redesign routes to reduce shared load. |
-| `LOFT-V-H34` | corridor pair | Two corridors that share no node come closer horizontally than the sum of their `geofencing_buffer` values where their altitudes are less than `corridor_vertical_separation` (30 m) apart. Altitudes come from the corridors' node altitudes and are compared segment by segment, with sloped segments cut into pieces at most 1 m tall. Only corridors with an authored `geofencing_buffer` above `0` are compared; a corridor with a node missing its altitude is skipped (`LOFT-V-H32` reports it). A **warning**: the loader has no opinion on corridor clearance. | Move one corridor, reduce buffer, or separate the corridors vertically. |
+| `LOFT-V-H34` | corridor pair | Two corridors that share no node come closer horizontally than the sum of their `geofencing_buffer` values where their altitudes are less than `corridor_vertical_separation` (30 m) apart. Altitudes come from the corridors' node altitudes and are compared segment by segment, with sloped segments cut into pieces at most 1 m tall. Only corridors that set `geofencing_buffer` explicitly, to a value above `0`, are compared; a corridor with a node missing its altitude is skipped (`LOFT-V-H32` reports it). A **warning**: the loader has no opinion on corridor clearance. | Move one corridor, reduce buffer, or separate the corridors vertically. |
 | `LOFT-V-H04` | topology node | A waypoint, vertiport, intersection, or diverging point is not touched by any corridor way. | Connect it to a corridor, or delete the orphan topology node. CNS sites and contingency landing sites are standalone point assets and are not checked this way. |
 | `LOFT-V-H06` | vertiport node | `pad_count` is present but is not a positive integer. The simulator ignores it with a warning and uses the default `1`. | Delete it to use the default `1`, or set a positive integer. |
 | `LOFT-V-H10` | way | A way has `airspace=yes` but no recognized airspace way gate tag. | Convert it to a corridor or terminal link with `way_type`, or remove `airspace=yes`. |
@@ -73,7 +73,6 @@ Warnings do not block loading, but they usually mean the simulator will ignore s
 | `LOFT-V-S06` | corridor way | `geofencing_buffer` is outside the review range. | Check buffer size against the intended corridor width and separation policy. |
 | `LOFT-V-S07` | corridor way | Corridor length is outside the review range. | Split very long corridors or inspect extremely short fragments. |
 | `LOFT-V-S08` | corridor way | Estimated turn radius is below the required radius at the corridor speed. The radius and the speed the message quotes come from the simulator's own route speed planner, so the quoted cap is the speed the simulator will actually fly, named with the vehicle type it binds on. | Move/split waypoints, increase smoothing control, reduce speed, or add anchor/weight edits carefully. |
-| `LOFT-V-S15` | vertiport node | An `emergency_landing` vertiport is not directly connected to a priority corridor. | Add or reclassify an incident priority corridor if emergency access is required. |
 | `LOFT-V-S19` | corridor pair | Two corridors compared as for `LOFT-V-H34`, with the same altitude rule, keep their buffers apart but come closer than the buffer sum plus `corridor_proximity_margin` (10 m). | Review horizontal and vertical separation. This is an advisory geometry threshold. |
 | `LOFT-V-S30` | CNS site node | A CNS site carries non-canonical parameter tags the simulator does not read. | Delete retired tags and keep only current model parameters. |
 | `LOFT-V-S32` | CNS site node | `min_quality` or `max_quality` is outside `[0, 1]`. | Set quality values between `0` and `1`. |
@@ -87,12 +86,12 @@ These messages explain defaults or loader behavior. They normally do not require
 | `LOFT-V-H05` | vertiport node | `pad_count` is absent, so the simulator default of `1` applies. |
 | `LOFT-V-H12` | network | Optional corridor attributes such as `nominal_speed` or `vehicle_access` are unset and simulator defaults apply. |
 | `LOFT-V-H27` | network | Simulator loader dry-run succeeded and reported its load summary or default messages. |
-| `LOFT-V-H28` | corridor way | The simulator will auto-split a corridor at an interior topology boundary. Normalize topology if you need stable authored IDs. |
+| `LOFT-V-H28` | corridor way | The simulator will auto-split a corridor at an interior topology boundary. Run **Auto-Split Corridors** if you need a stable ID in the file for every segment. |
 | `LOFT-V-H44` | scenario | Lists present and absent scenario inputs. Missing optional inputs are normal; a missing network is the error branch of this per-message rule. |
 | `LOFT-V-S12` | network | Median speed sanity note comparing regular corridors and vertiport terminal links. |
 | `LOFT-V-S13` | node | Adjacent corridors at one node have a large speed ratio. |
-| `LOFT-V-S16` | network | Which corridor geometry the soft checks ran on — `authored` (the polyline as drawn) or `smoothed` — and what decided it. The decision is the scenario's `config/simulation_config.xml`: the simulator smooths only when `input/additional_file` names a file **and** that file sets `network_smoothing enabled="true"`. An `<additional_file value=""/>` means the file beside the config is deliberately not loaded, so the corridors are checked exactly as drawn. This message also carries the failure branch: if the declared additional file cannot be read, the authored geometry is checked instead and the error is quoted. |
-| `LOFT-V-S33` | node, way, or site | An optional authored tag only restates the simulator default. It may be removed to keep the source minimal. |
+| `LOFT-V-S16` | network | Which corridor geometry the soft checks ran on — `authored` (the polyline as drawn) or `smoothed` — and what decided it. The decision is the scenario's `config/simulation_config.xml`: the simulator smooths only when `input/additional_file` names a file **and** that file sets `network_smoothing enabled="true"`. An `<additional_file value=""/>` means the file beside the config is deliberately not loaded, so the corridors are checked exactly as drawn. This message also carries the failure branch: if the declared additional file cannot be read, the polyline as drawn is checked instead and the error is quoted. |
+| `LOFT-V-S33` | node, way, or site | An optional tag written in the file only restates the simulator default. It may be removed to keep the source minimal. |
 
 ## Capacity Checks
 

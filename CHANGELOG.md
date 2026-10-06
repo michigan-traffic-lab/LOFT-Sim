@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+- **Docs use plain words, and the network pages moved.**
+  - The documentation says "editing", "drawn", "set" and "created" where it
+    said "authoring" and "authored".
+  - The Network authoring pages moved to `/airspace-editor/network-editing/`
+    (overview, Airspace Objects, Routes and Smoothing). The old URLs redirect
+    there and keep the `#section` part, so a LOFT-Edit help button that opens
+    an old address still lands on the right section.
+  - Every documentation page now shows its title.
+
+- **Clearer rejection of bad input.**
+  - A `<vType>` row named after an alias of a built-in type (`quad`,
+    `multirotor`, `multi_rotor`, `fixedwing`, `passenger_evtol`,
+    `hybrid_vtol`, `vtol`, `emergency`) is now a load error. Such a row used
+    to change the built-in type for every flow instead of defining a new
+    type. Name the row `quadrotor`, `fixed_wing` or `hybrid` to override a
+    built-in, or choose another name for a new type.
+  - `loft-sim validate` and `schema/simulation_config.xsd` reject a negative
+    `time.begin`; they used to accept values down to just above -1 s.
+  - `loft-sim run` and `dump-effective-config` report a rejected
+    configuration in one line (`batch` does so for `simulation_config.xml`
+    itself), such as
+    `loft-sim run: error: ... (set LOFT_DEBUG=1 for a traceback)`, and exit
+    with status 1 instead of printing a traceback. Set the environment
+    variable `LOFT_DEBUG=1` to get the full traceback (see
+    `doc/simulation/cli.md`, "Errors").
+  - A network element without its `node_id`, `corridor_id` or `route_id` is
+    rejected with a message that points at the LOFT-V-H01 Fix in LOFT-Edit
+    (Validation > Validate), where the message appears under LOFT-V-H27. It
+    used to name the editor's retired Enrich action.
+
+- **ACI and viewer.**
+  - `aci.start()` lists under `session_overrides` only the input files the
+    caller passed; a network or demand file read from the configuration is
+    no longer reported as an override.
+  - The browser viewer's tab is titled "LOFT-Sim Viewer" instead of "UAM
+    Simulator", from the next viewer release (`ui-v*`) that `loft-sim` pins.
+
+- **The paper's results do not change.** None of these changes touches what
+  `experiments/run_ops_mode_comparison.py` runs on `case_study`, and the
+  golden fingerprints did not move.
+
 - **Interval outputs stay on their sampling grid in long runs.** The sample
   times used to drift one step late after about 3509 s at the default 0.2 s
   step (earlier at smaller steps): fcd rows landed on x.2 s instead of x.0 s,

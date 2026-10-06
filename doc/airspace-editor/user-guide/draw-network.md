@@ -49,8 +49,9 @@ page.
 
 - Draw airspace network geometry on `airspace_network.osm` and infrastructure
   points on `infrastructure.osm`.
-- Use the **Auto-Split Corridors** sidebar action when one way crosses an
-  interior branch/topology node or only part of it needs another `way_type`.
+- Use the **Auto-Split Corridors** sidebar action when a way passes through a
+  shared, intersection, diverging or vertiport node. Use **Split at Selected
+  Node** when only part of a way needs another `way_type`.
 - The green check mark in the Layers panel marks the active editable layer.
 - A selected layer row is not necessarily the active layer.
 - Yellow download-boundary hatching is JOSM context, not editable network

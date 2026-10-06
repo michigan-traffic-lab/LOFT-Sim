@@ -69,10 +69,10 @@ Shape and resolution are separate concerns. `method`, `tension`,
 | `method` | name | `catmull_rom` | One of `catmull_rom`, `bspline`, `nurbs`, `chaikin`. Historical aliases are rejected |
 | `resolution` | metres | `10.0` | Target spacing of the output polyline. The single resolution knob for every method |
 | `chaikin_iterations` | count | `2` | Corner-cutting passes for `chaikin`. A shape knob: it sets how much the corners are cut, not the output spacing |
-| `tension` | ratio | `0.0` | Catmull-Rom tension. Tangents scale with `1 - tension`, so a HIGHER value hugs the authored polyline and RAISES peak curvature |
+| `tension` | ratio | `0.0` | Catmull-Rom tension. Tangents scale with `1 - tension`, so a HIGHER value hugs the drawn polyline and RAISES peak curvature |
 | `parameterization` | name | `centripetal` | Catmull-Rom knot spacing: `centripetal` or `uniform`. `uniform` is legacy only |
 | `smooth_z` | boolean | `false` | Smooth XYZ; otherwise smooth XY and restore altitude by source arc length |
-| `clamp_smoothed_altitude` | boolean | `true` | With `smooth_z`, hold each altitude inside the band of its two bracketing authored waypoints |
+| `clamp_smoothed_altitude` | boolean | `true` | With `smooth_z`, hold each altitude inside the band of the two drawn waypoints on either side of it |
 | `way_types` | list | `all` | Restrict smoothing to these `way_type` structural classes (`corridor`, `vertiport_terminal`) |
 | `preserve_vertiport_interfaces` | boolean | `true` | Skip ways whose `way_type` is `vertiport_terminal` |
 | `blend_endpoint_tangents` | boolean | `false` | Take the Catmull-Rom endpoint tangent across a shared node from the neighbouring corridor |
@@ -88,7 +88,7 @@ are rejected with a message naming the replacement. They were not renamed:
   jumped straight to the corridor end, and `nurbs` silently downsampled. On a
   3.1 km, 120-waypoint corridor the B-spline output had a 1.6 km gap in it.
 - `samples_per_segment` was a per-segment count, so the output spacing depended
-  on how densely the corridor happened to be authored.
+  on how densely the corridor happened to be drawn.
 - `corridor_types` keyed a GEOMETRY decision on the retired `corridor_type`
   label, and a label must drive no behaviour. Use `way_types`.
 
@@ -109,7 +109,7 @@ silently.
 
 ### Interpolating versus approximating methods
 
-`catmull_rom` passes through every authored waypoint. `nurbs` passes through
+`catmull_rom` passes through every drawn waypoint. `nurbs` passes through
 the waypoints tagged `smoothing_anchor` and is pulled toward the others by
 `smoothing_weight`.
 
@@ -118,14 +118,14 @@ interior waypoints as control points only. A uniform cubic B-spline misses an
 interior waypoint by `|P[i-1] + P[i+1] - 2*P[i]| / 6`, which at a right-angle
 corner with equal legs of length `L` is `0.236 * L` — 118 m on a 500 m leg,
 far outside a 40 m geofence buffer. That is fine where the waypoint is only a
-shape hint, and wrong where the author placed it to skirt an obstacle. The
+shape hint, and wrong where the waypoint was placed to skirt an obstacle. The
 loader computes this deviation and warns, naming the corridor, whenever it
 exceeds that corridor's `geofencing_buffer`.
 
 ### `tension` direction
 
 `tension = 0` gives the standard Catmull-Rom tangents. `tension = 1` zeroes
-them, degenerating the curve back onto the authored polyline. Peak curvature
+them, degenerating the curve back onto the drawn polyline. Peak curvature
 therefore RISES with tension: at `0.8` the minimum turn radius is roughly a
 fifth of what it is at `0`. Values above about `0.2` produce a path that is
 harder to fly, not smoother.
@@ -138,13 +138,16 @@ and names the corridor, the curvature, and the limit; it is never rejected. It
 matters because guidance answers an unflyable curve by cutting the corner, so
 the flown path leaves the centerline the geofence buffer is drawn around.
 
-### Editor parity
+### Parity with LOFT-Edit
 
-`preserve_vertiport_interfaces` and `blend_endpoint_tangents` exist so the
-Editor's preview geometry equals the flown geometry. Both defaults match what
-the Editor writes.
+`preserve_vertiport_interfaces` and `blend_endpoint_tangents` exist so
+LOFT-Edit's smoothing preview equals the flown geometry. Both defaults match
+what LOFT-Edit's **Configure Corridor Smoothing** dialog writes. The
+`loft-edit write-additional` command-line writer differs: it turns
+`blend_endpoint_tangents` on unless it is given
+`--smoothing-no-blend-endpoint-tangents`.
 
-**`preserve_vertiport_interfaces`** keeps a terminal way exactly as authored.
+**`preserve_vertiport_interfaces`** keeps a terminal way exactly as drawn.
 Terminal ways carry the vertical departure/arrival legs, and smoothing them
 moves the vertical profile away from the pad.
 
@@ -160,7 +163,7 @@ unique downstream neighbour — exactly the interior Catmull-Rom tangent, so the
 curve is C1-continuous across the corridor boundary. A blend needs an
 unambiguous neighbour: at a network end, or at a diverging/merging node with
 several candidates, that endpoint keeps its mirrored control point. Endpoints
-themselves stay pinned to the authored waypoints in both cases, and the
+themselves stay pinned to the drawn waypoints in both cases, and the
 neighbour geometry is read before any corridor is rewritten, so the result does
 not depend on corridor order.
 

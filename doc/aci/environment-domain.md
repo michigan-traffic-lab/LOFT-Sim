@@ -14,8 +14,20 @@ a runtime controller. It does not replace the configured environment model.
 | Effective runtime environment state | `aci.environment.getSnapshot()` |
 | Conditions at a 3D location and time | `aci.environment.getSample(x, y, z, *, time=None, vicinity_density_veh_per_km=0.0, corridor_id=None)` |
 
-Samples may include wind, air density, temperature, navigation quality, and
-communication quality, depending on the active environment model.
+`getSample()` always returns six keys, and unlike the rest of ACI they name
+their units:
+
+| Key | Meaning |
+| --- | --- |
+| `wind_mps` | Wind vector `[x, y, z]`, m/s |
+| `density_kgpm3` | Air density, kg/m³ |
+| `temperature_c` | Air temperature, °C |
+| `nav_quality`, `comm_quality`, `visibility_quality` | Dimensionless quality in `[0, 1]` |
+
+`vicinity_density_veh_per_km` is the local traffic density to assume at the
+point (vehicles per km). Higher values lower `nav_quality` and
+`comm_quality` through the `environment.nav_quality_density_penalty` and
+`environment.comm_quality_density_penalty` settings.
 
 The arguments after `x, y, z` are keyword-only: write
 `getSample(x, y, z, time=10.0)`, not `getSample(x, y, z, 10.0)`. ACI commands

@@ -14,9 +14,9 @@ recommended-defaults showcase that the tutorials draw inputs from):
 | Path | Purpose |
 | --- | --- |
 | `config/simulation_config.xml` | Input references, run time, physical/environment settings, visualization, and outputs |
-| `config/demand_config.xml` | Demand streams and request defaults |
+| `config/demand_config.xml` | Demand flows (`<flows>`) and vehicle types (`<vTypes>`) |
 | `config/operation_strategy.xml` | Optional strategic, tactical, and contingency operation baseline |
-| `network/airspace_network.osm` | 3D Digital Airspace Network authored in the editor (only legacy scenarios ship a separate `_enriched` file) |
+| `network/airspace_network.osm` | 3D Digital Airspace Network built in LOFT-Edit. The older `default` scenario, which the tutorials and the examples on these pages use, names it `airspace_network_enriched.osm` |
 | `network/infrastructure.osm` | Optional CNS infrastructure sites layer |
 | `config/additional.xml` | Optional geometry smoothing and measured corridor overrides (vehicle types live in `demand_config.xml` `<vTypes>`) |
 
@@ -37,8 +37,9 @@ They are generated from the loader's own definitions by
 `tools/generate_xsd.py`, never hand-written, and CI fails both when a schema
 falls behind the loader and when a shipped config disagrees with its schema.
 The schemas encode the three vocabulary rules structurally: SI base units are
-implicit so no attribute name carries a unit suffix, every value is an
-attribute and never element text, and nesting only groups.
+implicit, so an attribute name carries a unit suffix only for a value in a
+non-SI unit, spelled out in full (`arrival_rate_per_hour`); every value is an
+attribute and never element text; and nesting only groups.
 
 ## Ownership Rules
 
@@ -50,9 +51,21 @@ attribute and never element text, and nesting only groups.
 | Time, seed, physical models, environment, viewer, outputs | Simulation-config XML |
 | Real-time intervention | ACI Python controller; never declared in XML |
 
-This ownership keeps Simulation Core stable and makes network, demand, and
-strategy independently reusable. Unknown/legacy keys are rejected instead of
-silently creating compatibility aliases.
+This ownership keeps the simulator stable and makes network, demand, and
+strategy independently reusable. Retired and unknown keys in
+`simulation_config.xml`, `demand_config.xml` and `operation_strategy.xml` are
+rejected with a message instead of being silently mapped to new names. The
+checks are not uniform everywhere:
+
+- `additional.xml` does not reject unknown sections or attributes; a
+  misspelled smoothing attribute is ignored and its default applies.
+- Model and arrival names are matched without regard to case, and a few short
+  value aliases are accepted (for example `quad` for the `quadrotor` vehicle
+  type and `fastest` for the `shortest_path` routing mode).
+- A demand `probability` outside 0 to 1, a negative `count`, and a negative
+  `begin` or `end` are clamped to the valid range without a message. A
+  negative rate or `period` is not clamped silently: it is rejected, because
+  the arrival needs a positive one.
 
 ## Common Edits
 
@@ -63,7 +76,8 @@ silently creating compatibility aliases.
 | Select 4D, DCB, following, junction, or contingency behavior | `operation_strategy.xml` |
 | Add an exact local rule | `tactical.element_overrides` keyed by the element's semantic `element_id` (a `node_id` or `corridor_id`) |
 | Add a reusable class rule | `tactical.class_defaults`, as a `<class name="..."/>` row |
-| Change environment, physics or output settings, or the default vehicle type and cruise speed | `simulation_config.xml` |
+| Change environment, physics or output settings, or the cruise speed | `simulation_config.xml` |
+| Change the vehicle type a flow flies | `demand_config.xml`, the `<flow>` row's `vehicle_type`; a row that sets none flies `hybrid`, whatever `vehicle.vehicle_type` says |
 | Change a vehicle type's performance or dynamics parameters | `demand_config.xml`, a `<vType>` row in `<vTypes>` |
 | Add a custom vehicle type | `demand_config.xml`, in `<vTypes>` |
 | Implement a real-time custom controller | Python ACI script |
@@ -73,9 +87,10 @@ silently creating compatibility aliases.
 `simulation_config.xml` is LOFT-Sim's `.sumocfg`: a section groups, and every
 setting is its own element carrying a `value` attribute. Every OTHER
 configuration document is attribute-style — one record is one element and its
-values are that element's own attributes. Keys carry no unit suffix; SI base
-units (s, m, m/s, kg, Hz, W, J, deg) are implicit and each configuration page
-documents the unit of every key.
+values are that element's own attributes. SI base units (s, m, m/s, kg, Hz,
+W, J, deg) are implicit, so a key carries a unit suffix only for a non-SI unit
+(`arrival_rate_per_hour`), and each configuration page documents the unit of
+every key.
 
 ```xml
 <simulation_config>

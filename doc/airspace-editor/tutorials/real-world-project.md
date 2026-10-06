@@ -35,7 +35,7 @@ terminal links, one protected intersection, one diverging point, route
 relations, contingency landing sites, CNS infrastructure, route-flow demand, and
 LOFT-Sim configuration files. It is small enough for new users to understand the
 complete data model, but rich enough to exercise the major editor functions:
-map-based authoring, path smoothing, route creation, demand editing, validation,
+map-based network drawing, path smoothing, route creation, demand editing, validation,
 export, and LOFT-Sim execution.
 
 ![Ann Arbor North Campus sample project]({{ '/figures/editor/sample-demo-project.webp' | relative_url }})
@@ -47,7 +47,10 @@ demonstrations, regression checks, and end-to-end simulation tests. It should be
 treated as a workflow and capability demonstration rather than a calibrated
 capacity estimate for real Ann Arbor operations.
 
-Open it from the project launcher with **Open Existing Project**. Choosing
+To explore it, copy `examples/sample_demo` into `workspace/` and open the copy
+from the project launcher with **Open Existing Project**. Opening
+`examples/sample_demo` itself also works, but saving then changes the example
+tracked in the repository. Choosing
 **Ann Arbor sample project** when you create a new project starts a project
 under `workspace/` from the sample's network, CNS layer and base map, with
 empty demand and default configuration. The LOFT-Sim repository carries the
@@ -65,7 +68,7 @@ operation, and student experiential learning. This makes it a natural
 large-scale example for showing how LOFT-Edit can represent an airspace concept
 that is connected to a real regional mobility initiative.
 
-As authored in the editor, the M-Air project used a background map covering the
+As built in the editor, the M-Air project used a background map covering the
 Ann Arbor--Dearborn--Detroit region. The editable airspace layer modelled
 connections among M-Air-related vertiports, including Ann Arbor/Mcity, Dearborn,
 Detroit UMCI, and Willow Run. The project included bidirectional corridor
@@ -87,4 +90,6 @@ The M-Air exported package is kept in the LOFT-Sim repository as
 LOFT-Sim while its inputs are being completed. That folder is a simulation
 package rather than a LOFT-Edit project (it has no `scenario.json`), so to
 inspect it in the editor, open its `network/airspace_network.osm` with JOSM's
-**File > Open**.
+**File > Open**. The regional background map is not kept: the package's
+`simulation_config.xml` points at the shared North Campus base map,
+`example/basemap/ann_arbor_north_campus.osm`.

@@ -22,7 +22,7 @@ is not exposed as an ACI domain.
 | Vehicle holding the junction access grant (at most one) | `aci.junction.getVehicleIDs(junctionID)` |
 | Vehicles registered for access at the stop line, in FCFS order | `aci.junction.getQueue(junctionID)` |
 | Whether a vehicle holds the access grant | `aci.junction.getOccupancy(junctionID)` |
-| Effective closure state, reason, and source | `aci.junction.getClosure(junctionID)` |
+| Effective closure: `closed`, `closed_until`, `reason`, and `source` | `aci.junction.getClosure(junctionID)` |
 | Closure source only | `aci.junction.getClosureSource(junctionID)` |
 | Effective tactical rule | `aci.junction.getTacticalRule(junctionID)` |
 | Tactical-rule source | `aci.junction.getTacticalRuleSource(junctionID)` |
@@ -61,7 +61,11 @@ sequencing but retains the non-bypassable hard node-conflict guard.
 
 The property-source map has separate `closure` and `tactical_rule` entries, so
 a tactical-rule override never makes an internal closure appear to come from
-ACI.
+ACI. The two normally come from different sources, so the aggregate
+`getControlSource()` is usually `mixed` even before any ACI command; check for
+`"aci"` in `getControlSources(junctionID).values()` instead.
+
+`getOccupancy()` is a `bool` here, unlike the corridor domain's vehicle count.
 
 Successful commands return `ok`, `action`, `target_id`, and `time` together
 with command-specific values. Invalid commands raise `ACIException` without a

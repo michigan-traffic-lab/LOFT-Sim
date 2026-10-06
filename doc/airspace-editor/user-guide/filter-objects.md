@@ -7,7 +7,7 @@ permalink: /airspace-editor/user-guide/filter-objects/
 
 # Filter Objects
 
-The Editor no longer keeps a separate filter-preset menu. Use JOSM's native Filter panel when you want to temporarily hide, show, or isolate objects by tag.
+Use JOSM's native Filter panel to temporarily hide, show, or isolate objects by tag.
 
 ## Open the Filter Panel
 
@@ -39,7 +39,7 @@ notice on the map report how many objects are disabled.
 
 | Purpose | Query |
 | --- | --- |
-| Show all authored corridor ways | `way_type=*` |
+| Show every corridor way that carries a `way_type` tag | `way_type=*` |
 | Show regular corridor ways | `way_type=corridor` |
 | Show vertiport terminal links | `way_type=vertiport_terminal` |
 | Show all airspace nodes | `node_type=*` |

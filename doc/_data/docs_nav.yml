@@ -63,14 +63,14 @@ sections:
         url: /airspace-editor/visualization/
       - title: Export Package
         url: /airspace-editor/user-guide/export-package/
-      - title: Network authoring
+      - title: Network editing
         heading: true
-      - title: Network Authoring Overview
-        url: /airspace-editor/network-authoring/
+      - title: Network Editing Overview
+        url: /airspace-editor/network-editing/
       - title: Airspace Objects
-        url: /airspace-editor/network-authoring/objects/
+        url: /airspace-editor/network-editing/objects/
       - title: Routes and Smoothing
-        url: /airspace-editor/network-authoring/routes-and-smoothing/
+        url: /airspace-editor/network-editing/routes-and-smoothing/
       - title: Configuration files
         heading: true
       - title: Configuration Overview

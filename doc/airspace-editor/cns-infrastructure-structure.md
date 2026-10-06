@@ -14,9 +14,9 @@ it up as `input.infrastructure_file` in `simulation_config.xml`, and LOFT-Sim
 reads that layer directly and derives the support conditions at session start
 (`loft.environment.infrastructure`).
 
-The path from authoring to simulation effect:
+From placing a site in the editor to its effect in the simulation:
 
-1. **Place a site in the Editor** from **Presets > LOFT-Edit Objects >
+1. **Place a site in LOFT-Edit** from **Presets > LOFT-Edit Objects >
    Infrastructure**, or right-click an isolated node on the infrastructure
    layer and choose **Create from LOFT Preset**. The three site presets are:
    - Communication Site (`node_type=comm_site`)
@@ -39,7 +39,7 @@ The path from authoring to simulation effect:
 Core flow:
 
 ```text
-Editor site (node on network/infrastructure.osm, canonical SI-implicit keys)
+LOFT-Edit site (node on network/infrastructure.osm, canonical SI-implicit keys)
   -> simulation_config.xml input.infrastructure_file
   -> LOFT-Sim derives support at session start (per-corridor quality +
      network-aggregate uncertainty)
@@ -58,9 +58,10 @@ re-create its sites in `network/infrastructure.osm` with
 **Presets > LOFT-Edit Objects > Infrastructure** and remove the retired site
 sections and keys.
 
-Parameter keys carry no unit suffix: SI base units are implicit, and each
-key's unit is documented in `docs/airspace_tag_schema.md` of the LOFT-Edit
-repository rather than encoded in its name.
+Parameter keys carry no unit suffix; each key has one fixed unit (metres,
+seconds, dBm, dB, Hz and so on), listed under
+[CNS Site Tags]({{ '/airspace-editor/reference/tags-and-relations/' | relative_url }}#cns-site-tags)
+rather than encoded in its name.
 
 Short distinction:
 

@@ -6,7 +6,7 @@ Detroit, 10 corridors over 32 nodes, flown at a 14 m/s nominal speed. Where
 — trips are long relative to the observation window, which makes it the
 natural testbed for en-route behavior over sustained cruise.
 
-Authored in LOFT-Edit. Its editable project is not shipped with the
+Created in LOFT-Edit. Its editable project is not shipped with the
 [LOFT-Edit repository](https://github.com/michigan-traffic-lab/LOFT-Edit), so this copy,
 the simulator-side import, is the only one. Its `background_osm_file` points
 at the shared [`example/basemap/`](../../basemap/README.md) map.
@@ -20,7 +20,7 @@ cruise and consume energy), but its inputs are incomplete:
   project treats as a defect, so the file was deliberately **not
   imported**. When the scenario gets real CNS sites, add the layer and
   declare it in one commit.
-- corridors carry no authored `altitude` tag yet (the loader's default
+- no corridor sets an `altitude` tag yet (the loader's default
   applies).
 - the background map is the North Campus extract, which does not cover the
   Willow Run–Detroit extent; the viewers draw no buildings east of Ann Arbor.

@@ -28,7 +28,8 @@ This repository keeps its full history, so nothing large goes in here:
 doc/
   _config.yml            Jekyll settings; header_pages defines the top navigation
   _data/docs_nav.yml     full documentation map (sections and pages)
-  _layouts/default.html  the single layout: landing page, docs pages, search modal, footer
+  _layouts/default.html  the base layout: landing page, docs pages, search modal, footer
+  _layouts/page.html     docs pages without their own `# ` heading: shows `title` as the H1
   _includes/             MathJax include (currently unused by the layout)
   assets/css/style.scss  shared styling (minima base + docs), imports product styles
   _sass/_product.scss    product-page typography, diagrams and desktop layout
@@ -54,6 +55,15 @@ doc/
 Every page carries `permalink:` front matter; internal links use
 `{{ '/path/' | relative_url }}` (or `../path/` relative links), never raw
 `.md` file names, so they resolve under the GitHub Pages base path.
+
+When a page moves, keep its old file as a redirect stub: front matter
+`layout: default`, the OLD `permalink`, `redirect_to:` the new URL and
+`search: false`, plus one line linking the new page. Old bookmarks keep
+working, and so do the panel help buttons of LOFT-Edit releases already
+installed, which open fixed URLs (`HelpLinks.java` in the LOFT-Edit plugin).
+The redirect keeps the URL's `#fragment`. `airspace-editor/network-authoring.md`,
+`airspace-editor/network-authoring/` and `simulation/traffic-model-architecture.md`
+are such stubs.
 
 The product page uses small, editable SVG illustrations for airspace resources
 and vehicle execution. Resource and vehicle readouts are labeled illustrative;

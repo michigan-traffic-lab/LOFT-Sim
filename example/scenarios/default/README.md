@@ -33,7 +33,7 @@ example/scenarios/default/
 ```
 
 Two current-contract inputs this scenario declares but does not populate,
-because it has no authored content for them yet — the input rows say so
+because no content has been created for them yet — the input rows say so
 explicitly rather than being absent, so "deliberately not loaded" and
 "forgotten" stay distinguishable:
 

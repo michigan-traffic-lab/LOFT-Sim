@@ -90,10 +90,10 @@ a moment with the sign of `getVerticalSpeed()`. Do not treat a single
 | Actual departure time | `aci.vehicle.getActualDepartureTime(vehicleID)` |
 | Departure delay | `aci.vehicle.getDepartureDelay(vehicleID)` |
 | Planned free-flow arrival time from the current position | `aci.vehicle.getETA(vehicleID)` |
-| Leader vehicle ID | `aci.vehicle.getLeaderID(vehicleID)` |
-| Follower vehicle ID | `aci.vehicle.getFollowerID(vehicleID)` |
-| Time headway | `aci.vehicle.getTimeHeadway(vehicleID)` |
-| Space headway | `aci.vehicle.getSpaceHeadway(vehicleID)` |
+| Leader: the next vehicle ahead on the same corridor (`""` when none) | `aci.vehicle.getLeaderID(vehicleID)` |
+| Follower: the next vehicle behind on the same corridor (`""` when none) | `aci.vehicle.getFollowerID(vehicleID)` |
+| Time headway: space headway / own along-path speed, with the speed floored at 0.1 m/s (s; `None` without a leader) | `aci.vehicle.getTimeHeadway(vehicleID)` |
+| Space headway: along-path distance to the leader (m; `None` without a leader) | `aci.vehicle.getSpaceHeadway(vehicleID)` |
 | Safety-constrained allowed speed | `aci.vehicle.getAllowedSpeed(vehicleID)` |
 | Effective target speed | `aci.vehicle.getTargetSpeed(vehicleID)` |
 | Raw target requested through ACI, or `None` | `aci.vehicle.getRequestedTargetSpeed(vehicleID)` |
@@ -106,6 +106,9 @@ respects the active corridor, resource, separation, and vehicle envelope. Use
 `getRequestedTargetSpeed()` only when the unfiltered ACI request is needed for
 diagnostics.
 
+Leader, follower and headways only look along the vehicle's current corridor.
+A stopped vehicle's time headway can reach hundreds of seconds.
+
 `getHold()` reports exactly the state installed by `aci.vehicle.hold()`, so it
 changes immediately when `hold()` or `resume()` is called. In contrast,
 `getEffectiveHold()` reports whether the vehicle is currently held for *any*
@@ -113,8 +116,8 @@ reason. This includes an ACI hold, controlled-junction sequencing, vertiport
 pad capacity and a closed downstream element. It also includes a vehicle that
 has stopped in the queue behind such a vehicle, whether that queue is behind
 a held leader on the same corridor or behind the vehicles waiting at a closed
-element. `reason` names the constraint and is empty while `active` is
-`False`.
+element. Both return `{"active": ..., "reason": ...}`; `reason` names the
+constraint and is empty while `active` is `False`.
 
 `getWaitingTime()` (and `waiting_time` in the trip output) counts only the
 time a vehicle spends in the `WAITING` state. A vehicle enters `WAITING` only
@@ -139,9 +142,9 @@ held.
 
 | Information | Python method |
 | --- | --- |
-| Accumulated energy | `aci.vehicle.getEnergyConsumption(vehicleID)` |
-| State of charge, when modelled | `aci.vehicle.getSOC(vehicleID)` |
-| Current power, when modelled | `aci.vehicle.getPower(vehicleID)` |
+| Accumulated energy (J) | `aci.vehicle.getEnergyConsumption(vehicleID)` |
+| State of charge (fraction, 0 to 1) | `aci.vehicle.getSOC(vehicleID)` |
+| Current electrical power (W) | `aci.vehicle.getPower(vehicleID)` |
 
 ## Change State
 
@@ -154,12 +157,18 @@ held.
 | Set a persistent target-speed override | `aci.vehicle.setTargetSpeed(vehicleID, speed)` |
 | Linearly transition from the current along-path speed to a target, then restore tactical control | `aci.vehicle.slowDown(vehicleID, speed, duration)` |
 | Restore tactical-model speed selection | `aci.vehicle.clearTargetSpeed(vehicleID)` |
-| Set a target distance headway | `aci.vehicle.setTargetHeadway(vehicleID, headway)` |
+| Raise the minimum following distance (m) | `aci.vehicle.setTargetHeadway(vehicleID, headway)` |
 | Restore the tactical-model headway | `aci.vehicle.clearTargetHeadway(vehicleID)` |
 
 Speed and headway targets remain subordinate to hard dynamic and safety
 constraints. `resume()` clears an ACI hold; it does not confirm or release the
 request that originally created the vehicle.
+
+`setTargetHeadway()` takes a distance in metres (at least `0`) and can only
+widen spacing: the tactics follow at the larger of the corridor's
+`min_headway` and this value, so a value below `min_headway` has no effect,
+although the result echoes it. It has no effect under the `constant_speed`
+rule, which does not follow a leader.
 
 `hold()` on a vehicle that is still `IDLE` at its origin keeps it on the
 ground. The vehicle leaves the pad queue, gives back any pad slot or
@@ -172,10 +181,12 @@ along-path speeds: the speed along the corridor centreline. In level cruise
 this equals `getSpeed()`. It differs during climbs and descents, and while
 the vehicle is pinned at a corridor end.
 
-`slowDown()` requires a finite `duration > 0`. During that interval its raw
-ACI request is linearly interpolated from the vehicle's along-path speed when
-the command is issued to `speed`. The result's `start_speed` reports that
-starting value. Every point on the transition remains subject to
+`slowDown()` requires a finite `duration > 0`. During that interval the
+target is linearly interpolated from the vehicle's along-path speed when the
+command is issued to `speed`. The result's `start_speed` reports that
+starting value. `getTargetSpeed()` shows the interpolated value, while
+`getRequestedTargetSpeed()` reports the final `speed` for the whole
+transition. Every point on the transition remains subject to
 tactical/resource safety limits. At the end instant the temporary command
 expires and the tactical model resumes speed selection; use
 `setTargetSpeed()` when the final target should remain in force.

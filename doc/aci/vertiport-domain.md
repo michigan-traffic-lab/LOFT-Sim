@@ -24,7 +24,7 @@ zones. No special corridor tag is required.
 | Active reservations | `aci.vertiport.getReservations(vertiportID)` |
 | Available release/arrival slots | `aci.vertiport.getAvailableSlots(vertiportID)` |
 | Derived departure and arrival terminal zones | `aci.vertiport.getTerminalZones(vertiportID)` |
-| Effective closure state, reason, and source | `aci.vertiport.getClosure(vertiportID)` |
+| Effective closure: `closed`, `closed_until`, `reason`, and `source` | `aci.vertiport.getClosure(vertiportID)` |
 | Closure source only | `aci.vertiport.getClosureSource(vertiportID)` |
 | Effective tactical rule | `aci.vertiport.getTacticalRule(vertiportID)` |
 | Tactical-rule source | `aci.vertiport.getTacticalRuleSource(vertiportID)` |
@@ -56,7 +56,17 @@ resource admission and hard safety constraints remain active for every rule.
 
 `getControlSources()` reports `closure`, `pad_capacity`, and `tactical_rule`
 independently. For example, an ACI pad-capacity override does not relabel the
-closure or terminal tactical rule.
+closure or terminal tactical rule. The three normally come from different
+sources, so the aggregate `getControlSource()` is usually `mixed` even before
+any ACI command; check for `"aci"` in `getControlSources(vertiportID).values()`
+instead.
+
+`getReservations()` returns one record per active pad reservation:
+`request_id`, `vehicle_id`, `resource_id`, `role`, `start`, `end`,
+`protected_start` and `protected_end` (times in s). `getTerminalZones()`
+returns one record per derived terminal zone: `corridor_id`, `role`
+(`departure` or `arrival`), `start_distance` and `end_distance` (m along that
+corridor).
 
 Successful commands return `ok`, `action`, `target_id`, and `time` together
 with command-specific values. Invalid commands raise `ACIException` without a

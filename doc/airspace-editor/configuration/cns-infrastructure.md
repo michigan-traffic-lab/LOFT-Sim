@@ -19,16 +19,21 @@ For the file-to-simulator data path, see the
 A site lives on one `<node>`:
 
 ```xml
-<node id="-29001" lat="42.2941500" lon="-83.7139000">
+<node id="-29001" lat="42.29415" lon="-83.7139">
   <tag k="node_id" v="site_comm_ncrc" />
   <tag k="node_type" v="comm_site" />
   <tag k="comm_model" v="ppp_2d_sinr" />
   <tag k="comm_protocol" v="cellular_c2_simplified" />
-  <tag k="coverage_radius" v="2600" />
+  <tag k="coverage_radius" v="1300" />
   <tag k="transmit_power" v="33" />
+  <tag k="path_loss_exponent" v="2.8" />
+  <tag k="channel_load" v="0.35" />
   <tag k="channel_group" v="medical_c2" />
 </node>
 ```
+
+This is the communication site of the sample project,
+`examples/sample_demo/network/infrastructure.osm`.
 
 JOSM opens the infrastructure file next to the airspace network, so the device
 values are visible and editable in the standard Tags/Memberships panel, and the

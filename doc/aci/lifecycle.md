@@ -41,7 +41,7 @@ normal studies.
 | `config_file` | path | Simulation-configuration XML |
 | `network_file` | path | Override the Digital Airspace Network file |
 | `demand_file` | path | Override the demand file |
-| `gui` | `bool` or `str` | `True` opens the browser web viewer for this direct session, `False` runs headless; the strings `"web"` and `"none"` select a backend explicitly |
+| `gui` | `bool` or `str` | `True` opens the browser web viewer for this direct session, `False` runs headless; the strings `"web"` and `"none"` select a backend explicitly, and `"vispy"` the legacy desktop viewer (needs the `viz` extra). When omitted, the configuration's `runtime.gui` decides, which is `true` unless the file sets it, so pass `gui=False` for a headless controller |
 | `time_step` | `float` | Override the configured step duration |
 | `begin_time` | `float` | Override the simulation start time |
 | `total_duration` | `float` | Override the run duration |
@@ -57,7 +57,8 @@ The keyword overrides are part of the session's configuration:
 `aci.simulation.getResolvedConfiguration()` reports the effective `time.step`,
 `time.begin`, `time.end`, `time.total_duration` and `runtime.random_seed`, and
 the resolved `input.network_file` / `input.demand_file` when they were
-overridden. It also lists the keywords as given under `session_overrides`.
+overridden. It also lists the overriding keywords under `session_overrides`,
+with `network_file` and `demand_file` as the resolved absolute paths.
 
 An aggregate rate names a number of flights and nothing else, so it can only
 drive a strategic model that generates its own batch from that rate: the
@@ -66,9 +67,11 @@ With no strategic model or a step-by-step model, demand comes from the
 `<flow>` rows of the demand file, and passing a positive `arrival_rate_per_sec`
 or `demand_rate_per_hour` makes `aci.start()` raise `ValueError` instead of
 simulating an empty sky. A rate of `0` is always accepted and means no
-scripted demand (an ACI session then authors its own requests).
+scripted demand (an ACI session then submits its own requests).
 
-Command-list startup is also supported:
+Command-list startup is also supported. It reads only `-c`/`--config`,
+`--gui` and `--nogui` from the list and ignores every other flag, such as
+`--visualization`:
 
 <!-- loft-example: skip - one call in isolation; the complete session is the first block on this page -->
 ```python

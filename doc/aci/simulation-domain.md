@@ -14,10 +14,13 @@ airspace-element details remain in their corresponding element domains.
 | Current simulation time | `float` | `aci.simulation.getTime()` |
 | Active step duration | `float` | `aci.simulation.getDeltaT()` |
 | Active vehicles plus pending/future requests still expected within the run horizon | `int` | `aci.simulation.getMinExpectedNumber()` |
-| Interactive pause state | `bool` | `aci.simulation.getPaused()` |
+| Pause state of the legacy desktop viewer (`gui="vispy"`); always `False` headless and with the browser viewer | `bool` | `aci.simulation.getPaused()` |
 | Consistent runtime snapshot | `dict` | `aci.simulation.getSnapshot()` |
 | Compact live counters | `dict` | `aci.simulation.getStatistics()` |
 | Fully resolved baseline configuration | `dict` | `aci.simulation.getResolvedConfiguration()` |
+
+In an ACI session the script owns pacing, so the browser viewer's pause button
+only pauses the display and `getPaused()` does not report it.
 
 `getSnapshot()` is the supported way to obtain a consistent multi-domain view
 for one simulation instant. It does not attempt higher-level analysis such as

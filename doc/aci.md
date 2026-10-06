@@ -18,6 +18,7 @@ permalink: /aci/
     <strong>Control boundary.</strong> ACI can override supported operational decisions, but route validity, vehicle compatibility, physical limits, and hard safety constraints remain enforced by LOFT-Sim. Clearing an override returns that property to its current configured or internally computed value.
   </div>
 
+  <h2 id="aci-concepts"><svg class="docs-icon" aria-hidden="true"><use href="#i-grid"/></svg>Concepts</h2>
   <div class="aci-concept-list">
     <article>
       <h3>Control model</h3>
@@ -30,7 +31,7 @@ permalink: /aci/
       <ul>
         <li><code>get...</code> methods are read-only and have no operational side effects.</li>
         <li>State-changing methods are typed commands that return structured results and explicitly reject invalid IDs, values, routes, or states.</li>
-        <li>Values use SI base units unless documented otherwise. Unit suffixes are used only for non-SI-base quantities such as <code>capacity_veh_per_hour</code> and <code>density_veh_per_km</code>.</li>
+        <li>Values use SI base units unless documented otherwise; temperatures are in degrees Celsius. Unit suffixes are used only for non-SI-base quantities such as <code>capacity_veh_per_hour</code> and <code>density_veh_per_km</code>. The one exception is the record returned by <code>aci.environment.getSample()</code>, whose keys all name their units (<code>wind_mps</code>, <code>density_kgpm3</code>, <code>temperature_c</code>).</li>
         <li>Persistent parameter or decision overrides provide an explicit clear-to-baseline method. Route and destination changes are committed vehicle commands rather than reversible parameter overlays.</li>
       </ul>
     </article>
@@ -123,7 +124,7 @@ permalink: /aci/
 <section class="docs-intro-section" aria-labelledby="minimal-example" markdown="1">
 <h2 id="minimal-example"><svg class="docs-icon" aria-hidden="true"><use href="#i-play"/></svg>Minimal example</h2>
 
-A complete session: start the sample scenario headless, confirm every pending
+A complete session: start the bundled `default` scenario headless, confirm every pending
 request that no controller has decided yet, advance the clock, and close.
 Run it from the repository root.
 

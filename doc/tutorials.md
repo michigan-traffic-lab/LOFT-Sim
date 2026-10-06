@@ -6,10 +6,11 @@ permalink: /tutorials/
 
 ## Learning Path
 
-These tutorials use the checked-in North Campus scenario so each command can
-be run from the repository root:
+These tutorials use the checked-in North Campus scenarios (`sample_demo`, and
+`default` for the configuration and ACI lessons), so each command can be run
+from the repository root:
 
-1. [Hello World Run](./hello-world/): install dependencies, run the sample scenario, open the viewer, and inspect outputs.
+1. [Hello World Run](./hello-world/): install dependencies, run the sample scenario, open the viewer, inspect outputs, then run a strategic 4D example and a small batch.
 2. [Configuration Files](./configuration-files/): separate network, demand, optional operation strategy, runtime settings, and outputs.
 3. [Toy Simulation](./toy-simulation/): submit one request through ACI, advance the simulator, and read state.
 4. [ACI Runtime Control](./aci-runtime-control/): build a controller that observes requests/elements/vehicles and applies runtime overrides.

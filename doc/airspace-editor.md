@@ -10,8 +10,8 @@ permalink: /airspace-editor/
 </header>
 
 <section class="docs-intro-section" aria-labelledby="what-is-loft-edit">
-  <p><strong>LOFT-Edit</strong> is the airspace-network editing and scenario-authoring component of the LOFT-Sim platform. Built on <a href="https://josm.openstreetmap.de/">JOSM</a>, it gives you a map-based environment for drawing structured low-altitude airspace over a real base map, defining routes and traffic demand, writing the simulation configuration, reviewing the scenario with validation and visual overlays, and exporting a package that LOFT-Sim runs directly.</p>
-  <p>A project keeps the airspace network, the CNS infrastructure layer, demand, smoothing settings and simulation configuration in separate files. The editor's menus, presets, side panels and overlays work on those files through one consistent interface, and the help buttons of the <strong>Object Schema</strong> and <strong>Demand Panel</strong> panels open the matching pages of this manual.</p>
+  <p><strong>LOFT-Edit</strong> is the airspace-network and scenario editor of the LOFT-Sim platform. Built on <a href="https://josm.openstreetmap.de/">JOSM</a>, it gives you a map-based environment for drawing structured low-altitude airspace over a real base map, defining routes and traffic demand, writing the simulation configuration, reviewing the scenario with validation and visual overlays, and exporting a package that LOFT-Sim runs directly.</p>
+  <p>A project keeps the airspace network, the CNS infrastructure layer, demand, smoothing settings and simulation configuration in separate files. The editor's menus, presets, side panels and overlays work on those files through one consistent interface, and the help buttons of the <strong>Object Schema</strong>, <strong>Demand Panel</strong> and <strong>Locate Object</strong> panels open the matching pages of this manual.</p>
 
   <figure class="docs-intro-figure">
     <img src="{{ '/figures/editor/sample-demo-project.webp' | relative_url }}" alt="LOFT-Edit showing the Ann Arbor North Campus sample scenario">
@@ -51,7 +51,7 @@ permalink: /airspace-editor/
 <section class="docs-intro-section" aria-labelledby="loft-edit-reference">
   <h2 id="loft-edit-reference"><svg class="docs-icon" aria-hidden="true"><use href="#i-list"/></svg>Reference</h2>
   <div class="docs-user-links">
-    <a href="{{ '/airspace-editor/network-authoring/objects/' | relative_url }}"><strong>Airspace Objects</strong><span>Every object kind the editor creates, its tags and its role in the simulator.</span></a>
+    <a href="{{ '/airspace-editor/network-editing/objects/' | relative_url }}"><strong>Airspace Objects</strong><span>Every object kind the editor creates, its tags and its role in the simulator.</span></a>
     <a href="{{ '/airspace-editor/reference/project-structure/' | relative_url }}"><strong>Project Structure</strong><span>Folders and files in a project and which tool owns each of them.</span></a>
     <a href="{{ '/airspace-editor/reference/tags-and-relations/' | relative_url }}"><strong>Tags and Relations</strong><span>Semantic IDs, canonical tags, retired tags and the OSM representation.</span></a>
     <a href="{{ '/airspace-editor/reference/validation-rules/' | relative_url }}"><strong>Validation Rules</strong><span>Rule IDs, severities, triggers and fixes.</span></a>

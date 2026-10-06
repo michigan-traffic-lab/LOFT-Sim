@@ -3,11 +3,19 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {% seo %}
     {% if page.redirect_to %}
-      <link rel="canonical" href="{{ page.redirect_to | relative_url }}">
-      <meta http-equiv="refresh" content="0; url={{ page.redirect_to | relative_url }}">
-      <script>window.location.replace("{{ page.redirect_to | relative_url }}");</script>
+      {%- comment -%} A redirect stub skips the SEO tag, which would add a second
+      rel=canonical naming the old URL: only the new URL is canonical. The script
+      keeps the #fragment, so an old deep link (a LOFT-Edit help button, for one)
+      lands on the same section. The meta refresh cannot carry it and would race
+      the script, so it is only the no-JavaScript fallback.
+      {%- endcomment %}
+      <title>{{ page.title | default: site.title | escape }} | {{ site.title | escape }}</title>
+      <link rel="canonical" href="{{ page.redirect_to | absolute_url }}">
+      <script>window.location.replace("{{ page.redirect_to | relative_url }}" + window.location.hash);</script>
+      <noscript><meta http-equiv="refresh" content="0; url={{ page.redirect_to | relative_url }}"></noscript>
+    {% else %}
+      {% seo %}
     {% endif %}
     <link rel="icon" type="image/png" href="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}">
     <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}">
@@ -23,7 +31,11 @@
   {%- endfor -%}
   {%- if current_section == nil -%}
     {%- for section in site.data.docs_nav.sections -%}
-      {%- if section.prefix and page.url contains section.prefix -%}{%- assign current_section = section -%}{%- endif -%}
+      {%- if section.prefix -%}
+        {%- assign prefix_len = section.prefix | size -%}
+        {%- assign url_head = page.url | slice: 0, prefix_len -%}
+        {%- if url_head == section.prefix -%}{%- assign current_section = section -%}{%- endif -%}
+      {%- endif -%}
     {%- endfor -%}
   {%- endif -%}
   <body class="{% if is_landing %}landing-page{% else %}docs-page{% endif %}">
@@ -71,9 +83,13 @@
                   {% assign page_obj = site.pages | where: 'path', path | first %}
                   {% if page_obj %}
                     {% assign nav_current = false %}
+                    {%- comment -%} Starts-with, not contains: /airspace-editor/configuration/
+                    must light LOFT-Edit only, not Configuration as well. {%- endcomment -%}
+                    {% assign nav_prefix_len = page_obj.url | size %}
+                    {% assign nav_url_head = page.url | slice: 0, nav_prefix_len %}
                     {% if page.url == page_obj.url %}
                       {% assign nav_current = true %}
-                    {% elsif page_obj.url != '/documentation/' and page.url contains page_obj.url %}
+                    {% elsif page_obj.url != '/documentation/' and nav_url_head == page_obj.url %}
                       {% assign nav_current = true %}
                     {% elsif current_section and current_section.home == page_obj.url %}
                       {% assign nav_current = true %}
@@ -163,6 +179,7 @@
           <a href="{{ '/getting-started/' | relative_url }}">Getting started</a>
           <a href="{{ '/airspace-editor/' | relative_url }}">LOFT-Edit</a>
           <a href="{{ '/aci/' | relative_url }}">ACI reference</a>
+          <a href="https://github.com/michigan-traffic-lab/LOFT-Sim/blob/main/CHANGELOG.md">Release notes</a>
           <a href="https://github.com/michigan-traffic-lab/LOFT-Sim">GitHub</a>
         </nav>
 

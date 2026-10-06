@@ -37,7 +37,7 @@ flow to every corridor in that route. If several routes share a corridor, their
 route flows are summed on that corridor.
 
 The current overlay does not assign OD flows to corridors. An OD flow has no
-fixed authored path until LOFT-Sim resolves it, so the Editor cannot include it
+fixed path until LOFT-Sim resolves it, so LOFT-Edit cannot include it
 in an exact pre-simulation corridor total.
 
 ![Demand flow visualization with corridor totals]({{ '/figures/editor/demand-flow-overlay.webp' | relative_url }})

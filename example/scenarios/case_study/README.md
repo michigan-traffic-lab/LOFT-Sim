@@ -38,7 +38,7 @@ correct either one is — both run the same corrected simulator:
 | | `case_study/` | `default/` |
 |---|---|---|
 | Job | a study-scale scenario with published context | showcase the recommended defaults |
-| Network and demand | the paper's, kept as authored | free to change |
+| Network and demand | the paper's, kept as drawn | free to change |
 | Configuration | the paper's explicit overrides | the recommended defaults |
 
 Both goldens move when a default or a behaviour changes. That is what they are
@@ -50,17 +50,17 @@ LOFT_UPDATE_GOLDEN=1 python -m pytest tests/test_golden_run.py
 
 and say in the commit message which change moved which number.
 
-## Keep the network as authored
+## Keep the network as drawn
 
 The network under `network/` is the paper's, and its value is that it is a real
-authored airspace rather than a fixture. Improving its geometry is fine when
+airspace drawn for the study rather than a fixture. Improving its geometry is fine when
 there is a reason to, but it is not a free action: it moves this scenario's
 golden fingerprint and every number in `experiments/`. Two of its ways still
 carry four inert `comm_level` / `nav_level` tags that nothing reads; they are
 recorded as an exception in `tools/check_conventions.py` rather than silently
 edited out.
 
-One deliberate exception to "as authored": when a way tag was retired from the
+One deliberate exception to "as drawn": when a way tag was retired from the
 network vocabulary (`direction`, `priority_corridor`, `corridor_type`), the
 retired tags were stripped from this network along with every other shipped
 network. The
@@ -75,7 +75,7 @@ they are ids, not the retired flag, and they stay.
 explicit empty choice, so `config/additional.xml` has never been read by the
 golden run or by `experiments/run_ops_mode_comparison.py`. Its
 `network_smoothing enabled="true"` block therefore never applied: the published
-runs flew the corridors exactly as authored, unsmoothed. The same is true of
+runs flew the corridors exactly as drawn, unsmoothed. The same is true of
 `config/sim_config_default.xml` and `config/sim_config_baseline.xml`; only
 `config/sim_config_preflight.xml` loads it.
 

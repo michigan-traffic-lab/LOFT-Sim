@@ -24,14 +24,13 @@ python plugin/build_plugin.py
 ```
 
 The usual cause is a missing JDK: install Java 17 or newer as a JDK, or set
-`JAVA_HOME`. Without a JDK, place the `loft-edit.jar` from the matching
-[LOFT-Edit release](https://github.com/michigan-traffic-lab/LOFT-Edit/releases)
-in `plugin/dist/`. If the build reports that the jar is locked, close the
-running JOSM and launch again.
+`JAVA_HOME`, and launch again. LOFT-Edit does not publish a prebuilt jar yet,
+so the launcher needs a JDK. If the build reports that the jar is locked,
+close the running JOSM and launch again.
 
 ## LOFT-Sim Import or Contract Error
 
-The Editor and LOFT-Sim share one Python vocabulary and must be updated
+LOFT-Edit and LOFT-Sim share one Python vocabulary and must be updated
 together. Pull both repositories, install the current simulator checkout into
 the launcher's Python environment, and run from the `LOFT-Edit` checkout:
 
@@ -44,7 +43,7 @@ Each finding names its fix; the setup is sound when the last line reads
 and does not open the editor while the binding is broken.
 
 Do not add fallback spellings when a simulator import fails. An old binding can
-otherwise make the Editor write files the current simulator rejects.
+otherwise make LOFT-Edit write files the current simulator rejects.
 
 ## Existing Project Is Rejected
 
@@ -78,8 +77,8 @@ opens.
 
 ## Demand Does Not Highlight a Route
 
-The flow's `route` value must equal one unique relation's `route_id`. OD flows
-has no fixed authored route until LOFT-Sim resolves it, so it cannot highlight a
+The flow's `route` value must equal one unique relation's `route_id`. An OD flow
+has no fixed route until LOFT-Sim resolves it, so it cannot highlight a
 route relation in the same way.
 
 ## A Flow Uses `route_id`

@@ -16,6 +16,10 @@ settings separate:
 | Demand configuration | `example/scenarios/default/config/demand_config.xml` | OD/route request streams (`<flows>`), arrival models, rates, time windows, and vehicle types (`<vTypes>`) |
 | Operation strategy | `example/scenarios/default/config/operation_strategy.xml` | Strategic model, local tactical rules, and contingency model |
 
+The `default` scenario keeps an older network file name,
+`airspace_network_enriched.osm`; packages exported from LOFT-Edit use
+`network/airspace_network.osm`.
+
 Optional supporting inputs include a background OSM map for the viewer,
 `additional.xml` (corridor smoothing and measured per-corridor CNS overrides),
 and a CNS infrastructure layer. Custom vehicle profiles are `<vType>` rows in
@@ -29,10 +33,10 @@ loft-sim run -c example/scenarios/default/config/simulation_config.xml --nogui
 ```
 
 The runtime loads the network, applies optional geometry processing, loads
-demand, resolves the optional operation strategy, advances Simulation Core,
+demand, resolves the optional operation strategy, advances the simulation,
 and writes configured outputs. `--nogui` runs headless, which takes about
-5 to 7 minutes for this one-hour scenario; without it the browser viewer opens
-and plays the scenario at real time.
+4 to 7 minutes for this one-hour scenario on a 4-core machine; without it the
+browser viewer opens and plays the scenario at real time.
 
 ## Choose the Outputs
 
@@ -69,7 +73,7 @@ its fields.
 </input>
 ```
 
-The operation strategy uses the V2 hierarchy:
+The operation strategy uses the current format (`schema_version="2.0"`):
 
 ```xml
 <operation_strategy strategy_id="tutorial_strategy_v2" schema_version="2.0">
@@ -114,6 +118,11 @@ local rules, such as a corridor's `min_headway`, into the operation strategy's
 python scripts/migrate_legacy_network.py path/to/network.osm
 python scripts/migrate_legacy_network.py path/to/network.osm --write --output path/to/migrated.osm --operation-strategy-output path/to/operation_strategy.xml
 ```
+
+If the dry-run report lists `UNMAPPED` tags (old tags with no equivalent in
+the current format), review them first: `--write` then refuses to write
+(exit code 2) until you add `--accept-unmapped-strategy-tags`, which keeps
+those tags as comments in the operation-strategy file.
 
 ## Attach ACI Without Configuration
 

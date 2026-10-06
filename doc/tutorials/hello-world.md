@@ -12,8 +12,9 @@ configuration, visualization, and output writers are working. For the full
 from-zero scenario-creation workflow, see [Getting Started]({{ '/getting-started/' | relative_url }}).
 
 Every scenario here simulates one hour of traffic. On a 4-core machine the
-headless runs in steps 2 and 4 take about 3 and 6 minutes, and the batch in
-step 5 takes about 10 to 20 minutes.
+headless runs in steps 2 and 4 take about 2 to 3 and 4 to 7 minutes, and the
+batch in step 5 takes about 5 minutes. The longer times apply when other
+programs are busy on the same machine.
 
 ## 1. Install Dependencies
 
@@ -42,7 +43,7 @@ example/scenarios/sample_demo/config/simulation_config.xml
 ```
 
 For the quickest check, run the same scenario headless, without any
-visualization. It takes about 3 minutes:
+visualization. It takes about 2 to 3 minutes:
 
 ```bash
 loft-sim run --nogui
@@ -77,9 +78,10 @@ exposes playback controls and shows run metrics and selected-vehicle details.
 Playback starts at real time (1x), so the one-hour scenario takes an hour of
 wall-clock time unless you raise the **Speed** slider (up to 100x). Closing the
 browser tab does not stop the simulation: press Ctrl+C in the terminal to end
-the run early.
+the run early. An interrupted run leaves partial output files in place of the
+complete ones; run `loft-sim run --nogui` again to regenerate them.
 
-## 4. Run The Strategic 4-D Example
+## 4. Run The Strategic 4D Example
 
 `example/scenarios/default/` is the recommended-defaults showcase. Steps 4 and
 5 pass its configurations explicitly with `-c`. Its strategic pre-flight
@@ -90,7 +92,7 @@ simulation clock advances:
 loft-sim run -c example/scenarios/default/config/sim_config_preflight.xml --nogui
 ```
 
-This run takes about 6 minutes and writes its XML outputs under:
+This run takes about 4 to 7 minutes and writes its XML outputs under:
 
 ```text
 example/scenarios/default/outputs/preflight/
@@ -102,15 +104,18 @@ The files are `summary.xml`, `fcd.xml`, `tripinfo.xml`, `corridor_output.xml`,
 ## 5. Run Parallel Batch Replication
 
 ```bash
-loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml --batch-runs 8 --batch-workers 4 --batch-output-dir outputs/batch/tutorial_8x4
+loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml --batch-runs 2 --batch-workers 2 --batch-disable-xml-outputs --batch-output-dir outputs/batch/tutorial_2x2
 ```
 
 Batch replication runs independent random seeds in parallel worker processes.
 Each run writes its own `metrics.json`, and the batch root writes
 `summary.json` with aggregate statistics.
 
-This command replays the one-hour scenario eight times. With four workers it
-takes about 10 to 20 minutes, and because every `run_NNN/` folder also keeps
-that run's XML outputs, it writes about 200 MB. For a quicker check, lower
-`--batch-runs`, or add `--batch-disable-xml-outputs` when you only need
-`metrics.json` and `summary.json`.
+This command replays the one-hour scenario twice, in two worker processes at
+once; on a 4-core machine it takes about 5 minutes. Because of
+`--batch-disable-xml-outputs`, each `run_NNN/` folder keeps only its
+`simulation_config.xml` and `metrics.json`. For a real study raise
+`--batch-runs` and `--batch-workers`, and drop `--batch-disable-xml-outputs`
+when you need each run's XML outputs: they take about 27 MB per run, so an
+8-run batch on four workers takes about 10 to 20 minutes and writes about
+200 MB. See [Batch Replication](../../simulation/batch-replication/).

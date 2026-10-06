@@ -15,8 +15,8 @@ loft-sim run
 With no `-c`, this runs the flagship `example/scenarios/sample_demo/config/simulation_config.xml`.
 `python run_sim.py` remains a compatibility wrapper for the same command.
 
-The repository also includes a strategic pre-flight example with the current
-North Campus medical-priority route setup:
+The repository also includes a strategic 4D pre-flight example on the North
+Campus network:
 
 ```bash
 loft-sim run -c example/scenarios/default/config/sim_config_preflight.xml --nogui
@@ -49,26 +49,32 @@ ACI; no special XML mode is required. See [ACI Runtime Control](../aci-runtime-c
 | Batch replication | `loft-sim batch --batch-runs N --batch-workers W` | Runs independent random seeds in parallel worker processes |
 
 When a UI is enabled by the config and no backend is specified, the browser
-web viewer is the default visualization backend. Both UI backends load the
-same simulation config, network, demand file, random seed, and optional
-`additional_file`, so the route geometry and vehicle dynamics are driven by
-the same simulation core.
+web viewer is the default visualization backend. The browser viewer and
+headless runs load the same simulation config, network, demand file, random
+seed, and optional `additional_file`, so the route geometry and vehicle
+dynamics are driven by the same simulation core. `--visualization vispy` still
+opens the legacy Qt/VisPy desktop viewer, which needs the optional `viz` extra
+(`python -m pip install -e ".[viz]"`); this site documents only the browser
+viewer.
 
 The compatibility flag `--webui` is equivalent to `--visualization web`.
 
 ## Headless Progress
 
 Headless runs print a progress bar by default so long fast-time runs do not look
-stalled. Each line reads like `Progress: [####------]   5.6%`, and a percentage
-is never printed twice. The run ends with either `Complete` or `Stopped`, then
+stalled. Each line reads like `Progress: [####------]   5.6%`, and an identical
+progress line is never printed twice. When the run length is a multiple of the
+interval, the last `Progress` line shows `100.0%` and the `Complete` line
+repeats it. The run ends with either `Complete` or `Stopped`, then
 `Generated output files:` with the configured outputs this run actually wrote.
 
 ```bash
 loft-sim run -c example/scenarios/default/config/sim_config_preflight.xml --nogui --progress-interval-s 100 --progress-interval-steps 1000
 ```
 
-Use `--no-progress` to disable periodic progress output. The final completion
-or stopped message is still printed.
+Use `--no-progress` to disable periodic progress output. The starting
+`Progress: ... 0.0%` line and the final `Complete` or `Stopped` line are still
+printed.
 
 ## Shared Simulation Behavior
 
@@ -81,17 +87,16 @@ dynamics, trajectory geometry, departure schedule, and vehicle states at the sam
 simulation clock time across the standard backends. Viewer speed controls
 adjust wall-clock playback pacing; they do not alter the underlying dynamics.
 
-## Web Viewer Sidebar
+## Web Viewer HUD
 
 The web viewer serves the static browser interface and displays live simulator
-state. The sidebar contains:
+state. The panel at the top left (the HUD) has three sections, in this order:
 
 | Section | Contents |
 | --- | --- |
-| Simulation Clock | Current simulator time from live telemetry |
-| HUD — Sim | Play state, playback speed, and the simulator's running vehicle count |
-| HUD — Selected | ID, vehicle type, route, corridor, flight state, origin → destination, speed, altitude, accumulated energy, and power draw |
-| HUD — Fleet | Fleet energy, flight-state breakdown with tactical holds, and arrived / spawned counters (matching the summary output definitions) |
+| Sim | Simulation time from live telemetry, play status, playback speed, and the number of active UAVs |
+| Fleet | Fleet energy, a flight-state breakdown (takeoff, cruise, landing, hold), and arrived / spawned counters (matching the summary output definitions) |
+| Selected | ID and vehicle type, route, corridor, origin → destination, flight state, speed, altitude, accumulated energy, and power draw |
 
 The web speed control updates playback pacing in the Python runtime. For
 example, `100x` targets one hundred simulator seconds per wall
@@ -104,28 +109,35 @@ external real-time control surface.
 
 ## Web Viewer Controls
 
+The **Controls** panel at the top right holds:
+
 | Control | Action |
 | --- | --- |
-| Play toggle | Pause or resume the live simulation through telemetry |
-| Speed selector | Set the backend playback multiplier |
-| Camera selector | Switch between free camera and selected-vehicle follow mode |
-| Layer toggles | Show or hide routes, envelopes, buildings, roads, trees, and labels |
-| Left click on vehicle | Select or clear a vehicle and update the sidebar details |
-| Reset simulation | Reset the browser-side camera/selection state |
+| Play | Pause or resume the live simulation through telemetry |
+| Speed | Set the backend playback multiplier: 1x, 2x, 5x, 10x or 100x |
+| View | Switch between a free camera (**Free**) and following the selected vehicle (**Follow**) |
+| Layer toggles | Show or hide Vertiports, Contingency Sites, CNS Sites (**Off**, **Intensity** or **Coverage**), Corridors, Selected UAV's Route, Envelopes, Buildings, Roads, Trees and Labels |
+| Shadows, Grid Size, Debug | Display settings: shadows, the spacing of the ground grid, and a debug overlay |
+| Reset view | Fly the camera back to its initial framing |
 
-![Simulation screenshot]({{ '/figures/simulator/simulation-screenshot.png' | relative_url }})
+Click a vehicle to select it, or click it again to clear the selection; the
+HUD's Selected section follows the selection. Right-drag rotates the camera,
+left-drag pans, the scroll wheel zooms, and in the Free view WASD or the arrow keys move it.
 
-*Simulation viewer showing the airspace scene together with runtime controls and metrics.*
+<figure>
+  <img src="{{ '/figures/simulator/sample-demo-web-viewer.webp' | relative_url }}" alt="LOFT-Sim browser viewer running the sample scenario: the HUD with Sim, Fleet and Selected sections at the top left and the Controls panel at the top right">
+  <figcaption>The browser viewer: the HUD at the top left and the Controls panel at the top right.</figcaption>
+</figure>
 
 ## Network Geometry In The Viewer
 
 The viewer draws the same corridor `path_points` used by the simulation. With
 an empty `input.additional_file`, corridors are shown as point-to-point line
-segments through the authored OSM nodes in XYZ. Setting `input.additional_file`
+segments through the OSM nodes as drawn, in XYZ. Setting `input.additional_file`
 to `example/scenarios/default/config/additional.xml` applies the example
 `catmull_rom` pass. Supported method names are exactly `catmull_rom`,
-`bspline`, `nurbs`, and `chaikin`; the Editor preview uses the same vocabulary
-and geometry semantics.
+`bspline`, `nurbs`, and `chaikin`; LOFT-Edit's smoothing preview uses the
+same vocabulary and geometry semantics.
 
 ## Web Viewer Files
 
@@ -154,9 +166,13 @@ not committed; a web-viewer run uses the first of these that holds one:
 | `loft-sim ui clear` | Remove the managed install |
 | `loft-sim ui build` | Build the viewer from `ui/` of a source checkout (below) |
 
-Without network access, run `loft-sim ui fetch` on a connected machine and
-copy the installed folder across, or extract the release archive anywhere and
-point `LOFT_UI_DIR` at the folder that contains `index.html`.
+The download comes from a GitHub release (currently in the
+`zihaooo/LOFT-Sim-UI` repository, where the viewer was first published), so a
+machine behind a firewall needs access to `github.com`; `loft-sim ui fetch`
+prints the full URL. Without network access, run `loft-sim ui fetch` on a
+connected machine and copy the installed folder across, or extract the release
+archive anywhere and point `LOFT_UI_DIR` at the folder that contains
+`index.html`.
 
 ### Building the viewer from source
 
@@ -202,4 +218,6 @@ The paper batch benchmark used the same pre-flight scenario on a Linux
 workstation with an AMD Ryzen 9 9950X processor, 16 physical cores, 32 logical
 CPUs, and 123.5 GiB of memory. It ran 100 random seeds on 16 worker processes
 and completed 100 × 3600 s of simulated time in 549.9 s of wall-clock
-time, for an aggregate fast-time throughput of 654.7×.
+time, for an aggregate fast-time throughput of 654.7×. These figures come from
+the simulator version used for the paper; see
+[Batch Replication](../batch-replication/#paper-benchmark).

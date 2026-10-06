@@ -46,7 +46,7 @@ package's `config/simulation_config.xml`.
 | --- | --- |
 | `network/airspace_network.osm` | Main airspace network. |
 | `network/infrastructure.osm` | CNS site layer when present. |
-| Background OSM | Map context required by some LOFT-Sim workflows. |
+| Background OSM | Optional map context for the viewer; LOFT-Sim does not need it to run. |
 | `config/demand_config.xml` | Route and OD flow streams. |
 | `config/simulation_config.xml` | Runtime, inputs, outputs, and intervals. |
 | `config/additional.xml` | Smoothing and supported additional settings. |
@@ -57,9 +57,8 @@ package's `config/simulation_config.xml`.
 
 After export, the package should appear as one scenario folder containing the
 network, config, package metadata, and any required background or
-infrastructure files. When the source project has no background, export creates
-`network/empty_map.osm` so LOFT-Sim still receives the required background
-document.
+infrastructure files. When the source project has no background, export writes
+an empty `network/empty_map.osm`, so every package has the same layout.
 
 ```text
 <package>/

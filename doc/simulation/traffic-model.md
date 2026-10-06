@@ -24,8 +24,8 @@ The current corridor-network implementation uses:
 - optional explicit route assignment from demand streams, including weighted route distributions for an OD pair
 - route filtering by corridor `vehicle_access` for the active built-in or custom vehicle profile
 - route-level speed profile planning that respects corridor speeds, vehicle limits, acceleration/deceleration, vertical slopes, internal corridor curvature, and turn-speed caps
-- optional strategic 4-D resource reservation for admitted flights
-- optional optimized 4-D request ordering under the same reservation constraints
+- optional strategic 4D resource reservation for admitted flights
+- optional optimized 4D request ordering under the same reservation constraints
 - optional element-centric DCB with monitored flow/closure feedback and ground-hold metering
 - strategic vertiport pad-capacity reservation using `pad_count`
 - selectable same-corridor longitudinal following: Newell-style, IDM-style, or constant-speed baseline
@@ -34,7 +34,7 @@ The current corridor-network implementation uses:
 - downstream protected-exit release before the next queued vehicle is admitted
 - selectable contingency behavior: threshold-based resource closure or disabled baseline
 
-## Strategic 4-D Reservation Demonstration
+## Strategic 4D Reservation Demonstration
 
 The current reservation-based mode is a strategic-layer example of volume-style
 structured operation. It assigns admitted requests to route and departure-time
@@ -107,7 +107,7 @@ Applies at access-controlled intersection / merging-point nodes.
 Applies only while the vehicle is inside an automatically derived departure or
 arrival interval at a corridor's Vertiport endpoint. The interval extent is the
 maximum implied by configured distance, nominal travel time, and clearance
-altitude on the authored 3-D path.
+altitude on the corridor's 3D path.
 
 - **Same-direction car-following**: identical to the corridor tactic;
   Newell-style, IDM-style, or constant-speed behavior with safe-headway
@@ -118,7 +118,7 @@ altitude on the authored 3-D path.
 - **Shared resource intervals**: mission execution, preflight reservation, and
   DCB use the same terminal-zone distances and Vertiport node resource.
 - **Geometry-independent classification**: the vehicle follows the OSM node
-  sequence in 3-D. No way tag makes a whole corridor terminal space or
+  sequence in 3D. No way tag makes a whole corridor terminal space or
   controls climb/descent; terminal zones are derived from geometry.
 
 #### Vertiport pad model
@@ -180,7 +180,7 @@ Free-flight operations remain outside the implemented simulation scope.
 | `COMPLETED` | Vehicle has finished its route |
 
 The planned motion phase and realized state are not inferred from corridor
-class. Mission intent labels the current plan from local 3-D path slope using
+class. Mission intent labels the current plan from local 3D path slope using
 `vehicle.planned_vertical_slope_threshold`. Actual `TAKEOFF`/`LANDING` state is
 classified from estimated vertical speed using
 `vehicle.climb_rate_threshold` and

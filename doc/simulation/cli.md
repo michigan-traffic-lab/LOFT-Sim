@@ -38,6 +38,23 @@ loft-sim run --visualization none   # headless
 `--webui` remains available as a compatibility alias for
 `--visualization web`.
 
+### `loft-sim run` options
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `-c`, `--config FILE` | `example/scenarios/sample_demo/config/simulation_config.xml` | Simulation configuration to run |
+| `--visualization web\|none\|vispy` | `web` when `runtime.gui` is true, else `none` | Viewer backend; `vispy` is the legacy desktop viewer and needs the `viz` extra. `--interface` is an alias |
+| `--gui` / `--nogui` | from `runtime.gui` | Force the browser viewer on or off, whatever the configuration says |
+| `--webui` | | Alias for `--visualization web` |
+| `--webui-host HOST` | `127.0.0.1` | Address the viewer and telemetry server bind to |
+| `--webui-port PORT` | `8888` | Port of the viewer; if it is taken, a free port above it is used |
+| `--ws-path PATH` | `/ws` | Path of the telemetry websocket |
+| `--no-browser` | | Serve the viewer without opening a browser tab |
+| `--progress-interval-s S` | `100` | Headless progress interval in simulated seconds |
+| `--progress-interval-steps N` | `1000` | Headless progress interval in simulation steps |
+| `--no-progress` | | Print only the first and last progress lines |
+| `--batch` and the `--batch-*` options | | Run a batch instead; the same as `loft-sim batch` (see [Batch Replication](../batch-replication/#arguments)) |
+
 ## Browser Viewer Files
 
 The web viewer's built files are downloaded once from the pinned release and
@@ -83,7 +100,10 @@ loft-sim validate -c example/scenarios/default/config/simulation_config.xml
 
 Validation checks that the XML/JSON can be parsed, referenced input files
 exist, key numeric fields are positive, demand configuration can be loaded, and
-selected strategic/tactical/contingency models are available.
+selected strategic/tactical/contingency models are available. It does not
+load the network, so a network the loader rejects is reported only when a run
+starts. It also warns about a recognized optional input file that sits next to
+the configuration but is not referenced by it, and so is never read.
 
 Use JSON output for automation:
 
@@ -100,8 +120,9 @@ loft-sim dump-effective-config -c example/scenarios/default/config/simulation_co
 The output is canonical JSON. It includes built-in defaults from
 `loft/config/loader.py` and scenario overrides from the selected config. Retired
 flat top-level keys such as `network_file`, `time_step`, or `drone_speed` are
-not aliases: the loader rejects them with a message naming the nested
-replacement.
+not aliases: the loader rejects them as retired keys and points to the nested
+schema, where they are `input.network_file`, `time.step` and
+`vehicle.cruise_speed`.
 
 Write the effective config to a file:
 
@@ -109,3 +130,34 @@ Write the effective config to a file:
 loft-sim dump-effective-config -c example/scenarios/default/config/simulation_config.xml \
   --output outputs/effective_config.json
 ```
+
+## Errors
+
+`loft-sim run`, `loft-sim batch` and `loft-sim dump-effective-config` report
+a configuration they reject in one line on stderr and exit with status 1:
+
+```text
+loft-sim run: error: Retired simulation configuration key(s): network_file. Use the canonical nested configuration schema. (set LOFT_DEBUG=1 for a traceback)
+```
+
+For `run` and `dump-effective-config` this covers every `ValueError` raised
+while the configuration is loaded and the session is built: a retired or
+unknown key, a value out of range, a malformed `<vType>` row. `batch` checks
+`simulation_config.xml` itself the same way before any run starts; a problem
+that only shows up when a run builds its session, such as a malformed
+`<vType>` row in the demand file, comes back from that run with its full
+traceback. Building the session also runs code that does not
+read input, such as the 4D or DCB preflight schedule, so a defect there would
+be reported the same way. To see where an error comes from, set the
+`LOFT_DEBUG` environment variable to `1`; the error is then raised with its
+full Python traceback instead of the one line:
+
+```bash
+LOFT_DEBUG=1 loft-sim run -c my_scenario/config/simulation_config.xml --nogui
+```
+
+In PowerShell, run `$env:LOFT_DEBUG = "1"` first. A missing configuration or
+input file is reported the same way, without the hint (for example
+`loft-sim: error: Network file not found: ...`), and `LOFT_DEBUG=1` gives its
+traceback too. An error raised once the simulation is running always prints
+its traceback.

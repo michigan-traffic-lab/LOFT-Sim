@@ -18,7 +18,7 @@ Network and demand:
 | Simulation configuration | File references, time, random seed, vehicle/environment settings, physical constraints, and output paths |
 
 This separation lets the same demand and network be evaluated under several
-operation strategies without modifying Simulation Core or retagging the map.
+operation strategies without modifying the simulator or retagging the map.
 The network must not contain operation-policy tags.
 
 ## Bind the Optional Input
@@ -156,21 +156,32 @@ All keys accepted below `<strategic><parameters>`, grouped by scope. Values
 must be finite; the loader rejects out-of-range, NaN, and infinite values with
 an explicit message.
 
-General admission and scheduling (all strategic models):
+General admission and scheduling. Not every model reads every key; the
+**Applies to** column names the models that do.
 
-| Key | Unit | Default | Meaning |
-| --- | --- | --- | --- |
-| `planning_horizon` | s | unset | How far ahead of its scheduled departure a request becomes visible to the planner; positive |
-| `separation_time` | s | `45` | Required time separation between scheduled flights sharing a volume |
-| `node_separation_time` | s | `10` | Required time separation at shared nodes |
-| `departure_search_step` | s | `1` | Search step when sliding a departure to a feasible time; at least `0.1`, the floor the search loop enforces |
-| `max_departure_delay` | s | `900` | Maximum scheduled ground delay before a request is declined |
-| `max_flights` | count | unset | Strategic admission cap (see below); positive integer |
-| `priority_node_ids` | list | unset | Comma-separated node `node_id` list; requests touching any of them rank as priority in scheduling |
-| `medical_priority_od_node_ids` | list | unset | Comma-separated origin/destination pair; requests matching exactly this OD rank as medical priority (takes precedence over `priority_node_ids`) |
-| `vehicle_type` | name | simulation `vehicle.vehicle_type` | Vehicle profile assumed by strategic planning (`quadrotor`, `fixed_wing`, `hybrid`, or a registered custom profile) |
-| `regular_vehicle_type` | name | `vehicle_type` | Profile assigned to regular missions |
-| `priority_vehicle_type` | name | `""` (falls back to `hybrid`, not to `vehicle_type`) | Profile assigned to priority missions |
+| Key | Unit | Default | Applies to | Meaning |
+| --- | --- | --- | --- | --- |
+| `planning_horizon` | s | unset | `4d_volume`, `4d_volume_opt`, `element_centric_dcb_opt` | How far ahead of its scheduled departure a request becomes visible to the planner; positive |
+| `separation_time` | s | `45` | `4d_volume`, `4d_volume_opt`, `element_centric_dcb_opt` | Required time separation between scheduled flights sharing a volume |
+| `node_separation_time` | s | `10` | `4d_volume`, `4d_volume_opt`, `element_centric_dcb_opt` | Required time separation at shared nodes |
+| `departure_search_step` | s | `1` | `4d_volume`, `4d_volume_opt` | Search step when sliding a departure to a feasible time; at least `0.1`, the floor the search loop enforces. `element_centric_dcb_opt` searches with `dcb_release_step` instead |
+| `max_departure_delay` | s | `900` | every strategic model | Maximum scheduled ground delay before the 4D and DCB models decline a request. It is also how long a confirmed request from the demand file may keep waiting for a feasible release. `capacity_limited_departure` meters its queue with `max_ground_delay` instead |
+| `max_flights` | count | unset | every strategic model | Strategic admission cap (see above); nonnegative integer, and `0` declines every request |
+| `priority_node_ids` | list | unset | `4d_volume`, `4d_volume_opt`, `element_centric_dcb_opt` | Comma-separated node `node_id` list; requests touching any of them rank as priority in scheduling |
+| `medical_priority_od_node_ids` | list | unset | every strategic model | Comma-separated origin/destination pair; requests matching exactly this OD rank as medical priority (takes precedence over `priority_node_ids`) |
+| `vehicle_type` | name | simulation `vehicle.vehicle_type` | every strategic model | Vehicle profile assumed by strategic planning (`quadrotor`, `fixed_wing`, `hybrid`, or a registered custom profile) |
+| `regular_vehicle_type` | name | `vehicle_type` | every strategic model | Profile assigned to regular missions |
+| `priority_vehicle_type` | name | `""` (falls back to `hybrid`, not to `vehicle_type`) | every strategic model | Profile assigned to priority missions |
+
+The priority and vehicle-type keys above (`priority_node_ids`,
+`medical_priority_od_node_ids`, `vehicle_type`, `regular_vehicle_type` and
+`priority_vehicle_type`) do not change the `<flow>` rows of
+`demand_config.xml`. The loader gives every flow `priority_rank` `0` and
+`vehicle_type` `hybrid` unless the row sets them, and these keys only fill a
+rank or a vehicle type that is left unset. To give a flow priority or another
+vehicle, set `priority_rank` or `vehicle_type` on its `<flow>` row. The
+vehicle-type keys do apply to an ACI `request.submit()` call that names no
+`vehicle_type`.
 
 Capacity metering (`capacity_limited_departure`):
 
@@ -203,16 +214,18 @@ Demand-capacity balancing (`element_centric_dcb`):
 | `dcb_opt_spread_target` | fraction | `0` | (`element_centric_dcb_opt`) target entry spacing as a fraction of an element's ideal uniform headway `W_e / q_e`. `1` asks that every entry sit a full uniform headway from its nearest committed neighbour; `0` disables spreading. Values above `1` ask for spacing stricter than uniform and are allowed |
 | `dcb_opt_spread_tolerance` | s | `240` | (`element_centric_dcb_opt`) budget for spreading: the delay the rule may ADD on top of what the quota already requires. Not a rejection threshold -- a request that exhausts it is still admitted, just less evenly spaced. Has no effect unless `dcb_opt_spread_target` is positive |
 
-4D volume scheduling (`4d_volume`, `4d_volume_opt`):
+4D optimized scheduling (`4d_volume_opt`; the two `fourd_optimize_*` keys also
+apply to `element_centric_dcb_opt`). `4d_volume` always builds one schedule
+before the run and reads none of these keys:
 
 | Key | Unit | Default | Meaning |
 | --- | --- | --- | --- |
-| `fourd_rolling` | boolean | `true` | `true` runs the rolling-horizon planner that replans in flight; `false` builds one preflight schedule before the run |
-| `fourd_replan_interval` | s | `60` | Rolling planner replan interval |
-| `fourd_announce_lead` | s | `300` | How far before departure a request is announced to the rolling planner |
-| `fourd_commit_horizon` | s | `0` | Once scheduled within this horizon a departure is frozen; `0` disables freezing |
+| `fourd_rolling` | boolean | `true` | `true` runs the rolling-horizon planner that replans during the run; `false` builds one optimized schedule before the run |
+| `fourd_replan_interval` | s | `60` | Rolling planner replan interval (`fourd_rolling=true` only) |
+| `fourd_announce_lead` | s | `300` | How far before departure a request is announced to the rolling planner (`fourd_rolling=true` only) |
+| `fourd_commit_horizon` | s | `0` | Once scheduled within this horizon a departure is frozen; `0` disables freezing (`fourd_rolling=true` only) |
 | `fourd_optimize_iterations` | count | `240` | (`4d_volume_opt`, `element_centric_dcb_opt`) local-search iteration budget over the booking order; `0` disables the order search and books in the sequential FCFS order |
-| `fourd_optimize_patience` | count | `60` | (`4d_volume_opt`) iterations without improvement before stopping early |
+| `fourd_optimize_patience` | count | `60` | (`4d_volume_opt`, `element_centric_dcb_opt`) iterations without improvement before stopping early |
 
 ## Tactical Layer
 
@@ -223,20 +236,20 @@ Tactical behavior is resolved locally for each airspace element.
 Place module-wide choices in the attribute-style `<tactical><defaults .../>`
 element:
 
-| Key | Unit | Supported values |
-| --- | --- | --- |
-| `corridor_model` | name | `newell`, `idm`, `constant_speed` |
-| `vertiport_model` | name | `newell`, `idm`, `constant_speed` |
-| `intersection_model` | name | `fcfs`, `uncontrolled` |
-| `idm_time_headway` | s | Positive IDM desired time headway |
-| `idm_min_gap` | m | Nonnegative IDM minimum gap; consumed directly by the IDM model |
-| `idm_accel` | m/s^2 | Positive IDM comfortable acceleration |
-| `idm_decel` | m/s^2 | Positive IDM comfortable deceleration |
-| `idm_delta` | ratio | IDM acceleration exponent, at least `1` |
+| Key | Unit | Default | Supported values |
+| --- | --- | --- | --- |
+| `corridor_model` | name | `newell` | `newell`, `idm`, `constant_speed` |
+| `vertiport_model` | name | `newell` | `newell`, `idm`, `constant_speed` |
+| `intersection_model` | name | `fcfs` | `fcfs`, `uncontrolled` |
+| `idm_time_headway` | s | `1.5` | Positive IDM desired time headway |
+| `idm_min_gap` | m | `25` | Nonnegative IDM minimum gap; consumed directly by the IDM model |
+| `idm_accel` | m/s^2 | `2` | Positive IDM comfortable acceleration |
+| `idm_decel` | m/s^2 | `3` | Positive IDM comfortable deceleration |
+| `idm_delta` | ratio | `4` | IDM acceleration exponent, at least `1` |
 
 ### Class Defaults and Element Overrides
 
-`class_defaults` targets authored element classes. Corridor keys match the
+`class_defaults` targets element classes as the network tags them. Corridor keys match the
 canonical structural `way_type` (`corridor`, `vertiport_terminal`); no label
 ever selects a class. Controlled-node
 keys include `intersection`, `vertiport`, `diverging_point`, and `waypoint`. `element_overrides` targets exactly one
@@ -245,7 +258,12 @@ element's `node_id` or `corridor_id` from the network file. The retired
 shared-ID spelling is rejected with a rename hint. Because corridors are pre-split and fully
 independent, an override on one split segment (for example `corridor_001`) never
 affects another segment (`corridor_002`). The IDs do not encode a parent/sibling
-relationship.
+relationship. The one exception is a way the network loader splits for you: if
+a way still has an interior boundary node, the loader names its pieces `<id>`,
+`<id>__s2`, `<id>__s3`, ..., and an override on `<id>` applies to the first
+piece only, without a message. Add rows for the `__sN` pieces as well, or run
+**Auto-Split Corridors** in LOFT-Edit so that every piece has its own ID in the
+file.
 
 `<class_defaults>` and `<element_overrides>` are both containers of
 attribute-style rows. A `<class>` row is keyed by `name`; an `<element>` row is
@@ -281,8 +299,9 @@ Supported local fields are:
 | Vertiport | The node fields above plus `control_rule` (name) for its derived terminal zones | |
 
 All distances, durations, rates, and thresholds must be finite. Local
-headways, queue gaps, node windows, occupancy times, capture distances, and
-protected-zone timeouts must be positive; `reservation_buffer` may be zero.
+headways, queue gaps, node windows, occupancy times, capture distances,
+protected exit distances, and protected-zone timeouts must be positive;
+`reservation_buffer` may be zero.
 Quality thresholds such as `nav_quality_min` and `comm_quality_min` must be in
 `[0, 1]`. Invalid values are rejected while loading the strategy instead of
 being clamped at runtime.
@@ -306,14 +325,14 @@ evaluation interval it observes environmental/CNS conditions and can close
 affected resources after a configured number of degraded samples. Its
 parameters belong below `<contingency><parameters>`.
 
-| Parameter | Unit | Meaning |
-| --- | --- | --- |
-| `evaluation_interval` | s | Time between checks |
-| `contingency_count_threshold` | count | Consecutive degraded samples required |
-| `closure_duration` | s | Temporary closure duration |
-| `nav_quality_min`, `comm_quality_min` | ratio | Minimum acceptable CNS quality |
-| `wind_speed_max`, `vertical_wind_max` | m/s | Wind limits |
-| `temperature_max` | degC | Temperature limit |
+| Parameter | Unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `evaluation_interval` | s | `5` | Time between checks; greater than `0` |
+| `contingency_count_threshold` | count | `3` | Consecutive degraded samples required; integer, at least `1` |
+| `closure_duration` | s | `60` | Temporary closure duration; greater than `0` |
+| `nav_quality_min`, `comm_quality_min` | ratio | `0.45` each | Minimum acceptable CNS quality, in `[0, 1]` |
+| `wind_speed_max`, `vertical_wind_max` | m/s | `15`, `2` | Wind limits; nonnegative |
+| `temperature_max` | degC | `45` | Temperature limit |
 
 Use `<contingency model="disabled" />` or omit the contingency section for no
 network-level contingency strategy. Hard vehicle and separation safety remains
@@ -357,7 +376,7 @@ per affected element and never applies their values. A two-dimensional network
 whose corridor nodes carry no altitude is rejected. Use the one-time network
 migration tool to extract valid local rules into the operation-strategy file and
 to materialize explicit 3D paths for old two-dimensional networks.
-Simulation Core does not infer an operation strategy or silently insert vertical
+The simulator does not infer an operation strategy or silently insert vertical
 geometry at runtime.
 
 ## Validate
@@ -368,8 +387,10 @@ loft-sim run -c example/scenarios/default/config/simulation_config.xml --nogui
 ```
 
 Validation rejects unsupported schema versions, unknown keys, legacy model
-aliases, and model parameters placed at the wrong hierarchy. Binding reports
-class names or `element_id` overrides that do not match the loaded network.
+aliases, and model parameters placed at the wrong hierarchy. When the strategy
+is bound to the loaded network at the start of a run, an `element_id` override
+that matches no element is an error. A `<class name>` that matches no element
+class applies to nothing and is not reported, so check class names for typos.
 
 See [Simulation Configuration](../simulation-config/) for runtime settings and
 the [LOFT-Edit manual]({{ '/airspace-editor/' | relative_url }})

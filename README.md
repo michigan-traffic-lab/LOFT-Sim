@@ -6,13 +6,13 @@
 
 LOFT-Sim (**LO**w-altitude **F**ast-time **T**raffic **Sim**ulator) is an
 open-source fast-time simulator for structured low-altitude UAM operations.
-It combines a digital 3-D airspace network, request demand, layered operation
+It combines a digital 3D airspace network, request demand, layered operation
 management, and closed-loop Vehicle execution.
 
-Airspace networks are authored in
+Airspace networks are built in
 [LOFT-Edit](https://github.com/michigan-traffic-lab/LOFT-Edit), a separate
 JOSM-based editor that exports the scenario packages this simulator
-consumes (see `example/scenarios/`). To author networks, install LOFT-Edit
+consumes (see `example/scenarios/`). To build or edit networks, install LOFT-Edit
 next to this checkout as described in [Installation](doc/installation.md).
 
 ## Architecture
@@ -52,7 +52,7 @@ three-dimensional waypoints, topology, element class, nominal speed, Vehicle
 access, vertiport pads, and control-region geometry. It does not contain
 operation-policy rules.
 
-Vertical flight is represented directly by the 3-D path. A user does not need
+Vertical flight is represented directly by the 3D path. A user does not need
 to draw or label a special `vertiport_interface` Corridor; that value is only
 accepted as an advanced compatibility override. Terminal zones are derived
 from route endpoints and configurable distance/time/clearance-altitude rules.
@@ -86,8 +86,8 @@ Built-in strategic models are:
 
 | Model | Purpose |
 | --- | --- |
-| `4d_volume` | Buffered 4-D resource reservation |
-| `4d_volume_opt` | Rolling-horizon optimized 4-D reservation |
+| `4d_volume` | Buffered 4D resource reservation |
+| `4d_volume_opt` | Rolling-horizon optimized 4D reservation |
 | `capacity_limited_departure` | Capacity-based ground hold and release |
 | `element_centric_dcb` | Element-centric demand-capacity balancing |
 
@@ -153,12 +153,14 @@ the legacy desktop viewer and experiment plotting are optional extras.
 ```bash
 git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
 cd LOFT-Sim
+python3 -m venv .venv           # Python 3.12+; Windows: py -3.13 -m venv .venv
+source .venv/bin/activate       # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -e .                # core + web viewer (default GUI)
 pip install -e .[viz]           # + legacy desktop VisPy/Qt viewer
 pip install -e .[experiments]   # + plotting for experiments/
 pip install -e .[all]           # everything
 
-loft-sim validate -c example/scenarios/default/config/simulation_config.xml
+loft-sim validate -c example/scenarios/sample_demo/config/simulation_config.xml
 loft-sim run            # runs example/scenarios/sample_demo in the browser web viewer
 loft-sim run --nogui    # headless
 ```
@@ -206,7 +208,7 @@ interface.
 | --- | --- |
 | Flagship scenario (sample_demo) | `loft-sim run` |
 | Demand with default operations | `loft-sim run -c example/tutorials/cases/config_poisson.xml --nogui` |
-| 4-D Volume | `loft-sim run -c example/tutorials/cases/config_4d_volume.xml --nogui` |
+| 4D Volume | `loft-sim run -c example/tutorials/cases/config_4d_volume.xml --nogui` |
 | Capacity-limited departure | `loft-sim run -c example/tutorials/cases/config_capacity_limited_departure.xml --nogui` |
 | Basic ACI lifecycle | `python example/tutorials/aci/01_basic_live_state.py` |
 | Request decision overrides | `python example/tutorials/aci/02_request_override_strategy.py` |
@@ -224,7 +226,7 @@ Optional XML outputs include:
 | `summary.xml` | Simulation aggregate time series |
 | `fcd.xml` | Per-Vehicle state, trajectory, and energy snapshots |
 | `tripinfo.xml` | Completed-trip summaries |
-| `preflight_schedule.xml` | Strategic 4-D reservations |
+| `preflight_schedule.xml` | Strategic 4D reservations |
 | `corridor_output.xml` | Corridor traffic state |
 | `element_output.xml` | Monitored element occupancy, queues, flow, and closures |
 | `safety_metrics.xml` | Separation, containment, and holding diagnostics |

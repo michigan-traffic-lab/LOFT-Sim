@@ -23,7 +23,8 @@ The Locate shortcut is the magnifying-glass button on JOSM's left toolbar.
 4. LOFT-Edit activates the matching layer, selects the object, and zooms the map to it.
 
 The status line reports whether one object, multiple matching objects, or no
-object was found.
+object was found. The help button in the panel's title bar (tooltip: *Open
+this panel's page on the documentation website*) opens this page.
 
 ![Locate Object panel]({{ '/figures/editor/locate-panel.png' | relative_url }})
 

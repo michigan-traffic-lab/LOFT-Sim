@@ -1,14 +1,16 @@
 ---
 layout: default
-title: Configuration
+title: LOFT-Edit Configuration Files
 nav_title: Configuration
 permalink: /airspace-editor/configuration/
 ---
 
-# Configuration
+# Configuration Files
 
-Use these pages to understand the files written by the Editor. For click-by-click
+Use these pages to understand the files LOFT-Edit writes. For click-by-click
 operations, use the [User Guide]({{ '/airspace-editor/user-guide/' | relative_url }}).
+
+## Pages
 
 <div class="docs-grid">
   <article class="docs-card"><h3>Demand</h3><p>Vehicle types and route/OD flows in <code>demand_config.xml</code>.</p><a href="{{ '/airspace-editor/configuration/demand/' | relative_url }}">Demand configuration</a></article>

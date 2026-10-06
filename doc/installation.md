@@ -16,10 +16,9 @@ and configuration files using the exact schema understood by LOFT-Sim.
 - **Python 3.12 or newer.** Python 3.12 and 3.13 are supported by the current
   LOFT-Sim package metadata.
 - **Git** for cloning and updating both repositories.
-- **Java 17 or newer** to run JOSM. With a full JDK, the LOFT-Edit launcher
-  builds the editor's JOSM plugin itself; with only a Java runtime, use the
-  prebuilt plugin jar from a LOFT-Edit release (see
-  [The JOSM plugin jar](#the-josm-plugin-jar)).
+- **Java 17 or newer, as a full JDK**, to run JOSM. The LOFT-Edit launcher
+  builds the editor's JOSM plugin with the JDK; a Java runtime alone is not
+  enough (see [The JOSM plugin jar](#the-josm-plugin-jar)).
 - **JOSM**, installed from the [official JOSM website](https://josm.openstreetmap.de/).
   The LOFT-Edit plugin requires JOSM revision 19481 or newer.
 - Internet access for cloning the repositories and downloading the browser Web
@@ -59,7 +58,7 @@ the LOFT-Edit launchers find `LOFT-Edit/.venv` without any configuration.
 
 ```powershell
 cd LOFT-Edit
-py -3.12 -m venv .venv
+py -3.13 -m venv .venv    # or py -3.12: any installed Python 3.12 or newer
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 ```
@@ -68,7 +67,7 @@ python -m pip install --upgrade pip
 
 ```bash
 cd LOFT-Edit
-python3.12 -m venv .venv
+python3.13 -m venv .venv  # or python3.12: any Python 3.12 or newer
 source .venv/bin/activate
 python -m pip install --upgrade pip
 ```
@@ -94,17 +93,19 @@ reinstalling the package.
 
 ### Optional LOFT-Sim components
 
-Run these commands from the `LOFT-Sim` repository when the additional features
-are needed:
+Install these extras only when you need them. From `LOFT-Edit`, with the same
+environment active:
 
 ```bash
-python -m pip install -e ".[experiments]"  # Experiment plotting tools
-python -m pip install -e ".[all]"          # All optional and development tools
+python -m pip install -e "../LOFT-Sim[experiments]"  # plotting for the paper experiment scripts
+python -m pip install -e "../LOFT-Sim[all]"          # tests, schema validator, plotting and the legacy desktop viewer
 ```
 
 The browser viewer is the default interface and needs no optional extra.
-Its frontend bundle is downloaded on first use. It can also be prepared
-explicitly:
+Its frontend bundle is downloaded from a GitHub release on first use
+(currently from the `zihaooo/LOFT-Sim-UI` repository, where the viewer was
+first published; `loft-sim ui fetch` prints the full URL). It can also be
+prepared explicitly:
 
 ```bash
 loft-sim ui fetch
@@ -163,9 +164,8 @@ intentionally preferred over any local checkout.
 ### Install Java
 
 Install Java 17 or newer, for example the free
-[Eclipse Temurin](https://adoptium.net/) build. Choose the JDK rather than the
-JRE if you want the launcher to build the plugin jar. Confirm that Java is
-available:
+[Eclipse Temurin](https://adoptium.net/) build. Choose the JDK, not the JRE:
+the launcher builds the plugin jar with it. Confirm that Java is available:
 
 ```bash
 java -version
@@ -214,9 +214,8 @@ whenever the plugin sources change. To build it by hand:
 python plugin/build_plugin.py
 ```
 
-Without a JDK, download `loft-edit.jar` from the
-[LOFT-Edit release](https://github.com/michigan-traffic-lab/LOFT-Edit/releases)
-that matches your checkout and place it at `plugin/dist/loft-edit.jar`.
+LOFT-Edit does not publish a prebuilt `loft-edit.jar` yet, so a JDK is
+required: without one the build fails and the launcher stops.
 
 ## Verify the installation
 
@@ -226,12 +225,13 @@ First verify that the simulator command is available:
 loft-sim --help
 ```
 
-From the `LOFT-Sim` repository, validate and run a checked-in scenario without
-the GUI:
+From the `LOFT-Sim` repository, validate and run the sample scenario without
+the GUI. The run simulates one hour, takes about 2 to 3 minutes, and writes
+its output files to `example/scenarios/sample_demo/outputs/`:
 
 ```bash
-loft-sim validate -c example/scenarios/default/config/simulation_config.xml
-loft-sim run --nogui
+loft-sim validate -c example/scenarios/sample_demo/config/simulation_config.xml
+loft-sim run -c example/scenarios/sample_demo/config/simulation_config.xml --nogui
 ```
 
 Then run the editor's setup check from `LOFT-Edit`:
@@ -343,8 +343,7 @@ python -m pip install -e .
 ```
 
 When a pull changes the plugin sources, the launcher rebuilds the plugin jar on
-the next launch. If you use a downloaded jar instead of a JDK, replace it with
-the jar from the matching release.
+the next launch.
 
 ## Troubleshooting
 
@@ -356,7 +355,7 @@ the jar from the matching release.
 | The wrong simulator checkout is imported | `loft-edit doctor` | Remove a stale editable install or set `LOFT_SIM_PATH` to the intended checkout. |
 | `Setup is usable.` is not reported, or the launcher says the simulator binding is not usable | Read the complete `loft-edit doctor` output | Each finding names its fix. Usually: update both repositories and reinstall both into the launcher's environment. |
 | Java cannot be found | `java -version` | Install Java 17+ or set `JAVA_HOME`/`JAVA`. |
-| The launcher reports that the JOSM plugin build failed | `python plugin/build_plugin.py` | Install a JDK 17+ or set `JAVA_HOME`/`JAVAC`; or place the release `loft-edit.jar` in `plugin/dist/`. |
+| The launcher reports that the JOSM plugin build failed | `python plugin/build_plugin.py` | Install a JDK 17+ or set `JAVA_HOME`/`JAVAC`. |
 | JOSM cannot be found | Check the installed JOSM path | Set `JOSM_JAR`, `JOSM_HOME`, or `JOSM_APP`. |
 | JOSM opens without the LOFT-Edit menus | Was JOSM started by a LOFT-Edit launcher? | Start JOSM through a launcher; only its dedicated profile loads the plugin. |
 | Browser viewer files are unavailable | `loft-sim ui status` | Run `loft-sim ui fetch` while online, or point `LOFT_UI_DIR` at a folder with a built viewer. Headless runs do not require the viewer bundle. |
@@ -367,5 +366,8 @@ page for problems inside the editor.
 
 ## Next step
 
-Continue to [Getting Started]({{ '/getting-started/' | relative_url }}) to
-create an airspace network, configure a scenario, and run it in LOFT-Sim.
+Continue to [Getting Started]({{ '/getting-started/' | relative_url }}) to run
+the sample scenario and see how a scenario is organized. Build your own
+network and scenario with the
+[End-to-End Workflow]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }})
+in the LOFT-Edit manual.

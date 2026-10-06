@@ -12,7 +12,7 @@ permalink: /
       <h1>Fast-time simulation platform for <span class="landing-nowrap">low-altitude</span> air mobility</h1>
       <p class="landing-lead">Design structured airspace in <strong>LOFT-Edit</strong>, then run and compare operating policies in <strong>LOFT-Sim</strong>, in one reproducible environment.</p>
       <div class="landing-actions">
-        <a class="landing-button landing-button-primary landing-button-with-icon" href="{{ '/documentation/' | relative_url }}">
+        <a class="landing-button landing-button-primary landing-button-with-icon" href="{{ '/getting-started/' | relative_url }}">
           <span>Get started</span>
           <svg class="landing-button-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m13.16 22.19-1.66-3.84c1.6-.58 3.07-1.35 4.43-2.27l-2.78 6.11m-7.5-9.69-3.84-1.65 6.11-2.78a20 20 0 0 0-2.27 4.43M21.66 2.35S23.78 7.31 18.11 13c-2.2 2.17-4.58 3.5-6.73 4.34-.74.28-1.57.1-2.12-.46l-2.13-2.13c-.56-.56-.74-1.38-.47-2.13C7.5 10.5 8.83 8.09 11 5.89 16.69.22 21.66 2.35 21.66 2.35M6.25 22H4.84l4.09-4.1c.3.21.63.36.97.45zM2 22v-1.41l4.77-4.78 1.43 1.42L3.41 22zm0-2.84v-1.41l3.65-3.65c.09.35.24.68.45.97zM16 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/>
@@ -156,12 +156,12 @@ permalink: /
   </div>
   <div class="landing-included-grid">
     <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-pencil"/></svg><h3>LOFT-Edit</h3><p>JOSM-based editor for networks, demand, validation and export.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-map"/></svg><h3>Digital airspace network</h3><p>Plain OSM files: 3-D corridors, vertiports, nodes, routes, CNS sites.</p></article>
+    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-map"/></svg><h3>Digital airspace network</h3><p>Plain OSM files: 3D corridors, vertiports, nodes, routes, CNS sites.</p></article>
     <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-chart"/></svg><h3>Demand models</h3><p>Origin-destination or route flows, stochastic or scheduled.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Operation strategies</h3><p>4-D reservation, capacity-limited departure, DCB, tactical rules.</p></article>
+    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Operation strategies</h3><p>4D reservation, capacity-limited departure, DCB, tactical rules.</p></article>
     <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-signal"/></svg><h3>Environment and CNS</h3><p>Wind, degraded navigation and communication, surveillance coverage.</p></article>
     <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-plug"/></svg><h3>Airspace Control Interface</h3><p>Python API to observe and override a running simulation.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-eye"/></svg><h3>Browser viewer</h3><p>Live telemetry over the base map, nothing to install beyond pip.</p></article>
+    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-eye"/></svg><h3>Browser viewer</h3><p>Live telemetry over the base map; the viewer downloads itself on first run.</p></article>
     <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-layers"/></svg><h3>Replication and outputs</h3><p>Parallel random seeds and SUMO-style XML outputs.</p></article>
   </div>
 </section>
@@ -199,7 +199,7 @@ loft-sim run</code></pre>
     <div>
       <p class="landing-kicker">Citation</p>
       <h2 id="landing-cite-title">Paper in preparation</h2>
-      <p>A paper describing LOFT-Sim is being written. Citation details will appear here when it is published; until then, please cite the repository.</p>
+      <p>A paper describing LOFT-Sim is being written. Citation details will appear here when it is published; until then, please <a href="https://github.com/michigan-traffic-lab/LOFT-Sim/blob/main/CITATION.cff">cite the repository</a>.</p>
     </div>
     <div class="landing-repo-grid">
       <a href="https://github.com/michigan-traffic-lab/LOFT-Sim"><strong>LOFT-Sim</strong><span>Simulator, browser viewer, ACI, examples and documentation</span></a>

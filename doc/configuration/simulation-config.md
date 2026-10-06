@@ -62,16 +62,16 @@ unit of every key is documented in the tables below.
 | `input.network_file` | path | maintained scenario network | Simulation-ready 3D Digital Airspace Network |
 | `input.demand_file` | path | maintained scenario demand | Demand-arrival and request configuration |
 | `input.operation_strategy_file` | path | `""` | Optional V2 operation-strategy XML |
-| `input.background_osm_file` | path | `""` | Optional map context used by Editor/viewer tooling, not Simulation Core |
+| `input.background_osm_file` | path | `""` | Optional map context for LOFT-Edit and the viewer; the simulation never reads it |
 | `input.additional_file` | path | `""` | Optional additional configuration: network smoothing and the measured `corridor_overrides` table (vehicle types belong in `demand_config.xml` `<vTypes>`; a `<vehicle_types>` section here is rejected). Accepts a **comma-separated list**, read left to right, like SUMO's `additional-files` |
 | `input.infrastructure_file` | path | `""` | Optional CNS infrastructure `.osm` layer: one node per site, position and device parameters together |
 | `runtime.gui` | boolean | `true` | Enable a viewer by default (the browser web viewer) |
 | `runtime.random_seed` | integer | `2002` | Repeatable stochastic seed |
-| `runtime.randomize_seed` | boolean | `false` | Seed from system time unless an explicit seed is supplied |
+| `runtime.randomize_seed` | boolean | `false` | `true` ignores `runtime.random_seed` and seeds from the wall clock, unless a seed is passed to the session or ACI API (`random_seed=`). `loft-sim run` has no seed option |
 | `time.begin` | s | `0` | Absolute simulation start time |
 | `time.step` | s | `0.2` | Integration step duration |
 | `time.total_duration` | s | `3600` | Duration when `time.end` is omitted |
-| `time.end` | s | *(omitted)* | Optional absolute end time; mutually exclusive with `time.total_duration` |
+| `time.end` | s | *(omitted)* | Optional absolute end time. When both are set, `time.end` wins and `time.total_duration` is ignored |
 
 Omit `time.end` entirely when `time.total_duration` should govern; an empty
 placeholder element is not a canonical form.
@@ -98,16 +98,17 @@ SUMO reads the option.
 last-one-wins.
 
 - A **singleton** section (`<network_smoothing>`) declared in two files is
-  rejected. Last-wins would silently discard a whole authored block, and a
+  rejected. Last-wins would silently discard a whole block you wrote, and a
   field-by-field merge is not available either: an unset field in an additional
   document means "take the default", not "keep the other file's value", so
   merging field-wise would invent a configuration neither file describes.
 - A **row container** (`<corridor_overrides>`) is **unioned** —
   splitting rows across files is the entire reason to accept several. But two
-  rows claiming the same object (the same `vehicle_type`, the same `corridor_id`)
-  are rejected, because the premise of splitting the list is that the parts
-  describe different objects. Repeating a row inside ONE file is still allowed:
-  that is an authored sequence in one document, not two files disagreeing.
+  files with a row for the same `corridor_id` are rejected, because the premise
+  of splitting the list is that the parts describe different objects.
+  Repeating a row inside ONE file is still allowed: that is a deliberate
+  sequence in one document, not two files disagreeing. The later row replaces
+  the earlier one entirely; their fields are not merged.
 
 Every failure names the offending file, including a parse error and a missing
 file, because with several files in play an error that does not name one is
@@ -123,8 +124,8 @@ no network-level contingency model. ACI also requires no declaration here.
 
 | Variable | Unit | Default | Meaning |
 | --- | --- | --- | --- |
-| `vehicle.vehicle_type` | name | `hybrid` | Active built-in or user-defined vehicle type |
-| `vehicle.cruise_speed` | m/s | `17.0` | The ONE nominal-speed fallback for a corridor without `nominal_speed` |
+| `vehicle.vehicle_type` | name | `hybrid` | Active built-in or user-defined vehicle type. It does not change demand-file flows: a `<flow>` row that sets no `vehicle_type` flies `hybrid` |
+| `vehicle.cruise_speed` | m/s | `17.0` | The ONE nominal-speed fallback for a corridor without `nominal_speed`. It also sets each vehicle type's maximum airspeed, `max_speed_factor` x `cruise_speed`, unless the type's `<vType>` row sets `max_airspeed` (no built-in type does; see [Vehicle types](../demand-config/#vehicle-types)) |
 | `vehicle.climb_rate_threshold` | m/s | `0.5` | Vertical-speed magnitude for realized climb/descent state |
 | `vehicle.flight_mode_hysteresis` | m/s | `0.1` | Return threshold offset that prevents phase chatter |
 | `vehicle.planned_vertical_slope_threshold` | ratio | `0.01` | Local 3D path-slope threshold for planned climb/descent |
@@ -146,9 +147,9 @@ no network-level contingency model. ACI also requires no declaration here.
 `separation.stop_line_offset` so the execution-zone boundary coincides with the
 FCFS stop line.
 
-The route's authored 3D waypoints define vertical motion. Planned phase uses
+The route's 3D waypoints define vertical motion. Planned phase uses
 local path slope; actual climb/descent uses estimated vertical speed plus
-threshold and hysteresis. Simulation Core does not insert endpoint vertical
+threshold and hysteresis. The simulator does not insert endpoint vertical
 legs or infer them from a special corridor label.
 
 **Altitude datum.** Every altitude in the simulator — the network's node
@@ -166,7 +167,7 @@ departure/arrival terminal zones from path distance, nominal travel time, and
 clearance altitude. Pad capacity, release, arrival sequencing, queues,
 reservations, preflight scheduling, and DCB consume the same vertiport
 resource/terminal-zone model. No special way tag is required for it; an
-explicit terminal leg is authored as `way_type=vertiport_terminal`.
+explicit terminal leg is tagged `way_type=vertiport_terminal`.
 
 See [Vehicle types](../demand-config/#vehicle-types) for the built-in
 `quadrotor`, `fixed_wing`, and `hybrid` profiles and user-defined types; every
@@ -181,13 +182,16 @@ of the group uses.
 | Group | Units | Contents |
 | --- | --- | --- |
 | `estimation.*` | Hz (`update_rate`); m (`position_bias_std`, `altitude_bias_std`); s (`*_filter_time_constant`) | State-estimation rate, filter time constants, and biases. The filter blends over the elapsed interval as `alpha = 1 - exp(-dt / tau)`, so its response is a property of the filter and not of `update_rate`. The retired per-sample `*_filter_gain` keys are rejected with a conversion hint |
-| `guidance.*` | Hz (`control_update_rate`); s (`heading_time_constant`, `newell_time_shift`); ratio (`*_error_gain`) | Control rate and path tracking |
+| `guidance.*` | Hz (`control_update_rate`); s (`heading_time_constant`, `newell_time_shift`); 1/s (`lateral_error_gain`, `vertical_error_gain`: commanded correction speed per metre of tracking error) | Control rate and path tracking |
 | `dynamics.*` | Hz (`update_rate`); m/s^2 (`gravity`) | Scenario-global integration settings, for every vehicle type. `update_rate` (default `20.0`) is the rate at which each vehicle's 6-DOF state is integrated. `gravity` (default `9.80665`) cancels out of the translational force balance, so it shapes only the reported attitude (roll, pitch and their rates) |
 | `performance.*` | m/s (`max_climb_rate`, `max_descent_rate`); deg/s (`max_turn_rate`) | Scenario-global rates, not a vehicle's envelope. `max_climb_rate` and `max_descent_rate` (defaults `4.0` and `3.0`) give the vertical rate, the smaller of the two, of the strategic vertiport pad-hold estimate that the 4D pre-flight scheduler and the DCB pad capacity use. `max_turn_rate` (default `20.0`) is read only by the load-time warning about a smoothed curve tighter than a vehicle can fly. A vehicle's own climb, descent and turn limits are its type's `<vType>` fields of the same names |
-| `environment.*` | m/s (`mean_wind_x`, `mean_wind_y`, `vertical_wind_amplitude`); kg/m^3 (`base_density`); degC (`base_temperature`); m (`density_scale_height`, `vicinity_radius`); degC/m (`temperature_lapse`); Hz (`gust_frequency`); 1/m (`gust_spatial_frequency_xy`, `vertical_wind_spatial_frequency_xy`, `nav_quality_altitude_slope`); per veh/km (`nav_quality_density_penalty`, `comm_quality_density_penalty`); ratio (`gust_amplitude_ratio`, `min_nav_quality`, `comm_quality_wind_penalty`, `min_comm_quality`) | Atmosphere, wind, gust, and CNS-quality models |
-| `uncertainty.*` | m (`position_error_std`, `altitude_error_std`); m/s (`velocity_error_std`, `speed_noise_std`, `vertical_speed_noise_std`); s (`latency_mean`, `latency_std`); Hz (`update_rate`); probability (`packet_loss_prob`, `detection_probability`) | Noise sub-blocks `uncertainty.nav`, `uncertainty.control`, `uncertainty.comm`, and `uncertainty.surv` |
+| `environment.*` | m/s (`mean_wind_x`, `mean_wind_y`, `vertical_wind_amplitude`); kg/m^3 (`base_density`); degC (`base_temperature`); m (`density_scale_height`, `vicinity_radius`); degC/m (`temperature_lapse`); Hz (`gust_frequency`); 1/m (`gust_spatial_frequency_xy`, `vertical_wind_spatial_frequency_xy`, `nav_quality_altitude_slope`); per veh/km (`nav_quality_density_penalty`, `comm_quality_density_penalty`); s/m (`comm_quality_wind_penalty`: quality lost per m/s of vertical wind); ratio (`gust_amplitude_ratio`, `min_nav_quality`, `min_comm_quality`) | Atmosphere, wind, gust, and CNS-quality models |
+| `uncertainty.*` | m (`position_error_std`, `altitude_error_std`); m/s (`velocity_error_std`, `speed_noise_std`, `vertical_speed_noise_std`); s (`latency_mean`, `latency_std`); Hz (`update_rate`); probability (`packet_loss_prob`, `detection_probability`); boolean (`surv.enabled`, default `false`); comma-separated corridor ids (`surv.coverage_corridor_ids`, default empty) | Noise sub-blocks `uncertainty.nav`, `uncertainty.control`, `uncertainty.comm`, and `uncertainty.surv`. `surv.enabled` switches the surveillance channel on, and `surv.coverage_corridor_ids` limits it to the listed corridors (empty means every corridor). A surveillance site in the infrastructure layer fills both when they are not set |
 | `visualization.*` | name (`color_mode`) | Vehicle colors in the legacy VisPy viewer (`--visualization vispy`): `color_mode` is `flight_state` (default, color by flight phase) or `layer` (color by altitude layer). Any other value is rejected when the configuration loads. The browser viewer does not read it |
 | `map_context.*` | m (`building_safe_buffer`, `building_path_buffer`, `default_building_height`); text (`place_name`) | Background-map/building defaults for supporting tools |
+
+`loft-sim dump-effective-config` prints the default of every key in these
+groups.
 
 Stable per-element physical values belong in the network. For example,
 `nominal_speed`, `capacity`, `vehicle_access`, geometry, and containment are
@@ -280,47 +284,55 @@ tag:
 
 ```xml
 <osm version='0.6'>
-  <bounds minlat='42.357' minlon='-71.1005' maxlat='42.3645' maxlon='-71.087'/>
-  <node id='-26271' lat='42.36060207742' lon='-71.09550953816'>
-    <tag k='node_id' v='site_26271'/>
+  <bounds minlat='42.281' minlon='-83.735' maxlat='42.308' maxlon='-83.695'/>
+  <node id='-29001' lat='42.29415' lon='-83.7139'>
+    <tag k='node_id' v='site_comm_ncrc'/>
     <tag k='node_type' v='comm_site'/>
     <tag k='comm_model' v='ppp_2d_sinr'/>
     <tag k='comm_protocol' v='cellular_c2_simplified'/>
-    <tag k='coverage_radius' v='500'/>
-    <tag k='transmit_power' v='30'/>
-    <tag k='status_link_bandwidth' v='20000'/>
-    <tag k='max_update_rate' v='20'/>
+    <tag k='coverage_radius' v='1300'/>
+    <tag k='transmit_power' v='33'/>
+    <tag k='path_loss_exponent' v='2.8'/>
+    <tag k='channel_load' v='0.35'/>
+    <tag k='channel_group' v='medical_c2'/>
   </node>
-  <node id='-26272' lat='42.36037336968' lon='-71.09132001578'>
-    <tag k='node_id' v='site_26272'/>
+  <node id='-29002' lat='42.2989' lon='-83.7128'>
+    <tag k='node_id' v='site_nav_rtk_ncrc'/>
     <tag k='node_type' v='nav_site'/>
     <tag k='nav_model' v='rtk_single_base'/>
-    <tag k='coverage_radius' v='500'/>
-    <tag k='rtk_baseline_midpoint' v='16000'/>
-    <tag k='rtk_fixed_horizontal_error' v='0.05'/>
-    <tag k='standalone_horizontal_error' v='2.0'/>
+    <tag k='coverage_radius' v='1500'/>
+    <tag k='rtk_baseline_midpoint' v='1800'/>
+    <tag k='rtk_baseline_transition' v='500'/>
+    <tag k='rtk_correction_quality' v='0.98'/>
+    <tag k='rtk_correction_link_quality' v='0.97'/>
   </node>
-  <node id='-26273' lat='42.35867437184' lon='-71.09447044818'>
-    <tag k='node_id' v='site_26273'/>
+  <node id='-29003' lat='42.2896' lon='-83.7208'>
+    <tag k='node_id' v='site_surv_medical'/>
     <tag k='node_type' v='surv_site'/>
     <tag k='surv_model' v='remote_id_network_receiver'/>
-    <tag k='coverage_radius' v='500'/>
-    <tag k='remote_id_d50' v='1000'/>
-    <tag k='remote_id_nominal_rate' v='2.36'/>
-    <tag k='source_position_error_std' v='5.0'/>
+    <tag k='coverage_radius' v='1300'/>
+    <tag k='remote_id_d50' v='1400'/>
+    <tag k='remote_id_transition' v='300'/>
+    <tag k='remote_id_base_latency' v='1.0'/>
+    <tag k='remote_id_latency_std' v='0.6'/>
+    <tag k='backend_success_rate' v='0.96'/>
   </node>
 </osm>
 ```
+
+These are the three sites of `example/scenarios/sample_demo/network/infrastructure.osm`.
+Site positions are real coordinates: a site far from every corridor of the
+network loads without a message but supports nothing.
 
 There is no join with any other file. Site positions are projected into the
 loaded network's frame, so the two layers share one coordinate system. Ways and
 relations in the infrastructure file are ignored (one warning), as are nodes
 whose `node_type` is not a CNS site type. Parameter names are the canonical
-suffix-stripped spellings shown above (`coverage_radius`, `core_radius`,
+spellings without a unit suffix (`coverage_radius`, `core_radius`,
 `max_update_rate`, `rtk_baseline_midpoint`, `remote_id_d50`,
 `source_position_error_std`, `base_latency`, `remote_id_base_latency`, ...).
 Unknown tags are ignored.
-Vehicle-velocity error stds are not authorable; the models use built-in
+Vehicle-velocity error stds cannot be set; the models use built-in
 defaults.
 
 At session start the simulator evaluates every site's device model
@@ -365,30 +377,31 @@ Support resolution is split into two channels:
 
 Measured per-corridor support is a table keyed by `corridor_id`, not a
 geographic object, so it stays in the additional configuration rather than
-moving to the infrastructure layer. It may be authored alongside (or instead
+moving to the infrastructure layer. It may be used alongside (or instead
 of) an infrastructure file:
 
 ```xml
 <corridor_overrides>
-  <corridor corridor_id="c3" comm_quality="0.9" comm_latency_mean="0.08"
-            comm_packet_loss_prob="0.02"
-            nav_quality="0.85" nav_position_error_std="1.2"/>
+  <corridor corridor_id="c3" comm_quality="0.9" nav_quality="0.85"/>
 </corridor_overrides>
 ```
 
-All keys are optional per corridor (recognized keys: `comm_quality`,
+All keys are optional per corridor. Only `comm_quality` and `nav_quality`
+change a run today: each sets the base quality of vehicles on that corridor
+(values outside `[0, 1]` are clamped). The other recognized keys,
 `comm_latency_mean`, `comm_latency_std`, `comm_packet_loss_prob`,
-`comm_update_rate`, `nav_quality`, `nav_position_error_std`,
-`nav_velocity_error_std`, `nav_altitude_error_std`). Values are authored
-measurements: they take highest precedence for that corridor and are never
-degraded by other sites' derivation (environment modifiers still apply at
-runtime — measurements are a baseline). A scenario with only
+`comm_update_rate`, `nav_position_error_std`, `nav_velocity_error_std` and
+`nav_altitude_error_std`, are accepted and stored on the corridor's support
+record, but no model reads them yet. Quality values are measurements you
+supply: they take highest precedence for that corridor and are never degraded
+by other sites' derivation (environment modifiers still apply at runtime —
+measurements are a baseline). A scenario with only
 `corridor_overrides` and no infrastructure file is valid (pure measured mode).
 Unknown corridor ids produce one warning and are skipped; unknown metric keys
 produce one warning and are ignored.
 
 Overrides key on **runtime** corridor ids. If the loader auto-split a way at
-interior boundary nodes, the authored id names segment 1 only; the simulator
+interior boundary nodes, the original id names segment 1 only; the simulator
 prints an informative note listing the `__sN` sibling segment ids so you can
 add entries for them if the whole way was measured.
 
@@ -397,7 +410,7 @@ add entries for them if the whole way was measured.
 Per corridor and key (quality channel): measured `corridor_overrides` value >
 derived-from-sites value > global/base config (no-coverage fallback). For the
 network-aggregate `uncertainty` section: any key explicitly written in
-`simulation_config.xml` always keeps its authored value; derived values only
+`simulation_config.xml` always keeps the value written there; derived values only
 fill keys left unset. With no infrastructure file and no `corridor_overrides`
 configured, nothing is derived and behavior is bit-identical to a run without
 infrastructure support.
@@ -417,7 +430,7 @@ and are rejected with a message naming the replacement.
 
 With `smooth_z=false`, smoothing changes XY and restores altitude by original
 3D arc length. With `smooth_z=true`, it smooths XYZ and holds each altitude
-inside the band of its two bracketing authored waypoints. NURBS may use
+inside the band of the two drawn waypoints on either side of it. NURBS may use
 waypoint `smoothing_weight` and `smoothing_anchor` metadata.
 
 ## Optional Outputs
@@ -444,12 +457,12 @@ end="..." period="..."/>`), and its sampling window is `begin` / `end` /
 
 | Element | Parameters (unit) | Meaning |
 | --- | --- | --- |
-| `summary_output` | `file`, `begin`, `end`, `interval` (s) | Simulation-wide aggregate rows |
-| `fcd_output` | `file`, `begin`, `end`, `interval` (s) | Per-vehicle state rows |
+| `summary_output` | `file`, `begin`, `end`, `interval` (s, default `60`) | Simulation-wide aggregate rows |
+| `fcd_output` | `file`, `begin`, `end`, `interval` (s, default `1`) | Per-vehicle state rows |
 | `tripinfo_output` | `file`, `begin`, `end` (s) | Completed-mission summaries |
 | `preflight_schedule` | `file` | Strategic 4D schedule metadata |
-| `corridor_output` | `file`, `begin`, `end`, `interval` (s) | Per-corridor state rows |
-| `element_output` | `file`, `begin`, `end`, `interval` (s) | Monitored network-operation element state |
+| `corridor_output` | `file`, `begin`, `end`, `interval` (s, default `60`) | Per-corridor state rows |
+| `element_output` | `file`, `begin`, `end`, `interval` (s, default `60`) | Monitored network-operation element state |
 | `safety_metrics_output` | `file`, `begin`, `end` (s), `separation_threshold` (m) | Separation and queueing diagnostics; the threshold defaults to `separation.safe_headway` |
 
 ### Where output files are written

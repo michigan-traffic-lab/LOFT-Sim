@@ -6,7 +6,7 @@ permalink: /airspace-editor/configuration/smoothing/
 
 # Smoothing Configuration
 
-Smoothing turns authored waypoint geometry into operational corridor geometry.
+Smoothing turns the drawn waypoint geometry into operational corridor geometry.
 The source network remains editable as OSM ways and nodes; smoothing settings
 control how the preview and exported simulator geometry are generated.
 
@@ -34,7 +34,7 @@ The global smoothing block is written in `additional.xml` as
 | `smooth_z` | Whether altitude is smoothed with horizontal geometry. |
 | `clamp_smoothed_altitude` | Keeps smoothed altitude within expected source altitude bounds. |
 | `preserve_vertiport_interfaces` | Keeps vertiport terminal-link geometry unsmoothed (`true` by default). The dialog shows this setting inverted, as the checkbox **Include vertiport terminal ways (way_type=vertiport_terminal)**. |
-| `blend_endpoint_tangents` | Blends endpoint directions so the curve starts and ends more naturally. |
+| `blend_endpoint_tangents` | `catmull_rom` only: takes a corridor's end tangent from its single upstream or downstream neighbour, so corridors that meet at a shared node join without a kink. Off by default; the dialog shows it as **Blend endpoint tangents across connected corridors**. |
 | `way_types` | Which structural way classes are smoothed, such as corridors, terminal links, or all supported ways. |
 
 ## NURBS Node Tags
@@ -65,16 +65,19 @@ it to inspect:
 ## Terminal Links and Cross-Corridor Joins
 
 Smoothing can include or preserve vertiport terminal-link geometry depending on
-the configuration. Preserve terminal links when the authored
+the configuration. Preserve terminal links when the drawn
 approach/departure shape is semantically important. Include them when a
 continuous smooth operational path is more important than matching the
-hand-authored segment exactly.
+hand-drawn segment exactly.
 
-Smoothing is generated per corridor or per selected structural way class. It
-does not magically blend two different corridor ways across a shared node; if a
-continuous-looking curve is required at a join, author that movement as one
-continuous corridor where the scenario design allows it, or tune the endpoint
-waypoints and anchors on both corridors.
+Smoothing is generated per corridor, for the selected structural way classes,
+and each corridor's end points stay on its drawn waypoints. By default two
+corridors that meet at an angle therefore show a kink at the shared node. With
+`blend_endpoint_tangents` on (`catmull_rom` only), a corridor takes its end
+tangent from its single upstream or downstream neighbour, so the curve stays
+smooth across the join; a node where several corridors meet keeps the kink.
+Otherwise draw that movement as one continuous corridor where the design allows
+it, or tune the waypoints and anchors near the join.
 
 ## Preview Example
 

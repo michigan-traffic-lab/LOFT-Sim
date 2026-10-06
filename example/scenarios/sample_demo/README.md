@@ -7,7 +7,7 @@ infrastructure layer, and standalone contingency landing sites. Of the
 maintained scenarios it exercises the most input features, so it is the one
 to read when you want to see every document kind in use.
 
-Authored in LOFT-Edit; its editable project lives in the
+Created in LOFT-Edit; its editable project lives in the
 [LOFT-Edit repository](https://github.com/michigan-traffic-lab/LOFT-Edit) under
 `examples/sample_demo/`. This copy is the simulator-side import: the
 editor-only project files (`scenario.json`, the `export/` tree) are not part
@@ -66,7 +66,7 @@ import (2026-08-19); the loader rejects it with *"Duplicate OSM semantic id
   to match the project's `waypoint_001`-style naming.
 
 Which node was *meant* to carry which number (the numbering has a gap at
-`node_043`) is the editor author's call; these renames only restore
+`node_043`) is for whoever created the editor project to decide; these renames only restore
 uniqueness and well-formedness. Ways reference nodes by OSM ref and no demand
 or strategy document names a waypoint, so the renames change no topology and
 no behavior.

@@ -49,8 +49,8 @@ result = aci.request.submit(
 )
 request_id = result["request_id"]
 
-for pending_id in aci.request.getPendingIDList():
-    print(aci.request.getSnapshot(pending_id))
+print(aci.request.getSnapshot(request_id))
+print(len(aci.request.getPendingIDList()), "requests are pending")
 ```
 
 Submitting a request does not insert a vehicle directly. The request remains
@@ -62,7 +62,7 @@ observable while the effective strategic decision is resolved.
 request and returns a bool will do; this one meters everything the internal
 model was not already going to confirm. `getDefaultDecision()` returns `None`
 while the internal model has not decided yet, for example under DCB or for a
-request submitted after a batch 4-D schedule was built, so the policy must
+request submitted after a batch 4D schedule was built, so the policy must
 tolerate a missing decision.
 
 <!-- loft-example: continue -->
@@ -89,10 +89,13 @@ the run; otherwise ACI raises `aci.ACIException`.
 With the bundled `default` scenario the internal model confirms every
 request, so this loop only calls `confirm()`. To reach the `delay()` branch,
 run it against `example/scenarios/default/config/sim_config_preflight.xml`, a
-batch 4-D strategy. The batch schedule has already confirmed every request
+batch 4D strategy. The batch schedule has already confirmed every request
 from the demand file, but the request you submitted in step 2 has no internal
 decision yet (`getDefaultDecision()` returns `None`), so the loop delays it by
-30 s.
+30 s. That configuration writes its outputs to
+`example/scenarios/default/outputs/preflight/`, so a run of this tutorial
+replaces the files from step 4 of [Hello World](../hello-world/) with those of
+a shorter run.
 
 `confirm` is an operator/ACI acceptance. `decline` is an operator rejection,
 while `cancel` represents demand-owner withdrawal. Request release is an
@@ -149,8 +152,11 @@ architecture and [ACI Reference](../../aci/) for every domain.
 ## Runnable Scripts
 
 `example/tutorials/aci/` holds three complete scripts that use these calls
-against a scenario with an empty demand file. Run them from the repository
-root:
+against a scenario with an empty demand file. They use an older form of the
+same API: `import aci` (a module at the repository root that works only in a
+source checkout) instead of `from loft import aci`, and the command-list call
+`aci.start(["loft", "-c", ..., "--nogui"])` instead of `config_file=` and
+`gui=False`. Run them from the repository root:
 
 ```bash
 python example/tutorials/aci/01_basic_live_state.py

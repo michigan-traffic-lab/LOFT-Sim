@@ -21,7 +21,7 @@ project-name/
 |-- network/
 |   |-- airspace_network.osm
 |   |-- infrastructure.osm
-|   `-- background.osm              # optional; filename may differ
+|   `-- ann_arbor_north_campus.osm  # optional background; the editor always uses this name
 |-- config/
 |   |-- additional.xml
 |   |-- demand_config.xml
@@ -38,9 +38,9 @@ project-name/
 | Path | Role |
 | --- | --- |
 | `scenario.json` | Project identity and paths used by the launcher. |
-| `network/airspace_network.osm` | Airspace nodes, corridor ways, route relations, and their authored non-default attributes. |
+| `network/airspace_network.osm` | Airspace nodes, corridor ways, route relations, and the optional attributes you set on them. |
 | `network/infrastructure.osm` | Communication, navigation, and surveillance site nodes and model parameters. |
-| Background OSM | Optional geographic context. Export generates `empty_map.osm` when no background exists. |
+| `network/ann_arbor_north_campus.osm` | Optional background map for geographic context. The editor uses this file name whatever the study area. Export generates `empty_map.osm` when no background exists. |
 | `config/demand_config.xml` | Vehicle types plus route and OD flow rows. |
 | `config/additional.xml` | Global network smoothing and other supported additional records; not CNS site storage. |
 | `config/operation_strategy.xml` | Optional operation-strategy settings. |

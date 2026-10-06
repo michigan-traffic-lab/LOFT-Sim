@@ -1,10 +1,10 @@
 ---
 layout: default
-title: Schema Panel
+title: Object Schema Panel
 permalink: /airspace-editor/user-guide/schema-panel/
 ---
 
-# Schema Panel
+# Object Schema Panel
 
 The **Object Schema** panel displays the complete attribute set for the current
 LOFT selection. Unlike JOSM's native Tags/Memberships panel, it includes fields

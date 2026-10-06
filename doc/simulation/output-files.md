@@ -19,7 +19,7 @@ batch output directory.
 | `summary_output` | Simulation-wide aggregate statistics | `<step ... />` |
 | `fcd_output` | Per-vehicle kinematic and energy snapshots | `<vehicle ... />` |
 | `tripinfo_output` | Completed-mission summaries | `<tripinfo ... />` |
-| `preflight_schedule` | Strategic 4-D reservation plan and request admission metadata | `<flight ... />` |
+| `preflight_schedule` | Strategic 4D reservation plan and request admission metadata | `<flight ... />` |
 | `corridor_output` | Per-corridor traffic snapshots | `<corridor ... />` |
 | `element_output` | Monitored corridor/node state from the network operation layer | `<corridor ... />`, `<node ... />` |
 | `safety_metrics_output` | Aggregate separation, risk-precursor, geofence, queueing, and holding diagnostics | `<metrics ... />` |
@@ -76,7 +76,9 @@ separately for runtime inspection.
 kind, named by the kind, carrying `file` plus the optional `begin`, `end`,
 and `interval` window attributes (seconds). `tripinfo_output` and
 `safety_metrics_output` take no `interval`, and `preflight_schedule` takes
-no window at all.
+no window at all. `safety_metrics_output` also takes `separation_threshold`
+(m), the distance below which two vehicles count as a separation violation;
+it defaults to `separation.safe_headway` (90 m).
 
 ```xml
 <output>
@@ -93,7 +95,8 @@ units are implicit and carry **no** unit suffix (`time`, `x`, `speed`,
 `energy`, `power`, `altitude`, `minimum_observed_separation`). Only a value in
 a **non-SI** unit names that unit, spelled out in full — `density_per_km`,
 `entry_flow_per_hour`, `queue_pair_seconds_per_cruise_flight_hour`, and the
-batch metrics' `*_megajoules`. The per-column unit of every output is
+batch metrics' `*_megajoules` (present only when the run writes its XML
+outputs). The per-column unit of every output is
 documented in the writer tables in `loft/output/writers.py`.
 
 ## Storage Behavior
@@ -119,8 +122,10 @@ documented in the writer tables in `loft/output/writers.py`.
 
 When `loft-sim batch` is launched, each worker writes a per-run
 `metrics.json` containing its random seed, workload counts, timing breakdown,
-operation-strategy identity, capacity-meter/DCB metrics when active, intervention
-count, and fast-time factor. The batch root
+operation-strategy identity, intervention count, and fast-time factor, plus
+metrics derived from the run's XML outputs (see below). Capacity-meter values
+are not in `metrics.json`; they are written as attributes of the
+`summary_output` rows when `capacity_limited_departure` is active. The batch root
 writes `summary.json` with all per-run records plus aggregate mean, standard
 deviation, minimum, and maximum for numeric metrics.
 
@@ -130,7 +135,11 @@ Per-run activity metrics use the `vehicle` vocabulary:
 `vehicle_step_updates`.
 
 For timing-focused studies, `--batch-disable-xml-outputs` disables XML writers
-inside each replication while preserving JSON metrics:
+inside each replication while preserving JSON metrics. Only the seed,
+workload, timing, policy and fast-time-factor keys then remain: the metrics
+that are derived from the XML outputs (plan and ground-delay counts from the
+pre-flight schedule, trip speed and energy, corridor density, and safety and
+geofence counts) are left out:
 
 ```bash
 loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml \
