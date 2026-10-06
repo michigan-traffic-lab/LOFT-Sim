@@ -74,6 +74,12 @@
   - No shipped configuration set a retired key and the models read the same
     values as before, so the paper's results and the golden fingerprints do
     not change.
+  - The `sample_demo` example now overrides the `hybrid` type's
+    `hover_power` (3000 W) and `climb_power_coeff` (440) instead of `mass` and
+    `payload`, which change neither motion nor energy, so the example shows a
+    run effect: the same trajectories at higher energy use. Its golden
+    fingerprint was regenerated (energy sums only); the `case_study` and
+    `default` fingerprints and the paper's results are unchanged.
 
 - **The browser viewer's source lives in this repository, under `ui/`.** The
   TypeScript/Vite/three.js viewer that `loft-sim run` serves was developed and

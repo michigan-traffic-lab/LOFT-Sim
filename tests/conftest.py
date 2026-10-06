@@ -9,10 +9,12 @@ that overrides a built-in type, every LATER test that flies that type runs a
 different vehicle.
 
 That is not hypothetical. Adding a golden fingerprint for ``sample_demo`` --
-whose demand sets ``hybrid`` to ``mass=28 payload=6`` -- made
+whose demand overrides the built-in ``hybrid`` with a ``<vType>`` row
+(``mass=28 payload=6`` at the time) -- made
 ``test_update_intervals``'s case-study fingerprint fail in the full suite
 while passing in isolation, because alphabetical ordering runs
-``test_golden_run.py`` first and the case study inherited the heavier hybrid.
+``test_golden_run.py`` first and the case study inherited the overridden
+hybrid.
 
 The restore is unconditional and per-test because the failure mode is
 ordering-dependent: guarding only known-mutating tests would re-create the
