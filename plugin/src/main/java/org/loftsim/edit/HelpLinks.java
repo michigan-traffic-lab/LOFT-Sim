@@ -18,7 +18,7 @@ import org.openstreetmap.josm.tools.Logging;
 import org.loftsim.edit.bridge.Log;
 
 /**
- * The documentation site, its page anchors, and the one route-authoring hint; plus the
+ * The documentation site, its page anchors, and the one route-creation hint; plus the
  * title-bar help-button redirect that points a dockable at its page.
  */
 public final class HelpLinks {
@@ -26,7 +26,7 @@ public final class HelpLinks {
     }
 
     /**
-     * The preset path that authors a route, named ONCE for every string that
+     * The preset path that creates a route, named ONCE for every string that
      * needs it.
      *
      * <p>It used to be restated per dialog, and the restatements drifted. The
@@ -34,30 +34,41 @@ public final class HelpLinks {
      * {@code Network Editing -> Create Route from Selected Corridors} - a menu
      * that never existed under that name, naming an action deleted in 92d34c1
      * when the presets took over route creation - and it shipped in the jar, on
-     * the FIRST dialog anyone authoring demand hits. So there is one constant, and
+     * the FIRST dialog anyone editing demand hits. So there is one constant, and
      * the {@code PresetValueProbe} harness reads the preset file
      * {@code dev-tools/generate_schema.py} actually writes with JOSM's own preset
-     * reader and asserts the item sits inside the group: renaming the group or
+     * reader and asserts that the item's full menu path is
+     * {@link #ROUTE_PRESET_PATH}: renaming or moving the group, the sub-group or
      * the item now fails a check instead of stranding a reader.
      */
     public static final String ROUTE_PRESET_GROUP = "LOFT-Edit Objects";
 
-    /** The preset item inside {@link #ROUTE_PRESET_GROUP} that builds a route. */
+    /**
+     * The group inside {@link #ROUTE_PRESET_GROUP} that holds the route item. The
+     * path used to leave it out, and so stopped one menu level short of the item.
+     */
+    static final String ROUTE_PRESET_SUBGROUP = "Route";
+
+    /** The preset item inside {@link #ROUTE_PRESET_SUBGROUP} that builds a route. */
     static final String ROUTE_PRESET_ITEM = "Route";
 
     /** The full path, as a user reads it off JOSM's menu bar. */
-    static final String ROUTE_PRESET_PATH =
-            "Presets > " + ROUTE_PRESET_GROUP + " > " + ROUTE_PRESET_ITEM;
+    static final String ROUTE_PRESET_PATH = "Presets > " + ROUTE_PRESET_GROUP
+            + " > " + ROUTE_PRESET_SUBGROUP + " > " + ROUTE_PRESET_ITEM;
 
     /**
-     * How to author a route, in one sentence, for every place that says it.
+     * How to create a route, in one sentence, for every place that says it.
      *
      * <p>The selection ORDER is load-bearing - the relation's member order is the
      * corridor sequence a flight flies - so it is part of the sentence rather than
-     * left to the preset dialog.
+     * left to the preset dialog. The right-click command comes first because it
+     * is the shorter workflow (the manual's Create Routes page says so); its two
+     * labels are {@code RoutePopup}'s, for one corridor and for several.
      */
     public static final String ROUTE_AUTHORING_HINT =
-            "Select the corridor ways in travel order, then " + ROUTE_PRESET_PATH + ".";
+            "Select the corridor ways in travel order, right-click them and choose "
+            + "Create Route (one corridor) or Create Route from Selection (several), "
+            + "or use " + ROUTE_PRESET_PATH + ".";
 
     /**
      * The published documentation site. It is LOFT-Sim's site, built from the
@@ -68,11 +79,15 @@ public final class HelpLinks {
 
     /** The page that explains the Object Schema panel, at its own section. */
     public static final String SCHEMA_PANEL_DOC_URL =
-            DOC_SITE_URL + "airspace-editor/network-authoring/objects/#the-object-schema-panel";
+            DOC_SITE_URL + "airspace-editor/network-editing/objects/#the-object-schema-panel";
 
     /** The page that explains the Demand Panel, at its own section. */
     public static final String DEMAND_PANEL_DOC_URL =
             DOC_SITE_URL + "airspace-editor/user-guide/edit-demand/#demand-panel";
+
+    /** The page that explains the Locate Object panel; the whole page is about it. */
+    public static final String LOCATE_PANEL_DOC_URL =
+            DOC_SITE_URL + "airspace-editor/user-guide/locate/";
 
     /**
      * Point a dockable's title-bar help button at OUR documentation page.

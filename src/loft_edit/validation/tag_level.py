@@ -215,7 +215,6 @@ CHECK_SEVERITY: dict[str, str] = {
     "LOFT-V-S08": "warning",
     "LOFT-V-S12": "info",
     "LOFT-V-S13": "info",
-    "LOFT-V-S15": "warning",
     "LOFT-V-S16": "info",
     "LOFT-V-S19": "warning",
     "LOFT-V-S30": "warning",

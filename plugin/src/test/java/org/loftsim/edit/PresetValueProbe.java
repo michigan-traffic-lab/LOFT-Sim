@@ -414,6 +414,13 @@ public final class PresetValueProbe {
         check("the route hint names a real relation item inside its group: "
                         + HelpLinks.ROUTE_PRESET_PATH,
                 routeItem != null);
+        // ...and the WHOLE menu path, not just the outer group: the item sits in
+        // a Route sub-group, and a path that stops at that sub-group (as the hint
+        // once did) leaves the reader one click short.
+        String menuPath = routeItem == null ? null
+                : "Presets > " + routeItem.getRawName().replace("/", " > ");
+        check("the route hint's preset path is the item's full menu path: " + menuPath,
+                HelpLinks.ROUTE_PRESET_PATH.equals(menuPath));
     }
 
     /** One row of the truth table. */

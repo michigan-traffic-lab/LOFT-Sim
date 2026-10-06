@@ -630,19 +630,6 @@ def soft_check_report(
                         category="soft",
                     ))
 
-    for node_id, tags in node_tags.items():
-        if tags.get("node_type") == "vertiport":
-            if str(tags.get("emergency_landing", "")).strip().lower() in {"yes", "true", "1"}:
-                priority_incident = [item for item in incident.get(node_id, []) if item[2] == "priority"]
-                if not priority_incident:
-                    messages.append(_message(
-                        "warning",
-                        f"node:{node_id}",
-                        "emergency_landing vertiport is not directly connected to a priority corridor",
-                        check_id="LOFT-V-S15",
-                        category="soft",
-                    ))
-
     by_check = Counter(msg.get("check_id", "LOFT-V-S00") for msg in messages)
     return {
         "messages": messages,

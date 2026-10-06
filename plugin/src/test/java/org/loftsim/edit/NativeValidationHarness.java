@@ -1427,12 +1427,24 @@ public final class NativeValidationHarness {
                             && url.contains("#")
                             && new java.net.URI(url).getHost() != null);
         }
+        // The Locate Object panel has a page of its own, so no anchor - but it is
+        // a page on the site, not the site's root.
+        check("the Locate panel's documentation URL is a page on the site: "
+                        + HelpLinks.LOCATE_PANEL_DOC_URL,
+                HelpLinks.LOCATE_PANEL_DOC_URL.startsWith(HelpLinks.DOC_SITE_URL)
+                        && HelpLinks.LOCATE_PANEL_DOC_URL.length() > HelpLinks.DOC_SITE_URL.length()
+                        && new java.net.URI(HelpLinks.LOCATE_PANEL_DOC_URL).getHost() != null);
         // And no user-visible help topic carries an inner-class name.
         check("no help topic override leaks a $ inner-class name",
                 !readPluginSource().contains("return \"LoftEditPlugin$"));
-        check("...and both panels override helpTopic",
+        check("...and every panel overrides helpTopic",
                 readPluginSource().contains("return \"AirspaceDemandPanel\";")
-                        && readPluginSource().contains("return \"AirspaceObjectSchemaPanel\";"));
+                        && readPluginSource().contains("return \"AirspaceObjectSchemaPanel\";")
+                        && readPluginSource().contains("return \"AirspaceLocateObjectPanel\";"));
+        check("...and every panel redirects its help button to its own page",
+                readPluginSource().contains("redirectHelpButton(this, HelpLinks.DEMAND_PANEL_DOC_URL)")
+                        && readPluginSource().contains("redirectHelpButton(this, HelpLinks.SCHEMA_PANEL_DOC_URL)")
+                        && readPluginSource().contains("redirectHelpButton(this, HelpLinks.LOCATE_PANEL_DOC_URL)"));
     }
 
     /** An icon-less title-bar button identified only by its tooltip, as JOSM's are. */

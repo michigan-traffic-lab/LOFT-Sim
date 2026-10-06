@@ -152,7 +152,7 @@ public class SchemaPanel extends ToggleDialog {
                 // list includes the values inherited from the simulator, and
                 // that a grey italic row is one nothing is written for - is
                 // NOT lost: it is on the panel itself, in the hint line
-                // under the header, and in doc/airspace-editor/network-authoring/objects.md.
+                // under the header, and in doc/airspace-editor/network-editing/objects.md.
                 tr("Every attribute of the selected object."),
                 null,
                 192,

@@ -19,6 +19,7 @@ import javax.swing.JTextField;
 
 import org.openstreetmap.josm.gui.dialogs.ToggleDialog;
 
+import org.loftsim.edit.HelpLinks;
 import org.loftsim.edit.PluginState;
 import org.loftsim.edit.bridge.Log;
 
@@ -65,8 +66,13 @@ public class LocatePanel extends ToggleDialog {
         content.add(status, BorderLayout.CENTER);
         content.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         createLayout(content, false, null);
+        // The title-bar help button resolves its topic against JOSM's own wiki,
+        // where no page exists for this panel; point it at ours instead, as the
+        // other two panels do. See HelpLinks.redirectHelpButton.
+        HelpLinks.redirectHelpButton(this, HelpLinks.LOCATE_PANEL_DOC_URL);
     }
 
+    /** A readable help topic; see {@code DemandPanel.helpTopic}. */
     @Override
     public String helpTopic() {
         return "AirspaceLocateObjectPanel";

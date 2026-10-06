@@ -711,6 +711,30 @@ def test_every_check_the_validator_can_emit_is_classified() -> None:
     assert set(validation.CHECK_SEVERITY.values()) <= {"error", "warning", "info"}
 
 
+def test_no_soft_warning_asks_for_a_tag_value_that_cannot_exist(tmp_path) -> None:
+    """A warning the user cannot clear is noise, so LOFT-V-S15 is retired.
+
+    It warned on every vertiport tagged ``emergency_landing=yes`` (a tag in
+    neither the schema nor the simulator) unless an incident way had
+    ``way_type=priority``, which is not a valid way_type (LOFT-V-H41 warns on
+    it). The fix it prescribed could not be applied.
+    """
+    network = tmp_path / "emergency_vertiport.osm"
+    network.write_text(
+        _osm_document(
+            [_node(1, 42.2800, -83.7400, {"node_type": "vertiport", "node_id": "v1", "altitude": "0",
+                                          "emergency_landing": "yes"}),
+             _node(2, 42.2900, -83.7400, {"node_type": "vertiport", "node_id": "v2", "altitude": "0"})],
+            [_way(10, [1, 2], {"way_type": "corridor", "corridor_id": "c1"})],
+        ),
+        encoding="utf-8",
+    )
+    report = soft_module.soft_check_report(network)
+    assert not [m for m in report["messages"] if m.get("check_id") == "LOFT-V-S15"]
+    assert "LOFT-V-S15" not in validation.CHECK_SEVERITY
+    assert "emergency_landing" not in _validation_source()
+
+
 def test_a_soft_diagnostic_may_never_claim_the_loader_rejects() -> None:
     soft_errors = [cid for cid, sev in validation.CHECK_SEVERITY.items() if cid.startswith("LOFT-V-S") and sev == "error"]
     assert not soft_errors, soft_errors

@@ -56,6 +56,6 @@ def ensure_jar(*, force: bool = False) -> Path:
         f"  expected: {PLUGIN_JAR}\n"
         f"  build:    {BUILD_SCRIPT}"
         + ("" if BUILD_SCRIPT.is_file() else "  (not found)")
-        + "\nInstall a JDK 17+ (or set JAVA_HOME) and run the build, or restore the "
-        "prebuilt jar."
+        + "\nInstall a JDK 17+ (or set JAVA_HOME) and run the build; no prebuilt "
+        "jar is published yet."
     )

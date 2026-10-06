@@ -135,9 +135,9 @@ public class WorkflowChecklistDialog extends JDialog {
         addSection("5. Routes");
         addItem(state.info(state.routes > 0), "Create routes when using route demand",
                 state.routes + " route relation(s) found. OD-only simulation can skip this.");
-        // No button: a route is authored with the Route preset, and the path
-        // is named ONCE - see ROUTE_AUTHORING_HINT.
-        addItem(state.info(true), "Authored with the Route preset",
+        // No button: a route is created from the map's right-click menu or the
+        // Route preset, and how is said ONCE - see ROUTE_AUTHORING_HINT.
+        addItem(state.info(true), "Created from the right-click menu or the Route preset",
                 HelpLinks.ROUTE_AUTHORING_HINT);
 
         addSection("6. Demand");
