@@ -247,9 +247,10 @@ flight mode.
 The performance-aware filter clips air-relative speed, vertical speed,
 acceleration/deceleration, and turn rate to the selected vehicle profile before
 tracking. The reduced-order 6-DOF shell propagates position/velocity,
-roll-pitch-yaw, body rates, drag, wind response, command response, and energy.
-Built-in profiles are `quadrotor`, `fixed_wing`, and `hybrid`; optional
-profile files can override them or register new types.
+roll-pitch-yaw, body rates, wind response, command response, and energy.
+Built-in profiles are `quadrotor`, `fixed_wing`, and `hybrid`; a `<vType>` row
+in `demand_config.xml` overrides a built-in profile's fields or registers a new
+type.
 
 ### Estimation and traffic awareness
 

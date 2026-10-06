@@ -7,6 +7,7 @@ import math
 from loft.config import settings
 from loft.core.infrastructure import AirspaceUnit, stop_line_distance
 from loft.models import TacticDecision
+from loft.models.vehicle import FALLBACK_MAX_DECEL
 
 from .base import AirspaceUnitTactic
 
@@ -154,9 +155,10 @@ class IntersectionTactic(AirspaceUnitTactic):
         """The braking limit of THIS vehicle.
 
         A vehicle-dependent quantity is read from the vehicle, never from
-        ``settings.active``: the global ``performance.max_decel`` is the
-        fallback default for a profile that does not state one, not the
-        envelope every vehicle brakes with. The rest of the tactic layer
+        ``settings.active``. ``FALLBACK_MAX_DECEL`` (the value of the retired
+        global ``performance.max_decel`` default this read used to name)
+        applies only to an object with no performance model (a test stub) or a
+        profile stating ``max_decel`` 0. The rest of the tactic layer
         (``base._hard_separation_speed_cap``, ``base._next_corridor_speed_cap``)
         already reads ``drone.performance.max_decel``; the intersection
         stop-line envelope was the one place that did not, so a heavy type with
@@ -168,7 +170,7 @@ class IntersectionTactic(AirspaceUnitTactic):
             0.1,
             float(
                 getattr(getattr(drone, "performance", None), "max_decel", 0.0)
-                or settings.active.performance.max_decel
+                or FALLBACK_MAX_DECEL
             ),
         )
 

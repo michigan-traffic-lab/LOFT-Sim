@@ -15,14 +15,14 @@
        a row can be two attributes long instead of thirty:
 
   <vTypes>
-    <vType vehicle_type="hybrid" mass="32.0" hover_power="3100.0"/>
+    <vType vehicle_type="hybrid" max_accel="3.0" hover_power="3100.0"/>
   </vTypes>
 
        Defining a NEW type has nothing to inherit from, so it must carry the
        complete performance and dynamics field set; a missing field is an error
        naming the field. That complete set, with every built-in default and every
-       unit, is GENERATED from the registry into
-       doc/configuration/vehicle-profile-config.md and is deliberately not copied
+       unit, is GENERATED from the registry into the 'Vehicle types' table of
+       doc/configuration/demand-config.md and is deliberately not copied
        here, where it would go stale. A live worked example ships as
        example/tutorials/cases/demand_vehicle_type_override.xml. -->
 

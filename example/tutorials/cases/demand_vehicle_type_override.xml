@@ -19,14 +19,17 @@
        overrides it, so every vehicle in this run is a hybrid.
 
        Built-in hybrid: mass 25 kg, hover_power 2600 W. The override raises both,
-       so the effect is observable in a run: a heavier airframe with a higher
-       hover draw consumes more energy over the same missions.
+       and the higher hover draw is what makes the effect observable in a run:
+       the same missions consume more energy. mass is stored on the profile but
+       does not change motion or energy in this release (it cancels out of the
+       force balance); see "Fields with no effect on motion or energy yet" in
+       doc/configuration/demand-config.md.
 
        Defining a NEW type is the other case, and there the complete field set is
        required because there is nothing to inherit from. The complete set, with
        every built-in default, is generated from the registry into
-       doc/configuration/vehicle-profile-config.md - it is deliberately NOT
-       copied here, where it would go stale.
+       doc/configuration/demand-config.md - it is deliberately NOT copied here,
+       where it would go stale.
 
        Values are XML attributes; nesting only groups. -->
   <vTypes>

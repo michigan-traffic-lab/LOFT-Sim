@@ -114,22 +114,15 @@ DEFAULT_SIMULATION_CONFIG = {
         "heading_time_constant": 2.0,
         "newell_time_shift": 1.0,
     },
+    # Scenario-global integration settings only. Every per-vehicle dynamics
+    # parameter (inertia, drag, attitude limits, ...) is a field of the vehicle
+    # type's profile and is set with a <vType> row in demand_config.xml; see
+    # _RETIRED_VEHICLE_PROFILE_KEYS for why they are not accepted here.
     "dynamics": {
         "update_rate": 20.0,
+        # Reaches every vehicle type's dynamics, where it cancels out of the
+        # translational force balance and so shapes only the attitude response.
         "gravity": 9.80665,
-        "inertia_xx": 0.35,
-        "inertia_yy": 0.35,
-        "inertia_zz": 0.65,
-        "reference_area": 0.18,
-        "drag_coefficient_x": 0.9,
-        "drag_coefficient_y": 0.9,
-        "drag_coefficient_z": 1.1,
-        "max_control_accel": 10.0,
-        "attitude_time_constant": 0.45,
-        "attitude_damping_ratio": 0.9,
-        "max_roll": 25.0,
-        "max_pitch": 25.0,
-        "max_body_rate": 120.0,
     },
     "environment": {
         "mean_wind_x": 1.5,
@@ -151,25 +144,19 @@ DEFAULT_SIMULATION_CONFIG = {
         "comm_quality_density_penalty": 0.006,
         "min_comm_quality": 0.3,
     },
+    # Scenario-global rates only; none of them is a vehicle's envelope. Each
+    # vehicle type's profile carries its own climb, descent and turn limits
+    # (and every other performance parameter), set with a <vType> row in
+    # demand_config.xml; see _RETIRED_VEHICLE_PROFILE_KEYS.
     "performance": {
-        "mass": 10.0,
-        "payload": 0.0,
-        "battery_capacity": 7200000.0,
-        "max_speed_factor": 1.2,
-        "min_ground_speed": 0.0,
-        "max_accel": 10.0,
-        "max_decel": 10.0,
+        # The vertical rate of the strategic vertiport pad-hold estimate (the
+        # smaller of the two), which the 4D pre-flight scheduler and DCB pad
+        # capacity consume: netops.travel_time.interface_traversal_hold_s.
         "max_climb_rate": 4.0,
         "max_descent_rate": 3.0,
-        "max_vertical_accel": 10.0,
+        # Read only by the load-time smoothing curvature warning,
+        # network._warn_on_infeasible_curvature.
         "max_turn_rate": 20.0,
-        "speed_response_time_constant": 2.0,
-        "vertical_speed_response_time_constant": 2.0,
-        "hover_power": 1800.0,
-        "quadratic_speed_power_coeff": 8.0,
-        "cubic_speed_power_coeff": 1.2,
-        "climb_power_coeff": 250.0,
-        "turn_power_coeff": 35.0,
     },
     "uncertainty": {
         "nav": {
@@ -360,7 +347,54 @@ _ARCHIVE_BRANCH_HINT = (
     "reproduce the numbers published in the paper, check out the branch "
     "'archive/paper-reproduction', which is frozen with the pins in place."
 )
+
+#: Per-vehicle parameters that simulation_config.xml used to accept, mapped to
+#: the <vType> attribute that sets each one. They never took effect: the models
+#: read ``profile.get(key, settings...)``, and register_vehicle_profile
+#: guarantees every registered profile is complete (a built-in defines every
+#: field, a new type must, an override merges onto a complete profile), so the
+#: settings fallback could not be reached, for any vehicle type. A value set
+#: here was loaded and then ignored in silence. Vehicle parameters now have ONE
+#: home, the vehicle type's profile, and the loader names it when one of these
+#: is set. ``min_ground_speed`` was the fallback for the profile field
+#: ``min_airspeed``, hence the one rename. The scenario-global keys these
+#: sections still carry are commented in DEFAULT_SIMULATION_CONFIG.
+_RETIRED_VEHICLE_PROFILE_KEYS = {
+    ("performance", "mass"): "mass",
+    ("performance", "payload"): "payload",
+    ("performance", "battery_capacity"): "battery_capacity",
+    ("performance", "max_speed_factor"): "max_speed_factor",
+    ("performance", "min_ground_speed"): "min_airspeed",
+    ("performance", "max_accel"): "max_accel",
+    ("performance", "max_decel"): "max_decel",
+    ("performance", "max_vertical_accel"): "max_vertical_accel",
+    ("performance", "speed_response_time_constant"): "speed_response_time_constant",
+    (
+        "performance",
+        "vertical_speed_response_time_constant",
+    ): "vertical_speed_response_time_constant",
+    ("performance", "hover_power"): "hover_power",
+    ("performance", "quadratic_speed_power_coeff"): "quadratic_speed_power_coeff",
+    ("performance", "cubic_speed_power_coeff"): "cubic_speed_power_coeff",
+    ("performance", "climb_power_coeff"): "climb_power_coeff",
+    ("performance", "turn_power_coeff"): "turn_power_coeff",
+    ("dynamics", "inertia_xx"): "inertia_xx",
+    ("dynamics", "inertia_yy"): "inertia_yy",
+    ("dynamics", "inertia_zz"): "inertia_zz",
+    ("dynamics", "reference_area"): "reference_area",
+    ("dynamics", "drag_coefficient_x"): "drag_coefficient_x",
+    ("dynamics", "drag_coefficient_y"): "drag_coefficient_y",
+    ("dynamics", "drag_coefficient_z"): "drag_coefficient_z",
+    ("dynamics", "max_control_accel"): "max_control_accel",
+    ("dynamics", "attitude_time_constant"): "attitude_time_constant",
+    ("dynamics", "attitude_damping_ratio"): "attitude_damping_ratio",
+    ("dynamics", "max_roll"): "max_roll",
+    ("dynamics", "max_pitch"): "max_pitch",
+    ("dynamics", "max_body_rate"): "max_body_rate",
+}
+
 _RETIRED_SIMULATION_NESTED_KEYS = {
+    *_RETIRED_VEHICLE_PROFILE_KEYS,
     ("input", "operating_policy_file"),
     ("vehicle", "waiting_speed_threshold_mps"),
     # Per-SAMPLE complementary-filter blend weights, replaced by time
@@ -1663,11 +1697,27 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
                     )
                 if "legacy" in retired:
                     hints.append(_ARCHIVE_BRANCH_HINT)
+                vehicle_fields = [
+                    (dotted, _RETIRED_VEHICLE_PROFILE_KEYS[tuple(dotted.split(".", 1))])
+                    for dotted in retired
+                    if tuple(dotted.split(".", 1)) in _RETIRED_VEHICLE_PROFILE_KEYS
+                ]
+                if vehicle_fields:
+                    hints.append(_vehicle_profile_key_hint(updates, vehicle_fields))
                 migration_hint = (" " + " ".join(hints)) if hints else ""
+                # The generic sentence points at a renamed key, which is the
+                # wrong lead when every retired key is a vehicle parameter:
+                # those moved to another FILE, and the hint says which.
+                generic = (
+                    ""
+                    if len(vehicle_fields) == len(retired)
+                    else " Use the canonical nested configuration schema."
+                )
                 raise ValueError(
                     "Retired simulation configuration key(s): "
                     + ", ".join(retired)
-                    + ". Use the canonical nested configuration schema."
+                    + "."
+                    + generic
                     + migration_hint
                 )
             unknown = sorted(_unknown_config_paths(updates, default_data))
@@ -1682,6 +1732,51 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
             _reject_unsupported_color_mode(cfg)
             _warn_unreferenced_optional_inputs(path)
     return cfg
+
+
+def _vehicle_profile_key_hint(updates: dict, fields: list[tuple[str, str]]) -> str:
+    """Name the <vType> row that replaces retired simulation_config vehicle keys.
+
+    The row is built from the values the file set, so it can be pasted as it
+    stands. It names the type a flow flies when it names none
+    (FLOW_ATTRIBUTE_DEFAULTS), because the row has to name SOME type and that
+    is the one most scenarios fly.
+    """
+    attributes = []
+    renamed = []
+    for dotted, field in fields:
+        section, key = dotted.split(".", 1)
+        value = updates[section][key]
+        text = "..." if isinstance(value, dict) else _attribute_text(value)
+        attributes.append(f'{field}="{text}"')
+        if field != key:
+            renamed.append(f"{dotted} is the <vType> attribute {field}")
+    vehicle_type = FLOW_ATTRIBUTE_DEFAULTS["vehicle_type"]
+    return (
+        "Vehicle parameters belong to a vehicle type and are set in "
+        "demand_config.xml; a value here never took effect, because every "
+        "type's profile defines the parameter and the profile always won. Set "
+        "each one on the <vType> row of every type your flows fly, e.g. "
+        f'<vTypes><vType vehicle_type="{vehicle_type}" '
+        + " ".join(attributes)
+        + "/></vTypes>"
+        + ("; " + "; ".join(renamed) if renamed else "")
+        + ". See doc/configuration/demand-config.md, 'Vehicle types'."
+        + (_NO_EFFECT_NOTE if any(field in _NO_EFFECT_PROFILE_FIELDS for _, field in fields) else "")
+    )
+
+
+#: Profile fields a <vType> row accepts that do not change motion or energy
+#: yet (mass and drag cancel in the force balance, inertia and payload are not
+#: read), so moving one of them onto a <vType> row will not change a run.
+_NO_EFFECT_PROFILE_FIELDS = frozenset({
+    "mass", "payload", "inertia_xx", "inertia_yy", "inertia_zz",
+    "drag_coefficient_x", "drag_coefficient_y", "drag_coefficient_z", "reference_area",
+})
+_NO_EFFECT_NOTE = (
+    " Note: mass, payload, inertia_*, drag_coefficient_* and reference_area are "
+    "accepted on <vType> but do not change motion or energy yet."
+)
 
 
 def _reject_unsupported_color_mode(cfg) -> None:

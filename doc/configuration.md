@@ -63,7 +63,8 @@ silently creating compatibility aliases.
 | Select 4D, DCB, following, junction, or contingency behavior | `operation_strategy.xml` |
 | Add an exact local rule | `tactical.element_overrides` keyed by the element's semantic `element_id` (a `node_id` or `corridor_id`) |
 | Add a reusable class rule | `tactical.class_defaults`, as a `<class name="..."/>` row |
-| Change vehicle/environment/physics/output settings | `simulation_config.xml` |
+| Change environment, physics or output settings, or the default vehicle type and cruise speed | `simulation_config.xml` |
+| Change a vehicle type's performance or dynamics parameters | `demand_config.xml`, a `<vType>` row in `<vTypes>` |
 | Add a custom vehicle type | `demand_config.xml`, in `<vTypes>` |
 | Implement a real-time custom controller | Python ACI script |
 
@@ -116,6 +117,6 @@ override.
 - [Simulation Configuration](./simulation-config/)
 - [Demand Configuration](./demand-config/)
 - [Operation Strategy Configuration](./operation-strategy/)
-- [Vehicle Profile Configuration](./vehicle-profile-config/)
+- [Additional Configuration](./vehicle-profile-config/)
 - [Airspace Network](../airspace-network/)
 - [ACI Reference](../aci/)

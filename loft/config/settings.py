@@ -20,7 +20,8 @@ from loft.config.loader import (
     load_simulation_config,
     resolve_path,
 )
-from loft.models import normalize_vehicle_type, register_vehicle_types
+from loft.models import VEHICLE_PROFILES, normalize_vehicle_type, register_vehicle_types
+from loft.models.vehicle import reset_vehicle_profiles, restore_vehicle_profiles
 
 
 class SettingsNode(Mapping[str, Any]):
@@ -114,7 +115,27 @@ class RuntimeSettings(Mapping[str, Any]):
 
 def _load_runtime_tree(path: str | None = None) -> SettingsNode:
     simulation = load_simulation_config(path)
+    # The vehicle registry is rebuilt for this scenario below. Keep the
+    # current one so a scenario that fails to load leaves the registry as it
+    # found it, the same all-or-nothing contract activation has for settings.
+    previous_profiles = deepcopy(dict(VEHICLE_PROFILES))
+    try:
+        return _build_runtime_tree(simulation, path)
+    except BaseException:
+        restore_vehicle_profiles(previous_profiles)
+        raise
+
+
+def _build_runtime_tree(simulation: dict, path: str | None) -> SettingsNode:
     config_base_dir = config_dir_for_path(path)
+
+    # A scenario's vehicle types are the built-ins plus ITS OWN <vType> rows.
+    # The registry is process-global and register_vehicle_types merges onto
+    # whatever is registered, so without this reset an override from a
+    # scenario loaded earlier in the process (an ACI session, a notebook)
+    # stayed in force for every later one. In place, so every alias of
+    # VEHICLE_PROFILES sees it.
+    reset_vehicle_profiles()
 
     # User-defined vehicle types live in the demand configuration, beside the
     # flows that reference them by name. They must be registered before
@@ -160,9 +181,10 @@ def load_settings(path: str | None = None) -> RuntimeSettings:
 
     Caveat, deliberately not papered over: vehicle-type REGISTRATION is a
     process-global registry (:func:`loft.models.register_vehicle_types`), so
-    loading a view still registers that scenario's vehicle types globally.
-    Two views may therefore disagree about which type is selected but not
-    about which types exist.
+    loading a view still sets the global registry to that scenario's vehicle
+    types (the built-ins plus its own ``<vType>`` rows). Two views may
+    therefore disagree about which type is selected but not about which types
+    exist: the last scenario loaded decides.
     """
     resolved = resolve_path(path) if path else None
     view = RuntimeSettings()

@@ -178,15 +178,50 @@ VEHICLE_PROFILES = {
 #: The BUILT-IN profiles, frozen at import.
 #:
 #: ``VEHICLE_PROFILES`` is a mutable process-global registry: loading a scenario
-#: whose additional configuration carries a ``<vehicle_types>`` row REWRITES the
-#: entry it names, in place, for the rest of the process. So "what is registered
-#: right now" and "what does the built-in `hybrid` weigh" are two different
+#: whose demand configuration carries a ``<vType>`` row REWRITES the entry it
+#: names, in place, until the next scenario is loaded (which starts again from
+#: these built-ins; see reset_vehicle_profiles). So "what is registered right
+#: now" and "what does the built-in `hybrid` weigh" are two different
 #: questions, and code that means the second one must not ask the first.
 #:
 #: The documentation table of built-in defaults is generated from THIS, so the
 #: table describes the simulator rather than whichever scenario happened to be
 #: loaded last.
 BUILTIN_VEHICLE_PROFILES = deepcopy(VEHICLE_PROFILES)
+
+
+#: The braking limit the tactic layer uses where a vehicle object carries no
+#: performance model (a test stub) or, at the intersection stop line, where its
+#: profile states ``max_decel`` 0. It is the value of the retired
+#: ``simulation_config`` ``performance.max_decel`` default those reads used to
+#: name, so they behave exactly as before; it is not a vehicle parameter.
+FALLBACK_MAX_DECEL = 10.0
+
+
+def restore_vehicle_profiles(profiles: dict) -> None:
+    """Replace the registry's contents with *profiles*, in place.
+
+    In place because ``VEHICLE_PROFILES`` is imported by name elsewhere
+    (``loft.models`` re-exports it); rebinding the module attribute would leave
+    those aliases on the old dict. The profiles are copied, so the caller's
+    mapping (``BUILTIN_VEHICLE_PROFILES`` in particular) is never aliased into
+    the mutable registry.
+    """
+    replacement = deepcopy(profiles)
+    VEHICLE_PROFILES.clear()
+    VEHICLE_PROFILES.update(replacement)
+
+
+def reset_vehicle_profiles() -> None:
+    """Return the registry to the built-in profiles, in place.
+
+    Loading a scenario applies its <vType> rows onto the built-ins, never onto
+    what the previous scenario in the same process left behind. Without this,
+    a scenario that overrides ``hybrid`` changed ``hybrid`` for every scenario
+    loaded after it in that interpreter (an ACI session or a notebook that runs
+    several scenarios).
+    """
+    restore_vehicle_profiles(BUILTIN_VEHICLE_PROFILES)
 
 
 def canonicalize_vehicle_type(vehicle_type: str | None) -> str:
@@ -337,9 +372,9 @@ def _vehicle_type_record_blocks(record: dict, *, label: str) -> tuple[dict, dict
         raise ValueError(
             f"Vehicle type {label} carries the unrecognised attribute(s) "
             + ", ".join(sorted(unknown))
-            + ". A <vehicle> row carries vehicle_type, an optional label, and "
+            + ". A <vType> row carries vehicle_type, an optional label, and "
             "performance/dynamics profile fields only; see "
-            "doc/configuration/vehicle-profile-config.md for the complete set."
+            "doc/configuration/demand-config.md, 'Vehicle types', for the complete set."
         )
     if malformed:
         print(

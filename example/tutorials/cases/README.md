@@ -78,8 +78,13 @@ traffic (6 vehicles, seed 2002, no additional files), with and without the
 | built-in `hybrid` | 23250.44 | 1862897.06 |
 | overridden | 26100.44 | 2011607.06 |
 
+The difference comes from `hover_power` alone. `mass` is stored on the profile
+but does not change motion or energy in this release, because it cancels out of
+the force balance; see [Fields with no effect on motion or energy
+yet](../../../doc/configuration/demand-config.md#fields-with-no-effect-on-motion-or-energy-yet).
+
 Defining a brand-new type instead requires the complete field set; see
-[Additional Configuration](../../../doc/configuration/vehicle-profile-config.md).
+[Vehicle types](../../../doc/configuration/demand-config.md#vehicle-types).
 
 The same case doubles as the multi-file demonstration. Its `<input>` lists TWO
 additional files, comma separated as SUMO's `additional-files` option is:

@@ -134,10 +134,12 @@ def test_following_uses_along_path_speed_on_vertical_segments(
 def test_intersection_eta_and_braking_use_3d_progress_speed(
     activate_test_settings,
 ):
+    # The braking limit is the vehicle's own (its profile's max_decel), so it
+    # rides on the stub; simulation_config no longer accepts the retired
+    # performance.max_decel.
     activate_test_settings(
         {
             "vehicle": {"cruise_speed": 10.0},
-            "performance": {"max_decel": 2.0},
             "separation": {"stop_distance": 0.0},
         }
     )
@@ -163,6 +165,7 @@ def test_intersection_eta_and_braking_use_3d_progress_speed(
         ops=_Ops(),
         current_corridor_idx=0,
         path_corridors=[corridor],
+        performance=SimpleNamespace(max_decel=2.0),
     )
 
     tactic._request_node_access(drone, corridor, estimate, 100.0, 0.0)

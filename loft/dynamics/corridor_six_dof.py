@@ -29,9 +29,10 @@ class CorridorSixDofDynamics:
     response), which subsumes the thrust-drag balance; the surrogate drag
     term is therefore computed for diagnostics but deliberately does not
     enter the force balance (see the comment in ``step``). Vehicle-specific
-    aerodynamic, inertia, and control parameters are exposed through
-    configuration so higher-fidelity models can be calibrated in when
-    flight data is available.
+    aerodynamic, inertia, and control parameters are fields of the vehicle
+    type's profile (a ``<vType>`` row in demand_config.xml) so higher-fidelity
+    models can be calibrated in when flight data is available. Of those, mass
+    and drag cancel out of the force balance and inertia is not read yet.
     """
 
     def __init__(self, vehicle_type="quadrotor", rng=None):
@@ -46,33 +47,36 @@ class CorridorSixDofDynamics:
         dynamics = profile["dynamics"]
         performance = profile["performance"]
         self.true_state = VehicleState(vehicle_type=self.vehicle_type)
-        self.mass = max(
-            float(performance.get("mass", settings.active.performance.mass)),
-            1e-6,
-        )
+        # Every vehicle parameter is read from the vehicle type's profile, with
+        # no fallback: register_vehicle_profile guarantees a registered profile
+        # carries the complete DYNAMICS_PROFILE_KEYS and performance sets. The
+        # simulation_config dynamics.* / performance.* fallbacks these reads
+        # used to name could never be reached, so they are gone. Only gravity
+        # is scenario-global, and it still comes from settings below.
+        self.mass = max(float(performance["mass"]), 1e-6)
         self.inertia = np.array(
             [
-                max(float(dynamics.get("inertia_xx", settings.active.dynamics.inertia_xx)), 1e-6),
-                max(float(dynamics.get("inertia_yy", settings.active.dynamics.inertia_yy)), 1e-6),
-                max(float(dynamics.get("inertia_zz", settings.active.dynamics.inertia_zz)), 1e-6),
+                max(float(dynamics["inertia_xx"]), 1e-6),
+                max(float(dynamics["inertia_yy"]), 1e-6),
+                max(float(dynamics["inertia_zz"]), 1e-6),
             ],
             dtype=float,
         )
-        self.drag_coeff_x = float(dynamics.get("drag_coefficient_x", settings.active.dynamics.drag_coefficient_x))
-        self.drag_coeff_y = float(dynamics.get("drag_coefficient_y", settings.active.dynamics.drag_coefficient_y))
-        self.drag_coeff_z = float(dynamics.get("drag_coefficient_z", settings.active.dynamics.drag_coefficient_z))
+        self.drag_coeff_x = float(dynamics["drag_coefficient_x"])
+        self.drag_coeff_y = float(dynamics["drag_coefficient_y"])
+        self.drag_coeff_z = float(dynamics["drag_coefficient_z"])
         self.drag_coeff = np.array(
             [self.drag_coeff_x, self.drag_coeff_y, self.drag_coeff_z], dtype=float
         )
-        self.reference_area = max(float(dynamics.get("reference_area", settings.active.dynamics.reference_area)), 0.0)
+        self.reference_area = max(float(dynamics["reference_area"]), 0.0)
         self.gravity_z = -settings.active.dynamics.gravity
         self.gravity = np.array([0.0, 0.0, self.gravity_z], dtype=float)
-        self.max_control_accel = max(float(dynamics.get("max_control_accel", settings.active.dynamics.max_control_accel)), 0.0)
-        self.max_roll = math.radians(max(float(dynamics.get("max_roll", settings.active.dynamics.max_roll)), 0.0))
-        self.max_pitch = math.radians(max(float(dynamics.get("max_pitch", settings.active.dynamics.max_pitch)), 0.0))
-        self.max_body_rate = math.radians(max(float(dynamics.get("max_body_rate", settings.active.dynamics.max_body_rate)), 0.0))
-        self.attitude_tc = max(float(dynamics.get("attitude_time_constant", settings.active.dynamics.attitude_time_constant)), 1e-6)
-        self.attitude_damping = max(float(dynamics.get("attitude_damping_ratio", settings.active.dynamics.attitude_damping_ratio)), 0.0)
+        self.max_control_accel = max(float(dynamics["max_control_accel"]), 0.0)
+        self.max_roll = math.radians(max(float(dynamics["max_roll"]), 0.0))
+        self.max_pitch = math.radians(max(float(dynamics["max_pitch"]), 0.0))
+        self.max_body_rate = math.radians(max(float(dynamics["max_body_rate"]), 0.0))
+        self.attitude_tc = max(float(dynamics["attitude_time_constant"]), 1e-6)
+        self.attitude_damping = max(float(dynamics["attitude_damping_ratio"]), 0.0)
 
     def _wrap_angle(self, angle):
         return math.atan2(math.sin(angle), math.cos(angle))

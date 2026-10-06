@@ -42,6 +42,39 @@
   safety-metrics outputs; its metrics are identical before and after the three
   changes above, and the golden fingerprints did not move.
 
+- **Vehicle parameters are set only per vehicle type, with `<vType>`.**
+  - `simulation_config.xml` no longer accepts the 28 per-vehicle
+    `performance.*` and `dynamics.*` keys (`mass`, `battery_capacity`,
+    `max_accel`, `max_decel`, `hover_power`, `max_roll` and the rest; the full
+    list is in `doc/configuration/simulation-config.md`). They never took
+    effect: every vehicle type's profile defines each of them and the profile
+    always won, so a value set there was loaded and ignored. A configuration
+    that sets one now fails to load, and fails `loft-sim validate` and the
+    schema, with a message that shows the replacement row for
+    `demand_config.xml`, e.g.
+    `<vTypes><vType vehicle_type="hybrid" max_accel="3"/></vTypes>`.
+    `performance.min_ground_speed` becomes the attribute `min_airspeed`.
+  - The scenario-global keys stay, with the same names, defaults and effect:
+    `performance.max_climb_rate` and `max_descent_rate` (the vertical rate of
+    the strategic vertiport pad-hold estimate), `performance.max_turn_rate`
+    (the smoothing curvature warning only), `dynamics.update_rate` and
+    `dynamics.gravity`.
+  - Loading a scenario now starts from the built-in vehicle types, so a
+    `<vType>` override no longer carries over to the next scenario loaded in
+    the same process (an ACI session or a notebook). For the same reason, a
+    type registered by hand with `register_vehicle_types` or
+    `register_vehicle_profile` is gone after the next scenario is activated;
+    put it in that scenario's `<vTypes>` instead.
+  - `VehiclePerformanceModel` no longer takes `mass=` or `payload=`; neither
+    argument ever had an effect.
+  - The docs now say that `mass`, `payload`, `inertia_*`,
+    `drag_coefficient_*` and `reference_area` do not change motion or energy
+    yet, even per type; the vehicle-type override tutorial implied that its
+    `mass` override raised energy use, which only `hover_power` does.
+  - No shipped configuration set a retired key and the models read the same
+    values as before, so the paper's results and the golden fingerprints do
+    not change.
+
 - **The browser viewer's source lives in this repository, under `ui/`.** The
   TypeScript/Vite/three.js viewer that `loft-sim run` serves was developed and
   released on its own; its history up to v0.10.0, the build `loft-sim` pins,

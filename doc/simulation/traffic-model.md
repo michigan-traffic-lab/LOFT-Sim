@@ -93,8 +93,8 @@ Applies at access-controlled intersection / merging-point nodes.
 - **FCFS queue**: vehicles join the queue when they enter the configured
   `queue_capture_distance` band around the stop line.
 - **Stop-line deceleration**: a braking profile based on current speed and
-  the active `max_decel` (`performance.max_decel`, or the vehicle profile's
-  `max_decel`) is applied from the required-stop distance.
+  the vehicle profile's `max_decel` (set per type with a `<vType>` row in
+  `demand_config.xml`) is applied from the required-stop distance.
 - **Protected-zone release**: after crossing a node the reservation is held
   until the vehicle travels the configured `protected_exit_distance` into the next corridor,
   preventing the next queued vehicle from entering prematurely.

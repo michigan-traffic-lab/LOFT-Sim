@@ -259,72 +259,7 @@
   <!-- Every other section is a GROUP of .sumocfg-style option elements: <key value="..."/>, one setting per element, exactly as a .sumocfg writes <net-file value="net.net.xml"/>. This is the one document in the tree with that shape; see loader.load_simulation_document for why. @value is required, so a bare <key/> fails validation. -->
   <xs:complexType name="dynamicsSection">
     <xs:all>
-      <xs:element name="attitude_damping_ratio" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="attitude_time_constant" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="drag_coefficient_x" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="drag_coefficient_y" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="drag_coefficient_z" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
       <xs:element name="gravity" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="inertia_xx" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="inertia_yy" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="inertia_zz" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="max_body_rate" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="max_control_accel" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="max_pitch" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="max_roll" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="reference_area" minOccurs="0">
         <xs:complexType>
           <xs:attribute name="value" type="loftNumber" use="required"/>
         </xs:complexType>
@@ -553,42 +488,7 @@
   </xs:complexType>
   <xs:complexType name="performanceSection">
     <xs:all>
-      <xs:element name="battery_capacity" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="climb_power_coeff" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="cubic_speed_power_coeff" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="hover_power" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="mass" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="max_accel" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
       <xs:element name="max_climb_rate" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="max_decel" minOccurs="0">
         <xs:complexType>
           <xs:attribute name="value" type="loftNumber" use="required"/>
         </xs:complexType>
@@ -598,47 +498,7 @@
           <xs:attribute name="value" type="loftNumber" use="required"/>
         </xs:complexType>
       </xs:element>
-      <xs:element name="max_speed_factor" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
       <xs:element name="max_turn_rate" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="max_vertical_accel" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="min_ground_speed" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="payload" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="quadratic_speed_power_coeff" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="speed_response_time_constant" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="turn_power_coeff" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="loftNumber" use="required"/>
-        </xs:complexType>
-      </xs:element>
-      <xs:element name="vertical_speed_response_time_constant" minOccurs="0">
         <xs:complexType>
           <xs:attribute name="value" type="loftNumber" use="required"/>
         </xs:complexType>

@@ -9,7 +9,10 @@ permalink: /configuration/simulation-config/
 `simulation_config.xml` connects a scenario's inputs and defines execution,
 vehicle, physical, environment, visualization, and output settings. Operational
 model selection does not belong in this file; use the optional independent
-`operation_strategy.xml` input.
+`operation_strategy.xml` input. Vehicle parameters do not belong here either:
+mass, battery, speed and acceleration limits, power and attitude limits are
+fields of a vehicle type, set with a `<vType>` row in `demand_config.xml` (see
+[Vehicle parameters are set per vehicle type](#vehicle-parameters-are-set-per-vehicle-type)).
 
 ## Document Shape and Units
 
@@ -165,8 +168,9 @@ reservations, preflight scheduling, and DCB consume the same vertiport
 resource/terminal-zone model. No special way tag is required for it; an
 explicit terminal leg is authored as `way_type=vertiport_terminal`.
 
-See [Vehicle Type Configuration](../vehicle-profile-config/) for built-in
-`quadrotor`, `fixed_wing`, and `hybrid` behavior and user-defined types.
+See [Vehicle types](../demand-config/#vehicle-types) for the built-in
+`quadrotor`, `fixed_wing`, and `hybrid` profiles and user-defined types; every
+vehicle parameter is set there, per type.
 
 ## Physical and Environment Blocks
 
@@ -178,8 +182,8 @@ of the group uses.
 | --- | --- | --- |
 | `estimation.*` | Hz (`update_rate`); m (`position_bias_std`, `altitude_bias_std`); s (`*_filter_time_constant`) | State-estimation rate, filter time constants, and biases. The filter blends over the elapsed interval as `alpha = 1 - exp(-dt / tau)`, so its response is a property of the filter and not of `update_rate`. The retired per-sample `*_filter_gain` keys are rejected with a conversion hint |
 | `guidance.*` | Hz (`control_update_rate`); s (`heading_time_constant`, `newell_time_shift`); ratio (`*_error_gain`) | Control rate and path tracking |
-| `dynamics.*` | Hz (`update_rate`); m/s^2 (`gravity`, `max_control_accel`); kg*m^2 (`inertia_xx`, `inertia_yy`, `inertia_zz`); m^2 (`reference_area`); s (`attitude_time_constant`); deg (`max_roll`, `max_pitch`); deg/s (`max_body_rate`); ratio (`drag_coefficient_*`, `attitude_damping_ratio`) | Reduced-order 6-DOF propagation and attitude limits |
-| `performance.*` | kg (`mass`, `payload`); J (`battery_capacity`); m/s (`min_ground_speed`, `max_climb_rate`, `max_descent_rate`); m/s^2 (`max_accel`, `max_decel`, `max_vertical_accel`); deg/s (`max_turn_rate`); s (`speed_response_time_constant`, `vertical_speed_response_time_constant`); W (`hover_power`); ratio (`max_speed_factor`, `*_power_coeff`) | Mass, battery, speed/acceleration/rate limits, and power |
+| `dynamics.*` | Hz (`update_rate`); m/s^2 (`gravity`) | Scenario-global integration settings, for every vehicle type. `update_rate` (default `20.0`) is the rate at which each vehicle's 6-DOF state is integrated. `gravity` (default `9.80665`) cancels out of the translational force balance, so it shapes only the reported attitude (roll, pitch and their rates) |
+| `performance.*` | m/s (`max_climb_rate`, `max_descent_rate`); deg/s (`max_turn_rate`) | Scenario-global rates, not a vehicle's envelope. `max_climb_rate` and `max_descent_rate` (defaults `4.0` and `3.0`) give the vertical rate, the smaller of the two, of the strategic vertiport pad-hold estimate that the 4D pre-flight scheduler and the DCB pad capacity use. `max_turn_rate` (default `20.0`) is read only by the load-time warning about a smoothed curve tighter than a vehicle can fly. A vehicle's own climb, descent and turn limits are its type's `<vType>` fields of the same names |
 | `environment.*` | m/s (`mean_wind_x`, `mean_wind_y`, `vertical_wind_amplitude`); kg/m^3 (`base_density`); degC (`base_temperature`); m (`density_scale_height`, `vicinity_radius`); degC/m (`temperature_lapse`); Hz (`gust_frequency`); 1/m (`gust_spatial_frequency_xy`, `vertical_wind_spatial_frequency_xy`, `nav_quality_altitude_slope`); per veh/km (`nav_quality_density_penalty`, `comm_quality_density_penalty`); ratio (`gust_amplitude_ratio`, `min_nav_quality`, `comm_quality_wind_penalty`, `min_comm_quality`) | Atmosphere, wind, gust, and CNS-quality models |
 | `uncertainty.*` | m (`position_error_std`, `altitude_error_std`); m/s (`velocity_error_std`, `speed_noise_std`, `vertical_speed_noise_std`); s (`latency_mean`, `latency_std`); Hz (`update_rate`); probability (`packet_loss_prob`, `detection_probability`) | Noise sub-blocks `uncertainty.nav`, `uncertainty.control`, `uncertainty.comm`, and `uncertainty.surv` |
 | `visualization.*` | name (`color_mode`) | Vehicle colors in the legacy VisPy viewer (`--visualization vispy`): `color_mode` is `flight_state` (default, color by flight phase) or `layer` (color by altitude layer). Any other value is rejected when the configuration loads. The browser viewer does not read it |
@@ -195,6 +199,34 @@ The current simulation schema is strict: unknown sections and keys are errors.
 Legacy flat aliases and old `strategic_planning`, `tactical`, or `contingency`
 sections in `simulation_config.xml` must be migrated to the appropriate demand
 or operation-strategy file.
+
+### Vehicle parameters are set per vehicle type
+
+This file carries no per-vehicle parameter. Mass, battery capacity, speed and
+acceleration limits, response time constants, power coefficients, inertia,
+drag and attitude limits are fields of a vehicle type's profile, and the one
+place to set them is a `<vType>` row in `demand_config.xml`; see
+[Vehicle types](../demand-config/#vehicle-types). A row that names a built-in
+type lists only the fields that change:
+
+```xml
+<vTypes>
+  <vType vehicle_type="hybrid" max_accel="3"/>
+</vTypes>
+```
+
+The 28 per-vehicle `performance.*` and `dynamics.*` keys this file used to
+accept are retired. They never took effect: every vehicle type's profile defines
+each of them and the models read the profile, so a value set here was loaded and
+then ignored. A configuration that still sets one fails to load, and
+`loft-sim validate` fails, with a message that names the key and shows the
+`<vType>` row that replaces it. `performance.min_ground_speed` becomes the
+`<vType>` attribute `min_airspeed`; every other key keeps its name.
+
+| Section | Retired keys |
+| --- | --- |
+| `performance` | `mass`, `payload`, `battery_capacity`, `max_speed_factor`, `min_ground_speed`, `max_accel`, `max_decel`, `max_vertical_accel`, `speed_response_time_constant`, `vertical_speed_response_time_constant`, `hover_power`, `quadratic_speed_power_coeff`, `cubic_speed_power_coeff`, `climb_power_coeff`, `turn_power_coeff` |
+| `dynamics` | `inertia_xx`, `inertia_yy`, `inertia_zz`, `reference_area`, `drag_coefficient_x`, `drag_coefficient_y`, `drag_coefficient_z`, `max_control_accel`, `attitude_time_constant`, `attitude_damping_ratio`, `max_roll`, `max_pitch`, `max_body_rate` |
 
 ## The Removed `legacy` Block
 

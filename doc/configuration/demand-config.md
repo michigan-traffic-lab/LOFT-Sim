@@ -169,6 +169,15 @@ A vehicle type is ONE attribute-style `<vType>` row inside `<vTypes>`, in the
 same demand document as the flows that reference it. The two belong together:
 `<vTypes>` says which vehicles exist, `<flows>` says how many of each fly.
 
+`<vType>` is the one place to set a vehicle parameter: mass, battery, speed and
+acceleration limits, response time constants, power coefficients, inertia, drag
+and attitude limits. `simulation_config.xml` no longer accepts the per-vehicle
+`performance.*` and `dynamics.*` keys it used to carry. They never took effect,
+because every type's profile defines each field and the profile always won, so
+a configuration that still sets one now fails to load with the `<vType>` row
+that replaces it; see
+[Simulation Configuration](../simulation-config/#vehicle-parameters-are-set-per-vehicle-type).
+
 The element name is SUMO's `<vType>`. The identity attribute is **not** SUMO's
 bare `id` — this project spells identities after the thing they identify, the
 same divergence `<route route_id="r0"/>` already makes — so `vehicle_type` is
@@ -198,7 +207,10 @@ it is why the row is usually one or two attributes long:
 That row changes `mass` from `25` to `32` and `hover_power` from `2600` to
 `3100` W, and leaves the other 29 performance and dynamics parameters exactly as
 the built-in defines them. It is the same relationship SUMO's `vType` has with
-the `vType` it inherits from: state the difference, not the whole type.
+the `vType` it inherits from: state the difference, not the whole type. Of the
+two, only `hover_power` changes the run (more energy per mission); `mass` is
+stored but has no effect yet, see
+[Fields with no effect on motion or energy yet](#fields-with-no-effect-on-motion-or-energy-yet).
 
 Nothing is required beyond `vehicle_type` when overriding, so there is no minimum
 row. A row is not additive across parameters it does not name and it never zeroes
@@ -246,6 +258,25 @@ vehicle_access=quadrotor,heavy_cargo
 | --- | --- | --- | --- |
 | `vehicle_type` | name | always | The type name flows and `vehicle_access` reference |
 | `label` | text | never | Display name; defaults to a title-cased `vehicle_type` |
+
+### Fields with no effect on motion or energy yet
+
+Every profile carries `mass`, `payload`, `inertia_xx`, `inertia_yy`,
+`inertia_zz`, `drag_coefficient_x`, `drag_coefficient_y`, `drag_coefficient_z`
+and `reference_area`, a new type must state them, and an override of them is
+accepted and stored. In this release, however, none of them changes how a
+vehicle moves or how much energy it uses, even set per type:
+
+- The autopilot response is modelled as a closed-loop net acceleration toward
+  the commanded speed, so `mass` and the surrogate drag (`drag_coefficient_*`,
+  `reference_area`) cancel out of the force balance. Changing them moves
+  results only by floating-point rounding.
+- `payload` and `inertia_*` are not read by any model.
+
+They are placeholders for a later thrust-drag and attitude model. To change
+energy use, set `hover_power` and the `*_power_coeff` fields (and
+`battery_capacity` for state of charge); to change how a vehicle flies, set the
+speed, acceleration, rate, response-time and attitude fields.
 
 ### The complete parameter set, with every built-in default
 

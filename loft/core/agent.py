@@ -16,6 +16,7 @@ from loft.netops.density import (
     vicinity_window_km,
 )
 from loft.models import TacticDecision, VehicleState, normalize_vehicle_type
+from loft.models.vehicle import FALLBACK_MAX_DECEL
 from loft.performance import VehiclePerformanceModel
 from loft.safety import ContingencyLayer
 from loft.tactics import CorridorTactic, IntersectionTactic, VertiportTactic
@@ -735,6 +736,9 @@ class Drone:
                 getattr(estimated_state, "speed", 0.0),
             )
         )
+        # A built vehicle always carries a performance model with its profile's
+        # max_decel; the fallback is the retired global default's value, kept
+        # so an object without one (a test stub) brakes as it always did.
         # clamp-ok: the result is a divisor in v^2 / (2 * decel).
         braking_distance = (approach_speed * approach_speed) / (
             2.0
@@ -744,7 +748,7 @@ class Drone:
                     getattr(
                         self.performance,
                         "max_decel",
-                        settings.active.performance.max_decel,
+                        FALLBACK_MAX_DECEL,
                     )
                 ),
             )
@@ -777,7 +781,7 @@ class Drone:
                         getattr(
                             self.performance,
                             "max_decel",
-                            settings.active.performance.max_decel,
+                            FALLBACK_MAX_DECEL,
                         )
                     ),
                 )

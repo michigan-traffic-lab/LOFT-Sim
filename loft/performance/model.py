@@ -40,35 +40,25 @@ class VehiclePerformanceModel:
     reaches this filter.
     """
 
-    def __init__(self, mass=None, payload=None, vehicle_type="quadrotor"):
+    def __init__(self, vehicle_type="quadrotor"):
         self.vehicle_type = normalize_vehicle_type(vehicle_type)
         profile = get_vehicle_profile(self.vehicle_type)
+        # Every parameter is read from the vehicle type's profile, with no
+        # fallback: register_vehicle_profile guarantees a registered profile
+        # carries the complete PERFORMANCE_PROFILE_KEYS set. The
+        # simulation_config performance.* fallbacks these reads used to name
+        # (and the mass/payload constructor arguments) could never be reached,
+        # so they are gone; a <vType> row in demand_config.xml sets a value.
         perf = profile["performance"]
-        mass = settings.active.performance.mass if mass is None else mass
-        payload = (
-            settings.active.performance.payload
-            if payload is None
-            else payload
-        )
 
         self.state = VehiclePerformanceState(
             vehicle_type=self.vehicle_type,
-            mass=float(perf.get("mass", mass)),
-            payload=float(perf.get("payload", payload)),
+            mass=float(perf["mass"]),
+            payload=float(perf["payload"]),
         )
-        self.state.battery_capacity = float(
-            perf.get(
-                "battery_capacity",
-                settings.active.performance.battery_capacity,
-            )
-        )
+        self.state.battery_capacity = float(perf["battery_capacity"])
 
-        self.min_airspeed = float(
-            perf.get(
-                "min_airspeed",
-                settings.active.performance.min_ground_speed,
-            )
-        )
+        self.min_airspeed = float(perf["min_airspeed"])
         # A vehicle-dependent quantity is read from the vehicle. ``max_airspeed``
         # is an absolute profile key; ``max_speed_factor * cruise_speed`` is the
         # fallback for a profile that does not state one, and it is a RATIO of a
@@ -81,12 +71,7 @@ class VehiclePerformanceModel:
         declared_max = perf.get("max_airspeed", None)
         if declared_max in {None, ""}:
             self.max_airspeed = (
-                float(
-                    perf.get(
-                        "max_speed_factor",
-                        settings.active.performance.max_speed_factor,
-                    )
-                )
+                float(perf["max_speed_factor"])
                 * settings.active.vehicle.cruise_speed
             )
         else:
@@ -100,74 +85,30 @@ class VehiclePerformanceModel:
                     "max_airspeed is declared on the profile."
                     if declared_max not in {None, ""}
                     else "max_airspeed is derived as max_speed_factor "
-                    f"({float(perf.get('max_speed_factor', settings.active.performance.max_speed_factor)):g}) "
+                    f"({float(perf['max_speed_factor']):g}) "
                     f"x vehicle.cruise_speed "
                     f"({settings.active.vehicle.cruise_speed:g} m/s); raise "
                     "cruise_speed, raise max_speed_factor, or declare an "
                     "absolute max_airspeed on the profile."
                 )
             )
-        self.max_accel = float(
-            perf.get("max_accel", settings.active.performance.max_accel)
-        )
-        self.max_decel = float(
-            perf.get("max_decel", settings.active.performance.max_decel)
-        )
-        self.max_climb_rate = float(
-            perf.get(
-                "max_climb_rate",
-                settings.active.performance.max_climb_rate,
-            )
-        )
-        self.max_descent_rate = float(
-            perf.get(
-                "max_descent_rate",
-                settings.active.performance.max_descent_rate,
-            )
-        )
-        self.max_vertical_accel = float(
-            perf.get(
-                "max_vertical_accel",
-                settings.active.performance.max_vertical_accel,
-            )
-        )
-        self.max_turn_rate = np.deg2rad(
-            float(
-                perf.get(
-                    "max_turn_rate",
-                    settings.active.performance.max_turn_rate,
-                )
-            )
-        )
-        self.tau_speed_s = float(perf.get("speed_response_time_constant", 2.0))
-        self.tau_vertical_s = float(perf.get("vertical_speed_response_time_constant", 2.0))
-        self.hover_power = float(
-            perf.get("hover_power", settings.active.performance.hover_power)
-        )
-        self.speed_power_c2 = float(
-            perf.get(
-                "quadratic_speed_power_coeff",
-                settings.active.performance.quadratic_speed_power_coeff,
-            )
-        )
-        self.speed_power_c3 = float(
-            perf.get(
-                "cubic_speed_power_coeff",
-                settings.active.performance.cubic_speed_power_coeff,
-            )
-        )
-        self.climb_power_coeff = float(
-            perf.get(
-                "climb_power_coeff",
-                settings.active.performance.climb_power_coeff,
-            )
-        )
-        self.turn_power_coeff = float(
-            perf.get(
-                "turn_power_coeff",
-                settings.active.performance.turn_power_coeff,
-            )
-        )
+        self.max_accel = float(perf["max_accel"])
+        self.max_decel = float(perf["max_decel"])
+        # The vehicle's own climb/descent envelope. The scenario-global
+        # simulation_config performance.max_climb_rate / max_descent_rate are a
+        # different quantity (the strategic vertiport pad-hold rate) and were
+        # never this one's value.
+        self.max_climb_rate = float(perf["max_climb_rate"])
+        self.max_descent_rate = float(perf["max_descent_rate"])
+        self.max_vertical_accel = float(perf["max_vertical_accel"])
+        self.max_turn_rate = np.deg2rad(float(perf["max_turn_rate"]))
+        self.tau_speed_s = float(perf["speed_response_time_constant"])
+        self.tau_vertical_s = float(perf["vertical_speed_response_time_constant"])
+        self.hover_power = float(perf["hover_power"])
+        self.speed_power_c2 = float(perf["quadratic_speed_power_coeff"])
+        self.speed_power_c3 = float(perf["cubic_speed_power_coeff"])
+        self.climb_power_coeff = float(perf["climb_power_coeff"])
+        self.turn_power_coeff = float(perf["turn_power_coeff"])
 
     @property
     def total_energy_consumed(self):
