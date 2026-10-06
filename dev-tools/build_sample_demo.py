@@ -324,12 +324,21 @@ INFRASTRUCTURE_BOUNDS_ORIGIN = INFRASTRUCTURE_GENERATOR
 #: one this demo mostly flies -- four of its six flows reference it, including
 #: both medical routes -- so the override is live rather than decorative.
 #:
-#: The edit is a coherent scenario change, not two arbitrary numbers: a
-#: cold-chain medical box heavier than the built-in 4 kg payload, and the 3 kg
-#: of airframe that carries it (built-in mass 25 kg). Heavier and
-#: higher-payload is observable in a run: more energy over the same missions.
+#: The edit is a coherent scenario change, not two arbitrary numbers: a hybrid
+#: carrying a heavier cold-chain medical box needs more power to hold a hover
+#: (hover_power 3000 W, built-in 2600 W) and more power per unit of climb rate
+#: (climb_power_coeff 440, built-in 380). Both feed the simulator's energy
+#: model, so the override is observable in a run: more energy over the same
+#: missions, flown along the same trajectories.
+#:
+#: The heavier box is expressed through power, not through ``mass`` or
+#: ``payload``: in the simulator neither changes motion nor energy yet (mass
+#: cancels in the force balance), so overriding them would change nothing
+#: in a run (LOFT-Sim's
+#: doc/configuration/demand-config.md, "Fields with no effect on motion or
+#: energy yet").
 DEMO_VEHICLE_TYPES = [
-    {"vehicle_type": "hybrid", "mass": "28", "payload": "6"},
+    {"vehicle_type": "hybrid", "hover_power": "3000", "climb_power_coeff": "440"},
 ]
 
 

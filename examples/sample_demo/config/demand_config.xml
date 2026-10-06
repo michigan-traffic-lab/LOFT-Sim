@@ -2,7 +2,7 @@
 <demand_config>
   <!-- Vehicle types this document's flows reference by name. A row naming an EXISTING type (a built-in quadrotor / fixed_wing / hybrid, or one an earlier row registered) overrides ONLY the attributes it lists and inherits every other performance and dynamics field from that type's profile, which is why such a row is short. A row naming a NEW type has nothing to inherit, so it must carry the complete performance and dynamics field set; that full list, with every built-in default and unit, is generated into doc/configuration/demand-config.md. -->
   <vTypes>
-    <vType vehicle_type="hybrid" mass="28" payload="6" />
+    <vType vehicle_type="hybrid" climb_power_coeff="440" hover_power="3000" />
   </vTypes>
   <flows>
     <flow flow_id="medical_return" route="route_medical_ncrc_to_um" arrival_model="poisson" arrival_rate_per_hour="12" begin="0" vehicle_type="hybrid" priority_class="medical" priority_rank="10" />

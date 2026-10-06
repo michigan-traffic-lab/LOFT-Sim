@@ -347,24 +347,39 @@ def test_sample_demo_carries_one_live_vehicle_type_override() -> None:
 
     "Live" is the part worth testing. The failure mode this project keeps
     hitting is a value that is parsed and then ignored, so this checks that the
-    row reaches the simulator's registry, changes exactly what it names, and
-    leaves every other field of the profile alone.
+    row reaches the simulator's registry, changes exactly what it names, leaves
+    every other field of the profile alone, and that what it names is READ by
+    a model. Reaching the registry is not enough: the row used to set ``mass``
+    and ``payload``, which change neither motion nor energy in the simulator
+    yet, so the example changed nothing a run could show. ``hover_power`` and
+    ``climb_power_coeff`` are inputs to the energy model: a hybrid carrying the
+    heavier cold-chain box draws more power to hover and to climb.
     """
     from copy import deepcopy
 
     from loft.config.loader import get_vehicle_types
-    from loft.models import get_vehicle_profile, register_vehicle_types
+    from loft.models import (
+        PERFORMANCE_PROFILE_KEYS,
+        VehicleState,
+        get_vehicle_profile,
+        register_vehicle_types,
+    )
     from loft.models.vehicle import BUILTIN_VEHICLE_PROFILES
+    from loft.performance import VehiclePerformanceModel
 
     demand = SAMPLE / "config" / "demand_config.xml"
     rows = get_vehicle_types(str(demand))
     assert len(rows) == 1, "one row: the point is that the short case is short"
     row = rows[0]
 
+    assert row["vehicle_type"] == "hybrid"
     assert row["vehicle_type"] in BUILTIN_VEHICLE_PROFILES
     overridden = set(row) - {"vehicle_type", "label"}
-    assert overridden, "an example that overrides nothing demonstrates nothing"
-    assert len(overridden) <= 2, "short is the point; the full set lives in the docs"
+    # Two energy-model fields and nothing else; the full set lives in the docs.
+    assert overridden == {"hover_power", "climb_power_coeff"}
+    assert overridden <= PERFORMANCE_PROFILE_KEYS
+    assert float(row["hover_power"]) == 3000.0
+    assert float(row["climb_power_coeff"]) == 440.0
 
     document = ET.parse(demand).getroot()
     flown = {flow.get("vehicle_type") for flow in document.iter("flow")}
@@ -372,7 +387,16 @@ def test_sample_demo_carries_one_live_vehicle_type_override() -> None:
 
     builtin = deepcopy(BUILTIN_VEHICLE_PROFILES[row["vehicle_type"]])
     for field in overridden:
-        assert float(row[field]) != pytest.approx(builtin["performance"][field])
+        # Raised, not merely changed: the box is heavier than the built-in's.
+        assert float(row[field]) > builtin["performance"][field]
+
+    # A hybrid hovering, and one climbing at 2 m/s with no forward airspeed.
+    hover = VehicleState(vehicle_type="hybrid", flight_mode="hover")
+    climb = VehicleState(
+        vehicle_type="hybrid", flight_mode="climb", vertical_speed_air=2.0
+    )
+    builtin_hover_w = builtin["performance"]["hover_power"]
+    builtin_climb_w = builtin_hover_w + builtin["performance"]["climb_power_coeff"] * 2.0
 
     snapshot = deepcopy(BUILTIN_VEHICLE_PROFILES)
     try:
@@ -381,7 +405,19 @@ def test_sample_demo_carries_one_live_vehicle_type_override() -> None:
         for field in overridden:
             assert active["performance"][field] == pytest.approx(float(row[field]))
         assert set(active["performance"]) == set(builtin["performance"])
+        for field in set(builtin["performance"]) - overridden:
+            assert active["performance"][field] == builtin["performance"][field], field
         assert active["dynamics"] == builtin["dynamics"]
+
+        # And it takes effect: the energy model a hybrid flies with reads both
+        # values, so the same hover and the same climb cost more power.
+        model = VehiclePerformanceModel(vehicle_type="hybrid")
+        assert model.hover_power == 3000.0
+        assert model.climb_power_coeff == 440.0
+        assert model.instantaneous_power(hover) == pytest.approx(3000.0)
+        assert model.instantaneous_power(climb) == pytest.approx(3000.0 + 440.0 * 2.0)
+        assert model.instantaneous_power(hover) > builtin_hover_w
+        assert model.instantaneous_power(climb) > builtin_climb_w
     finally:
         # The registry is process-global; leave it as found for later tests.
         from loft.models import vehicle

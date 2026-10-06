@@ -21,8 +21,10 @@ configuration.
 - 4 contingency landing sites (`cont_site_001` to `cont_site_004`)
 - 6 route relations, each carrying one route demand flow
 - all three built-in vehicle profiles: hybrid VTOL medical and research
-  flights (with a `<vType>` row overriding the hybrid's mass and payload),
-  fixed-wing scheduled laboratory cargo, and a quadrotor campus shuttle
+  flights (with a `<vType>` row raising the hybrid's `hover_power` and
+  `climb_power_coeff`, so the heavier cold-chain medical box costs more
+  energy), fixed-wing scheduled laboratory cargo, and a quadrotor campus
+  shuttle
 - a CNS infrastructure layer with one simplified cellular communication site,
   one single-base RTK navigation site and one network Remote ID surveillance
   receiver
