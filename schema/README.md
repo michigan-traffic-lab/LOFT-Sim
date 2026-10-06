@@ -70,22 +70,26 @@ remember:
   fails validation.
 - **Nesting is only for grouping.** Grouping elements are `xs:all` with every
   member optional and non-repeating, so grouping carries no order and no
-  cardinality. The two real row containers — `<output><file/></output>` and
-  `<flows><flow/></flows>` — are sequences.
+  cardinality. The real row containers — `<flows>`, `<vTypes>`,
+  `<corridor_overrides>`, `<class_defaults>` and `<element_overrides>` — are
+  sequences. `<output>` is a group too: one optional element per output kind.
 
 ## Where the schema and the loader deliberately differ
 
 **Schema looser, in one place.** XSD 1.0 has no conditional attribute
-assignment, so `<file>` accepts the union of all output kinds' attributes
-rather than only those of the `kind` it declares, and `<class>` accepts the
-union of the corridor, node and vertiport rule tables. The loader is the
-authority in both cases.
+assignment, so `<class>` accepts the union of the corridor, node and vertiport
+rule tables rather than only those of the class it names. The loader is the
+authority.
 
-**Schema stricter, in one place.** The loader runs a closed-world check on
+**Schema stricter, in two places.** The loader runs a closed-world check on
 `simulation_config` (unknown keys) and on `demand_config` (unknown sections,
 and unknown elements inside `<flows>`), so a typo in either is a load error,
 not a silent omission. `additional.xml` is the remaining gap: an unknown
 section there still passes the loader and fails only against this schema.
+The other is the retired element-text form of an operation strategy
+(`<model>4d_volume</model>`): the schema rejects it, while the loader still
+loads it with the same values and prints one `RetiredStrategyFormWarning` per
+file.
 
 That asymmetry used to be much worse and is worth remembering. A demand
 document accepted anything it did not recognise, so `<flows>` mistyped as

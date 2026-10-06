@@ -790,7 +790,6 @@
     </xs:all>
   </xs:complexType>
   <xs:complexType name="contingencyParameters">
-    <xs:attribute name="enabled" type="loftBoolean" use="optional"/>
     <xs:attribute name="closure_duration" type="contingency_closure_duration" use="optional"/>
     <xs:attribute name="comm_quality_min" type="contingency_comm_quality_min" use="optional"/>
     <xs:attribute name="contingency_count_threshold" type="contingency_contingency_count_threshold" use="optional"/>
@@ -812,14 +811,9 @@
         <xs:element name="strategic" type="strategicSection" minOccurs="0"/>
         <xs:element name="tactical" type="tacticalSection" minOccurs="0"/>
         <xs:element name="contingency" type="contingencySection" minOccurs="0"/>
-        <xs:element name="metadata" type="metadataSection" minOccurs="0"/>
       </xs:all>
       <xs:attribute name="strategy_id" type="xs:string" use="required"/>
       <xs:attribute name="schema_version" type="schemaVersion" use="required"/>
     </xs:complexType>
   </xs:element>
-  <!-- Free-form provenance; the loader carries it without reading it. -->
-  <xs:complexType name="metadataSection">
-    <xs:anyAttribute processContents="skip"/>
-  </xs:complexType>
 </xs:schema>

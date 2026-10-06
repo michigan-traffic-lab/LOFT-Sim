@@ -325,6 +325,13 @@ SIMULATION_NONNEGATIVE_KEYS = (
     "separation.vertiport_clearance_altitude",
 )
 
+#: The values ``visualization.color_mode`` can take: the two branches
+#: ``Drone.color`` in ``loft/core/agent.py`` implements. Any other string used
+#: to load and then paint every vehicle the same fallback blue, so it is
+#: rejected at load time, and ``tools/generate_xsd.py`` emits this set as the
+#: schema's enumeration.
+VISUALIZATION_COLOR_MODES = ("flight_state", "layer")
+
 _RETIRED_SIMULATION_KEYS = {
     "network_file", "demand_file", "additional_file", "gui", "random_seed",
     "time_step", "total_duration", "drone_speed", "vehicle_type",
@@ -833,8 +840,9 @@ def resolve_output_path(path, *, base_dir=None):
     """Resolve an output path.
 
     Legacy configs that write to ``outputs/...`` or ``output/...`` keep writing
-    under the repository root. Other relative output paths become relative to
-    the config file directory when ``base_dir`` is supplied.
+    under ``BASE_DIR``, the folder that contains the ``loft`` package (the
+    repository root in a source checkout). Other relative output paths become
+    relative to the config file directory when ``base_dir`` is supplied.
     """
     if path in {None, ""}:
         return path
@@ -1671,8 +1679,24 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
                 )
         _deep_update(cfg, updates)
         if kind == "simulation":
+            _reject_unsupported_color_mode(cfg)
             _warn_unreferenced_optional_inputs(path)
     return cfg
+
+
+def _reject_unsupported_color_mode(cfg) -> None:
+    visualization = cfg.get("visualization")
+    if not isinstance(visualization, dict):
+        return
+    value = visualization.get("color_mode")
+    if value in VISUALIZATION_COLOR_MODES:
+        return
+    raise ValueError(
+        f"visualization.color_mode {value!r} is not supported; use one of: "
+        + ", ".join(VISUALIZATION_COLOR_MODES)
+        + ". 'flight_state' colors each vehicle by its flight phase and "
+        "'layer' by its altitude layer."
+    )
 
 
 # Canonical filenames for each OPTIONAL input, as produced by the Airspace

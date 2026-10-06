@@ -32,6 +32,7 @@ simulation_config elements    ``loader.DEFAULT_SIMULATION_CONFIG``
                               check, so the two cannot disagree)
 simulation_config bounds      ``loader.SIMULATION_EXCLUSIVE_MINIMUMS``,
                               ``loader.SIMULATION_NONNEGATIVE_KEYS``
+simulation_config enums       ``loader.VISUALIZATION_COLOR_MODES``
 <output> records              ``loader.OUTPUT_KINDS`` (the element NAME of
                               each record) and the per-kind attribute sets of
                               ``DEFAULT_SIMULATION_CONFIG``
@@ -351,6 +352,14 @@ def _simulation_facet_types(xsd: Xsd) -> dict[str, str]:
             type_name, minimum=0.0, minimum_inclusive=True, integer_only=False
         )
         named[dotted] = type_name
+    # No empty member: the loader merges an authored "" over the default and
+    # then rejects it, so "unset" is spelled by omitting the option.
+    xsd.enumeration(
+        "sim_visualization_color_mode",
+        loader.VISUALIZATION_COLOR_MODES,
+        allow_empty=False,
+    )
+    named["visualization.color_mode"] = "sim_visualization_color_mode"
     return named
 
 
@@ -833,11 +842,13 @@ def build_operation_strategy() -> str:
     xsd.close("xs:all")
     xsd.close("xs:complexType")
 
+    # The same set _validate_strategy_structure accepts. ``enabled`` is not
+    # authorable: merge_strategy_into_configs derives it from @model, and the
+    # loader rejects it, so declaring it here blessed a file that cannot load.
     contingency_keys = sorted(
         strategy._CONTINGENCY_MODULE_KEYS - {"model", "enabled"}
     )
     xsd.open("xs:complexType", {"name": "contingencyParameters"})
-    xsd.attribute("enabled", "loftBoolean")
     for key in contingency_keys:
         xsd.attribute(key, type_of("contingency", key))
     xsd.close("xs:complexType")
@@ -851,15 +862,25 @@ def build_operation_strategy() -> str:
     xsd.attribute("model", "contingencyModel")
     xsd.close("xs:complexType")
 
+    # The child sections are exactly the loader's closed-world _ROOT_KEYS minus
+    # the two root attributes. A <metadata> section used to be declared here
+    # although the loader never accepted one, so a schema-valid file failed to
+    # load; failing generation on any mismatch keeps the two from drifting.
+    root_sections = {
+        "strategic": "strategicSection",
+        "tactical": "tacticalSection",
+        "contingency": "contingencySection",
+    }
+    root_attributes = {"strategy_id", "schema_version"}
+    if set(root_sections) != set(strategy._ROOT_KEYS) - root_attributes:
+        raise SystemExit(
+            "operation_strategy._ROOT_KEYS no longer matches the sections "
+            "tools/generate_xsd.py emits; update build_operation_strategy."
+        )
     xsd.open("xs:element", {"name": "operation_strategy"})
     xsd.open("xs:complexType")
     xsd.open("xs:all")
-    for name, type_name in (
-        ("strategic", "strategicSection"),
-        ("tactical", "tacticalSection"),
-        ("contingency", "contingencySection"),
-        ("metadata", "metadataSection"),
-    ):
+    for name, type_name in root_sections.items():
         xsd.empty("xs:element", {
             "name": name, "type": type_name, "minOccurs": "0",
         })
@@ -872,11 +893,6 @@ def build_operation_strategy() -> str:
     })
     xsd.close("xs:complexType")
     xsd.close("xs:element")
-
-    xsd.comment("Free-form provenance; the loader carries it without reading it.")
-    xsd.open("xs:complexType", {"name": "metadataSection"})
-    xsd.empty("xs:anyAttribute", {"processContents": "skip"})
-    xsd.close("xs:complexType")
     return xsd.finish()
 
 

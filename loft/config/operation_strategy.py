@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import warnings
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 
@@ -345,10 +346,50 @@ _CONTINGENCY_NUMERIC_RULES = {
 }
 
 
+class RetiredStrategyFormWarning(UserWarning):
+    """An operation-strategy XML file writes its values as element text.
+
+    A ``UserWarning`` rather than a ``DeprecationWarning`` because Python hides
+    the latter outside ``__main__``, and the reader is whoever runs
+    ``loft-sim``, not a library caller.
+    """
+
+
+#: Files already warned about, so one run that loads the same strategy several
+#: times (validate, resolve, bind) prints the warning once.
+_ELEMENT_TEXT_FORM_WARNED: set[str] = set()
+
+
+def _first_element_text_tag(root) -> str | None:
+    for element in root.iter():
+        if (element.text or "").strip():
+            return str(element.tag)
+    return None
+
+
+def _warn_element_text_form(resolved, tag: str) -> None:
+    key = os.path.normcase(os.path.abspath(str(resolved)))
+    if key in _ELEMENT_TEXT_FORM_WARNED:
+        return
+    _ELEMENT_TEXT_FORM_WARNED.add(key)
+    warnings.warn(
+        f"{resolved} writes operation-strategy values as element text (first "
+        f"at <{tag}>). That form is retired: schema/operation_strategy.xsd "
+        "rejects it and a future release may stop loading it. The file still "
+        "loads with the same values. Convert it to the attribute form: "
+        '<operation_strategy strategy_id="..." schema_version="2.0"><strategic '
+        'model="4d_volume"><parameters planning_horizon="600"/></strategic>'
+        "</operation_strategy>.",
+        RetiredStrategyFormWarning,
+        stacklevel=3,
+    )
+
+
 def load_operation_strategy(path, *, base_dir=None) -> dict:
     """Load and strictly validate an operation-strategy XML or JSON file."""
     resolved = resolve_path(path, base_dir=base_dir)
     extension = os.path.splitext(str(resolved))[1].lower()
+    element_text_tag = None
     if extension == ".xml":
         tree = ET.parse(resolved)
         root = tree.getroot()
@@ -357,6 +398,11 @@ def load_operation_strategy(path, *, base_dir=None) -> dict:
                 "Operation-strategy XML root must be <operation_strategy>, "
                 f"not <{root.tag}>: {resolved}"
             )
+        # The element-text form (<strategy_id>x</strategy_id>,
+        # <parameters><planning_horizon>600</planning_horizon></parameters>)
+        # parses to the same dict as the attribute form, so it still loads; it
+        # is only flagged, because rejecting it would break existing files.
+        element_text_tag = _first_element_text_tag(root)
         strategy = _xml_element_to_dict(root)
     elif extension == ".json":
         with open(resolved, "r", encoding="utf-8") as stream:
@@ -383,6 +429,8 @@ def load_operation_strategy(path, *, base_dir=None) -> dict:
     strategic_cfg, tactical_cfg, contingency_cfg = _default_operation_configs()
     merge_strategy_into_configs(strategy, strategic_cfg, tactical_cfg, contingency_cfg)
     validate_effective_models(strategic_cfg, tactical_cfg, contingency_cfg)
+    if element_text_tag is not None:
+        _warn_element_text_form(resolved, element_text_tag)
     return strategy
 
 
