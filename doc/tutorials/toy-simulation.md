@@ -46,10 +46,10 @@ t=233.8 s  R1 COMPLETED
 {'active_vehicles': 12, 'spawned_vehicles': 14, 'completed_vehicles': 2, 'requests': 14, ..., 'aci_interventions': 2, ...}
 ```
 
-The corridor warning and the `Saturation report` printed at `close()` are
-informational. Each `simulationStep()` advances the clock by 0.2 s, so the
-flight takes about 1,170 steps; the statistics also count the scenario's own
-demand, which keeps arriving while R1 flies.
+The corridor warning and the `Saturation report (informational): ...` lines
+printed at `close()` are informational. Each `simulationStep()` advances the
+clock by 0.2 s, so the flight takes about 1,170 steps; the statistics also
+count the scenario's own demand, which keeps arriving while R1 flies.
 
 The request is already `CONFIRMED` when `submit()` returns: this scenario's
 operation strategy has no strategic model, and without one every request is

@@ -99,8 +99,16 @@ documented in the writer tables in `loft/output/writers.py`.
 ## Storage Behavior
 
 - Output paths are resolved relative to the selected `simulation_config.xml`
-  unless they start with legacy `outputs/` or `output/`.
-- Legacy `outputs/...` and `output/...` paths are resolved from the project root.
+  unless they start with `outputs/` or `output/`.
+- `outputs/...` and `output/...` paths are resolved from the folder that
+  contains the `loft` package, regardless of the current working directory and
+  of where the configuration file sits. In a source checkout with the editable
+  install the guides use, that is the repository root; after a regular,
+  non-editable `pip install` it is `site-packages`. The tutorial cases in
+  `example/tutorials/cases/` use this form, so they write under
+  `outputs/examples/` at the repository root.
+- A relative `--batch-output-dir`, and the default `outputs/batch/` folder, are
+  resolved from the same folder.
 - Absolute paths are used as-is.
 - Disabled outputs are omitted entirely.
 - Output files are flushed incrementally during the run.

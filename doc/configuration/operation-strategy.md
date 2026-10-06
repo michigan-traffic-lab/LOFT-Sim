@@ -170,7 +170,7 @@ General admission and scheduling (all strategic models):
 | `medical_priority_od_node_ids` | list | unset | Comma-separated origin/destination pair; requests matching exactly this OD rank as medical priority (takes precedence over `priority_node_ids`) |
 | `vehicle_type` | name | simulation `vehicle.vehicle_type` | Vehicle profile assumed by strategic planning (`quadrotor`, `fixed_wing`, `hybrid`, or a registered custom profile) |
 | `regular_vehicle_type` | name | `vehicle_type` | Profile assigned to regular missions |
-| `priority_vehicle_type` | name | `""` (falls back to `vehicle_type`) | Profile assigned to priority missions |
+| `priority_vehicle_type` | name | `""` (falls back to `hybrid`, not to `vehicle_type`) | Profile assigned to priority missions |
 
 Capacity metering (`capacity_limited_departure`):
 
@@ -186,8 +186,8 @@ Capacity metering (`capacity_limited_departure`):
 | `route_capacity_per_hour` | 1/h map | unset | Per-route rate map, e.g. `route_a:30,route_b:45` |
 | `origin_capacity_per_hour` | 1/h map | unset | Per-origin-vertiport rate map |
 | `destination_capacity_per_hour` | 1/h map | unset | Per-destination-vertiport rate map |
-| `corridor_capacity_per_hour` | 1/h map | unset | Per-corridor rate map (used by `resource_path` scope) |
-| `node_capacity_per_hour` | 1/h map | unset | Per-node rate map (used by `resource_path` scope) |
+| `corridor_capacity_per_hour` | 1/h map | unset | Per-corridor rate map. `resource_path` meters every corridor on the path, at `default_capacity_per_hour` where the map names none; `route_bottleneck` meters only the corridors named here. Not used by `origin` or `route` |
+| `node_capacity_per_hour` | 1/h map | unset | Per-node rate map. `route_bottleneck` and `resource_path` meter only the path nodes named here: there is no default node rate. Not used by `origin` or `route` |
 
 Demand-capacity balancing (`element_centric_dcb`):
 
@@ -317,7 +317,8 @@ parameters belong below `<contingency><parameters>`.
 
 Use `<contingency model="disabled" />` or omit the contingency section for no
 network-level contingency strategy. Hard vehicle and separation safety remains
-active.
+active. There is no `enabled` parameter: the model selects whether the layer
+runs, and `<parameters enabled="..."/>` is rejected.
 
 ## ACI Relationship
 
@@ -343,6 +344,13 @@ Old `operating_policy.xml` files must be converted once:
 | `poisson` strategic mode | Configure the arrival process in the demand file; omit `<strategic>` |
 | `external_policy` / `external_aci` | Remove; ACI requires no XML selection |
 | Retired shared-ID field in `element_overrides` | `element_id` attribute on the `<element>` row (value is the element's semantic `node_id` or `corridor_id`) |
+
+A file that still writes values as element text
+(`<strategy_id>demo</strategy_id>`, `<model>4d_volume</model>`,
+`<parameters><planning_horizon>600</planning_horizon></parameters>`) loads with
+the same values for now, but prints one warning per file, and
+`schema/operation_strategy.xsd` rejects it. Move every value into an attribute,
+as in the example at the top of this page.
 
 The network loader ignores legacy operation tags in OSM: it prints one warning
 per affected element and never applies their values. A two-dimensional network

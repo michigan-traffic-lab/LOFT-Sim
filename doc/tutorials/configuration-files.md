@@ -31,8 +31,8 @@ loft-sim run -c example/scenarios/default/config/simulation_config.xml --nogui
 The runtime loads the network, applies optional geometry processing, loads
 demand, resolves the optional operation strategy, advances Simulation Core,
 and writes configured outputs. `--nogui` runs headless, which takes about
-7 minutes for this one-hour scenario; without it the browser viewer opens and
-plays the scenario at real time.
+5 to 7 minutes for this one-hour scenario; without it the browser viewer opens
+and plays the scenario at real time.
 
 ## Choose the Outputs
 
@@ -52,8 +52,12 @@ results, uncomment that block, or add a smaller one inside
 
 Output paths are resolved relative to the configuration file, so these two
 land in `example/scenarios/default/outputs/`, and the run ends by listing them
-under `Generated output files:`. [Output Files](../../simulation/output-files/)
-describes every output kind and its fields.
+under `Generated output files:`. A path that starts with `outputs/` instead, as
+in the tutorial cases, is resolved against the repository root whatever the
+current directory; see
+[Where output files are written](../../configuration/simulation-config/#where-output-files-are-written).
+[Output Files](../../simulation/output-files/) describes every output kind and
+its fields.
 
 ## Bind an Operation Strategy
 

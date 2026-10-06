@@ -32,7 +32,7 @@ loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml \
 | `--batch-runs N` | Number of independent replications |
 | `--batch-workers W` | Number of worker processes; defaults to `min(N, CPU count)` |
 | `--batch-seed-base S` | First random seed; run `i` uses `S + i - 1` |
-| `--batch-output-dir DIR` | Directory for per-run configs, per-run metrics, and `summary.json` |
+| `--batch-output-dir DIR` | Directory for per-run configs, per-run metrics and XML outputs, and `summary.json`. A relative `DIR` is resolved against the folder that contains the `loft` package (the repository root in the editable install), not the current directory; without the option the batch writes to `outputs/batch/<config name>_<timestamp>/` there |
 | `--batch-disable-xml-outputs` | Disable XML output writers for timing-focused studies |
 
 If `--batch-seed-base` is not provided, the base seed is read from the selected
@@ -49,12 +49,24 @@ The batch output directory contains:
 outputs/batch/preflight_100x16_operational/
 |-- run_001/
 |   |-- simulation_config.xml
-|   `-- metrics.json
+|   |-- metrics.json
+|   |-- summary_output.xml
+|   |-- fcd_output.xml
+|   |-- tripinfo_output.xml
+|   |-- corridor_output.xml
+|   |-- safety_metrics_output.xml
+|   `-- preflight_schedule.xml
 |-- run_002/
-|   |-- simulation_config.xml
-|   `-- metrics.json
+|   `-- ... (same files)
 `-- summary.json
 ```
+
+Each run keeps the XML outputs its configuration enables, written into its own
+`run_NNN/` folder and named after the output kind (`summary_output.xml`,
+`fcd_output.xml`, ...) rather than the `file` names in the configuration. The
+pre-flight configuration above enables six, about 27 MB per run.
+`--batch-disable-xml-outputs` leaves only `simulation_config.xml` and
+`metrics.json` in each run folder.
 
 Each `metrics.json` reports the seed, active model configuration, workload
 counts, timing breakdown, policy metadata, intervention count, and fast-time

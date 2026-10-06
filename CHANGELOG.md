@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+- **Interval outputs stay on their sampling grid in long runs.** The sample
+  times used to drift one step late after about 3509 s at the default 0.2 s
+  step (earlier at smaller steps): fcd rows landed on x.2 s instead of x.0 s,
+  and summary, corridor and element rows on 3540.2 s instead of 3540.0 s. They
+  now land on the grid; rows before that point are unchanged. Interval outputs
+  also no longer write on every step when `time.begin` is past the first sample
+  time. Because `loft-sim batch` reads summary and corridor outputs back,
+  `avg_active_mean_speed`, `min_active_mean_speed` and
+  `peak_observed_corridor_density_veh_per_km` in `metrics.json` can shift
+  slightly for runs longer than about 3509 s.
+
+- **Configuration checks match what the code accepts.**
+  - `visualization.color_mode` accepts only `flight_state` or `layer`. Any
+    other value used to be accepted and is now a load error, also in
+    `loft-sim validate` and the schema, so a config that sets one no longer
+    loads.
+  - An operation strategy written in the retired element-text form
+    (`<model>4d_volume</model>`) still loads with the same values, but prints
+    one `RetiredStrategyFormWarning` per file.
+  - `operation_strategy.xsd` no longer declares `<metadata>` or a contingency
+    `<parameters enabled=...>`, which the loader never accepted.
+
+- **ACI, capacity meter and viewer fixes.**
+  - `environment.clearOverride()` lists in `cleared` only the names that had an
+    override.
+  - After `open(reason=...)` on a junction, vertiport or corridor,
+    `getClosure()` and snapshots report that reason instead of an empty one.
+  - `node_capacity_per_hour` is honoured under
+    `capacity_scope="resource_path"`, as documented; it was ignored there.
+    Under `route_bottleneck`, a mapped node that two consecutive corridors
+    share now takes one token per departure instead of two.
+  - The web viewer no longer reports a port it failed to bind. When the
+    requested port was taken, start-up could print a URL that pointed at
+    whatever held it; it now waits for the bind and falls back to a free port.
+
+- **The paper's results do not change.** The case-study experiment
+  (`experiments/run_ops_mode_comparison.py`) reads only tripinfo and
+  safety-metrics outputs; its metrics are identical before and after the three
+  changes above, and the golden fingerprints did not move.
+
 - **The browser viewer's source lives in this repository, under `ui/`.** The
   TypeScript/Vite/three.js viewer that `loft-sim run` serves was developed and
   released on its own; its history up to v0.10.0, the build `loft-sim` pins,

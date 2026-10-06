@@ -182,7 +182,7 @@ of the group uses.
 | `performance.*` | kg (`mass`, `payload`); J (`battery_capacity`); m/s (`min_ground_speed`, `max_climb_rate`, `max_descent_rate`); m/s^2 (`max_accel`, `max_decel`, `max_vertical_accel`); deg/s (`max_turn_rate`); s (`speed_response_time_constant`, `vertical_speed_response_time_constant`); W (`hover_power`); ratio (`max_speed_factor`, `*_power_coeff`) | Mass, battery, speed/acceleration/rate limits, and power |
 | `environment.*` | m/s (`mean_wind_x`, `mean_wind_y`, `vertical_wind_amplitude`); kg/m^3 (`base_density`); degC (`base_temperature`); m (`density_scale_height`, `vicinity_radius`); degC/m (`temperature_lapse`); Hz (`gust_frequency`); 1/m (`gust_spatial_frequency_xy`, `vertical_wind_spatial_frequency_xy`, `nav_quality_altitude_slope`); per veh/km (`nav_quality_density_penalty`, `comm_quality_density_penalty`); ratio (`gust_amplitude_ratio`, `min_nav_quality`, `comm_quality_wind_penalty`, `min_comm_quality`) | Atmosphere, wind, gust, and CNS-quality models |
 | `uncertainty.*` | m (`position_error_std`, `altitude_error_std`); m/s (`velocity_error_std`, `speed_noise_std`, `vertical_speed_noise_std`); s (`latency_mean`, `latency_std`); Hz (`update_rate`); probability (`packet_loss_prob`, `detection_probability`) | Noise sub-blocks `uncertainty.nav`, `uncertainty.control`, `uncertainty.comm`, and `uncertainty.surv` |
-| `visualization.*` | name (`color_mode`) | Viewer presentation settings |
+| `visualization.*` | name (`color_mode`) | Vehicle colors in the legacy VisPy viewer (`--visualization vispy`): `color_mode` is `flight_state` (default, color by flight phase) or `layer` (color by altitude layer). Any other value is rejected when the configuration loads. The browser viewer does not read it |
 | `map_context.*` | m (`building_safe_buffer`, `building_path_buffer`, `default_building_height`); text (`place_name`) | Background-map/building defaults for supporting tools |
 
 Stable per-element physical values belong in the network. For example,
@@ -419,6 +419,21 @@ end="..." period="..."/>`), and its sampling window is `begin` / `end` /
 | `corridor_output` | `file`, `begin`, `end`, `interval` (s) | Per-corridor state rows |
 | `element_output` | `file`, `begin`, `end`, `interval` (s) | Monitored network-operation element state |
 | `safety_metrics_output` | `file`, `begin`, `end` (s), `separation_threshold` (m) | Separation and queueing diagnostics; the threshold defaults to `separation.safe_headway` |
+
+### Where output files are written
+
+A relative `file` is resolved against the folder that holds this
+`simulation_config.xml`, so `../outputs/summary.xml` lands in the scenario's own
+`outputs/` folder. The exception is a path whose first folder is `outputs/` (or
+`output/`): it is resolved against the folder that contains the `loft` package,
+whatever the current working directory and wherever the configuration file sits.
+In a source checkout with the editable install the guides use, that folder is the
+repository root; after a regular, non-editable `pip install` it is the
+environment's `site-packages` folder. The tutorial cases use that form, so
+`example/tutorials/cases/config_poisson.xml` writes to `outputs/examples/poisson/`
+at the repository root even when you run it from another directory or copy the
+configuration elsewhere. To keep results next to a scenario, write
+`../outputs/...` or an absolute path; absolute paths are used as given.
 
 ### The sampling window
 

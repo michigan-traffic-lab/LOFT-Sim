@@ -34,9 +34,13 @@ manual.
    `Select`, `Fix` and `Manage Ignore` - for the full HTML table. The same report
    opens from **Validation > Open Validation Report**.
 
-If the run produced soft diagnostics, one informational row in the window says how
-many of them are in that report. It is a pointer rather than a finding: no object,
-no fix, and never an error or a warning.
+The `LOFT-V-S*` diagnostics stay out of the window. One informational row says
+how many of them the run produced and that they are in the report. It is a pointer
+rather than a finding: no object, no fix, and never an error or a warning. Every run
+records which corridor geometry the soft checks used (`LOFT-V-S16`), so the row is
+normally present. Its count covers every `LOFT-V-S*` row, so it can be higher than
+the report's Soft Diagnostics card, which leaves out the few `LOFT-V-S*` rows the
+report lists with the tag checks.
 
 ![Validation Results toggle on the left toolbar]({{ '/figures/editor/validation-menu.png' | relative_url }})
 

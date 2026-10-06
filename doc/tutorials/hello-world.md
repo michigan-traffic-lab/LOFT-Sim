@@ -13,7 +13,7 @@ from-zero scenario-creation workflow, see [Getting Started]({{ '/getting-started
 
 Every scenario here simulates one hour of traffic. On a 4-core machine the
 headless runs in steps 2 and 4 take about 3 and 6 minutes, and the batch in
-step 5 takes about 20 minutes.
+step 5 takes about 10 to 20 minutes.
 
 ## 1. Install Dependencies
 
@@ -59,9 +59,10 @@ each file contains.
 
 Two kinds of console message are informational, not errors:
 
-- `Saturation report: ...` lists quantities the models clamped during the run,
-  such as airspeed commands held to the vehicle profile's speed range, or a
-  safety percentile that fell outside the range the output can report.
+- `Saturation report (informational): ...` lists quantities the models
+  clamped during the run, such as airspeed commands held to the vehicle
+  profile's speed range, or a safety percentile that fell outside the range
+  the output can report.
 - `Warning: smoothed corridor '...' reaches curvature ...`, printed by the
   `default` scenario in steps 4 and 5, notes a smoothed bend that is tighter
   than the vehicle can fly at that corridor's nominal speed.
@@ -109,7 +110,7 @@ Each run writes its own `metrics.json`, and the batch root writes
 `summary.json` with aggregate statistics.
 
 This command replays the one-hour scenario eight times. With four workers it
-takes about 20 minutes, and because every `run_NNN/` folder also keeps that
-run's XML outputs, it writes about 200 MB. For a quicker check, lower
+takes about 10 to 20 minutes, and because every `run_NNN/` folder also keeps
+that run's XML outputs, it writes about 200 MB. For a quicker check, lower
 `--batch-runs`, or add `--batch-disable-xml-outputs` when you only need
 `metrics.json` and `summary.json`.
