@@ -1,0 +1,282 @@
+"""Command-line paths the suite never ran in-process.
+
+``loft-sim --help`` and the bare ``loft-sim`` (an implicit ``run``),
+``loft-sim ui clear``, ``loft-sim validate --json`` and a batch with its XML
+outputs left on (relocated into each ``run_NNN`` folder) are all documented in
+doc/simulation/cli.md and doc/simulation/batch-replication.md. Every scenario
+here is a few seconds long and every file it writes lands under ``tmp_path``.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from loft import cli
+
+ROOT = Path(__file__).resolve().parents[1]
+NETWORK = ROOT / "example" / "scenarios" / "default" / "network" / "airspace_network_enriched.osm"
+EMPTY_DEMAND = ROOT / "example" / "scenarios" / "default" / "config" / "demand_config_empty.xml"
+# Two vertiports and two corridors. Each batch run loads its network again in a
+# spawned worker, so the batch test uses this one to keep that work small.
+SMALL_NETWORK = ROOT / "tests" / "data" / "cns_sites" / "airspace_network.osm"
+
+
+def _write_config(
+    directory: Path,
+    *,
+    duration: float = 2.0,
+    demand: Path = EMPTY_DEMAND,
+    network: Path = NETWORK,
+    time_xml: str | None = None,
+    output_xml: str = "",
+) -> Path:
+    time_xml = time_xml or (
+        f'<time><begin value="0"/><step value="0.2"/><total_duration value="{duration}"/></time>'
+    )
+    config = directory / "simulation_config.xml"
+    config.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        "<simulation_config>\n"
+        "  <input>\n"
+        f'    <network_file value="{Path(network).as_posix()}"/>\n'
+        f'    <demand_file value="{Path(demand).as_posix()}"/>\n'
+        "  </input>\n"
+        '  <runtime><gui value="false"/><random_seed value="2002"/></runtime>\n'
+        f"  {time_xml}\n"
+        f"  {output_xml}\n"
+        "</simulation_config>\n",
+        encoding="utf-8",
+    )
+    return config
+
+
+# ---------------------------------------------------------------------------
+# Root parser and the implicit run
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_root_help_lists_every_command_and_exits_zero(flag, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        cli.main([flag])
+    assert stopped.value.code == 0
+    out = capsys.readouterr().out
+    assert out.startswith("usage: loft-sim")
+    for command in sorted(cli.COMMANDS):
+        assert command in out
+
+
+def test_module_entry_point_help_exits_zero():
+    # The console script is loft.cli:main; this is the same function run as a
+    # real process, so the exit status a shell sees is checked too.
+    result = subprocess.run(
+        [sys.executable, "-m", "loft.cli", "--help"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "usage: loft-sim" in result.stdout
+
+
+def test_bare_invocation_dispatches_to_run(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cli, "_run_command", lambda argv, *, prog: calls.append((argv, prog)) or 0)
+
+    assert cli.main([]) == 0
+    assert cli.main(["-c", "scenario.xml", "--nogui"]) == 0
+    # run_sim.py: every argument belongs to run, even a command name.
+    assert cli.main(["validate"], prog="run_sim.py", default_command="run") == 0
+    assert calls == [
+        ([], "loft-sim"),
+        (["-c", "scenario.xml", "--nogui"], "loft-sim"),
+        (["validate"], "run_sim.py"),
+    ]
+
+
+def test_bare_invocation_runs_a_scenario_headless(tmp_path, capsys):
+    config = _write_config(tmp_path, duration=2.0)
+    assert cli.main(["-c", str(config), "--nogui", "--no-progress"]) == 0
+    out = capsys.readouterr().out
+    assert "Complete: [" in out and "100.0%" in out
+
+
+# ---------------------------------------------------------------------------
+# loft-sim ui clear
+# ---------------------------------------------------------------------------
+
+def test_ui_clear_removes_the_managed_installs_and_nothing_else(tmp_path, monkeypatch, capsys):
+    from loft.telemetry import fetch, web_ui_pin
+
+    packaged = tmp_path / "package" / "web_ui"
+    cache_root = tmp_path / "cache"
+    cached = cache_root / "web_ui" / web_ui_pin.WEB_UI_VERSION
+    local_build = tmp_path / "ui" / "dist"
+    for directory in (packaged, cached, local_build):
+        directory.mkdir(parents=True)
+        (directory / "index.html").write_text("<html></html>", encoding="utf-8")
+    monkeypatch.setattr(fetch, "_packaged_dir", lambda: packaged)
+    monkeypatch.setattr(fetch, "_user_cache_root", lambda: cache_root)
+    # A developer's LOFT_UI_DIR build is not a managed install.
+    monkeypatch.setenv(fetch.ENV_OVERRIDE, str(local_build))
+
+    assert cli.main(["ui", "clear"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == [f"removed {packaged}", f"removed {cached}"]
+    assert not packaged.exists() and not cached.exists()
+    assert (local_build / "index.html").is_file()
+
+    assert cli.main(["ui", "clear"]) == 0
+    assert capsys.readouterr().out.strip() == "nothing to remove"
+
+
+def test_user_cache_root_follows_the_platform_convention(tmp_path, monkeypatch):
+    from loft.telemetry import fetch
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
+    root = fetch._user_cache_root()
+    if sys.platform == "win32":
+        assert root == tmp_path / "local" / "loft-sim" / "cache"
+    elif sys.platform == "darwin":
+        assert root == Path.home() / "Library" / "Caches" / "loft-sim"
+    else:
+        assert root == tmp_path / "xdg" / "loft-sim"
+
+
+# ---------------------------------------------------------------------------
+# loft-sim validate --json
+# ---------------------------------------------------------------------------
+
+def test_validate_json_reports_a_valid_config(tmp_path, capsys):
+    config = _write_config(tmp_path)
+    assert cli.main(["validate", "-c", str(config), "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert set(report) == {"ok", "path", "errors", "warnings"}
+    assert report["ok"] is True
+    assert report["errors"] == []
+    assert Path(report["path"]) == config
+
+
+@pytest.mark.parametrize(
+    "time_xml, message",
+    [
+        pytest.param(
+            '<time><begin value="10"/><end value="5"/></time>',
+            "time.end must be greater than time.begin.",
+            id="end-before-begin",
+        ),
+        pytest.param(
+            '<time><begin value="0"/><total_duration value="0"/></time>',
+            "time.total_duration must be greater than 0.0.",
+            id="zero-duration",
+        ),
+        pytest.param(
+            '<time><begin value="0"/><total_duration value="nan"/></time>',
+            "time.total_duration must be finite.",
+            id="nan-duration",
+        ),
+        pytest.param(
+            '<time><begin value="soon"/><total_duration value="60"/></time>',
+            "time.begin must be numeric.",
+            id="text-begin",
+        ),
+    ],
+)
+def test_validate_json_reports_an_invalid_time_window(tmp_path, capsys, time_xml, message):
+    config = _write_config(tmp_path, time_xml=time_xml)
+    assert cli.main(["validate", "-c", str(config), "--json"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"] is False
+    assert message in report["errors"]
+
+
+# ---------------------------------------------------------------------------
+# Batch replications with their XML outputs
+# ---------------------------------------------------------------------------
+
+#: The base config's output paths; batch must move every one of them.
+OUTPUTS = {
+    "summary_output": 'file="base_outputs/summary.xml" interval="1"',
+    "fcd_output": 'file="base_outputs/fcd.xml" interval="1"',
+    "tripinfo_output": 'file="base_outputs/tripinfo.xml"',
+    "corridor_output": 'file="base_outputs/corridors.xml" interval="5"',
+    "safety_metrics_output": 'file="base_outputs/safety_metrics.xml"',
+}
+
+
+def test_batch_relocates_every_xml_output_into_its_run_folder(tmp_path, capsys):
+    demand = tmp_path / "demand_config.xml"
+    demand.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        "<demand_config><flows>"
+        '<flow flow_id="pair" origin="n0" destination="n1"'
+        ' arrival_model="count" count="2" begin="0" end="1"/>'
+        "</flows></demand_config>\n",
+        encoding="utf-8",
+    )
+    output_xml = "<output>" + "".join(
+        f"<{name} {attributes}/>" for name, attributes in OUTPUTS.items()
+    ) + "</output>"
+    config = _write_config(
+        tmp_path, duration=10.0, demand=demand, network=SMALL_NETWORK, output_xml=output_xml
+    )
+    batch_dir = tmp_path / "batch"
+
+    rc = cli.main(
+        [
+            "batch",
+            "-c",
+            str(config),
+            "--batch-runs",
+            "2",
+            "--batch-workers",
+            "1",
+            "--batch-seed-base",
+            "41",
+            "--batch-output-dir",
+            str(batch_dir),
+        ]
+    )
+    assert rc == 0
+    assert "runs: 2" in capsys.readouterr().out
+
+    # Nothing is written where the base config points.
+    assert not (tmp_path / "base_outputs").exists()
+    summary = json.loads((batch_dir / "summary.json").read_text(encoding="utf-8"))
+    assert summary["run_count"] == 2
+    for index, seed in ((1, 41), (2, 42)):
+        run_dir = batch_dir / f"run_{index:03d}"
+        run_config = ET.parse(run_dir / "simulation_config.xml").getroot()
+        for name in OUTPUTS:
+            produced = run_dir / f"{name}.xml"
+            assert produced.is_file(), produced
+            ET.parse(produced)  # a complete document
+            written = run_config.find(f"output/{name}").get("file")
+            assert Path(written) == produced
+        rows = ET.parse(run_dir / "fcd_output.xml").getroot()
+        assert len(rows) > 0
+        metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
+        assert metrics["random_seed"] == seed
+        assert Path(metrics["run_output_dir"]) == run_dir
+        # Operational metrics are read back from this run's own outputs.
+        assert metrics["avg_active_mean_speed"] > 0.0
+        assert "separation_violation_events_below_10m" in metrics
+
+
+def test_batch_output_root_defaults_under_the_repository_outputs(monkeypatch, tmp_path):
+    from loft.runtime import batch
+
+    monkeypatch.setattr(batch, "BASE_DIR", str(tmp_path))
+    default = batch._batch_root(None, "anywhere/my_case.xml")
+    assert default.parent == tmp_path / "outputs" / "batch"
+    assert default.name.startswith("my_case_")
+    assert batch._batch_root("studies/sweep", "x.xml") == tmp_path / "studies" / "sweep"
+    absolute = tmp_path / "elsewhere"
+    assert batch._batch_root(str(absolute), "x.xml") == absolute

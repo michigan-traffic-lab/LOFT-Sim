@@ -338,6 +338,7 @@ class CapacityLimitedDepartureController:
             resources.append((f"destination:{destination_key}", self._destination_capacity(request.end_node)))
             for corridor in path_corridors:
                 resources.append((f"corridor:{corridor.corridor_id}", self._corridor_capacity(corridor)))
+            resources.extend(self._explicit_path_node_resources(path_corridors))
             return _positive_resources(resources)
 
         explicit_origin = self._lookup_capacity(self.origin_capacity_per_hour, request.start_node, "node_id")
@@ -354,11 +355,30 @@ class CapacityLimitedDepartureController:
                 resources.append((f"corridor:{corridor_key}", float(runtime_corridor)))
             elif explicit_corridor is not None:
                 resources.append((f"corridor:{corridor_key}", explicit_corridor))
+        resources.extend(self._explicit_path_node_resources(path_corridors))
+        return _positive_resources(resources)
+
+    def _explicit_path_node_resources(self, path_corridors: list) -> list[tuple[str, float]]:
+        """Node buckets for route_bottleneck and resource_path: only mapped nodes.
+
+        Unlike origin, destination and corridors, nodes get no
+        default_capacity_per_hour fallback: a node the map does not name adds
+        no constraint, so leaving the map unset meters exactly as before.
+        Consecutive corridors share their joining node; it is listed once so
+        one departure takes one token from it, not one per corridor end.
+        """
+        resources: list[tuple[str, float]] = []
+        seen: set[str] = set()
+        for corridor in path_corridors:
             for node in (corridor.start_node, corridor.end_node):
+                node_key = str(node.node_id)
+                if node_key in seen:
+                    continue
+                seen.add(node_key)
                 explicit_node = self._lookup_capacity(self.node_capacity_per_hour, node, "node_id")
                 if explicit_node is not None:
-                    resources.append((f"node:{node.node_id}", explicit_node))
-        return _positive_resources(resources)
+                    resources.append((f"node:{node_key}", explicit_node))
+        return resources
 
     def _route_key(self, request: MeteredDepartureRequest) -> str:
         return (

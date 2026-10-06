@@ -2,7 +2,6 @@ import asyncio
 import contextlib
 import json
 import threading
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -60,7 +59,6 @@ class TelemetryServer:
         self._latest_snapshot: bytes | None = None
 
         self._loop: asyncio.AbstractEventLoop | None = None
-        self._ready = threading.Event()
         self._startup_error: BaseException | None = None
         self._server = None
         self._thread: threading.Thread | None = None
@@ -101,7 +99,6 @@ class TelemetryServer:
         for offset in range(self.port_search_count):
             port = self.port + offset
             self._loop = None
-            self._ready.clear()
             self._startup_error = None
 
             config = uvicorn.Config(
@@ -115,10 +112,21 @@ class TelemetryServer:
             thread = threading.Thread(target=self._serve, args=(server,), name="loft-webui", daemon=True)
             thread.start()
 
-            while not self._ready.is_set() and thread.is_alive():
-                time.sleep(0.02)
+            # Wait for uvicorn's own ``started`` flag: it is set only once the
+            # listening socket is bound. The FastAPI lifespan hook runs BEFORE
+            # the bind, so treating it as ready let a port held by another
+            # process (Jupyter on 8888, say) be reported as ours just before
+            # the bind failed. A failed bind ends the thread, so one of the two
+            # conditions always arrives and the outcome never depends on timing.
+            while not server.started and thread.is_alive():
+                thread.join(timeout=0.02)
 
-            if self._ready.is_set() and self._startup_error is None and self._loop is not None:
+            if (
+                server.started
+                and thread.is_alive()
+                and self._startup_error is None
+                and self._loop is not None
+            ):
                 self._server = server
                 self._thread = thread
                 self.port = port
@@ -145,7 +153,6 @@ class TelemetryServer:
             server.run()
         except BaseException as exc:  # noqa: BLE001 - surface bind failures to start()
             self._startup_error = exc
-            self._ready.set()
 
     # ------------------------------------------------------------------ publishing
     def publish(self, sim) -> None:
@@ -195,8 +202,8 @@ class TelemetryServer:
 
         @contextlib.asynccontextmanager
         async def lifespan(_app: FastAPI):
+            # Only the loop is published here; start() waits for the bind.
             self._loop = asyncio.get_running_loop()
-            self._ready.set()
             try:
                 yield
             finally:
