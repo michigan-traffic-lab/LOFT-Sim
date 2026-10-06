@@ -17,16 +17,16 @@ The palette is divided into three groups:
 
 | Group | Presets |
 | --- | --- |
-| **Airspace** | Vertiport, Contingency Landing Site, Controlled Node, Diverging Point, Corridor, Vertiport Terminal |
+| **Airspace** | Contingency Landing Site, Controlled Node, Corridor, Diverging Point, Vertiport, Vertiport Terminal |
 | **Infrastructure** | Communication Site, Navigation Site, Surveillance Site |
 | **Route** | Route |
 
-Fill the required fields, optionally enter values that should be stored
-explicitly, and click **Apply Preset**. Optional fields labelled
-`[unset = value]` show the simulator value that applies when the field is left
-blank.
+![The Presets > LOFT-Edit Objects > Airspace menu open, listing Contingency Landing Site, Controlled Node, Corridor, Diverging Point, Vertiport and Vertiport Terminal, with the Infrastructure and Route groups below Airspace]({{ '/figures/editor/presets-menu.webp' | relative_url }})
 
-![LOFT-Edit preset panel]({{ '/figures/editor/object-schema-panel.webp' | relative_url }})
+Choosing a preset opens its form. Fill the required fields, optionally enter
+values that should be stored explicitly, and click **Apply Preset**. Optional
+fields labelled `[unset = value]` show the simulator value that applies when
+the field is left blank.
 
 ## Use the Map Shortcut
 

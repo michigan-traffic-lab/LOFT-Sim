@@ -34,6 +34,8 @@ manual.
    `Select`, `Fix` and `Manage Ignore` - for the full HTML table. The same report
    opens from **Validation > Open Validation Report**.
 
+![The top Validation menu open, showing Validate and Open Validation Report]({{ '/figures/editor/validation-menu.webp' | relative_url }})
+
 The `LOFT-V-S*` diagnostics stay out of the window. One informational row says
 how many of them the run produced and that they are in the report. It is a pointer
 rather than a finding: no object, no fix, and never an error or a warning. Every run
@@ -41,8 +43,6 @@ records which corridor geometry the soft checks used (`LOFT-V-S16`), so the row 
 normally present. Its count covers every `LOFT-V-S*` row, so it can be higher than
 the report's Soft Diagnostics card, which leaves out the few `LOFT-V-S*` rows the
 report lists with the tag checks.
-
-![Validation Results toggle on the left toolbar]({{ '/figures/editor/validation-menu.png' | relative_url }})
 
 ![View validation report]({{ '/figures/editor/validation-report.webp' | relative_url }})
 
@@ -103,4 +103,13 @@ is tied to a map object; then inspect the selected object and fix the relevant
 tag, relation, or configuration. Rows with supported fixes enable JOSM's native
 **Fix** button, so the change remains undoable in the normal JOSM workflow.
 
-![Validation warning list]({{ '/figures/editor/validation-results-window.png' | relative_url }})
+In the example below, one corridor has lost its `corridor_id`, and two errors
+report it. `LOFT-V-H01` names the corridor itself and carries the quick fix that
+mints a new ID. `LOFT-V-H27` is the simulator loader rejecting the network as a
+whole, so it is project-level and has no object to select. Both come from the
+one missing tag: apply the `LOFT-V-H01` fix, validate again, and both errors
+clear. Widen the side bar if the button row is cut off; it holds **Select**,
+**Lookup**, **Validate**, **Fix**, **Ignore**, **Manage Ignore** and
+**Open Report**.
+
+![Validation Results panel in the side bar listing two errors, LOFT-V-H01 for a corridor missing its corridor_id and LOFT-V-H27 for the simulator loader rejecting the network, above the button row with Select, Lookup, Validate, Fix, Ignore, Manage Ignore and Open Report]({{ '/figures/editor/validation-results-window.webp' | relative_url }})

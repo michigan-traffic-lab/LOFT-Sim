@@ -23,7 +23,7 @@ order. The relation uses `type=air_route` and a unique `route_id`.
 The route preset under **Presets > LOFT-Edit Objects > Route > Route** is an
 alternative, but the right-click command is the shorter workflow.
 
-![Create a route relation]({{ '/figures/editor/create-route-menu.webp' | relative_url }})
+![Right-click menu over two selected corridors, with Create Route from Selection highlighted between Create from LOFT Preset and Combine Ways]({{ '/figures/editor/create-route-menu.webp' | relative_url }})
 
 Select the completed relation in the **Relations** panel to preview the full
 route on the map. The highlighted corridor sequence makes direction,

@@ -15,8 +15,6 @@ The Editor no longer keeps a separate filter-preset menu. Use JOSM's native Filt
 2. The Filter panel appears in the side bar.
 3. Click **Add** to create a new filter.
 
-![Open the JOSM Filter panel]({{ '/figures/editor/filter-dialog.webp' | relative_url }})
-
 ## Filter by Corridor Class
 
 Use the canonical structural class when you want a clear network review. To
@@ -28,6 +26,14 @@ way_type=corridor
 
 Enable the filter and choose whether matching objects are hidden or disabled.
 Invert the filter when you want the matching corridor class to remain visible.
+
+In the figure below the filter is enabled (**E**) and inverted (**I**) with **H**
+(hide) left unchecked, so the corridors stay editable and the other objects on
+the active `airspace_network.osm` layer are disabled rather than hidden: they
+are greyed out and cannot be selected. The panel title and the *Filter active*
+notice on the map report how many objects are disabled.
+
+![JOSM Filter panel in the side bar with the way_type=corridor filter enabled and inverted, and the map showing the corridors with the other objects disabled]({{ '/figures/editor/filter-dialog.webp' | relative_url }})
 
 ## Common Queries
 

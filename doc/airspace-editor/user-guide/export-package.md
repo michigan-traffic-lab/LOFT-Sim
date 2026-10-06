@@ -12,9 +12,15 @@ Run validation first when you want the package to represent a reviewed scenario.
 ## Export the Package
 
 1. Save the project layers and configuration files.
-2. Open **Configuration > Export Package**.
-3. Choose the output folder for the package.
-4. Confirm the export.
+2. Open **Configuration > Export Package**. A folder chooser titled **Choose
+   Where to Place the Export Package** opens in the project's `export` folder.
+3. Choose the folder that should contain the package and click **Place Package
+   Here**. The package is written into a new subfolder named after the
+   project. The project folder itself, or its `network` or `config` folder,
+   cannot be the target: choosing one shows an error and asks for another
+   folder.
+4. If the project has no `config/simulation_config.xml` yet, the export
+   writes one first.
 5. Open the exported folder and check that the expected files exist.
 
 ## Run in LOFT-Sim

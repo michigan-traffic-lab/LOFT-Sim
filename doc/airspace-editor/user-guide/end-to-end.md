@@ -73,7 +73,7 @@ You can also apply the same object presets from
    to close it or bring it back.
 6. Check that the preview layer appears above the editable network layer.
 
-![Configure smoothing]({{ '/figures/editor/configure-smoothing-dialog.webp' | relative_url }})
+![Configure Corridor Smoothing dialog with smoothing enabled, method catmull_rom, 10 m resolution, tension 0 and centripetal parameterization]({{ '/figures/editor/configure-smoothing-dialog.webp' | relative_url }})
 
 ![Open the smoothing preview]({{ '/figures/editor/smoothing-preview.webp' | relative_url }})
 
@@ -92,7 +92,7 @@ You can also apply the same object presets from
 The same right-click menu also provides **Split at Selected Node** and
 **Combine Ways** when the current JOSM selection supports those operations.
 
-![Create a route relation]({{ '/figures/editor/create-route-menu.webp' | relative_url }})
+![Right-click menu over two selected corridors, with Create Route from Selection highlighted between Create from LOFT Preset and Combine Ways]({{ '/figures/editor/create-route-menu.webp' | relative_url }})
 
 Select the completed relation in the **Relations** panel and confirm that the
 highlighted preview follows the intended corridor sequence.
@@ -144,7 +144,7 @@ Demand** when the row is ready.
    HTML report. Findings that need design judgement must still be corrected
    manually.
 
-![Validation Results toggle on the left toolbar]({{ '/figures/editor/validation-menu.png' | relative_url }})
+![The top Validation menu open, showing Validate and Open Validation Report]({{ '/figures/editor/validation-menu.webp' | relative_url }})
 
 ![Open the validation report]({{ '/figures/editor/validation-report.webp' | relative_url }})
 

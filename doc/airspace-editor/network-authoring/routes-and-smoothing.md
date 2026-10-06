@@ -58,7 +58,7 @@ You can also reach these presets from
 5. Confirm that the new relation appears in the JOSM **Relations** panel, and
    that its members are the corridors you selected, in order.
 
-![Create a route relation]({{ '/figures/editor/create-route-menu.webp' | relative_url }})
+![Right-click menu over two selected corridors, with Create Route from Selection highlighted between Create from LOFT Preset and Combine Ways]({{ '/figures/editor/create-route-menu.webp' | relative_url }})
 
 Select the new relation in the **Relations** panel to preview its complete
 corridor sequence on the map.

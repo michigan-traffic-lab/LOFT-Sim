@@ -18,7 +18,7 @@ This repository keeps its full history, so nothing large goes in here:
 - Screenshots are re-encoded before they are added: at most ~1800 px wide,
   WebP for map/UI screenshots, optimised PNG for diagrams and small dialogs.
   A page figure should be well under 1 MB; the whole `figures/` tree is about
-  8 MB.
+  9 MB.
 - Videos are never committed. The landing-page demo is referenced by URL.
 - Generated outputs, build products (`_site/`) and local tooling stay out.
 
