@@ -1488,6 +1488,12 @@ class AirspaceSimulation:
             raise ValueError(
                 "Unknown environment override parameter(s): " + ", ".join(unknown)
             )
+        # Report only what this call returned to the configured model: a name
+        # with no active override had nothing to clear.
+        cleared = [
+            name for name in dict.fromkeys(names)
+            if name in self._aci_overrides["environment"]
+        ]
         overridden = getattr(self.environment_model, "overridden_qualities", None)
         for name in names:
             if name in self._aci_baselines["environment"]:
@@ -1499,7 +1505,7 @@ class AirspaceSimulation:
             self._aci_overrides["environment"].pop(name, None)
             if overridden is not None:
                 overridden.discard(name)
-        return self._aci_result("environment_clear_override", "environment", cleared=names)
+        return self._aci_result("environment_clear_override", "environment", cleared=cleared)
 
     def _require_vehicle(self, vehicle_id):
         key = str(vehicle_id)

@@ -42,6 +42,34 @@ def _ensure_dir(path: str) -> None:
         os.makedirs(parent, exist_ok=True)
 
 
+#: The fixed tolerance every output time comparison applied before the clock
+#: tolerance below existed. It stays the floor, so every sample an earlier
+#: version wrote is still written at the same step.
+_OUTPUT_TIME_TOLERANCE_S = 1e-9
+
+
+def _clock_tolerance_s(step_count: int, *times_s: float) -> float:
+    """How far rounding can have moved a clock reading after *step_count* steps.
+
+    The simulation clock advances by ``time += dt``, so it is not exact: after
+    17545 steps of 0.2 s it reads 3508.9999999989996. Against the fixed 1e-9 s
+    tolerance that reading is short of 3509, and every interval output took
+    its 3509 s sample one step late, at 3509.2. Each addition rounds by at most
+    half an ulp of the running total, and each ``dt`` was itself rounded by no
+    more, so a reading after N steps is within ``(N + 1) * ulp`` of its exact
+    value; the factor of two leaves as much again for the time it is compared
+    with. Measured with steps from 0.01 s to 0.3 s over 24 h, the real error
+    stays under an eighth of this bound, and the bound stays far below a step
+    (2.5e-4 s after 24 h at 0.01 s). It therefore only admits a step that
+    rounding put just short of a sample time, never a genuinely earlier one.
+    """
+    magnitude = max(abs(float(t)) for t in times_s)
+    return max(
+        _OUTPUT_TIME_TOLERANCE_S,
+        2.0 * (step_count + 1) * math.ulp(magnitude),
+    )
+
+
 class _SamplingWindow:
     """The ``begin`` / ``end`` sampling window of ONE output.
 
@@ -63,15 +91,70 @@ class _SamplingWindow:
         self.begin = None if begin in {"", None} else float(begin)
         self.end = None if end in {"", None} else float(end)
 
-    def contains(self, time_s: float) -> bool:
-        if self.begin is not None and time_s < self.begin - 1e-9:
+    def contains(self, time_s: float, step_count: int = 0) -> bool:
+        """Whether *time_s* is inside the window.
+
+        *step_count* is how many steps the clock that produced *time_s* has
+        taken (see :func:`_clock_tolerance_s`). The default applies only the
+        fixed floor, for a time that is not a clock reading of a known step.
+        """
+        if self.begin is not None and time_s < self.begin - _clock_tolerance_s(
+            step_count, time_s, self.begin
+        ):
             return False
-        if self.end is not None and time_s > self.end + 1e-9:
+        if self.end is not None and time_s > self.end + _clock_tolerance_s(
+            step_count, time_s, self.end
+        ):
             return False
         return True
 
     def first_write_time(self) -> float:
         return 0.0 if self.begin is None else self.begin
+
+
+class _SampleGrid:
+    """The sample times ``first, first + interval, ...`` of ONE interval output.
+
+    ``step()`` is called once per simulation step, which is how the grid knows
+    how many additions the clock reading carries. A sample time is computed
+    from its index instead of by adding the interval up, so it carries no
+    accumulated error of its own.
+    """
+
+    __slots__ = ("window", "_interval", "_first", "_index", "_steps")
+
+    def __init__(self, interval_s: float, begin_s=None, end_s=None) -> None:
+        self.window = _SamplingWindow(begin_s, end_s)
+        self._interval = max(float(interval_s), 1e-6)
+        self._first = self.window.first_write_time()
+        self._index = 0
+        self._steps = 0
+
+    @property
+    def next_time_s(self) -> float:
+        return self._first + self._index * self._interval
+
+    def _after(self, time_s: float, sample_s: float) -> bool:
+        return sample_s > time_s + _clock_tolerance_s(self._steps, time_s, sample_s)
+
+    def step(self, time_s: float) -> bool:
+        """Count one simulation step ending at *time_s*; whether a sample is due."""
+        self._steps += 1
+        if not self.window.contains(time_s, self._steps):
+            return False
+        if self._after(time_s, self.next_time_s):
+            return False
+        # Move to the first sample time after this step. That is the next
+        # index unless the clock is more than one interval past the sample:
+        # a run whose time.begin lies past the first sample time would
+        # otherwise write on every step until the index caught up.
+        self._index = max(
+            self._index + 1,
+            math.floor((time_s - self._first) / self._interval),
+        )
+        while not self._after(time_s, self.next_time_s):
+            self._index += 1
+        return True
 
 
 class _XMLStreamWriter:
@@ -134,15 +217,11 @@ class SummaryWriter:
     """
 
     def __init__(self, path: str, interval_s: float = 60.0, begin_s=None, end_s=None) -> None:
-        self._interval = max(float(interval_s), 1e-6)
-        self._window = _SamplingWindow(begin_s, end_s)
-        self._next_write = self._window.first_write_time()
+        self._grid = _SampleGrid(interval_s, begin_s, end_s)
         self._xml = _XMLStreamWriter(path, "summary_output")
 
     def step(self, sim) -> None:
-        if not self._window.contains(sim.time):
-            return
-        if sim.time < self._next_write - 1e-9:
+        if not self._grid.step(sim.time):
             return
         drones = sim.drones
         n = len(drones)
@@ -182,7 +261,6 @@ class SummaryWriter:
                 "capacity_meter_max_ground_delay": metrics["capacity_meter_max_ground_delay"],
             })
         self._xml.write_element("step", attrs)
-        self._next_write += self._interval
 
     def close(self) -> None:
         self._xml.close()
@@ -218,15 +296,11 @@ class FCDWriter:
     """
 
     def __init__(self, path: str, interval_s: float = 1.0, begin_s=None, end_s=None) -> None:
-        self._interval = max(float(interval_s), 1e-6)
-        self._window = _SamplingWindow(begin_s, end_s)
-        self._next_write = self._window.first_write_time()
+        self._grid = _SampleGrid(interval_s, begin_s, end_s)
         self._xml = _XMLStreamWriter(path, "fcd_output")
 
     def step(self, sim) -> None:
-        if not self._window.contains(sim.time):
-            return
-        if sim.time < self._next_write - 1e-9:
+        if not self._grid.step(sim.time):
             return
         t = round(sim.time, 3)
         rows = []
@@ -261,7 +335,6 @@ class FCDWriter:
                 "state": d.state,
             })
         self._xml.write_elements("vehicle", rows)
-        self._next_write += self._interval
 
     def close(self) -> None:
         self._xml.close()
@@ -352,16 +425,12 @@ class CorridorOutputWriter:
 
     def __init__(self, path: str, interval_s: float = 60.0, network=None,
                  begin_s=None, end_s=None) -> None:
-        self._interval = max(float(interval_s), 1e-6)
-        self._window = _SamplingWindow(begin_s, end_s)
-        self._next_write = self._window.first_write_time()
+        self._grid = _SampleGrid(interval_s, begin_s, end_s)
         self._network = network
         self._xml = _XMLStreamWriter(path, "corridor_output")
 
     def step(self, sim) -> None:
-        if not self._window.contains(sim.time):
-            return
-        if sim.time < self._next_write - 1e-9:
+        if not self._grid.step(sim.time):
             return
         t = round(sim.time, 3)
         network = self._network or sim.network
@@ -391,7 +460,6 @@ class CorridorOutputWriter:
                 "mean_power": round(mean_power, 2),
             })
         self._xml.write_elements("corridor", rows)
-        self._next_write += self._interval
 
     def close(self) -> None:
         self._xml.close()
@@ -413,15 +481,11 @@ class ElementOutputWriter:
     """
 
     def __init__(self, path: str, interval_s: float = 60.0, begin_s=None, end_s=None) -> None:
-        self._interval = max(float(interval_s), 1e-6)
-        self._window = _SamplingWindow(begin_s, end_s)
-        self._next_write = self._window.first_write_time()
+        self._grid = _SampleGrid(interval_s, begin_s, end_s)
         self._xml = _XMLStreamWriter(path, "element_output")
 
     def step(self, sim) -> None:
-        if not self._window.contains(sim.time):
-            return
-        if sim.time < self._next_write - 1e-9:
+        if not self._grid.step(sim.time):
             return
         states = sim.netops.element_states
         t = round(sim.time, 3)
@@ -462,7 +526,6 @@ class ElementOutputWriter:
                 row["occupied"] = str(bool(record.get("occupied", False))).lower()
             node_rows.append(row)
         self._xml.write_elements("node", node_rows)
-        self._next_write += self._interval
 
     def close(self) -> None:
         self._xml.close()
@@ -656,6 +719,7 @@ class SafetyMetricsWriter:
         self._max_geofence_deviation_m = 0.0
         self._max_geofence_excess_m = 0.0
         self._last_time_s = 0.0
+        self._step_count = 0
         self._vertiport_nodes = None
         self._controlled_nodes = None
 
@@ -704,7 +768,8 @@ class SafetyMetricsWriter:
         # The clock is advanced even outside the window, so the first in-window
         # sample measures its own step and not the whole skipped prefix.
         self._last_time_s = current_time_s
-        if not self._window.contains(current_time_s):
+        self._step_count += 1
+        if not self._window.contains(current_time_s, self._step_count):
             return
         self._rejected_request_count = int(getattr(sim, "rejected_request_count", 0))
         # ONE bucketing of the fleet feeds BOTH pair samplers, so the two can

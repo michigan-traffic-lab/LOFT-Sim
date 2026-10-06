@@ -234,7 +234,7 @@ def build_corridor_snapshot(sim, corridor) -> dict:
         "capacity_consumed": _capacity_consumed(sim),
         "closed": closed,
         "closed_until": _reported_closed_until(corridor, override),
-        "closure_reason": closure_reason,
+        "closure_reason": _reported_closure_reason(corridor, override),
         "closure_source": control_sources["closure"],
         "tactical_rule": tactical_rule,
         "tactical_rule_source": control_sources["tactical_rule"],
@@ -288,7 +288,7 @@ def build_node_snapshot(sim, node) -> dict:
         "outgoing_corridor_ids": [str(c.corridor_id) for c in outgoing],
         "closed": closed,
         "closed_until": _reported_closed_until(node, override),
-        "closure_reason": closure_reason,
+        "closure_reason": _reported_closure_reason(node, override),
         "closure_source": control_sources["closure"],
         "tactical_rule": tactical_rule,
         "tactical_rule_source": control_sources["tactical_rule"],
@@ -724,6 +724,19 @@ def _reported_closed_until(element, override) -> float:
     if override.get("closure_state") == "closed" and override.get("closed_until") is not None:
         return float(override["closed_until"])
     return float(getattr(element, "closed_until_s", 0.0))
+
+
+def _reported_closure_reason(element, override) -> str:
+    """An ACI closure override reports the reason it was given, open or closed.
+
+    Opening an element empties its own closure_reason (an open element has no
+    closure to explain), so reading only the element would lose the reason
+    passed to open() although the command echoes it. Without an override the
+    element's own reason (an internal policy's, or none) is reported.
+    """
+    if "closure_state" in override:
+        return str(override.get("closure_reason", ""))
+    return str(getattr(element, "closure_reason", ""))
 
 
 def _nullable_float(value) -> float | None:

@@ -21,9 +21,14 @@ defect the first time a new test loads a scenario nobody thought about.
 
 from __future__ import annotations
 
+import os
+import xml.etree.ElementTree as ET
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
+
+_DEFAULT_CONFIG_DIR = Path(__file__).resolve().parents[1] / "example" / "scenarios" / "default" / "config"
 
 
 @pytest.fixture(autouse=True)
@@ -37,3 +42,28 @@ def _isolate_vehicle_profile_registry():
         # In-place, so every alias to the dict observes the restore.
         vehicle.VEHICLE_PROFILES.clear()
         vehicle.VEHICLE_PROFILES.update(snapshot)
+
+
+@pytest.fixture(scope="session")
+def hermetic_default_config(tmp_path_factory) -> Path:
+    """The default scenario's config without its basemap and output files.
+
+    Shared by the ACI session tests. The 14 MB basemap only feeds the viewer
+    and the outputs would be written into the repository; neither changes
+    anything those tests read. Input paths are made absolute so the copy
+    works from a temporary folder.
+    """
+    tree = ET.parse(_DEFAULT_CONFIG_DIR / "simulation_config.xml")
+    root = tree.getroot()
+    for element in root.find("input"):
+        value = element.get("value", "")
+        if element.tag == "background_osm_file":
+            element.set("value", "")
+        elif value and not os.path.isabs(value):
+            element.set("value", str((_DEFAULT_CONFIG_DIR / value).resolve()))
+    output = root.find("output")
+    if output is not None:
+        root.remove(output)
+    path = tmp_path_factory.mktemp("hermetic_default") / "simulation_config.xml"
+    tree.write(path, encoding="utf-8", xml_declaration=True)
+    return path
