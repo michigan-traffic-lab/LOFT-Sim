@@ -50,7 +50,7 @@ meta {
  * equivalent node check: it substitutes "waypoint" and moves on, so nothing
  * else says the class was never authored. */
 node[airspace=yes][!node_type] {
-  throwWarning: tr("Airspace node has no node_type - it silently loads as a waypoint. Author node_type explicitly.");
+  throwWarning: tr("Airspace node has no node_type - it silently loads as a waypoint. Set node_type explicitly.");
 }
 
 /* The RETIRED route gate. type=route claims OpenStreetMap's public relation

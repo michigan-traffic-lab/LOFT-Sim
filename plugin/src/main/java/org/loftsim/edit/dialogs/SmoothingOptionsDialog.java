@@ -53,7 +53,7 @@ public final class SmoothingOptionsDialog {
         parameterization.setSelectedItem(current.parameterization);
         JCheckBox smoothZ = new JCheckBox("Smooth altitude profile", current.smoothZ);
         JCheckBox clampAltitude = new JCheckBox(
-                "Clamp each smoothed altitude between its bracketing authored waypoints",
+                "Clamp each smoothed altitude between its bracketing drawn waypoints",
                 current.clampSmoothedAltitude);
         JCheckBox includeVertiport = new JCheckBox(
                 "Include vertiport terminal ways (way_type=vertiport_terminal)",
@@ -163,7 +163,7 @@ public final class SmoothingOptionsDialog {
         String normalized = uiMethod(method);
         if ("bspline".equals(normalized)) {
             return "B-spline / parametric spline approximation\n"
-                    + "Purpose: produces a globally smooth corridor centerline from authored waypoints. "
+                    + "Purpose: produces a globally smooth corridor centerline from the drawn waypoints. "
                     + "It is useful when the drawn waypoints already describe a broad smooth route.\n\n"
                     + "Formulation: the editor fits a parametric spline and samples it in parameter u. "
                     + "Plan-view form: x(u) = sum_j N_j,k(u) c_jx, y(u) = sum_j N_j,k(u) c_jy, u in [0, 1]. "
@@ -175,11 +175,11 @@ public final class SmoothingOptionsDialog {
         }
         if ("nurbs".equals(normalized)) {
             return "Weighted NURBS with anchors and pseudo waypoints\n"
-                    + "Purpose: produces a smooth corridor centerline while allowing important authored nodes to pull or constrain the curve. "
+                    + "Purpose: produces a smooth corridor centerline while allowing important drawn nodes to pull or constrain the curve. "
                     + "Use this when ordinary B-spline smoothing drifts too far from mission-critical waypoints.\n\n"
                     + "Node tags: smoothing_weight controls attraction strength; smoothing_anchor=true makes the curve pass through that node by splitting the corridor into clamped NURBS spans. "
                     + "Endpoints are always treated as anchors.\n\n"
-                    + "Pseudo waypoints: the exporter inserts low-weight midpoint controls between consecutive authored waypoints. "
+                    + "Pseudo waypoints: the exporter inserts low-weight midpoint controls between consecutive drawn waypoints. "
                     + "This improves path-shape retention while preserving velocity/acceleration smoothness.\n\n"
                     + "For important nodes, try smoothing_weight=4 to 10; use smoothing_anchor=true only for points the path must pass through."
                     + RESOLUTION_NOTE;
@@ -197,14 +197,14 @@ public final class SmoothingOptionsDialog {
                     + RESOLUTION_NOTE;
         }
         return "Catmull-Rom interpolation\n"
-                + "Purpose: interpolates authored waypoints while replacing hard segment joins with cubic arcs. "
+                + "Purpose: interpolates the drawn waypoints while replacing hard segment joins with cubic arcs. "
                 + "It is the default when you want the curve to pass through the drawn centerline waypoints.\n\n"
                 + "Formulation: each segment P_i -> P_{i+1} is evaluated with the cubic Hermite basis: "
                 + "C(t) = h00(t) P_i + h10(t) m_i + h01(t) P_{i+1} + h11(t) m_{i+1}, t in [0, 1]. "
                 + "h00=2t^3-3t^2+1, h10=t^3-2t^2+t, h01=-2t^3+3t^2, h11=t^3-t^2, with "
                 + "m_i = 0.5 (1 - tension) (P_{i+1} - P_{i-1}).\n\n"
                 + "Tension is COUNTER-INTUITIVE. It scales the tangents by (1 - tension), so a HIGHER "
-                + "tension shortens them: the curve hugs the authored polyline more tightly, corners get "
+                + "tension shortens them: the curve hugs the drawn polyline more tightly, corners get "
                 + "TIGHTER, and peak curvature RISES. 0 is the loosest and smoothest setting and is the "
                 + "default; values above about 0.2 make the path harder to fly, not smoother.\n\n"
                 + "Parameterization: centripetal knot spacing (distance^0.5) is provably free of cusps on "

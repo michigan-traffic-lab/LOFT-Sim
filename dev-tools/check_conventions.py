@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical conformance checker for LOFT-Edit's authored vocabulary.
+"""Mechanical conformance checker for the vocabulary LOFT-Edit writes.
 
 Why this file exists
 ====================
@@ -8,7 +8,7 @@ wired into pytest, so a retired name cannot come back silently. The editor had
 no equivalent. Its only automated guard was the description-staleness auditor
 inside ``dev-tools/generate_schema.py``, which catches "a schema description
 mentions vocabulary the simulator removed" -- but not "a dead tag is still
-authored in a preset, still matched by a MapCSS rule, still written into an
+set by a preset, still matched by a MapCSS rule, still written into an
 example scenario". Those are the places drift actually survives, because
 nothing regenerates them from the simulator.
 
@@ -22,7 +22,7 @@ This checker closes that gap. Its retired vocabulary is IMPORTED from the
 simulator's own registries through ``loft_edit.contract``; there is no
 second hand-maintained list here, because a hand-maintained copy is exactly the
 drift this project keeps paying for. When the simulator retires a tag, this
-checker starts failing on every editor file that still authors or matches it.
+checker starts failing on every editor file that still writes or matches it.
 
 Every exception below is recorded IN this file with a written reason, keyed by
 the file (and where possible the term) it applies to. An exception with no
@@ -234,7 +234,7 @@ _TRAILING_DIGITS = re.compile(r"^\d+")
 _UNIT_WHITELIST = {
     # OSM's own upstream key for a linear dimension, used by the background
     # extract and by JOSM itself. Not our vocabulary.
-    "width": "upstream OSM key, not an editor-authored quantity",
+    "width": "upstream OSM key, not a quantity the editor defines",
 }
 
 
@@ -265,7 +265,7 @@ _CNS_SHORT = {"communication": "comm", "navigation": "nav", "surveillance": "sur
 _CANONICAL_BOOL_EXCEPTIONS = {
     ("airspace", "yes"): (
         "OSM presence-marker idiom on the smoothing preview layer and as a "
-        "legacy authoring-intent marker; never part of the simulator's "
+        "legacy editing-intent marker; never part of the simulator's "
         "vocabulary"
     ),
 }
@@ -708,7 +708,7 @@ def _check_retired_relation_type(
     violations.append(Violation(
         path, line, "RETIRED-VOCAB",
         f"{scope} {value!r} is retired; the simulator REJECTS "
-        f"'type={value}' (a public OSM transport-route type) -- author "
+        f"'type={value}' (a public OSM transport-route type) -- use "
         f"'type={RETIRED_RELATION_TYPE_VALUES[value]}'",
     ))
 
@@ -765,16 +765,16 @@ def check_retired_vocabulary(violations: list[Violation]) -> None:
             continue
         for line, kind, key, value in osm_tags(path):
             _check_retired_key(violations, path, line, key,
-                               kind=kind, scope="authored OSM tag")
+                               kind=kind, scope="network OSM tag")
             if key == "node_type" and value in RETIRED_NODE_TYPE_VALUES:
                 violations.append(Violation(
                     path, line, "RETIRED-VOCAB",
-                    f"authored node_type {value!r} is a retired alias; the "
+                    f"network node_type {value!r} is a retired alias; the "
                     f"canonical value is {LEGACY_NODE_TYPE_ALIASES[value]!r}",
                 ))
             _check_retired_relation_type(
                 violations, path, line, key, value,
-                scope="authored relation type",
+                scope="network relation type",
             )
 
     for path in mapcss_files():
@@ -802,11 +802,11 @@ def check_retired_vocabulary(violations: list[Violation]) -> None:
             if key == "node_type" and value in RETIRED_NODE_TYPE_VALUES:
                 violations.append(Violation(
                     path, line, "RETIRED-VOCAB",
-                    f"preset authors the retired node_type alias {value!r}",
+                    f"preset sets the retired node_type alias {value!r}",
                 ))
             _check_retired_relation_type(
                 violations, path, line, key, value,
-                scope="preset authoring relation type",
+                scope="preset relation type",
             )
 
     for path in java_files():
@@ -846,7 +846,7 @@ def _authored_keys():
     """Yield ``(path, line, key, scope)`` for every key the editor authors."""
     for path in osm_files():
         for line, _kind, key, _value in osm_tags(path):
-            yield path, line, key, "authored OSM tag"
+            yield path, line, key, "network OSM tag"
     for path in mapcss_files():
         for line, _kind, key, _value in mapcss_conditions(path):
             yield path, line, key, "MapCSS selector key"
@@ -897,7 +897,7 @@ def check_cns_abbreviations(violations: list[Violation]) -> None:
         record(path, line, key, scope)
     for path in osm_files():
         for line, _kind, _key, value in osm_tags(path):
-            record(path, line, value, "authored OSM tag value")
+            record(path, line, value, "network OSM tag value")
     for path in mapcss_files():
         for line, _kind, _key, value in mapcss_conditions(path):
             record(path, line, value, "MapCSS selector value")
@@ -933,7 +933,7 @@ def check_canonical_booleans(violations: list[Violation]) -> None:
         if _file_excused(path):
             continue
         for line, _kind, key, value in osm_tags(path):
-            record(path, line, key, value, "authored OSM tag")
+            record(path, line, key, value, "network OSM tag")
     for path in mapcss_files():
         for line, _kind, key, value in mapcss_conditions(path):
             record(path, line, key, value, "MapCSS selector")
@@ -953,9 +953,9 @@ def check_canonical_booleans(violations: list[Violation]) -> None:
 # ---------------------------------------------------------------------------
 
 CHECKS = (
-    ("RETIRED-VOCAB  retired network vocabulary is never authored or matched",
+    ("RETIRED-VOCAB  retired network vocabulary is never written or matched",
      check_retired_vocabulary),
-    ("IMPLICIT-SI    authored keys carry no SI unit suffix",
+    ("IMPLICIT-SI    keys the editor writes carry no SI unit suffix",
      check_implicit_si_units),
     ("CNS-ABBREV     CNS dimensions abbreviate (comm / nav / surv)",
      check_cns_abbreviations),

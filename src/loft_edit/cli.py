@@ -559,7 +559,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--smoothing-include-vertiport-interfaces",
         action="store_true",
         help="Also smooth way_type=vertiport_terminal ways. Default preserves "
-             "authored takeoff/landing interfaces.",
+             "the drawn takeoff/landing interfaces.",
     )
     additional.add_argument("--smoothing-no-blend-endpoint-tangents", action="store_true")
     additional.add_argument(

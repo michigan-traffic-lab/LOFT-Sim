@@ -130,7 +130,7 @@ if SIMULATOR_ROOT is not None and SIMULATOR_PACKAGE != SIMULATOR_ROOT / "loft":
         "wrong checkout.\n"
         f"  found:    {SIMULATOR_PACKAGE or '<unknown>'}\n"
         f"  expected: {SIMULATOR_ROOT / 'loft'}\n"
-        "The editor authors network files against the simulator's tag "
+        "The editor writes network files against the simulator's tag "
         "vocabulary, so a stale simulator silently produces stale networks.\n"
         "The usual cause is an editable install left pointing at an old "
         "checkout; check it with:\n"

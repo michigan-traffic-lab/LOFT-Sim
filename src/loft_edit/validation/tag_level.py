@@ -822,7 +822,7 @@ def _demand_flow_messages(demand_file: Path | None) -> list[dict[str, str]]:
                     messages.append(_message(
                         "error",
                         token,
-                        f"no '{group_name}' choice made; author exactly one "
+                        f"no '{group_name}' choice made; set exactly one "
                         f"of: {options}",
                         check_id="LOFT-V-H43",
                     ))
@@ -1382,7 +1382,7 @@ def tag_level_report(
                 f"way:{way_id}",
                 "no way_type: the structural class is never derived from "
                 "another tag, so this way silently becomes a plain corridor. "
-                f"Author way_type explicitly (one of: {', '.join(WAY_TYPES)})",
+                f"Set way_type explicitly (one of: {', '.join(WAY_TYPES)})",
                 check_id="LOFT-V-H42",
             ))
         if not is_gate_way:
@@ -1450,7 +1450,7 @@ def tag_level_report(
             "info",
             "network",
             "optional corridor attributes left unset, so the simulator "
-            f"default applies: {summary}. This is the normal authored state - "
+            f"default applies: {summary}. This is the normal state - "
             "creation writes only the required attributes and the Schema "
             "panel shows what each unset attribute resolves to",
             check_id="LOFT-V-H12",

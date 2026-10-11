@@ -374,15 +374,15 @@ def soft_check_report(
     # indistinguishable from a corridor that passed.
     geometry = _smoothing_geometry_by_way(path, additional_file)
     geometry_by_way = geometry.by_way
-    # "raw" is the export/overlay vocabulary; the reports say "authored".
-    geometry_mode = "smoothed" if geometry.mode == "smoothed" else "authored"
+    # "raw" is the export/overlay vocabulary; the reports say "drawn".
+    geometry_mode = "smoothed" if geometry.mode == "smoothed" else "drawn"
     geometry_reason = geometry.reason
     geometry_warning = geometry.warning
     if geometry_warning:
-        geometry_mode = "authored"
+        geometry_mode = "drawn"
         geometry_reason = (
             "the scenario's smoothed geometry could not be loaded, so the "
-            f"authored polyline was checked instead ({geometry_warning}). The "
+            f"drawn polyline was checked instead ({geometry_warning}). The "
             "simulator would not load this scenario either"
         )
     messages.append(_message(

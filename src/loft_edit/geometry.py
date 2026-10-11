@@ -230,7 +230,7 @@ def resolve_geometry_decision(
         return GeometryDecision(
             "raw",
             "the scenario loads no additional_file (the option is absent or "
-            "declared empty), so the simulator flies the authored polyline",
+            "declared empty), so the simulator flies the drawn polyline",
         )
     named = ", ".join(Path(name).name for name in files)
     cfg = read_additional_config(option) if additional_cfg is None else additional_cfg
@@ -244,7 +244,7 @@ def resolve_geometry_decision(
         return GeometryDecision(
             "raw",
             f"the scenario loads {named}, which {detail}, so the simulator "
-            "flies the authored polyline",
+            "flies the drawn polyline",
         )
     section = smoothing_config(cfg)
     method = str(section.get("method", "catmull_rom"))

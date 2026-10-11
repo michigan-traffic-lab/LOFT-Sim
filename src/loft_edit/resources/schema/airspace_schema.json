@@ -9,7 +9,7 @@
       "name": "the record's key in its containing table",
       "type": "'type': one of integer, float, boolean, string, enum",
       "unit": "'unit': a physical unit, or 'dimensionless' for a unitless number, or 'none' for a value that is not a magnitude",
-      "default": "'simulator_default': the EFFECTIVE value when the attribute is unset. 'creation_default' instead on a required attribute, which is always written and so is never unset; 'default' instead in network_smoothing, whose values the editor authors wholesale rather than leaving to a fallback",
+      "default": "'simulator_default': the EFFECTIVE value when the attribute is unset. 'creation_default' instead on a required attribute, which is always written and so is never unset; 'default' instead in network_smoothing, whose values the editor writes out in full rather than leaving to a fallback",
       "default_source": "'default_source': where that value comes from, for the records that delegate to a configuration key",
       "description": "'description'",
       "constraints": "'values' (allowed members), 'positive' and 'nonnegative'. Only bounds the simulator genuinely enforces are stated; the absence of a bound means none is enforced, not that none was looked up",
@@ -333,7 +333,7 @@
   },
   "way_types": {
     "corridor": {
-      "description": "Default airspace way class. A way with any gate tag but no way_type is a corridor silently, but every authored way spells way_type out: the simulator no longer derives it from any other tag.",
+      "description": "Default airspace way class. A way with any gate tag but no way_type is a corridor silently, but every drawn way spells way_type out: the simulator no longer derives it from any other tag.",
       "required": [
         "corridor_id"
       ],
@@ -345,7 +345,7 @@
       },
       "optional": {
         "nominal_speed": {
-          "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; an authored value pins this corridor.",
+          "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; a value set here pins this corridor.",
           "type": "float",
           "unit": "m/s",
           "positive": true,
@@ -377,7 +377,7 @@
       }
     },
     "vertiport_terminal": {
-      "description": "Explicit vertiport terminal way. It must be authored as way_type=vertiport_terminal; the structural class is never derived from any other tag.",
+      "description": "Explicit vertiport terminal way. It must be set as way_type=vertiport_terminal; the structural class is never derived from any other tag.",
       "required": [
         "corridor_id"
       ],
@@ -389,7 +389,7 @@
       },
       "optional": {
         "nominal_speed": {
-          "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; an authored value pins this corridor.",
+          "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; a value set here pins this corridor.",
           "type": "float",
           "unit": "m/s",
           "positive": true,
@@ -423,7 +423,7 @@
   },
   "way_shared_optional_attributes": {
     "nominal_speed": {
-      "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; an authored value pins this corridor.",
+      "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; a value set here pins this corridor.",
       "type": "float",
       "unit": "m/s",
       "positive": true,
@@ -454,7 +454,7 @@
     }
   },
   "routes": {
-    "description": "A route is an OSM relation of type=air_route whose ordered way members form one consecutive directed corridor chain: each member way starts at the node where the previous one ends, in authored nd order. A member way the simulator auto-splits expands in place into its ordered segments. A route carries no demand information; demand references it by route_id.",
+    "description": "A route is an OSM relation of type=air_route whose ordered way members form one consecutive directed corridor chain: each member way starts at the node where the previous one ends, in the nd order as drawn. A member way the simulator auto-splits expands in place into its ordered segments. A route carries no demand information; demand references it by route_id.",
     "element": "relation",
     "discriminator": {
       "type": "air_route"
@@ -490,7 +490,7 @@
         ]
       },
       "method": {
-        "description": "Curve family. catmull_rom and nurbs INTERPOLATE the authored waypoints; bspline and chaikin only APPROXIMATE them.",
+        "description": "Curve family. catmull_rom and nurbs INTERPOLATE the drawn waypoints; bspline and chaikin only APPROXIMATE them.",
         "type": "enum",
         "unit": "none",
         "default": "catmull_rom",
@@ -509,7 +509,7 @@
         "positive": true
       },
       "tension": {
-        "description": "Hermite tangent scale (1 - tension). COUNTER-INTUITIVE: a HIGHER tension hugs the authored polyline more tightly and RAISES peak curvature, i.e. tightens corners. 0 is the loosest, smoothest curve; values above ~0.2 make the path harder to fly.",
+        "description": "Hermite tangent scale (1 - tension). COUNTER-INTUITIVE: a HIGHER tension hugs the drawn polyline more tightly and RAISES peak curvature, i.e. tightens corners. 0 is the loosest, smoothest curve; values above ~0.2 make the path harder to fly.",
         "type": "float",
         "unit": "dimensionless",
         "default": "0"
@@ -541,7 +541,7 @@
         ]
       },
       "clamp_smoothed_altitude": {
-        "description": "Hold each smoothed altitude inside the band of its two bracketing authored waypoints.",
+        "description": "Hold each smoothed altitude inside the band of its two bracketing drawn waypoints.",
         "type": "boolean",
         "unit": "none",
         "default": "true",
@@ -551,7 +551,7 @@
         ]
       },
       "preserve_vertiport_interfaces": {
-        "description": "Skip way_type=vertiport_terminal ways so terminal legs keep their authored vertical geometry.",
+        "description": "Skip way_type=vertiport_terminal ways so terminal legs keep their vertical geometry as drawn.",
         "type": "boolean",
         "unit": "none",
         "default": "true",
@@ -627,7 +627,7 @@
           ]
         },
         "arrival": {
-          "description": "Exactly one arrival-process parameter is authored per flow; there are no synonym spellings. arrival_model names the process that consumes it and is implied when unset.",
+          "description": "Exactly one arrival-process parameter is set per flow; there are no synonym spellings. arrival_model names the process that consumes it and is implied when unset.",
           "required": true,
           "choices": [
             {
@@ -665,7 +665,7 @@
       },
       "path_attributes": {
         "origin": {
-          "description": "Semantic node_id the OD flow departs from. Authored together with destination; meaningless on a route flow.",
+          "description": "Semantic node_id the OD flow departs from. Set together with destination; meaningless on a route flow.",
           "type": "string",
           "unit": "none"
         },
@@ -675,12 +675,12 @@
           "unit": "none"
         },
         "route": {
-          "description": "Reference to the route the flow follows, naming that route's own route_id. A route already carries its endpoints, so a route flow authors no origin/destination.",
+          "description": "Reference to the route the flow follows, naming that route's own route_id. A route already carries its endpoints, so a route flow sets no origin/destination.",
           "type": "string",
           "unit": "none"
         },
         "routing_mode": {
-          "description": "How an OD flow resolves its path. Unset picks shortest_path, or is implied by routes / route_distribution when they are authored. Meaningless on a route flow (the route defines the path); the simulator warns and ignores it there.",
+          "description": "How an OD flow resolves its path. Unset picks shortest_path, or is implied by routes / route_distribution when they are set. Meaningless on a route flow (the route defines the path); the simulator warns and ignores it there.",
           "type": "enum",
           "unit": "none",
           "values": [
@@ -869,7 +869,7 @@
     "source_of_truth": "parameter names/defaults mirror loft.environment.infrastructure",
     "layer_file": "network/infrastructure.osm",
     "simulation_config_input": "infrastructure_file",
-    "authoring_contract": "Sites follow the same minimal-authoring contract as the airspace network. Creation stamps the class discriminator (node_type), the model key that selects the parameter block, and the required parameters; the semantic id is minted in creation order. Every other device parameter is left unwritten and the simulator supplies it silently - it reads each one as _float_tag(tags, key, <built-in>), so an absent tag is a silent default, never a warning or an error. An attribute the user sets IS written, including when the value equals the default. The preset dialog and the Schema panel list the complete parameter set of the selected site, which is what makes omitting defaults safe for discoverability.",
+    "authoring_contract": "Sites follow the same minimal-tagging rule as the airspace network. Creation stamps the class discriminator (node_type), the model key that selects the parameter block, and the required parameters; the semantic id is minted in creation order. Every other device parameter is left unwritten and the simulator supplies it silently - it reads each one as _float_tag(tags, key, <built-in>), so an absent tag is a silent default, never a warning or an error. An attribute the user sets IS written, including when the value equals the default. The preset dialog and the Schema panel list the complete parameter set of the selected site, which is what makes omitting defaults safe for discoverability.",
     "required": [
       "node_id",
       "node_type",

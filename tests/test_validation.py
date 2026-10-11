@@ -925,15 +925,15 @@ def test_the_scenario_declaration_decides_which_geometry_is_validated(tmp_path: 
     declared = soft_report("additional.xml")
     assert declared["geometry_mode"] == "smoothed"
     undeclared = soft_report("")
-    assert undeclared["geometry_mode"] == "authored"
-    for report, mode in ((declared, "smoothed"), (undeclared, "authored")):
+    assert undeclared["geometry_mode"] == "drawn"
+    for report, mode in ((declared, "smoothed"), (undeclared, "drawn")):
         stated = [m for m in report["messages"] if m["check_id"] == "LOFT-V-S16"]
         assert len(stated) == 1 and stated[0]["level"] == "info" and mode in stated[0]["message"]
     lengths = {
         mode: {str(m["corridor_id"]): float(m["length"]) for m in report["corridor_metrics"] if isinstance(m.get("length"), (int, float))}
-        for mode, report in (("smoothed", declared), ("authored", undeclared))
+        for mode, report in (("smoothed", declared), ("drawn", undeclared))
     }
-    assert lengths["smoothed"] and lengths["smoothed"] != lengths["authored"]
+    assert lengths["smoothed"] and lengths["smoothed"] != lengths["drawn"]
 
 
 def test_the_scenario_is_recognised_by_content_not_by_folder_name(tmp_path: Path) -> None:

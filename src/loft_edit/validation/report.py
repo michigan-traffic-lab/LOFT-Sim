@@ -76,13 +76,13 @@ def print_text_report(report: dict) -> None:
     tag = report["tag_report"]
     graph = report["graph_report"]
     soft = report.get("soft_report", {})
-    print(f"Soft geometry mode: {soft.get('geometry_mode', 'authored')}")
+    print(f"Soft geometry mode: {soft.get('geometry_mode', 'drawn')}")
     if soft.get("geometry_mode_reason"):
         print(f"  because {soft['geometry_mode_reason']}")
     print("")
     print("Tag-level summary:")
     print(f"  Airspace nodes: {tag['airspace_nodes']}")
-    print(f"  Authored corridor ways: {tag['authored_corridor_ways']}")
+    print(f"  Drawn corridor ways: {tag['authored_corridor_ways']}")
     print(f"  Route relations: {tag.get('route_relations', 0)}")
     print(f"  Editor segment estimate: {tag['simulator_loader_segments_estimate']}")
     print(f"  Node types: {tag['node_type_counts']}")
@@ -225,12 +225,12 @@ def write_html_report(report: dict, output_path: Path) -> None:
     ])
     network_table = (
         "<table class='summary-table'><tbody>"
-        + _html_row(['Soft geometry mode', soft.get('geometry_mode', 'authored')])
-        # The verdict is useless without what produced it: an author looking at
-        # "authored" needs to see that their additional_file is declared empty.
+        + _html_row(['Soft geometry mode', soft.get('geometry_mode', 'drawn')])
+        # The verdict is useless without what produced it: a user looking at
+        # "drawn" needs to see that their additional_file is declared empty.
         + _html_row(['Geometry mode because', soft.get('geometry_mode_reason', '')])
         + _html_row(['Airspace nodes', tag['airspace_nodes']])
-        + _html_row(['Authored corridor ways', tag['authored_corridor_ways']])
+        + _html_row(['Drawn corridor ways', tag['authored_corridor_ways']])
         + _html_row(['Route relations', tag.get('route_relations', 0)])
         + _html_row(['Editor segment estimate', tag['simulator_loader_segments_estimate']])
         + _html_row(['Node types', tag['node_type_counts']])
@@ -339,7 +339,7 @@ code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.86rem; co
 {summary_cards}
 </div>
 {_section("Network Summary", network_table, "Counts and connectivity generated from the loaded OSM network.")}
-{_section("Hard Validation", _html_messages_table(hard_messages), "Errors should be fixed before simulation; warnings indicate likely authoring issues.")}
+{_section("Hard Validation", _html_messages_table(hard_messages), "Errors should be fixed before simulation; warnings indicate likely editing issues.")}
 {_section("Soft Check Distribution", by_check_table, "Design diagnostics grouped by check ID.")}
 {_section("Corridor Capacity Preview", _capacity_chart(soft.get('corridor_metrics', [])), "Top implied capacities from nominal_speed / assumed min_headway * 3600. In-trail spacing is not a network attribute, so these are previews, not policy.")}
 {_section("Soft Diagnostic Messages", _html_messages_table(soft_messages), "Advisory checks for design quality, spacing, turn radius, and consistency.")}

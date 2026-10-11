@@ -32,7 +32,7 @@
          simulator default. OSM tags carry no 'explicitly set' bit and
          intent is never inferred.
        * way_type is the canonical structural class and must be
-         authored explicitly; no label ever derives it.
+         set explicitly; no label ever derives it.
        * CNS sites belong on network/infrastructure.osm, not on the
          airspace network layer, and they follow the SAME minimal
          rule: node_type, the model key and coverage_radius are

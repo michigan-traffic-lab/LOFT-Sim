@@ -129,7 +129,7 @@ def build_report(
             f"corridor {corridor_id} crosses interior topology Node ID(s) {split_nodes}; "
             f"the simulator will split it automatically into {item['segments']} corridors "
             "at load time - run Auto-Split Corridors in JOSM to materialize the "
-            "split with stable authored ids",
+            "split with stable ids written into the file",
             check_id="LOFT-V-H28",
         ))
     # The editor-local graph reconstruction stays a soft diagnostic; the
@@ -145,7 +145,7 @@ def build_report(
         tag_report["messages"].append(_message(
             "warning",
             "graph",
-            f"editor graph loader produced only {loaded} corridor segments from {authored} authored OSM ways "
+            f"editor graph loader produced only {loaded} corridor segments from {authored} corridor ways in the OSM file "
             "- some ways were dropped (missing node refs)",
             check_id="LOFT-V-H28",
         ))
@@ -389,7 +389,7 @@ def scenario_report(
                 "by_check": {},
                 "corridor_metrics": [],
                 "thresholds": {},
-                "geometry_mode": "authored",
+                "geometry_mode": "drawn",
                 "geometry_mode_reason": (
                     "the scenario has no network to check, smoothed or otherwise"
                 ),

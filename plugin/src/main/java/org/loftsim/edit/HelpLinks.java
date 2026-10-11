@@ -77,9 +77,13 @@ public final class HelpLinks {
      */
     public static final String DOC_SITE_URL = "https://michigan-traffic-lab.github.io/LOFT-Sim/";
 
-    /** The page that explains the Object Schema panel, at its own section. */
+    /**
+     * The page that explains the Object Schema panel, at its heading. The
+     * former section {@code airspace-editor/network-editing/objects/#the-object-schema-panel},
+     * which older jars open, now points here.
+     */
     public static final String SCHEMA_PANEL_DOC_URL =
-            DOC_SITE_URL + "airspace-editor/network-editing/objects/#the-object-schema-panel";
+            DOC_SITE_URL + "airspace-editor/user-guide/schema-panel/#object-schema-panel";
 
     /** The page that explains the Demand Panel, at its own section. */
     public static final String DEMAND_PANEL_DOC_URL =

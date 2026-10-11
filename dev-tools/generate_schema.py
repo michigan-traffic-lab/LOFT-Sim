@@ -124,11 +124,11 @@ NODE_TYPE_DESCRIPTIONS = {
 WAY_TYPE_DESCRIPTIONS = {
     "corridor": (
         "Default airspace way class. A way with any gate tag but no way_type "
-        "is a corridor silently, but every authored way spells way_type out: "
+        "is a corridor silently, but every drawn way spells way_type out: "
         "the simulator no longer derives it from any other tag."
     ),
     "vertiport_terminal": (
-        "Explicit vertiport terminal way. It must be authored as "
+        "Explicit vertiport terminal way. It must be set as "
         "way_type=vertiport_terminal; the structural class is never derived "
         "from any other tag."
     ),
@@ -145,7 +145,7 @@ WAY_SHARED_OPTIONAL_ATTRIBUTES = {
     "nominal_speed": attribute(
         "Cruise speed target (positive). Absent DELEGATES to the scenario's "
         "vehicle.cruise_speed, so an unset corridor follows a retuned "
-        "scenario; an authored value pins this corridor.",
+        "scenario; a value set here pins this corridor.",
         type=TYPE_FLOAT,
         unit="m/s",
         positive=True,
@@ -266,7 +266,7 @@ SMOOTHING_PARAMETERS = {
     ),
     "method": _S(
         TYPE_ENUM, NOT_A_QUANTITY, "catmull_rom",
-        "Curve family. catmull_rom and nurbs INTERPOLATE the authored "
+        "Curve family. catmull_rom and nurbs INTERPOLATE the drawn "
         "waypoints; bspline and chaikin only APPROXIMATE them.",
         values=list(CANONICAL_SMOOTHING_METHODS),
     ),
@@ -280,7 +280,7 @@ SMOOTHING_PARAMETERS = {
     "tension": _S(
         TYPE_FLOAT, DIMENSIONLESS, f"{DEFAULT_TENSION:g}",
         "Hermite tangent scale (1 - tension). COUNTER-INTUITIVE: a HIGHER "
-        "tension hugs the authored polyline more tightly and RAISES peak "
+        "tension hugs the drawn polyline more tightly and RAISES peak "
         "curvature, i.e. tightens corners. 0 is the loosest, smoothest "
         "curve; values above ~0.2 make the path harder to fly.",
     ),
@@ -302,13 +302,13 @@ SMOOTHING_PARAMETERS = {
     "clamp_smoothed_altitude": _S(
         TYPE_BOOLEAN, NOT_A_QUANTITY, "true",
         "Hold each smoothed altitude inside the band of its two bracketing "
-        "authored waypoints.",
+        "drawn waypoints.",
         values=BOOLEAN_VALUES,
     ),
     "preserve_vertiport_interfaces": _S(
         TYPE_BOOLEAN, NOT_A_QUANTITY, "true",
         "Skip way_type=vertiport_terminal ways so terminal legs keep their "
-        "authored vertical geometry.",
+        "vertical geometry as drawn.",
         values=BOOLEAN_VALUES,
     ),
     "blend_endpoint_tangents": _S(
@@ -437,7 +437,7 @@ FLOW_REQUIRED_ATTRIBUTES = {
 #: which defines, and ``<vehicle route="r0"/>``, which references.
 FLOW_PATH_ATTRIBUTES = {
     "origin": attribute(
-        "Semantic node_id the OD flow departs from. Authored together with "
+        "Semantic node_id the OD flow departs from. Set together with "
         "destination; meaningless on a route flow.",
         type=TYPE_STRING,
         unit=NOT_A_QUANTITY,
@@ -450,13 +450,13 @@ FLOW_PATH_ATTRIBUTES = {
     "route": attribute(
         "Reference to the route the flow follows, naming that route's own "
         "route_id. A route already carries its endpoints, so a route flow "
-        "authors no origin/destination.",
+        "sets no origin/destination.",
         type=TYPE_STRING,
         unit=NOT_A_QUANTITY,
     ),
     "routing_mode": attribute(
         "How an OD flow resolves its path. Unset picks shortest_path, or is "
-        "implied by routes / route_distribution when they are authored. "
+        "implied by routes / route_distribution when they are set. "
         "Meaningless on a route flow (the route defines the path); the "
         "simulator warns and ignores it there.",
         type=TYPE_ENUM,
@@ -561,7 +561,7 @@ def _flow_one_of_groups() -> dict:
         },
         "arrival": {
             "description": (
-                "Exactly one arrival-process parameter is authored per flow; "
+                "Exactly one arrival-process parameter is set per flow; "
                 "there are no synonym spellings. arrival_model names the "
                 "process that consumes it and is implied when unset."
             ),
@@ -683,7 +683,7 @@ def _infrastructure_sites_block() -> dict:
         "layer_file": "network/infrastructure.osm",
         "simulation_config_input": "infrastructure_file",
         "authoring_contract": (
-            "Sites follow the same minimal-authoring contract as the airspace "
+            "Sites follow the same minimal-tagging rule as the airspace "
             "network. Creation stamps the class discriminator (node_type), "
             "the model key that selects the parameter block, and the required "
             "parameters; the semantic id is minted in creation order. Every "
@@ -868,7 +868,7 @@ def _route_block() -> dict:
             f"A route is an OSM relation of type={ROUTE_RELATION_TYPE} whose "
             "ordered way members form one consecutive directed corridor "
             "chain: each member way starts at the node where the previous one "
-            "ends, in authored nd order. A member way the simulator "
+            "ends, in the nd order as drawn. A member way the simulator "
             "auto-splits expands in place into its ordered segments. A route "
             "carries no demand information; demand references it by route_id."
         ),
@@ -946,7 +946,7 @@ def _attribute_record_contract() -> dict:
                 "is unset. 'creation_default' instead on a required "
                 "attribute, which is always written and so is never unset; "
                 "'default' instead in network_smoothing, whose values the "
-                "editor authors wholesale rather than leaving to a fallback"
+                "editor writes out in full rather than leaving to a fallback"
             ),
             "default_source": (
                 "'default_source': where that value comes from, for the "
@@ -1705,7 +1705,7 @@ def build_preset(schema: dict) -> str:
         "         simulator default. OSM tags carry no 'explicitly set' bit and",
         "         intent is never inferred.",
         "       * way_type is the canonical structural class and must be",
-        "         authored explicitly; no label ever derives it.",
+        "         set explicitly; no label ever derives it.",
         "       * CNS sites belong on network/infrastructure.osm, not on the",
         "         airspace network layer, and they follow the SAME minimal",
         "         rule: node_type, the model key and coverage_radius are",
@@ -2194,7 +2194,7 @@ def build_ignore_tags(preset_text: str, schema: dict | None = None) -> str:
         "; NOT the list it declares: a <text> field (free value, whose declared",
         "; vocabulary is just its default= pre-fill) or a <multiselect> (a",
         "; comma-separated SET, which TagChecker has no delimiter awareness for).",
-        "; Without these lines JOSM reports every authored value as 'Presets do",
+        "; Without these lines JOSM reports every value a user sets as 'Presets do",
         "; not contain property value' at severity Other. See",
         "; generate_schema.build_ignore_tags for the measurement.",
         ";",
@@ -2211,7 +2211,7 @@ def build_ignore_tags(preset_text: str, schema: dict | None = None) -> str:
             "; palette does not offer. A palette item registers exactly the one",
             "; value its <key> stamps, so the legal set JOSM knows is the set of",
             "; items the palette has - and node_type=waypoint is legal without",
-            "; being an authored object: a waypoint is a corridor's geometry, so",
+            "; being a palette object: a waypoint is a corridor's geometry, so",
             "; there is no 'create a Waypoint' item, but every intermediate",
             "; corridor node carries the tag. Measured: 54 findings on",
             "; sample_demo without these lines.",
@@ -2229,7 +2229,7 @@ def build_ignore_tags(preset_text: str, schema: dict | None = None) -> str:
         lines.extend([
             ";",
             "; The demand flow vocabulary. No preset declares these keys: a flow",
-            "; is a row in config/demand_config.xml, authored in the Demand",
+            "; is a row in config/demand_config.xml, created in the Demand",
             "; panel, and the reference-only preset item that used to declare",
             "; them was deleted with the Demand preset category. Without these",
             "; lines a selected flow draws one 'Presets do not contain property",
