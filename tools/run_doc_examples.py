@@ -17,8 +17,9 @@ What is executed
 
 * **Documentation blocks** -- every ```` ```python ```` fenced block in
   ``README.md`` and in every ``.md`` file under ``doc/`` and ``example/``.
-  Blocks in other languages are never executed: ```` ```bash ```` and
-  ```` ```xml ```` blocks are illustrative by nature and have no runner.
+  Blocks in other languages are never executed: ```` ```bash ```` blocks are
+  illustrative and have no runner, and ```` ```xml ```` blocks are validated
+  against their schema by ``tests/test_doc_xml_blocks.py`` instead.
 
 Marking a block
 ---------------

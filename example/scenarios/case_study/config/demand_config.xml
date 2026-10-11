@@ -15,7 +15,7 @@
        form, an OD flow's candidate set.
 
        flow_id is optional and defaults to the document-order name f0, f1, ...
-       When it IS authored it is the FIRST attribute of the row: identity leads.
+       When it IS written it is the FIRST attribute of the row: identity leads.
 
        Arrival models other than poisson include uniform, probability, and
        count; their parameters (arrival_rate / arrival_rate_per_hour / period /

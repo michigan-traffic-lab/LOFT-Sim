@@ -1427,7 +1427,7 @@ def _reject_retired_demand_keys(entry: dict, context: str) -> None:
         raise ValueError(
             f"{context} uses retired demand field(s): {renames}. An attribute that "
             "DEFINES an identity is <thing>_id; one that REFERENCES another object "
-            "is named after that object's type, so a flow following an authored "
+            "is named after that object's type, so a flow following a "
             'route says route="r0" while the route itself carries route_id="r0". '
             "Values are semantic node/route IDs from the network file."
         )
@@ -1915,7 +1915,7 @@ _RETIRED_DEMAND_SECTIONS = {
     "od_demand": "<flows><flow origin=\"...\" destination=\"...\" .../></flows>",
     "route_demand": "<flows><flow flow_id=\"...\" route=\"...\" .../></flows>",
     "traffic": (
-        "author the demand you want as <flow> rows; there is no aggregate "
+        "write the demand you want as <flow> rows; there is no aggregate "
         "last resort, and a scenario with no flows runs empty"
     ),
     "demand_defaults": (
@@ -1963,7 +1963,7 @@ def _validate_demand_document_shape(path):
         raise ValueError(
             "Retired demand section(s) "
             + ", ".join(f"<{tag}>" for tag in retired)
-            + f". Demand is authored as one <flows> list: {hints}."
+            + f". Demand is written as one <flows> list: {hints}."
         )
     # Closed world. A demand document used to accept any element it did not
     # recognise, so <flow> misspelled as <flows><Flow/></flows>, or <flows>

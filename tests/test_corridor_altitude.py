@@ -231,7 +231,7 @@ def test_loader_rejects_non_osm_document_root(tmp_path):
     ("way_markup", "message"),
     [
         ('<nd ref="1"/><nd ref="404"/>', "references missing node"),
-        ('<nd ref="1"/>', "at least two authored nd refs"),
+        ('<nd ref="1"/>', "at least two nd refs"),
         ('<nd ref="1"/><nd/>', "has no structural ref"),
     ],
 )

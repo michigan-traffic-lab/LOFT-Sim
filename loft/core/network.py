@@ -802,7 +802,7 @@ class AirspaceNetwork:
                 "  loft-sim run -c <scenario>/config/simulation_config.xml\n"
                 "The shipped scenarios (example/scenarios/case_study and "
                 "example/scenarios/default) live in the repository; clone it, or "
-                "author a scenario with LOFT-Edit."
+                "create a scenario with LOFT-Edit."
             )
         print(f"Loading network from {filepath}...")
         network, buildings, map_bounds = cls._load_osm_airspace(filepath, context_osm_file)
@@ -833,7 +833,7 @@ class AirspaceNetwork:
                     f"OSM relation #{index + 1} carries the retired route type "
                     f"'type={LEGACY_ROUTE_RELATION_TYPE}', which is "
                     "OpenStreetMap's public relation type for real-world "
-                    "transport routes; author "
+                    "transport routes; use "
                     f"'type={ROUTE_RELATION_TYPE}' instead or run "
                     "scripts/migrate_legacy_network.py"
                 )
@@ -891,7 +891,7 @@ class AirspaceNetwork:
             nd_elements = list(way_elem.findall("nd"))
             if len(nd_elements) < 2:
                 raise ValueError(
-                    f"OSM {label} must contain at least two authored nd refs"
+                    f"OSM {label} must contain at least two nd refs"
                 )
             refs = []
             for position, nd in enumerate(nd_elements):
@@ -1425,7 +1425,7 @@ class AirspaceNetwork:
         if legacy_geometry_tags:
             details.append(
                 f"legacy geometry flag(s) {legacy_geometry_tags} are ignored; "
-                "the authored 3-D node waypoints define the geometry"
+                "the 3-D node waypoints as drawn define the geometry"
             )
         if static_alias_tags:
             renames = ", ".join(

@@ -488,7 +488,7 @@ _DELETED_FIELDS = {
     "profile_file": "retired vehicle.profile_file input",
     "direction": (
         "retired way tag; its only legal value was 'forward', and the travel "
-        "direction IS the authored OSM nd order"
+        "direction IS the OSM nd order as drawn"
     ),
     "priority_corridor": (
         "retired way tag; corridors are uniform, and the safety counters it "
@@ -630,7 +630,7 @@ def check_deleted_fields(violations: list[Violation]) -> None:
                 continue
             violations.append(Violation(
                 path, line, "RULE-3",
-                f"deleted OSM tag {tag!r} is still authored in a shipped "
+                f"deleted OSM tag {tag!r} is still written in a shipped "
                 "network",
             ))
 
@@ -641,7 +641,7 @@ def check_deleted_fields(violations: list[Violation]) -> None:
                 continue
             violations.append(Violation(
                 path, line, "RULE-3",
-                f"deleted OSM tag value {key}={value} is still authored in a "
+                f"deleted OSM tag value {key}={value} is still written in a "
                 f"shipped network ({note})",
             ))
 
@@ -650,7 +650,7 @@ def check_deleted_fields(violations: list[Violation]) -> None:
             if attr in _DELETED_FIELDS:
                 violations.append(Violation(
                     path, line, "RULE-3",
-                    f"deleted field {attr!r} is still authored as an XML "
+                    f"deleted field {attr!r} is still written as an XML "
                     "attribute",
                 ))
 
@@ -694,7 +694,7 @@ def check_corridor_type(violations: list[Violation]) -> None:
             if tag == name:
                 violations.append(Violation(
                     path, line, "RULE-4",
-                    "the retired corridor_type tag is still authored in a "
+                    "the retired corridor_type tag is still written in a "
                     "shipped network",
                 ))
 
@@ -703,7 +703,7 @@ def check_corridor_type(violations: list[Violation]) -> None:
             if attr == name or attr == "corridor_types":
                 violations.append(Violation(
                     path, line, "RULE-4",
-                    f"the retired {attr!r} attribute is still authored",
+                    f"the retired {attr!r} attribute is still written",
                 ))
 
 

@@ -32,7 +32,7 @@
     <demand_file value="demand_config.xml"/>
     <operation_strategy_file value="operation_strategy.xml"/>
     <!-- Deliberately empty, not forgotten. additional.xml sits beside this
-         file and is NOT loaded: this scenario flies the authored polyline,
+         file and is NOT loaded: this scenario flies the drawn polyline,
          not a smoothed one, and every published number was produced that
          way. An empty value records that decision; omitting the option
          entirely is what the loader warns about, because the two are

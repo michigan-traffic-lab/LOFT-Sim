@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No demand. An ACI session authors its requests at run time, so this
+<!-- No demand. An ACI session creates its requests at run time, so this
      scenario carries no flow rows at all, which is now exactly what "no
      demand" looks like. It used to need an explicit zero aggregate rate to
      say the same thing, because a demand document with nothing in it would

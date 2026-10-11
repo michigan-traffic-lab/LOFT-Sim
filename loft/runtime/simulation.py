@@ -324,7 +324,7 @@ class AirspaceSimulation:
                     "destination. Pass demand_file= with <flow> rows, or use one of "
                     f"the preflight batch models {sorted(PREFLIGHT_BATCH_MODES)}, "
                     "which generate a batch from an aggregate rate. Zero stays "
-                    "legal: it means no scripted demand (an ACI session authors "
+                    "legal: it means no scripted demand (an ACI session creates "
                     "its own requests)."
                 )
             self._od_arrival_queues = self._arrival_queues(self._validated_od_demand_streams)
@@ -538,8 +538,8 @@ class AirspaceSimulation:
         if not choices:
             print(
                 f"Warning: demand {flow} requires routes or route_distribution "
-                "for explicit routing (a flow that follows a single authored "
-                "route is a route flow: give it route and no origin/destination)."
+                "for explicit routing (a flow that follows a single route is a "
+                "route flow: give it route and no origin/destination)."
             )
             return None
 

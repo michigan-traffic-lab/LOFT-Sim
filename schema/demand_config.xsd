@@ -8,13 +8,13 @@
       <xs:pattern value="[Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee]"/>
     </xs:restriction>
   </xs:simpleType>
-  <!-- The empty string is the loader's "unset" sentinel: _dict_to_xml omits empty leaves on write and _deep_update skips them on read, so an authored attr="" means the default applies. -->
+  <!-- The empty string is the loader's "unset" sentinel: _dict_to_xml omits empty leaves on write and _deep_update skips them on read, so an attr="" set in the file means the default applies. -->
   <xs:simpleType name="loftEmpty">
     <xs:restriction base="xs:string">
       <xs:length value="0"/>
     </xs:restriction>
   </xs:simpleType>
-  <!-- Any number, or unset. Deliberately not xs:integer even where a default happens to be an int: _coerce_atomic decides int vs float from the authored text, so total_duration defaults to 3600 and is written 120.0. Integer-only types are emitted per key, from the integer_only column of the numeric-rule tables. -->
+  <!-- Any number, or unset. Deliberately not xs:integer even where a default happens to be an int: _coerce_atomic decides int vs float from the text in the file, so total_duration defaults to 3600 and is written 120.0. Integer-only types are emitted per key, from the integer_only column of the numeric-rule tables. -->
   <xs:simpleType name="loftNumber">
     <xs:union memberTypes="xs:double loftEmpty"/>
   </xs:simpleType>
@@ -27,7 +27,7 @@
       <xs:enumeration value=""/>
     </xs:restriction>
   </xs:simpleType>
-  <!-- Exactly one arrival source (arrival_rate / arrival_rate_per_hour / period / probability / count) and exactly one path form (origin+destination XOR route) are required. XSD 1.0 cannot express either; loader._arrival_spec and _flow_path_form enforce them. @route REFERENCES a route relation, whose own identity attribute is route_id. That is SUMO's split between <route id="r0"/>, which defines, and <vehicle route="r0"/>, which references. Attribute ORDER is not expressible in XSD either; loader.FLOW_IDENTITY_KEY must lead an authored row and check_conventions.py RULE-11 enforces it. -->
+  <!-- Exactly one arrival source (arrival_rate / arrival_rate_per_hour / period / probability / count) and exactly one path form (origin+destination XOR route) are required. XSD 1.0 cannot express either; loader._arrival_spec and _flow_path_form enforce them. @route REFERENCES a route relation, whose own identity attribute is route_id. That is SUMO's split between <route id="r0"/>, which defines, and <vehicle route="r0"/>, which references. Attribute ORDER is not expressible in XSD either; loader.FLOW_IDENTITY_KEY must lead the row and check_conventions.py RULE-11 enforces it. -->
   <xs:complexType name="flowRow">
     <xs:attribute name="arrival_model" type="arrivalModel" use="optional"/>
     <xs:attribute name="arrival_rate" type="loftNumber" use="optional"/>

@@ -1141,7 +1141,7 @@ def _validate_strict_output_contract(root: ET.Element, report: MigrationReport) 
         if len(nd_elements) < 2:
             _record_unresolved(
                 report,
-                f"{token} must contain at least two authored nd refs",
+                f"{token} must contain at least two nd refs",
             )
             continue
 
@@ -2106,7 +2106,7 @@ def _print_report(report: MigrationReport, *, dry_run: bool) -> None:
     for token, source, generated in report.semantic_ids_generated:
         print(f"  ID {token}: {source} -> {generated}")
     print(
-        f"{prefix}way classifications authored explicitly: "
+        f"{prefix}way classifications written explicitly: "
         f"{len(report.way_classifications_authored)}"
     )
     print(f"{prefix}corridors split at topology boundaries: {len(report.ways_split)}")
@@ -2165,7 +2165,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--accept-unmapped-strategy-tags",
         action="store_true",
-        help="Acknowledge removal of tags with no schema 1.0 equivalent",
+        help=(
+            "Acknowledge removal of tags with no operation-strategy "
+            "schema 2.0 equivalent"
+        ),
     )
     parser.add_argument(
         "--force", action="store_true", help="Overwrite existing non-input outputs"

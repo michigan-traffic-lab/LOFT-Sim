@@ -16,7 +16,7 @@
        winning.
 
        Values are XML attributes; nesting only groups. See
-       doc/configuration/vehicle-profile-config.md for every attribute. -->
+       doc/configuration/additional-config.md for every attribute. -->
   <network_smoothing enabled="true"
                      method="catmull_rom"
                      resolution="10.0"

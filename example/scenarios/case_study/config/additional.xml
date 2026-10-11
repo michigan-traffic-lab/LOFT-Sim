@@ -14,7 +14,7 @@
 
        In particular the network_smoothing enabled="true" block below has
        never been applied to the published results: those runs flew the
-       corridors exactly as authored, unsmoothed. This file is retained so
+       corridors exactly as drawn, unsmoothed. This file is retained so
        the defect stays visible, not as an active input; retired/removed
        attributes have been cleaned out of it (see the smoothing note below),
        and the faithful as-shipped copy lives on the
@@ -38,7 +38,7 @@
        vehicle types exist.
        Values are XML attributes; nesting only groups. -->
 
-  <!-- The smoothing block keeps the paper's authored SHAPE parameters
+  <!-- The smoothing block keeps the paper's original SHAPE parameters
        (method, uniform parameterization, tension 0.8). The reproduction pin
        legacy_samples_per_segment="30" - a removed absolute per-segment
        sample count that also skipped the arc-length resample - was carried
@@ -53,7 +53,7 @@
          overshoots and can cusp on unevenly spaced waypoints; `centripetal`
          is the default everywhere else.
        - tension is the historical 0.8. Note the direction: tangents scale
-         with (1 - tension), so a HIGHER tension hugs the authored polyline
+         with (1 - tension), so a HIGHER tension hugs the drawn polyline
          and RAISES peak curvature. -->
   <network_smoothing enabled="true"
                      method="catmull_rom"

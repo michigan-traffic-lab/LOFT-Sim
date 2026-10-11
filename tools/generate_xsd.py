@@ -241,7 +241,7 @@ class Xsd:
         self.comment(
             'The empty string is the loader\'s "unset" sentinel: _dict_to_xml '
             "omits empty leaves on write and _deep_update skips them on read, "
-            "so an authored attr=\"\" means the default applies."
+            "so an attr=\"\" set in the file means the default applies."
         )
         self.open("xs:simpleType", {"name": "loftEmpty"})
         self.open("xs:restriction", {"base": "xs:string"})
@@ -252,7 +252,7 @@ class Xsd:
         self.comment(
             "Any number, or unset. Deliberately not xs:integer even where a "
             "default happens to be an int: _coerce_atomic decides int vs "
-            "float from the authored text, so total_duration defaults to 3600 "
+            "float from the text in the file, so total_duration defaults to 3600 "
             "and is written 120.0. Integer-only types are emitted per key, "
             "from the integer_only column of the numeric-rule tables."
         )
@@ -539,7 +539,7 @@ def build_demand_config() -> str:
         "route_id. That is SUMO's split between <route id=\"r0\"/>, which "
         "defines, and <vehicle route=\"r0\"/>, which references. Attribute "
         "ORDER is not expressible in XSD either; loader.FLOW_IDENTITY_KEY must "
-        "lead an authored row and check_conventions.py RULE-11 enforces it."
+        "lead the row and check_conventions.py RULE-11 enforces it."
     )
     xsd.open("xs:complexType", {"name": "flowRow"})
     for key in sorted(typed):
@@ -991,7 +991,7 @@ def shipped_config_files() -> list[str]:
                     raise SystemExit(
                         f"error: shipped configuration file {relative} is not "
                         f"well-formed XML: {exc}\n"
-                        "Every .xml under a configuration root is authored "
+                        "Every .xml under a configuration root is configuration "
                         "input and must parse. Fix the file; do not exclude it."
                     ) from exc
                 if tag in ROOT_TO_SCHEMA:

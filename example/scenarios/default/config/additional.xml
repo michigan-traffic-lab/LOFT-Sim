@@ -10,20 +10,20 @@
 
        method: one of catmull_rom, bspline, nurbs, chaikin (shared with the
        Editor; historical spelling aliases are rejected). catmull_rom and
-       nurbs INTERPOLATE the authored waypoints; bspline and chaikin only
+       nurbs INTERPOLATE the drawn waypoints; bspline and chaikin only
        APPROXIMATE them, passing beside interior waypoints by up to about a
        quarter of the leg length.
        resolution: the one resolution knob, the target spacing of the output
        polyline in metres. The output is resampled by arc length to it, so the
        spacing does not depend on how many waypoints a corridor carries.
        tension: scales the Hermite tangents by (1 - tension), so a HIGHER
-       tension hugs the authored polyline and RAISES peak curvature. Values
+       tension hugs the drawn polyline and RAISES peak curvature. Values
        above ~0.2 make the path harder to fly, not smoother.
        parameterization: catmull_rom knot spacing. centripetal (distance^0.5)
        is provably cusp-free on unevenly spaced waypoints, which is the normal
        case after an auto-split; uniform is legacy only.
        smooth_z: smooth altitude too. clamp_smoothed_altitude then holds each
-       altitude inside the band of its two bracketing authored waypoints.
+       altitude inside the band of its two bracketing drawn waypoints.
        way_types: restrict smoothing to structural classes (corridor,
        vertiport_terminal); "all" smooths every selected way.
        preserve_vertiport_interfaces: skip way_type=vertiport_terminal ways.
