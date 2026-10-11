@@ -139,24 +139,16 @@ status without reaching into lower-level objects directly.
 ## Strategic Operation Models
 
 The strategic layer can be changed without replacing the network or vehicle
-execution model:
-
-| Model | Management focus |
-| --- | --- |
-| no model | No strategic admission operation; demand still arrives from its configured process |
-| `4d_volume` | Flight-level pre-departure reservation of non-overlapping element time windows |
-| `4d_volume_opt` | Same 4D constraints with seeded request-order optimization |
-| `capacity_limited_departure` | Ground-hold/release metering by route, origin, or resource-path capacity |
-| `element_centric_dcb` | Element-level demand-capacity envelopes with monitored-state feedback |
-| `element_centric_dcb_opt` | Batch (announced-ahead) element-centric DCB with seeded request-order optimization |
+execution model. The built-in models, and what each one manages, are listed
+under [Strategic Models](../model-library/#strategic-models) in the Default
+Model Library, together with their parameters. With no strategic model there
+is no admission operation, and demand still arrives from its configured
+process.
 
 Poisson is a demand-arrival process, not a strategic operation model. ACI is a
-runtime override layer, not another table entry. `sim_config_preflight.xml` is
+runtime override layer, not a strategic model. `sim_config_preflight.xml` is
 a separate ready-to-run 4D example; 4D reservation is not an assumption of
 every LOFT-Sim run.
-
-See [Default Model Library](../model-library/) for parameters and comparison
-guidance.
 
 ## Static Network Loading And Policy Binding
 
@@ -282,21 +274,11 @@ This programmable interface is distinct from the declarative
 profile; an ACI controller can observe and intervene during execution. ACI is
 never declared as a strategic model. Both
 paths share the same network parser, network-operation layer, vehicle model, and
-outputs.
+outputs. The [ACI Reference](../../aci/) describes the interface.
 
 ## Runtime Inputs
 
-The sample scenario, `example/scenarios/sample_demo/`, combines:
-
-- `network/airspace_network.osm` for the static, simulation-ready airspace
-  network;
-- `network/infrastructure.osm` for the optional CNS infrastructure sites;
-- `config/demand_config.xml` for demand;
-- `config/operation_strategy.xml` for strategic, tactical, and contingency
-  operation modules;
-- `config/simulation_config.xml` for input wiring, runtime/environment/vehicle
-  settings and outputs;
-- the shared basemap `example/basemap/ann_arbor_north_campus.osm` as optional
-  visualization context;
-- optional `config/additional.xml` for post-load geometry processing such as
-  smoothing.
+The sample scenario, `example/scenarios/sample_demo/`, supplies each input
+above. [Scenario Files](../../configuration/#scenario-files) lists its files,
+including the optional CNS infrastructure layer, the shared background map
+and the additional file, and what each one carries.

@@ -35,8 +35,8 @@ zones. No special corridor tag is required.
 
 | Command | Python method |
 | --- | --- |
-| Set an ACI closed override | `aci.vertiport.close(vertiportID, duration=None, reason="aci")` |
-| Set an ACI open override | `aci.vertiport.open(vertiportID, reason="aci")` |
+| Set an ACI closed override | `aci.vertiport.close(vertiportID, *, duration=None, reason="aci")` |
+| Set an ACI open override | `aci.vertiport.open(vertiportID, *, reason="aci")` |
 | Return to baseline closure state | `aci.vertiport.clearClosureOverride(vertiportID)` |
 | Override pad capacity | `aci.vertiport.setPadCapacity(vertiportID, capacity)` |
 | Return to baseline pad capacity | `aci.vertiport.clearPadCapacity(vertiportID)` |

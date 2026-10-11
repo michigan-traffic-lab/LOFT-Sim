@@ -11,43 +11,62 @@ CNS infrastructure is stored as ordinary OSM nodes in
 `node_type`, and the model-specific parameters needed by communication,
 navigation, or surveillance support.
 
-For the file-to-simulator data path, see the
-[CNS Infrastructure Structure]({{ '/airspace-editor/cns-infrastructure-structure/' | relative_url }}).
+## Add a Site
+
+Use **Presets > LOFT-Edit Objects > Infrastructure** to add a site node to the infrastructure
+layer. The dialog lists every parameter of the selected model, each labelled
+with the value the simulator will use if you leave it blank. Alternatively,
+place an isolated node on the infrastructure layer, right-click the map, and
+choose **Create from LOFT Preset > Communication Site**, **Navigation Site**,
+or **Surveillance Site**; this opens the same preset form.
+
+Only what you set is written. Creation stamps `node_type`, the generated `node_id`, the model key and `coverage_radius`; a device field you leave blank writes nothing and the simulator applies the value shown as `[unset = X]`. A value you do enter is written even when it equals that default. Open **Windows > Object Schema** to see the complete parameter set of a selected site, inherited values included, and to change any of them later. Changing the model tag prunes the parameters of the model that is no longer in force, because the simulator would not read them.
+
+`coverage_radius` is the one device parameter that is required rather than optional. The simulator reads it with a built-in default of 0, and 0 means opposite things per model: under `radius_decay` the site has zero quality at every distance, and under the other models it has no range limit at all. Neither is a safe omission, so it is always written and the validator reports its absence as an error.
+
+Airspace objects on `airspace_network.osm` follow exactly the same rule. See [Tags and Relations]({{ '/airspace-editor/reference/tags-and-relations/' | relative_url }}).
 
 ## Storage Model
 
-A site lives on one `<node>`:
+Each site is one `<node>` of `network/infrastructure.osm`: its position, its
+`node_id` and `node_type`, and every device parameter you set, as ordinary node
+tags. Nothing about a site is stored in `airspace_network.osm` or
+`additional.xml`. JOSM opens the infrastructure file as a layer next to the
+airspace network, so a site's values are editable in the standard
+Tags/Memberships panel, and the `Object Schema` panel also shows the
+parameters that are not in the file. The scenario's `simulation_config.xml`
+names the file in `input.infrastructure_file`.
 
-```xml
-<node id="-29001" lat="42.29415" lon="-83.7139">
-  <tag k="node_id" v="site_comm_ncrc" />
-  <tag k="node_type" v="comm_site" />
-  <tag k="comm_model" v="ppp_2d_sinr" />
-  <tag k="comm_protocol" v="cellular_c2_simplified" />
-  <tag k="coverage_radius" v="1300" />
-  <tag k="transmit_power" v="33" />
-  <tag k="path_loss_exponent" v="2.8" />
-  <tag k="channel_load" v="0.35" />
-  <tag k="channel_group" v="medical_c2" />
-</node>
+[CNS Infrastructure File]({{ '/configuration/cns-infrastructure/' | relative_url }})
+shows the three sites of the `sample_demo` scenario as they are stored, and the
+rules the simulator follows when it reads the file.
+
+## From Site to Simulation Effect
+
+1. **Place a site in LOFT-Edit** with one of the three site presets:
+   Communication Site (`node_type=comm_site`), Navigation Site
+   (`node_type=nav_site`) or Surveillance Site (`node_type=surv_site`).
+2. **The site is stored on `network/infrastructure.osm`** (one JOSM layer):
+   one node per site with lat/lon, `node_id`, and `node_type`, plus every
+   device parameter as an ordinary node tag.
+3. **LOFT-Sim reads the layer at session start** through
+   `input.infrastructure_file`, directly and with no join against any other
+   file, and derives the support conditions (`loft.environment.infrastructure`).
+4. **The site's model evaluates it**, which produces the simulation effect:
+
+| Site | Main question | Model | Simulation effect |
+| --- | --- | --- | --- |
+| Communication (`comm_site`) | Are messages transmitted well? | PPP 2D SINR + simplified cellular C2 | Message delay, message loss, state update frequency |
+| Navigation (`nav_site`) | Is ownship positioning accurate? | Single-base RTK-like correction | Ownship position, velocity, and altitude uncertainty |
+| Surveillance (`surv_site`) | Can other UAV tracks be observed? | Remote ID receiver + UTM forwarding | Traffic track availability, track delay, track uncertainty |
+
+```text
+LOFT-Edit site (node on network/infrastructure.osm, canonical SI-implicit keys)
+  -> simulation_config.xml input.infrastructure_file
+  -> LOFT-Sim derives support at session start (per-corridor quality +
+     network-aggregate uncertainty)
+  -> LOFT-Sim uncertainty effects
 ```
-
-This is the communication site of the sample project,
-`examples/sample_demo/network/infrastructure.osm`.
-
-JOSM opens the infrastructure file next to the airspace network, so the device
-values are visible and editable in the standard Tags/Memberships panel, and the
-`Object Schema` panel shows the parameters that are not in the file too. The
-scenario points at it through `input.infrastructure_file` in
-`simulation_config.xml`, and the simulator can read it directly.
-
-The node above carries only what someone chose. A site is created with
-`node_type`, its `node_id`, its model key and `coverage_radius`; every other
-device parameter is absent until it is set, and the simulator applies its own
-value at load time.
-
-`airspace_network.osm` carries no infrastructure content. `additional.xml` does
-not contain site sections; everything about a site is on the site's own node.
 
 ## Site Types
 
@@ -61,7 +80,9 @@ not contain site sections; everything about a site is on the site's own node.
 
 SI base units are implicit, so parameter keys generally omit unit suffixes:
 distances are metres, times seconds, rates hertz, powers dBm, and bandwidths
-hertz. A key spells out its unit only when the value is not the base unit.
+hertz. A key spells out its unit only when the value is not the base unit. The
+unit of every key is listed under
+[CNS Site Tags]({{ '/airspace-editor/reference/tags-and-relations/' | relative_url }}#cns-site-tags).
 
 ## Communication Site
 
@@ -115,27 +136,25 @@ tracking latency, and tracking-position quality.
 
 ## Point and Corridor Use
 
-Detailed point evaluation varies by UAV position and distance to sites.
-Corridor-level support is an aggregation used by LOFT-Sim interfaces that
-consume corridor properties. Keep these concepts separate: a point model
-describes local service quality; a corridor value is a summary for simulation
-integration.
+A site's model describes local service quality at a point. The simulator
+evaluates every site along each corridor and turns the result into
+per-corridor quality and network-wide error parameters; see
+[How Sites Become Corridor Support]({{ '/configuration/cns-infrastructure/' | relative_url }}#how-sites-become-corridor-support).
+Measured per-corridor values are not geographic, so they are not sites: they
+are `<corridor_overrides>` rows in `additional.xml`.
 
-Measured per-corridor support is not geographic, so it stays in `additional.xml`
-as `<corridor_overrides><corridor corridor_id="..." ... /></corridor_overrides>`
-rows.
+## Older Projects
 
-## Editing
-
-Use **Presets > LOFT-Edit Objects > Infrastructure** to add a site node to the infrastructure
-layer. The dialog lists every parameter of the selected model, each labelled
-with the value the simulator will use if you leave it blank. Alternatively,
-place an isolated node on the infrastructure layer, right-click the map, and
-choose **Create from LOFT Preset > Communication Site**, **Navigation Site**,
-or **Surveillance Site**; this opens the same preset form.
-
-Only what you set is written. Creation stamps `node_type`, the generated `node_id`, the model key and `coverage_radius`; a device field you leave blank writes nothing and the simulator applies the value shown as `[unset = X]`. A value you do enter is written even when it equals that default. Open **Windows > Object Schema** to see the complete parameter set of a selected site, inherited values included, and to change any of them later. Changing the model tag prunes the parameters of the model that is no longer in force, because the simulator would not read them.
-
-`coverage_radius` is the one device parameter that is required rather than optional. The simulator reads it with a built-in default of 0, and 0 means opposite things per model: under `radius_decay` the site has zero quality at every distance, and under the other models it has no range limit at all. Neither is a safe omission, so it is always written and the validator reports its absence as an error.
-
-Airspace objects on `airspace_network.osm` follow exactly the same rule. See [Tags and Relations]({{ '/airspace-editor/reference/tags-and-relations/' | relative_url }}).
+The former two-file layout (minimal site nodes in the network plus
+`<communication_sites>` / `<navigation_sites>` / `<surveillance_sites>`
+sections in `additional.xml`) is retired, as are the point-level
+`infrastructure_support_points.json` sidecar and
+`input.infrastructure_support_file`. Strict simulator config validation
+rejects `input.infrastructure_support_file`; the simulator does not read the
+old site sections or the sidecar, so a project in that layout runs without its
+sites. LOFT-Edit does not convert a project written in that layout:
+re-create its sites in `network/infrastructure.osm` with
+**Presets > LOFT-Edit Objects > Infrastructure** and remove the retired site
+sections and keys.
+[Upgrading Older Scenarios]({{ '/configuration/upgrading/' | relative_url }}#cns-infrastructure)
+lists the retired CNS keys.

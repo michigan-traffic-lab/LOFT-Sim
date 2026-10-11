@@ -7,12 +7,18 @@
       {%- comment -%} A redirect stub skips the SEO tag, which would add a second
       rel=canonical naming the old URL: only the new URL is canonical. The script
       keeps the #fragment, so an old deep link (a LOFT-Edit help button, for one)
-      lands on the same section. The meta refresh cannot carry it and would race
-      the script, so it is only the no-JavaScript fallback.
+      lands on the same section. A redirect_to that names a section itself is
+      used as written and the incoming #fragment is dropped, so the target never
+      gets two. The meta refresh cannot carry the fragment and would race the
+      script, so it is only the no-JavaScript fallback.
       {%- endcomment %}
       <title>{{ page.title | default: site.title | escape }} | {{ site.title | escape }}</title>
       <link rel="canonical" href="{{ page.redirect_to | absolute_url }}">
+      {%- if page.redirect_to contains '#' %}
+      <script>window.location.replace("{{ page.redirect_to | relative_url }}");</script>
+      {%- else %}
       <script>window.location.replace("{{ page.redirect_to | relative_url }}" + window.location.hash);</script>
+      {%- endif %}
       <noscript><meta http-equiv="refresh" content="0; url={{ page.redirect_to | relative_url }}"></noscript>
     {% else %}
       {% seo %}
@@ -180,6 +186,7 @@
           <a href="{{ '/airspace-editor/' | relative_url }}">LOFT-Edit</a>
           <a href="{{ '/aci/' | relative_url }}">ACI reference</a>
           <a href="https://github.com/michigan-traffic-lab/LOFT-Sim/blob/main/CHANGELOG.md">Release notes</a>
+          <a href="{{ '/' | relative_url }}#cite">Citation</a>
           <a href="https://github.com/michigan-traffic-lab/LOFT-Sim">GitHub</a>
         </nav>
 

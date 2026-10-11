@@ -68,6 +68,7 @@ operation management.
 
 `operation_strategy.xml` is optional and is referenced by:
 
+<!-- loft-xml: inside <simulation_config> -->
 ```xml
 <input>
   <operation_strategy_file value="operation_strategy.xml" />

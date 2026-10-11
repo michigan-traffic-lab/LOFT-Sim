@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Airspace Network
+title: Airspace Network (OSM contract)
 permalink: /airspace-network/
 ---
 
@@ -17,16 +17,10 @@ scenario/network/airspace_network.osm   # the editable, simulation-ready network
 scenario/network/infrastructure.osm     # optional CNS infrastructure sites
 ```
 
-Networks are drawn in **LOFT-Edit**, a JOSM-based editor that adds a
-LOFT-specific plugin, presets, map styling, validation rules, and scenario-file
-utilities to [JOSM](https://josm.openstreetmap.de/). Besides the network,
-LOFT-Edit writes `demand_config.xml`, `simulation_config.xml` and
-`operation_strategy.xml` (rewritten on every **Write Simulation Config** run,
-so hand edits to it do not survive), and exports packages that `loft-sim`
-runs.
-
-LOFT-Edit keeps one network file. The older `default` scenario names its
-network file `airspace_network_enriched.osm` instead.
+LOFT-Edit writes the network as `airspace_network.osm`; the older `default`
+scenario names its network file `airspace_network_enriched.osm` instead. This
+page is the contract the loader enforces. To draw a network, follow the
+LOFT-Edit [End-to-End Workflow]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }}).
 
 ## Network Versus Operation Strategy
 
@@ -59,16 +53,15 @@ A route relation is gated by `type=air_route`, not `type=route`. In
 OpenStreetMap, `type=route` is a **public** relation type meaning a real-world
 transport route (bus, hiking, bicycle, railway) and it requires a
 `route=<mode>` subtag naming that mode; a UAM corridor sequence satisfies
-neither, so the old spelling asserted a public type we do not meet and JOSM
-reported it on every route relation. `air_route` reads as an aerial route and
-carries no product name — a private name in a public namespace is the same
-mistake one level down.
+neither, and JOSM reported the old spelling on every route relation.
+`air_route` reads as an aerial route and carries no product name.
 
 This semantic ID is **the** public identity of the element: demand configs,
 operation-strategy `element_overrides`, ACI calls, and simulation outputs all
 reference elements by it. IDs share one uniqueness namespace across kinds; a
-duplicate anywhere in the file is rejected. The retired shared-ID tag is
-rejected by the loader with a per-kind rename hint.
+duplicate anywhere in the file is rejected. A retired shared `object_id` tag
+is ignored with one warning that names the per-kind tag to use (see
+[Tag Policy](#tag-policy)).
 
 The raw integer OSM element id (the id JOSM assigns to `<node>`, `<way>`, and
 `<relation>` elements) is internal XML plumbing only: JOSM manages it and the
@@ -127,21 +120,16 @@ and the only way classification there is:
 An absent `way_type` defaults to `corridor` silently. An unknown value produces
 one warning and is treated as `corridor`. Set it explicitly;
 `scripts/migrate_legacy_network.py` writes it for legacy files that only
-implied it through the retired `corridor_type` label.
+implied it through the retired `corridor_type` label (see
+[Retired Tags](#retired-tags)).
 
-There is no `corridor_type` tag any more. It ended its life as an inert
-free-form label that drove nothing, and a field that can never mean anything
-is not worth carrying: the loader warns and ignores it on old files, and the
-migration tool materializes its one former meaning
-(`vertiport_interface` -> `way_type=vertiport_terminal`) before dropping it.
+The travel direction of a corridor IS the order of its nodes in the file (the
+OSM `nd` order); reverse/bidirectional execution is not implemented.
 
 A corridor without a `nominal_speed` tag has exactly ONE fallback: the
-configured `vehicle.cruise_speed`. The former per-label nominal-speed
-compatibility layer (`guidance.priority_corridor_speed_mps`,
-`arterial_corridor_speed_mps`, `access_corridor_speed_mps`,
-`vertiport_interface_override_speed_mps`) is deleted along with those
-configuration keys. Set `nominal_speed` on every corridor that should not
-fly at the vehicle cruise speed.
+configured `vehicle.cruise_speed`. Set `nominal_speed` on every corridor that
+should not fly at the vehicle cruise speed; the older per-label speed keys are
+gone (see [Other Retired Keys](../configuration/upgrading/#other-retired-keys)).
 
 ## Tag Units
 
@@ -182,15 +170,17 @@ level has to be given per-waypoint altitudes.
 | `vehicle_access` | way | name list | — | all types |
 | `way_type` | way | name | — | `corridor` |
 
-There is no `direction` tag: the travel direction of a corridor IS the
-order of its nodes in the file (the OSM `nd` order), and reverse/bidirectional execution is not
-implemented. The tag existed once with `forward` as its only legal value; it
-is retired, and the loader warns and ignores it on old files.
-
-There is no `priority_corridor` tag either: corridors are uniform. The flag
-used to scope the per-episode separation-violation safety counters to the
-corridors carrying it; those counters are now network-wide. Old files carrying
-the tag load with the same warn-and-ignore treatment.
+Every node referenced by a corridor carries an explicit `altitude`, so ordered
+OSM node references define the complete 3D path. The simulator does not
+insert vertical endpoint legs, infer vertical interfaces from topology, or
+rewrite the geometry at load time. Optional
+[network smoothing](../configuration/additional-config/#network-smoothing)
+(`catmull_rom`, `bspline`, `nurbs` or `chaikin`, the same strict names
+LOFT-Edit's preview uses) changes only the runtime and preview geometry; the
+OSM file remains the editable source. Use the one-time
+`scripts/migrate_legacy_network.py` converter for an older two-dimensional map;
+[Migrate an Older Network](../configuration/upgrading/#migrate-an-older-network)
+shows its dry run and its `--write` options.
 
 ## Tag Policy
 
@@ -223,70 +213,23 @@ the tag load with the same warn-and-ignore treatment.
   (`input.infrastructure_file`), so a site node left in an old network file is
   just another unreferenced node.
 
-![LOFT-Edit design workflow: define the study area, create the airspace elements, smooth the network geometry, create the support services, validate and export]({{ '/figures/landing/edit-design-workflow.webp' | relative_url }})
+## Retired Tags
 
-*High-level LOFT-Edit workflow for turning a base map and study
-area into a network and simulation-ready scenario package.*
-
-Every node referenced by a corridor carries an explicit `altitude`, so ordered
-OSM node references define the complete 3D path. The simulator does not
-insert vertical endpoint legs, infer vertical interfaces from topology, or
-rewrite the geometry at load time. Use the one-time
-`scripts/migrate_legacy_network.py` converter for an older two-dimensional map;
-[Configuration Files](../tutorials/configuration-files/#keep-demand-and-strategy-separate)
-shows its dry run and its `--write` options.
-
-![Airspace network with altitude-encoded corridor coloring in LOFT-Edit]({{ '/figures/editor/altitude-overlay.webp' | relative_url }})
-
-*Corridors rendered by the LOFT map style, with direction arrows, geofence
-casing, and vertiport icons. The **Altitude Coloring** overlay shades each
-corridor along its waypoint altitudes (deep blue = low, yellow = high) and
-shows a colorbar legend at the right edge.*
-
-## The Editing Workflow
-
-The typical end-to-end workflow in LOFT-Edit is:
-
-1. **Base Map / Study Area**: choose the geographic extent and background OSM context.
-2. **Airspace Element Creation**: draw 3D corridors, vertiports, crossing or merging points, layers, and routes with JOSM tools and LOFT presets.
-3. **Attribute Review and Corridor Splitting**: presets stamp the required
-   tags and semantic IDs (`node_id` / `corridor_id` / `route_id`) at creation,
-   the **Object Schema** panel shows every attribute of the selected object
-   including inherited simulator defaults, and **Auto-Split Corridors**
-   materializes the required corridor splits.
-4. **Static Network Attribute Editing**: review per-element identity, geometry, speed, capacity, eligibility, geofence/control-region, and stable classification values.
-5. **Geometry Smoothing**: condition raw waypoint polylines into smoother corridor geometry when the design requires it.
-6. **Validation and Diagnostics**: check network simulation-readiness and review design diagnostics before export.
-7. **Scenario Configuration And Strategy**: write demand and simulation configuration files, then define strategic, tactical, and contingency behavior in the independent operation-strategy file.
-8. **Simulation-Ready Package**: export the package and run it in this simulation repository with `loft-sim`.
-
-While editing, use **filtering** to isolate one corridor class or altitude
-layer, and the **map style** to read direction, geofence, and altitude at a
-glance.
-
-LOFT-Edit and LOFT-Sim use the same strict smoothing names:
-`catmull_rom`, `bspline`, `nurbs`, and `chaikin`. Historical spellings are not
-accepted. Smoothing changes runtime/preview geometry only; the OSM file remains
-the editable source.
-
-## LOFT-Edit
-
-Networks are built with **LOFT-Edit**, a JOSM-based editing toolchain
-maintained in its own [repository](https://github.com/michigan-traffic-lab/LOFT-Edit) and documented as part
-of this site:
-
-[Open the LOFT-Edit manual](../airspace-editor/).
-
-The editor chapter documents launching the editor, the map style,
-the Object Schema panel, filtering, validation and diagnostics, and the
-tag vocabulary. The editor exports the scenario-package layout
-consumed directly by this simulator (see `example/scenarios/`).
+Older files can carry tags that are no longer part of the contract, such as
+the way tags `corridor_type`, `direction` and `priority_corridor`. They load:
+each produces one warning per element, its value is ignored, and
+`scripts/migrate_legacy_network.py` drops it or moves it to its replacement.
+[Retired and Legacy Tags](../configuration/upgrading/#retired-and-legacy-tags)
+lists every one with what replaces it, and
+[Retired Forms That Stop the Load](../configuration/upgrading/#retired-forms-that-stop-the-load)
+lists the older forms the loader rejects.
 
 ## See Also
 
 - [Getting Started]({{ '/getting-started/' | relative_url }})
 - [End-to-End Workflow (LOFT-Edit)]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }})
+- [Tags and Relations (LOFT-Edit)]({{ '/airspace-editor/reference/tags-and-relations/' | relative_url }})
 - [Configuration Overview](../configuration/)
+- [CNS Infrastructure File](../configuration/cns-infrastructure/)
 - [Operation Strategy Configuration](../configuration/operation-strategy/)
 - [Simulation Overview](../simulation/)
-- [Tutorials](../tutorials/)

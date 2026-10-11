@@ -54,4 +54,5 @@ python example/tutorials/aci/03_runtime_control_strategy.py
 ```
 
 They demonstrate the lifecycle, request-ledger decisions, and typed element or
-vehicle overrides. See [ACI Runtime Control](../aci-runtime-control/).
+vehicle overrides. See the [ACI Reference](../../aci/) and the
+[Build an ACI Controller](../../tutorials/aci-runtime-control/) tutorial.

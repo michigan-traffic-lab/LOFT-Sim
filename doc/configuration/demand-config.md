@@ -61,30 +61,25 @@ Arrival source fields are mutually exclusive: each flow defines exactly one of
 Omitting `arrival_model` infers it from the source: a rate implies `poisson`, a
 `period` implies `uniform`, and `probability`/`count` imply themselves.
 
-## Identity leads, and a reference is not an `_id`
+## Identity and Reference Attributes
 
-Two naming rules govern a `<flow>` row, and both match SUMO.
+Two naming rules govern a `<flow>` row:
 
-**`flow_id` is the FIRST attribute.** A reader scanning a demand file is looking
-for WHICH flow a row is, not what it points at. `tools/check_conventions.py`
-RULE-11 enforces the position in every demand file under `example/` and `tests/data/`. The loader accepts any
-order XML hands it, deliberately: XML attribute order is not semantic, and a
-machine-written file must not be able to become unreadable-but-valid.
+- **`flow_id` comes first.** Write it as the first attribute of the row, so a
+  reader sees which flow a row is before what it points at. The shipped demand
+  files follow this order; the loader accepts any order.
+- **An attribute that defines an identity is `<thing>_id`; one that references
+  another object is named after that object's type, with no `_id` suffix.** A
+  flow following a route says `route="r0"`, while the route relation itself
+  carries `route_id="r0"`, and the plural candidate list is `routes="r1,r2"`.
+  The retired `route_id` / `route_ids` spellings on a flow are rejected with
+  the replacement named.
 
-**An attribute that DEFINES an identity is `<thing>_id`; one that REFERENCES
-another object is named after that object's TYPE, with no `_id` suffix.** This
-is SUMO's own split — `<route id="r0">` defines a route and
-`<vehicle route="r0">` references one — so a flow following a route
-says `route="r0"` while the route relation itself carries `route_id="r0"`, and
-the plural candidate list is `routes="r1,r2"`. The retired `route_id` /
-`route_ids` spellings on a flow are rejected with the replacement named.
-
-A row that IS ABOUT an object is the recorded exception and stays keyed by that
-object's identity: `<corridor corridor_id="c3">` in `corridor_overrides` and
-`<element element_id="c3">` in an operation strategy. There the reference IS the
-row's identity, which is the same line SUMO draws between `<edgeData id="...">`
-and `<vehicle route="...">`. `route_distribution` also keeps its name: it is a
-weighted distribution literal (`r1:0.7,r2:0.3`), not a single reference.
+A row that is about an object stays keyed by that object's identity:
+`<corridor corridor_id="c3">` in `corridor_overrides` and
+`<element element_id="c3">` in an operation strategy. `route_distribution` also
+keeps its name: it is a weighted distribution literal (`r1:0.7,r2:0.3`), not a
+single reference.
 
 ## How a flow declares its path
 
@@ -152,16 +147,11 @@ ignored).
   is no aggregate fallback: a scenario with no flows simply runs empty.
 - Unknown flow attributes are rejected. Use the documented fields rather than
   ad hoc attributes.
-- Retired demand fields are rejected with a rename hint naming the
-  replacement: `origin_object_id` → `origin`, `destination_object_id` →
-  `destination`, `route_object_id` / `route_id` → `route`, `route_ids` →
-  `routes`. Values are the semantic node/route IDs from the network file.
-- The retired `<od_demand>`/`<od_pair>` and `<route_demand>`/`<route>` sections
-  are rejected with a pointer to `<flows>`, and the retired `<traffic>` and
-  `<demand_defaults>` blocks are rejected likewise (set every flow's own
-  attributes; the per-flow defaults above are fixed). A child-element value
-  anywhere in the document is rejected with the attribute-style spelling of
-  the same element.
+- Retired demand fields (such as a flow's `route_id`) and retired sections
+  (such as `<od_demand>` or `<traffic>`) are rejected with a message naming the
+  replacement; [Upgrading Older Scenarios](../upgrading/#demand-configuration)
+  lists them all. A child-element value anywhere in the document is rejected
+  with the attribute-style spelling of the same element.
 
 ## Vehicle types
 
@@ -171,18 +161,14 @@ same demand document as the flows that reference it. The two belong together:
 
 `<vType>` is the one place to set a vehicle parameter: mass, battery, speed and
 acceleration limits, response time constants, power coefficients, inertia, drag
-and attitude limits. `simulation_config.xml` no longer accepts the per-vehicle
-`performance.*` and `dynamics.*` keys it used to carry. They never took effect,
-because every type's profile defines each field and the profile always won, so
-a configuration that still sets one now fails to load with the `<vType>` row
-that replaces it; see
-[Simulation Configuration](../simulation-config/#vehicle-parameters-are-set-per-vehicle-type).
+and attitude limits. A per-vehicle `performance.*` or `dynamics.*` key in
+`simulation_config.xml` fails to load with the `<vType>` row that replaces it;
+see
+[Vehicle Parameters Moved to vType](../upgrading/#vehicle-parameters-moved-to-vtype).
 
-The element name is SUMO's `<vType>`. The identity attribute is **not** SUMO's
-bare `id` — this project spells identities after the thing they identify, the
-same divergence `<route route_id="r0"/>` already makes — so `vehicle_type` is
-both the definition's identity and the reference spelling used by a
-`<flow vehicle_type="...">` or a corridor `vehicle_access` tag.
+`vehicle_type` is both the row's identity and the name that a
+`<flow vehicle_type="...">` or a corridor `vehicle_access` tag uses to
+reference the type.
 
 Performance and dynamics fields share one flat row because the two field sets
 are disjoint; the loader splits them apart on registration.
@@ -197,6 +183,7 @@ already registered — **overrides only the fields the row lists and inherits ev
 other parameter from that type's built-in profile.** This is the common case, and
 it is why the row is usually one or two attributes long:
 
+<!-- loft-xml: inside <demand_config> -->
 ```xml
 <vTypes>
   <!-- Every parameter this row does not name keeps its built-in hybrid value. -->
@@ -206,8 +193,7 @@ it is why the row is usually one or two attributes long:
 
 That row changes `mass` from `25` to `32` and `hover_power` from `2600` to
 `3100` W, and leaves the other 29 performance and dynamics parameters exactly as
-the built-in defines them. It is the same relationship SUMO's `vType` has with
-the `vType` it inherits from: state the difference, not the whole type. Of the
+the built-in defines them: state the difference, not the whole type. Of the
 two, only `hover_power` changes the run (more energy per mission); `mass` is
 stored but has no effect yet, see
 [Fields with no effect on motion or energy yet](#fields-with-no-effect-on-motion-or-energy-yet).
@@ -245,8 +231,8 @@ rejection names every missing field at once.
   type; the row is an error. Case and `-`/`_` do not matter: `Hybrid` and
   `fixed-wing` name the built-ins.
 - A row carrying an attribute that is not a profile field is an error naming the
-  attribute. (It used to be ignored in silence, which meant a typo in a parameter
-  name produced a type that looked configured and was not.)
+  attribute, so a typo in a parameter name cannot produce a type that only
+  looks configured.
 - A non-numeric value produces one warning and the field is dropped: an override
   keeps the inherited value, and a new type reports the field as missing.
 
@@ -365,3 +351,27 @@ several flows may reference the same route.
 - Routes are created in LOFT-Edit: select the corridor ways in order, then
   right-click the map and choose **Create Route** (one way) or **Create Route
   from Selection**.
+
+<details markdown="1">
+<summary>Design notes</summary>
+
+**Both naming rules match SUMO.** SUMO's `<route id="r0">` defines a route and
+`<vehicle route="r0">` references one; a flow row makes the same split with
+`route_id` on the route relation and `route` on the flow. A row that is about
+an object (`<corridor corridor_id="...">`, `<element element_id="...">`) is
+keyed by that object's identity, which is the same line SUMO draws between
+`<edgeData id="...">` and `<vehicle route="...">`.
+
+**`flow_id` first.** `tools/check_conventions.py` RULE-11 enforces the
+position in every demand file under `example/` and `tests/data/`. The loader
+accepts any order on purpose: XML attribute order is not semantic, and a
+machine-written file must not be able to become unreadable-but-valid.
+
+**`<vType>` and its identity.** The element name is SUMO's `<vType>`, and an
+override row states the difference from the type it names, the way a SUMO
+`vType` relates to the `vType` it inherits from. The identity attribute is not
+SUMO's bare `id`: this project spells identities after the thing they
+identify, the same divergence `route_id` makes, so `vehicle_type` is both the
+definition's identity and the reference spelling.
+
+</details>

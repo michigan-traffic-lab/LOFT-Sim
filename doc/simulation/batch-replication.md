@@ -29,15 +29,16 @@ loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml \
 
 | Argument | Meaning |
 | --- | --- |
-| `--batch-runs N` | Number of independent replications |
+| `-c`, `--config FILE` | Simulation configuration to replicate; defaults to `example/scenarios/sample_demo/config/simulation_config.xml` |
+| `--batch-runs N` | Number of independent replications; defaults to `1` |
 | `--batch-workers W` | Number of worker processes; defaults to `min(N, CPU count)` |
 | `--batch-seed-base S` | First random seed; run `i` uses `S + i - 1` |
 | `--batch-output-dir DIR` | Directory for per-run configs, per-run metrics and XML outputs, and `summary.json`. A relative `DIR` is resolved against the folder that contains the `loft` package (the repository root in the editable install), not the current directory; without the option the batch writes to `outputs/batch/<config name>_<timestamp>/` there |
 | `--batch-disable-xml-outputs` | Disable XML output writers for timing-focused studies |
 
-If `--batch-seed-base` is not provided, the base seed is read from the selected
-simulation config. Batch mode rejects GUI and web visualization options because
-workers run headless. Per-run `simulation_config.xml` files are written in the
+`loft-sim run --batch` takes the same arguments. If `--batch-seed-base` is not
+provided, the base seed is read from the selected simulation config. Batch
+mode rejects GUI and web visualization options because workers run headless. Per-run `simulation_config.xml` files are written in the
 canonical effective config format; retired flat top-level keys are rejected by
 the loader, so none appear.
 
@@ -70,19 +71,17 @@ pre-flight configuration above enables six, about 27 MB per run.
 outputs are then missing from `metrics.json` (see
 [Batch Metrics](../output-files/#batch-metrics)).
 
-Each `metrics.json` reports the seed, active model configuration, workload
-counts, timing breakdown, policy metadata, intervention count, and fast-time
-factor for that replication. The top-level `summary.json` includes the run
-count, worker count, batch wall time, aggregate fast-time throughput, the raw
-per-run records, and mean, standard deviation, minimum, and maximum for numeric
-metrics.
+What each `metrics.json` and the top-level `summary.json` contain is
+described under [Batch Metrics](../output-files/#batch-metrics).
 
 ## Paper Benchmark
 
 The numbers in this section were measured with the simulator version used for
 the paper. The branch `archive/paper-reproduction` keeps that behaviour.
 The simulator has been corrected since, so the current version gives different
-plan and delivery counts for the same scenario and seeds.
+plan and delivery counts for the same scenario and seeds. The paper case-study
+pipeline lives under `experiments/`; generated timing and result files belong
+under `outputs/`, which is ignored by Git.
 
 The paper batch benchmark was run on a Linux x86_64 workstation with an AMD
 Ryzen 9 9950X processor using Python 3.13. The machine has 16 physical

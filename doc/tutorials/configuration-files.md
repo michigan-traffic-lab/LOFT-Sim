@@ -6,23 +6,24 @@ permalink: /tutorials/configuration-files/
 
 ## Four Independent Inputs
 
-A LOFT-Sim study keeps network, demand, operation strategy, and simulation
-settings separate:
+A LOFT-Sim study keeps network, demand, [operation strategy]({{ '/glossary/' | relative_url }}#operation-strategy),
+and simulation settings separate:
 
 | File | Typical path | Owns |
 | --- | --- | --- |
 | Simulation configuration | `example/scenarios/default/config/simulation_config.xml` | Input references, run time, vehicle/environment/physical settings, viewer, and outputs |
-| Airspace network | `example/scenarios/default/network/airspace_network_enriched.osm` | Element IDs, classes, 3D geometry, topology, physical/resource attributes, and vehicle eligibility |
-| Demand configuration | `example/scenarios/default/config/demand_config.xml` | OD/route request streams (`<flows>`), arrival models, rates, time windows, and vehicle types (`<vTypes>`) |
-| Operation strategy | `example/scenarios/default/config/operation_strategy.xml` | Strategic model, local tactical rules, and contingency model |
+| Airspace network | `example/scenarios/default/network/airspace_network_enriched.osm` | [Element]({{ '/glossary/' | relative_url }}#airspace-element) IDs, classes, 3D geometry, topology, physical/resource attributes, and vehicle eligibility |
+| Demand configuration | `example/scenarios/default/config/demand_config.xml` | OD/route request streams ([flows]({{ '/glossary/' | relative_url }}#flow), `<flows>`), [arrival models]({{ '/glossary/' | relative_url }}#arrival-model), rates, time windows, and [vehicle types]({{ '/glossary/' | relative_url }}#vehicle-type) (`<vTypes>`) |
+| Operation strategy | `example/scenarios/default/config/operation_strategy.xml` | [Strategic model]({{ '/glossary/' | relative_url }}#strategic-layer), local [tactical rules]({{ '/glossary/' | relative_url }}#tactical-layer), and [contingency model]({{ '/glossary/' | relative_url }}#contingency-layer) |
 
-The `default` scenario keeps an older network file name,
+The `default` [scenario]({{ '/glossary/' | relative_url }}#scenario) keeps an older network file name,
 `airspace_network_enriched.osm`; packages exported from LOFT-Edit use
 `network/airspace_network.osm`.
 
-Optional supporting inputs include a background OSM map for the viewer,
-`additional.xml` (corridor smoothing and measured per-corridor CNS overrides),
-and a CNS infrastructure layer. Custom vehicle profiles are `<vType>` rows in
+Optional supporting inputs include a background [OSM]({{ '/glossary/' | relative_url }}#osm) map for the
+viewer, `additional.xml` (corridor [smoothing]({{ '/glossary/' | relative_url }}#smoothing)
+and measured per-corridor [CNS]({{ '/glossary/' | relative_url }}#cns) overrides), and a CNS infrastructure
+layer. Custom vehicle profiles are [`<vType>`]({{ '/glossary/' | relative_url }}#vtype) rows in
 `demand_config.xml`. Paths are resolved relative to `simulation_config.xml`.
 
 ## Run and Validate
@@ -34,9 +35,10 @@ loft-sim run -c example/scenarios/default/config/simulation_config.xml --nogui
 
 The runtime loads the network, applies optional geometry processing, loads
 demand, resolves the optional operation strategy, advances the simulation,
-and writes configured outputs. `--nogui` runs headless, which takes about
-4 to 7 minutes for this one-hour scenario on a 4-core machine; without it the
-browser viewer opens and plays the scenario at real time.
+and writes configured outputs. `--nogui` runs [headless]({{ '/glossary/' | relative_url }}#headless-run),
+which takes about 4 to 7 minutes for this one-hour scenario on a 4-core
+machine; without it the [browser viewer]({{ '/glossary/' | relative_url }}#browser-viewer) opens and plays
+the scenario at real time.
 
 ## Choose the Outputs
 
@@ -47,6 +49,7 @@ written. In `example/scenarios/default/config/simulation_config.xml` the whole
 results, uncomment that block, or add a smaller one inside
 `<simulation_config>`:
 
+<!-- loft-xml: inside <simulation_config> -->
 ```xml
 <output>
   <summary_output file="../outputs/summary.xml" interval="60.0"/>
@@ -65,6 +68,7 @@ its fields.
 
 ## Bind an Operation Strategy
 
+<!-- loft-xml: inside <simulation_config> -->
 ```xml
 <input>
   <network_file value="../network/airspace_network_enriched.osm"/>
@@ -90,13 +94,14 @@ The operation strategy uses the current format (`schema_version="2.0"`):
 ```
 
 The file is optional. If omitted, the strategic layer has no model, while
-simple Newell following and FCFS controlled-junction sequencing remain
-available. Network-level contingency operation is disabled by default.
+simple [Newell]({{ '/glossary/' | relative_url }}#newell-model) following and [FCFS]({{ '/glossary/' | relative_url }}#fcfs)
+controlled-junction sequencing remain available. Network-level contingency operation is disabled by default.
 
 ## Keep Demand and Strategy Separate
 
 `poisson`, `uniform`, `probability`, and `count` arrivals belong in
-`demand_config.xml`. Admission, metering, 4D reservation, and DCB belong in
+`demand_config.xml`. Admission, [metering]({{ '/glossary/' | relative_url }}#metering),
+[4D reservation]({{ '/glossary/' | relative_url }}#4d-volume), and [DCB]({{ '/glossary/' | relative_url }}#dcb) belong in
 `operation_strategy.xml`. A strategy never becomes a demand generator.
 
 Static OSM properties and local operational rules are separate too:
@@ -106,28 +111,18 @@ network: geometry, topology, nominal speed/capacity, eligibility, pad count
 strategy: following/sequencing, active headway, queues, reservations, DCB
 ```
 
-The runtime ignores legacy policy tags in the network: loading prints one
-warning per affected element and never applies the tag values, and
-`loft-sim validate` does not report them. Convert an old 2D map once with the
-migration script. Without `--write` it is a dry run that reports what would
-change; with `--write` it writes the explicit 3D network and moves supported
-local rules, such as a corridor's `min_headway`, into the operation strategy's
-`<element_overrides>`:
-
-```bash
-python scripts/migrate_legacy_network.py path/to/network.osm
-python scripts/migrate_legacy_network.py path/to/network.osm --write --output path/to/migrated.osm --operation-strategy-output path/to/operation_strategy.xml
-```
-
-If the dry-run report lists `UNMAPPED` tags (old tags with no equivalent in
-the current format), review them first: `--write` then refuses to write
-(exit code 2) until you add `--accept-unmapped-strategy-tags`, which keeps
-those tags as comments in the operation-strategy file.
+An older network may still carry policy tags such as `min_headway`. The
+runtime ignores them: loading prints one warning per affected element and
+never applies the tag values, and `loft-sim validate` does not report them.
+[Migrate an Older Network]({{ '/configuration/upgrading/' | relative_url }}#migrate-an-older-network)
+shows how `scripts/migrate_legacy_network.py` moves them into the operation
+strategy's `<element_overrides>` and writes an old 2D map as an explicit 3D
+network.
 
 ## Attach ACI Without Configuration
 
-ACI is not a configuration mode. A normal scenario can be controlled simply by
-starting it from Python:
+[ACI]({{ '/glossary/' | relative_url }}#aci) is not a configuration mode. A normal scenario can be
+controlled simply by starting it from Python:
 
 ```python
 from loft import aci
@@ -140,5 +135,6 @@ finally:
 ```
 
 The XML/internal strategy remains the baseline; ACI commands are runtime
-overrides. Continue with [ACI Runtime Control](../aci-runtime-control/)
-and [Operation Strategy Configuration](../../configuration/operation-strategy/).
+[overrides]({{ '/glossary/' | relative_url }}#override). Continue with [Toy Simulation with ACI](../toy-simulation/) and
+[Build an ACI Controller](../aci-runtime-control/), and see
+[Operation Strategy Configuration](../../configuration/operation-strategy/).

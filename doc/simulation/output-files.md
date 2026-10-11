@@ -73,13 +73,12 @@ separately for runtime inspection.
 ## Example
 
 `<output>` is a container of attribute-style rows: one element per output
-kind, named by the kind, carrying `file` plus the optional `begin`, `end`,
-and `interval` window attributes (seconds). `tripinfo_output` and
-`safety_metrics_output` take no `interval`, and `preflight_schedule` takes
-no window at all. `safety_metrics_output` also takes `separation_threshold`
-(m), the distance below which two vehicles count as a separation violation;
-it defaults to `separation.safe_headway` (90 m).
+kind, named by the kind, carrying `file` plus an optional sampling window.
+[Optional Outputs](../../configuration/simulation-config/#optional-outputs)
+lists the parameters each kind accepts, including the
+`separation_threshold` of `safety_metrics_output`.
 
+<!-- loft-xml: inside <simulation_config> -->
 ```xml
 <output>
   <summary_output file="../outputs/preflight/summary.xml" interval="60.0"/>
@@ -101,17 +100,13 @@ documented in the writer tables in `loft/output/writers.py`.
 
 ## Storage Behavior
 
-- Output paths are resolved relative to the selected `simulation_config.xml`
-  unless they start with `outputs/` or `output/`.
-- `outputs/...` and `output/...` paths are resolved from the folder that
-  contains the `loft` package, regardless of the current working directory and
-  of where the configuration file sits. In a source checkout with the editable
-  install the guides use, that is the repository root; after a regular,
-  non-editable `pip install` it is `site-packages`. The tutorial cases in
-  `example/tutorials/cases/` use this form, so they write under
-  `outputs/examples/` at the repository root.
+- Output paths are resolved relative to the selected `simulation_config.xml`,
+  except a path that starts with `outputs/` or `output/`, which is resolved
+  from the folder that contains the `loft` package (the repository root in the
+  editable install the guides use). See
+  [Where output files are written](../../configuration/simulation-config/#where-output-files-are-written).
 - A relative `--batch-output-dir`, and the default `outputs/batch/` folder, are
-  resolved from the same folder.
+  resolved from that same folder.
 - Absolute paths are used as-is.
 - Disabled outputs are omitted entirely.
 - Output files are flushed incrementally during the run.
@@ -122,31 +117,28 @@ documented in the writer tables in `loft/output/writers.py`.
 
 When `loft-sim batch` is launched, each worker writes a per-run
 `metrics.json` containing its random seed, workload counts, timing breakdown,
-operation-strategy identity, intervention count, and fast-time factor, plus
-metrics derived from the run's XML outputs (see below). Capacity-meter values
-are not in `metrics.json`; they are written as attributes of the
-`summary_output` rows when `capacity_limited_departure` is active. The batch root
-writes `summary.json` with all per-run records plus aggregate mean, standard
-deviation, minimum, and maximum for numeric metrics.
+active model configuration and operation-strategy identity, intervention
+count, and fast-time factor, plus metrics derived from the run's XML outputs
+(see below). Capacity-meter values are not in `metrics.json`; they are written
+as attributes of the `summary_output` rows when `capacity_limited_departure`
+is active. The batch root writes `summary.json` with the run count, worker
+count, batch wall time and aggregate fast-time throughput, all per-run
+records, and the aggregate mean, standard deviation, minimum, and maximum of
+every numeric metric. [Batch Replication](../batch-replication/#outputs) shows
+the folder layout.
 
 Per-run activity metrics use the `vehicle` vocabulary:
 `peak_active_vehicles_sampled_1hz`, `mean_active_vehicles_sampled_1hz`,
 `peak_active_vehicles_step`, `mean_active_vehicles_step`, and
 `vehicle_step_updates`.
 
-For timing-focused studies, `--batch-disable-xml-outputs` disables XML writers
-inside each replication while preserving JSON metrics. Only the seed,
+For timing-focused studies,
+[`--batch-disable-xml-outputs`](../batch-replication/#arguments) disables XML
+writers inside each replication while preserving JSON metrics. Only the seed,
 workload, timing, policy and fast-time-factor keys then remain: the metrics
 that are derived from the XML outputs (plan and ground-delay counts from the
 pre-flight schedule, trip speed and energy, corridor density, and safety and
-geofence counts) are left out:
-
-```bash
-loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml \
-  --batch-runs 100 --batch-workers 16 \
-  --batch-disable-xml-outputs \
-  --batch-output-dir outputs/batch/preflight_100x16_timing
-```
+geofence counts) are left out.
 
 ## Output Analysis
 

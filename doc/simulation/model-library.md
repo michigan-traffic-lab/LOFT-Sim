@@ -40,11 +40,7 @@ control and `4d_volume` for the preflight 4D scheduler.
 `4d_volume` constructs a non-overlapping route/departure schedule before
 execution. Parameters include `planning_horizon`, `separation_time`,
 `node_separation_time`, `departure_search_step`,
-`max_departure_delay`, and `max_flights`. `fourd_rolling` selects between
-the rolling-horizon planner (default, replanning every
-`fourd_replan_interval` with requests announced `fourd_announce_lead`
-ahead and optionally frozen inside `fourd_commit_horizon`) and a one-shot
-preflight schedule (`false`); see the
+`max_departure_delay`, and `max_flights`; see the
 [Strategic Parameter Reference](../../configuration/operation-strategy/#strategic-parameter-reference).
 
 The demand input remains authoritative for request count. `max_flights` caps
@@ -57,7 +53,12 @@ they become visible.
 
 `4d_volume_opt` preserves the same feasibility rules while optimizing request
 order. Use `fourd_optimize_iterations` and `fourd_optimize_patience` to bound
-the seeded search.
+the seeded search. `fourd_rolling` selects how `4d_volume_opt` plans: with the
+rolling-horizon planner (the default, replanning every
+`fourd_replan_interval` with requests announced `fourd_announce_lead` ahead
+and optionally frozen inside `fourd_commit_horizon`) or with one optimized
+preflight schedule (`false`). `fourd_rolling` applies to `4d_volume_opt` only;
+`4d_volume` always builds one schedule before the run.
 
 ### Capacity-Limited Departure
 
@@ -166,6 +167,6 @@ New ideas can be prototyped first as an ACI controller by composing request,
 vehicle, and element operations. A mature, reusable model can then be added to
 the internal library with a named schema, deterministic parameters, tests, and
 documentation. Rolling-horizon 4D planning already ships this way
-(`fourd_rolling`, on by default). Candidate extensions include priority
+(`fourd_rolling` of `4d_volume_opt`, on by default). Candidate extensions include priority
 admission, reservation-based junction control, speed harmonization, and
 dedicated vertiport pad scheduling.

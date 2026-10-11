@@ -6,6 +6,11 @@ permalink: /airspace-editor/network-editing/objects/
 
 # Airspace Objects
 
+The editable network is stored in `network/airspace_network.osm`. JOSM nodes
+represent point objects and waypoints; JOSM ways represent corridors and
+vertiport terminal links; JOSM relations represent routes. CNS sites are nodes
+of a separate layer, `network/infrastructure.osm`.
+
 ## Where the Objects Come From
 
 JOSM's `Presets` menu carries the `LOFT-Edit Objects` palette in three
@@ -21,7 +26,8 @@ created directly from a map selection.
 The plugin finishes objects created from presets by minting `node_id` or
 `corridor_id`, stamping required attributes, and normalizing a site's active
 model block. For routes, select corridor ways and use the map context action
-**Create Route** or **Create Route from Selection**.
+**Create Route** or **Create Route from Selection** (see
+[Create Routes]({{ '/airspace-editor/user-guide/create-routes/' | relative_url }})).
 
 Demand is not in the palette. A demand flow is a row in
 `config/demand_config.xml`, not a map object, and it is created in the
@@ -30,58 +36,9 @@ JOSM's native `Tags/Memberships` panel.
 
 ## The Object Schema Panel
 
-The help button in the panel's title bar (tooltip: *Open this panel's page on
-the documentation website*) opens this section. Step-by-step use of the panel
-is on the
-[Object Schema Panel]({{ '/airspace-editor/user-guide/schema-panel/' | relative_url }})
-page.
-
-`Object Schema` is the sidebar panel that lists the **complete** attribute set of
-whatever is selected - not just the tags the file happens to carry, but every
-attribute the object has, with the value the simulator would use for each one
-that is unset. This is what makes the
-[minimal-tagging rule]({{ '/airspace-editor/reference/tags-and-relations/' | relative_url }}#minimal-tagging-rule)
-usable: a file that
-carries only its required tags is not a file that hides its options, because the
-panel shows them all. Leaving defaults unwritten would hide them if
-Tags/Memberships were the only place to look, because that panel can only show
-tags that exist.
-
-Open it from **Windows > Object Schema**; it docks alongside Tags/Memberships,
-Selection, and Relations. The panel follows the current selection rather than
-object creation, so an object created last week inspects exactly like one
-created a second ago.
-
-Each row states where its value comes from:
-
-| Source | Meaning |
-| --- | --- |
-| `required` | Always written, and it cannot be cleared. |
-| `set by you` | Present in the file, and kept verbatim - including when it equals the simulator's own value. |
-| `simulator default` | Not in the file. The value shown is inherited from the simulator, which supplies it silently at load time. Rendered grey and italic, the way the panel greys a row nothing is written for. |
-
-Type a value into a `simulator default` row and it becomes yours: the panel writes
-it out, and the row turns into `set by you`. Editing a row writes the tag through
-an undoable command; blanking a row deletes the tag and the row goes back to
-`simulator default`. Selecting several objects of the same type shows the shared
-schema, renders disagreeing values as `<differs>`, and applies an edit to the
-whole selection. An empty selection and a mixed-type selection each show an
-explicit message.
-
-This is also the surface for a corridor's intermediate nodes - the waypoints,
-which the palette does not offer as an object because they are the corridor's
-geometry - and for CNS sites on the infrastructure layer.
-
-Every row is a real OSM tag of the selected object. Operation strategy is not
-part of the airspace network and this editor has no vocabulary for it. It lives
-in `config/operation_strategy.xml`, which **Configuration > Write Simulation
-Config** rewrites every time it runs, so hand edits to that file are overwritten
-the next time the dialog is used.
-
-The preset creation dialog is a second discovery surface: it still lists the
-complete schema, with each optional field labelled `[unset = X]`. Leaving those
-fields blank and clicking **Apply Preset** is the normal path and produces a
-valid object with the minimal tag set.
+The panel that lists every attribute of the selected object, inherited
+simulator values included, has its own page:
+[Object Schema Panel]({{ '/airspace-editor/user-guide/schema-panel/' | relative_url }}).
 
 ## Node Objects
 
@@ -116,8 +73,9 @@ Corridor ways carry `corridor_id` and are classified by `way_type`, the canonica
 
 Set `way_type` explicitly on every way: a way that omits it silently loads as a plain `corridor`.
 
-The older `corridor_type`, `priority_corridor`, and `direction` tags are retired.
-Use `way_type` for structural class and OSM way node order for direction.
+A way's node order is the corridor's direction. The older `corridor_type`,
+`priority_corridor`, and `direction` tags are retired. Use `way_type` for
+structural class and OSM way node order for direction.
 
 ## Shared Attributes
 
@@ -133,12 +91,13 @@ An attribute you do set is written even when its value equals the simulator defa
 
 ## Infrastructure Storage
 
-A CNS site is a geographic object, so its position and its vendor-level device parameters live together on one `<node>` of `network/infrastructure.osm`. That is an ordinary `.osm` layer, opened next to the airspace network, wired up as `input.infrastructure_file` and read directly by the simulator. Site node types are `comm_site`, `nav_site`, and `surv_site`.
+A CNS site is a geographic object, so its position and its device parameters
+live together on one `<node>` of `network/infrastructure.osm`, an ordinary
+`.osm` layer wired up as `input.infrastructure_file`. Site node types are
+`comm_site`, `nav_site`, and `surv_site`; `airspace_network.osm` carries no
+infrastructure content. Creating a site writes `node_type`, the generated
+`node_id`, the model key and `coverage_radius`, and nothing else.
 
-`airspace_network.osm` carries zero infrastructure content, and there is no join with any other file: everything about a site is on the site's own node, where the tag panel can show and edit it.
-
-Sites follow the same minimal-tagging rule as the airspace network. Creating one writes `node_type`, the generated `node_id`, the model key (`comm_model` / `nav_model` / `surv_model`, which selects the parameter block the simulator evaluates) and `coverage_radius` — nothing else. Every other device parameter is left unwritten and the simulator applies its own value at load time; the `Object Schema` panel covers the infrastructure layer, so unwritten parameters stay visible and editable there.
-
-`coverage_radius` is required rather than optional because the simulator defaults it to 0, and under `radius_decay` a radius of 0 means zero quality at every distance. Leaving it out would switch the site off, not inherit anything, so the editor always writes it and the validator treats its absence as an error.
-
-See [CNS Infrastructure]({{ '/airspace-editor/configuration/cns-infrastructure/' | relative_url }}) for the parameter vocabulary.
+See [CNS Infrastructure]({{ '/airspace-editor/configuration/cns-infrastructure/' | relative_url }})
+for the storage model, how a site reaches the simulation, and the parameter
+vocabulary.

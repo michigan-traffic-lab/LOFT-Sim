@@ -1,34 +1,11 @@
 ---
 layout: default
-title: Reference
-nav_title: Reference
+title: Page moved
 permalink: /airspace-editor/reference/
+redirect_to: /airspace-editor/
+search: false
 ---
 
-# Reference
+# Page moved
 
-Use these pages when checking a file, tag, relation, or integration contract rather than following a workflow.
-
-## Project Structure
-
-Lists the folders and files required by LOFT-Edit and the exported LOFT-Sim package.
-
-[Open Project Structure]({{ '/airspace-editor/reference/project-structure/' | relative_url }})
-
-## Tags and Relations
-
-Summarizes typed identifiers, node/way classification, route relations, and where simulator configuration belongs.
-
-[Open Tags and Relations]({{ '/airspace-editor/reference/tags-and-relations/' | relative_url }})
-
-## Validation Rules
-
-Lists the current `LOFT-V-*` rule IDs, severity, trigger condition, and the practical fix.
-
-[Open Validation Rules]({{ '/airspace-editor/reference/validation-rules/' | relative_url }})
-
-## Troubleshooting
-
-Covers common JOSM, project, validation, report, imagery, save, and dependency problems.
-
-[Open Troubleshooting]({{ '/airspace-editor/troubleshooting/' | relative_url }})
+This page is now [What is LOFT-Edit]({{ '/airspace-editor/' | relative_url }}).

@@ -16,10 +16,10 @@ fields of a vehicle type, set with a `<vType>` row in `demand_config.xml` (see
 
 ## Document Shape and Units
 
-This file is LOFT-Sim's `.sumocfg`, and it follows SUMO's configuration form: a
-section **groups**, and every setting is **its own element on its own line**
-carrying a `value` attribute.
+A section **groups** settings, and every setting is **its own element on its
+own line** carrying a `value` attribute:
 
+<!-- loft-xml: inside <simulation_config> -->
 ```xml
 <time>
   <begin value="0"/>
@@ -28,21 +28,11 @@ carrying a `value` attribute.
 </time>
 ```
 
-That is exactly how a `.sumocfg` writes `<net-file value="net.net.xml"/>` under
-`<input>`, and it is a **deliberate, scoped exception** to the rule that governs
-every other document in the tree, where one record is one element and its values
-are that element's own attributes
-(`<network_smoothing enabled="true" method="catmull_rom"/>`). The exception is
-scoped to this file because these are the few, top-level, frequently hand-edited
-settings that connect a scenario: one setting per line diffs cleanly, a comment
-attaches to the setting it explains, and anyone who has edited a `.sumocfg`
-already knows the shape. `additional.xml`, `demand_config.xml` and
-`operation_strategy.xml` keep the attribute-row form, and
-`tools/check_conventions.py` RULE-10 fails in **both** directions: an
-unconverted section here, or an option-style leaf leaking into one of those.
-
-`<output>` is the recorded exception inside the exception — see
-[Optional Outputs](#optional-outputs).
+Only this file uses that form. In `additional.xml`, `demand_config.xml` and
+`operation_strategy.xml`, one record is one element and its values are that
+element's own attributes
+(`<network_smoothing enabled="true" method="catmull_rom"/>`). `<output>` uses
+the record form in this file too; see [Optional Outputs](#optional-outputs).
 
 Rejections name the replacement rather than only the rule. A section still
 written in the attribute-row form is rejected with the option spelling of every
@@ -63,8 +53,8 @@ unit of every key is documented in the tables below.
 | `input.demand_file` | path | maintained scenario demand | Demand-arrival and request configuration |
 | `input.operation_strategy_file` | path | `""` | Optional V2 operation-strategy XML |
 | `input.background_osm_file` | path | `""` | Optional map context for LOFT-Edit and the viewer; the simulation never reads it |
-| `input.additional_file` | path | `""` | Optional additional configuration: network smoothing and the measured `corridor_overrides` table (vehicle types belong in `demand_config.xml` `<vTypes>`; a `<vehicle_types>` section here is rejected). Accepts a **comma-separated list**, read left to right, like SUMO's `additional-files` |
-| `input.infrastructure_file` | path | `""` | Optional CNS infrastructure `.osm` layer: one node per site, position and device parameters together |
+| `input.additional_file` | path | `""` | Optional additional configuration: network smoothing and the measured `corridor_overrides` table (vehicle types belong in `demand_config.xml` `<vTypes>`; a `<vehicle_types>` section here is rejected). Accepts a **comma-separated list**, read left to right, like SUMO's `additional-files`. See [Additional Configuration](../additional-config/) |
+| `input.infrastructure_file` | path | `""` | Optional CNS infrastructure `.osm` layer: one node per site, position and device parameters together. See [CNS Infrastructure File](../cns-infrastructure/) |
 | `runtime.gui` | boolean | `true` | Enable a viewer by default (the browser web viewer) |
 | `runtime.random_seed` | integer | `2002` | Repeatable stochastic seed |
 | `runtime.randomize_seed` | boolean | `false` | `true` ignores `runtime.random_seed` and seeds from the wall clock, unless a seed is passed to the session or ACI API (`random_seed=`). `loft-sim run` has no seed option |
@@ -80,41 +70,10 @@ Input paths are resolved relative to the selected simulation configuration.
 Keep scenario packages self-contained with sibling `config/`, `network/`, and
 `outputs/` directories.
 
-### `input.additional_file` takes a list
-
-`additional_file` accepts one filename or a **comma-separated list** of them,
-matching SUMO's `--additional-files` (whose documentation is explicit that "the
-files must be divided using ','"). Whitespace around the separator is trimmed, so
-a list can be written for readability:
-
-```xml
-<additional_file value="smoothing.xml, corridor_overrides.xml"/>
-```
-
-**Merge order** is document order: the files are read left to right, exactly as
-SUMO reads the option.
-
-**Collision rule:** a collision is an **error naming both files**, never
-last-one-wins.
-
-- A **singleton** section (`<network_smoothing>`) declared in two files is
-  rejected. Last-wins would silently discard a whole block you wrote, and a
-  field-by-field merge is not available either: an unset field in an additional
-  document means "take the default", not "keep the other file's value", so
-  merging field-wise would invent a configuration neither file describes.
-- A **row container** (`<corridor_overrides>`) is **unioned** —
-  splitting rows across files is the entire reason to accept several. But two
-  files with a row for the same `corridor_id` are rejected, because the premise
-  of splitting the list is that the parts describe different objects.
-  Repeating a row inside ONE file is still allowed: that is a deliberate
-  sequence in one document, not two files disagreeing. The later row replaces
-  the earlier one entirely; their fields are not merged.
-
-Every failure names the offending file, including a parse error and a missing
-file, because with several files in play an error that does not name one is
-nearly useless. `example/tutorials/cases/config_vehicle_type_override.xml` is the shipped
-demonstration: smoothing in `additional_smoothing.xml`, per-corridor CNS
-support in `additional_corridor_overrides.xml`, both listed and both applied.
+`input.additional_file` may name several files, read left to right; see
+[Several Additional Files](../additional-config/#several-additional-files) for
+the merge order and the rule that a collision between two files is an error
+naming both.
 
 An empty `operation_strategy_file` is valid. It selects no strategic model,
 Newell corridor/terminal following, FCFS controlled-junction sequencing, and
@@ -155,12 +114,9 @@ legs or infer them from a special corridor label.
 **Altitude datum.** Every altitude in the simulator — the network's node
 `altitude` tag, `separation.vertiport_clearance_altitude`, and the `z` of every
 reported state — is a height above the ground directly below the point, i.e.
-above ground level (AGL). See
-[Tag Units](../../airspace-network/#tag-units) for why, and
-`loft.core.osm_schema.ALTITUDE_DECLARATION` for the declaration the unit and
-the datum are recorded in together. There is no terrain model, so ground is a
-flat plane at 0 and AGL currently coincides with MSL; the convention is stated
-in advance so that adding terrain does not silently decide it.
+above ground level (AGL); see [Tag Units](../../airspace-network/#tag-units)
+for why. There is no terrain model, so ground is a flat plane at 0 and AGL
+currently coincides with MSL.
 
 For every route that begins or ends at a vertiport, the simulator derives
 departure/arrival terminal zones from path distance, nominal travel time, and
@@ -199,10 +155,13 @@ network properties. Local operational rules such as `min_headway`,
 `queue_gap`, sequencing, and reservation buffers belong in the operation
 strategy.
 
-The current simulation schema is strict: unknown sections and keys are errors.
-Legacy flat aliases and old `strategic_planning`, `tactical`, or `contingency`
-sections in `simulation_config.xml` must be migrated to the appropriate demand
-or operation-strategy file.
+The current simulation schema is strict: unknown sections and keys are errors,
+and a retired key or section is rejected with a message. A `<legacy>` element,
+for example, is rejected with a message naming the `archive/paper-reproduction`
+branch, which still has the nine reproduction pins the block held.
+[Upgrading Older Scenarios](../upgrading/#simulation-configuration) lists the
+retired flat keys, operation sections, per-vehicle keys and the `<legacy>`
+block with their replacements.
 
 ### Vehicle parameters are set per vehicle type
 
@@ -213,220 +172,50 @@ place to set them is a `<vType>` row in `demand_config.xml`; see
 [Vehicle types](../demand-config/#vehicle-types). A row that names a built-in
 type lists only the fields that change:
 
+<!-- loft-xml: inside <demand_config> -->
 ```xml
 <vTypes>
   <vType vehicle_type="hybrid" max_accel="3"/>
 </vTypes>
 ```
 
-The 28 per-vehicle `performance.*` and `dynamics.*` keys this file used to
-accept are retired. They never took effect: every vehicle type's profile defines
-each of them and the models read the profile, so a value set here was loaded and
-then ignored. A configuration that still sets one fails to load, and
+A configuration that still sets one of the 28 per-vehicle `performance.*` or
+`dynamics.*` keys this file used to accept fails to load, and
 `loft-sim validate` fails, with a message that names the key and shows the
-`<vType>` row that replaces it. `performance.min_ground_speed` becomes the
-`<vType>` attribute `min_airspeed`; every other key keeps its name.
-
-| Section | Retired keys |
-| --- | --- |
-| `performance` | `mass`, `payload`, `battery_capacity`, `max_speed_factor`, `min_ground_speed`, `max_accel`, `max_decel`, `max_vertical_accel`, `speed_response_time_constant`, `vertical_speed_response_time_constant`, `hover_power`, `quadratic_speed_power_coeff`, `cubic_speed_power_coeff`, `climb_power_coeff`, `turn_power_coeff` |
-| `dynamics` | `inertia_xx`, `inertia_yy`, `inertia_zz`, `reference_area`, `drag_coefficient_x`, `drag_coefficient_y`, `drag_coefficient_z`, `max_control_accel`, `attitude_time_constant`, `attitude_damping_ratio`, `max_roll`, `max_pitch`, `max_body_rate` |
-
-## The Removed `legacy` Block
-
-`<legacy>` used to hold nine boolean *reproduction pins*. Each restored a
-measured defect so that the published case study kept reproducing the numbers it
-was printed with, while the defect stayed corrected everywhere else.
-
-**They are gone.** This simulator has only the corrected behaviour, so there is
-nothing left for a pin to select, and a configuration carrying a `<legacy>`
-element is rejected with a message naming the branch that still has them:
-
-```
-Retired simulation configuration key(s): legacy. Use the canonical nested
-configuration schema. The <legacy> reproduction pins are removed: this
-simulator has only the corrected behaviour, so no configuration can select the
-old one. To reproduce the numbers published in the paper, check out the branch
-'archive/paper-reproduction', which is frozen with the pins in place.
-```
-
-What each pin restored, and where the corrected behaviour now lives:
-
-| Removed key | Restored | Corrected in |
-| --- | --- | --- |
-| `forward_only_corridor_tangent` | Corridor tangent from a forward-only 1 m lookahead, which has zero extent at the corridor end and falls back to a due-East direction | `loft/core/corridor_frame.py` |
-| `stale_corridor_frame_estimate` | A held state estimate that keeps the previous corridor's along-track frame until the estimator's next refresh | `loft/core/agent.py` |
-| `tactic_dt_is_dynamics_substep` | The tactic layer receiving the dynamics sub-step as its `dt` while the command it returns is held for the whole control period | `loft/core/agent.py` |
-| `half_window_curvature` | Planned curvature computed as `angle / (2 * window)`, half the true value, so corridors plan at twice the turn-feasible speed | `loft/mission/speed_profile.py` |
-| `fixed_node_turn_radius` | One global 15 m node turn radius for every vehicle type instead of the profile's own `v / omega` | `loft/mission/speed_profile.py` |
-| `binary_node_turn_cap` | The node turn cap as a binary cliff at 15 deg instead of a cap continuous in the turn angle | `loft/mission/speed_profile.py` |
-| `float_exact_rate_gates` | Estimation/control/comm rate gates compared float-exactly against an accumulated clock, halving every cadence whose period equals the macro step | `loft/core/cadence.py` |
-| `bounds_anchored_projection` | The simulation frame anchored to the `<bounds>` display extent instead of the network's node extent | `loft/core/projection.py` |
-| `per_sample_filter_gains` | Estimator blend weights applied per sample, so the filter's response followed `estimation.update_rate` | `loft/estimation/estimator.py` |
+`<vType>` row that replaces it.
+[Upgrading Older Scenarios](../upgrading/#vehicle-parameters-moved-to-vtype)
+lists the 28 keys.
 
 ## Optional Infrastructure Support
 
-A scenario has up to three coordinated input files:
+CNS support enters a run through two optional inputs:
 
-| File | Input key | Carries |
-| --- | --- | --- |
-| `network/airspace_network.osm` | `input.network_file` | The airspace network. ZERO infrastructure content |
-| `network/infrastructure.osm` | `input.infrastructure_file` | The CNS sites: position AND device parameters, together on one node per site |
-| `config/additional.xml` | `input.additional_file` | Network smoothing and the non-geographic `corridor_overrides` measurement table |
+- `input.infrastructure_file` names the CNS infrastructure layer, an `.osm`
+  file with one node per site. Its format, and how the simulator turns the
+  sites into per-corridor quality and network-aggregate `uncertainty` values,
+  are described in [CNS Infrastructure File](../cns-infrastructure/). A key
+  you write in the `uncertainty` section always keeps your value; derived
+  values fill only the keys left unset.
+- `input.additional_file` can carry a measured `<corridor_overrides>` table.
+  Its keys, and the precedence of measured, derived and configured values, are
+  described under
+  [Measured corridor overrides](../additional-config/#measured-corridor-overrides).
 
-A CNS site is a geographic object, so its position and its parameters live on
-the same element of the same file. `infrastructure.osm` is a normal OSM
-document — JOSM opens it as another layer next to the airspace network — with
-one `<node>` per site carrying `lat`/`lon`, a `node_id` tag, a `node_type` tag
-in `comm_site` / `nav_site` / `surv_site` (which
-selects the support dimension), and every device parameter as an ordinary node
-tag:
-
-```xml
-<osm version='0.6'>
-  <bounds minlat='42.281' minlon='-83.735' maxlat='42.308' maxlon='-83.695'/>
-  <node id='-29001' lat='42.29415' lon='-83.7139'>
-    <tag k='node_id' v='site_comm_ncrc'/>
-    <tag k='node_type' v='comm_site'/>
-    <tag k='comm_model' v='ppp_2d_sinr'/>
-    <tag k='comm_protocol' v='cellular_c2_simplified'/>
-    <tag k='coverage_radius' v='1300'/>
-    <tag k='transmit_power' v='33'/>
-    <tag k='path_loss_exponent' v='2.8'/>
-    <tag k='channel_load' v='0.35'/>
-    <tag k='channel_group' v='medical_c2'/>
-  </node>
-  <node id='-29002' lat='42.2989' lon='-83.7128'>
-    <tag k='node_id' v='site_nav_rtk_ncrc'/>
-    <tag k='node_type' v='nav_site'/>
-    <tag k='nav_model' v='rtk_single_base'/>
-    <tag k='coverage_radius' v='1500'/>
-    <tag k='rtk_baseline_midpoint' v='1800'/>
-    <tag k='rtk_baseline_transition' v='500'/>
-    <tag k='rtk_correction_quality' v='0.98'/>
-    <tag k='rtk_correction_link_quality' v='0.97'/>
-  </node>
-  <node id='-29003' lat='42.2896' lon='-83.7208'>
-    <tag k='node_id' v='site_surv_medical'/>
-    <tag k='node_type' v='surv_site'/>
-    <tag k='surv_model' v='remote_id_network_receiver'/>
-    <tag k='coverage_radius' v='1300'/>
-    <tag k='remote_id_d50' v='1400'/>
-    <tag k='remote_id_transition' v='300'/>
-    <tag k='remote_id_base_latency' v='1.0'/>
-    <tag k='remote_id_latency_std' v='0.6'/>
-    <tag k='backend_success_rate' v='0.96'/>
-  </node>
-</osm>
-```
-
-These are the three sites of `example/scenarios/sample_demo/network/infrastructure.osm`.
-Site positions are real coordinates: a site far from every corridor of the
-network loads without a message but supports nothing.
-
-There is no join with any other file. Site positions are projected into the
-loaded network's frame, so the two layers share one coordinate system. Ways and
-relations in the infrastructure file are ignored (one warning), as are nodes
-whose `node_type` is not a CNS site type. Parameter names are the canonical
-spellings without a unit suffix (`coverage_radius`, `core_radius`,
-`max_update_rate`, `rtk_baseline_midpoint`, `remote_id_d50`,
-`source_position_error_std`, `base_latency`, `remote_id_base_latency`, ...).
-Unknown tags are ignored.
-Vehicle-velocity error stds cannot be set; the models use built-in
-defaults.
-
-At session start the simulator evaluates every site's device model
-(`radius_decay`, `rtk_single_base`, `ppp_2d_sinr` with
-`finite_blocklength_direct`/`cellular_c2_simplified`, and
-`remote_id_network_receiver`) along each corridor of the loaded network and
-derives the resulting support conditions: navigation error stds, communication
-latency/loss/update rate, and surveillance parameters including
-`coverage_corridor_ids`.
-
-The airspace network file carries no infrastructure content. A stray CNS node
-left in an old network file is harmless: no airspace way references it, so it
-stays inert context like any other unused node. The former
-`input.infrastructure_support_file` JSON sidecar input was removed;
-configurations that still name it fail strict validation.
-
-### Corridor-resolved quality vs. network-aggregate error parameters
-
-Support resolution is split into two channels:
-
-- **Quality channel — corridor-resolved.** Each runtime corridor gets its own
-  comm/nav support record, attached to the corridor at session start
-  (`corridor.infrastructure_support` with `comm_quality`, `nav_quality`, and
-  the per-corridor comm latency/loss/update-rate and nav error-std metrics).
-  The environment model uses the corridor's `comm_quality` / `nav_quality` as
-  the base quality for vehicles flying that corridor, so a corridor outside a
-  device's coverage is NOT boosted by sites elsewhere — it keeps the
-  no-coverage baseline (the environment model's base qualities as configured,
-  i.e. `base_nav_quality = 1.0` and `base_comm_quality` from the configured
-  `uncertainty.comm.packet_loss_prob`, before any derived aggregate).
-  Environment modifiers (altitude, traffic density, wind) still degrade the
-  corridor baseline at runtime: infrastructure sets the baseline, the
-  environment degrades it.
-- **Error-std / latency parameter block — network aggregate.** The
-  `uncertainty.nav.*` error stds and the `uncertainty.comm.*`
-  latency/loss/update-rate settings consumed inside the estimator and the
-  communication laws remain ONE network-wide aggregate (averaged across
-  covered corridors, exactly as the editor's export used to write them).
-  Making these per-corridor is deferred to a later stage.
-
-### Measured corridor overrides
-
-Measured per-corridor support is a table keyed by `corridor_id`, not a
-geographic object, so it stays in the additional configuration rather than
-moving to the infrastructure layer. It may be used alongside (or instead
-of) an infrastructure file:
-
-```xml
-<corridor_overrides>
-  <corridor corridor_id="c3" comm_quality="0.9" nav_quality="0.85"/>
-</corridor_overrides>
-```
-
-All keys are optional per corridor. Only `comm_quality` and `nav_quality`
-change a run today: each sets the base quality of vehicles on that corridor
-(values outside `[0, 1]` are clamped). The other recognized keys,
-`comm_latency_mean`, `comm_latency_std`, `comm_packet_loss_prob`,
-`comm_update_rate`, `nav_position_error_std`, `nav_velocity_error_std` and
-`nav_altitude_error_std`, are accepted and stored on the corridor's support
-record, but no model reads them yet. Quality values are measurements you
-supply: they take highest precedence for that corridor and are never degraded
-by other sites' derivation (environment modifiers still apply at runtime —
-measurements are a baseline). A scenario with only
-`corridor_overrides` and no infrastructure file is valid (pure measured mode).
-Unknown corridor ids produce one warning and are skipped; unknown metric keys
-produce one warning and are ignored.
-
-Overrides key on **runtime** corridor ids. If the loader auto-split a way at
-interior boundary nodes, the original id names segment 1 only; the simulator
-prints an informative note listing the `__sN` sibling segment ids so you can
-add entries for them if the whole way was measured.
-
-### Precedence
-
-Per corridor and key (quality channel): measured `corridor_overrides` value >
-derived-from-sites value > global/base config (no-coverage fallback). For the
-network-aggregate `uncertainty` section: any key explicitly written in
-`simulation_config.xml` always keeps the value written there; derived values only
-fill keys left unset. With no infrastructure file and no `corridor_overrides`
-configured, nothing is derived and behavior is bit-identical to a run without
-infrastructure support.
+The airspace network file carries no infrastructure content.
 
 ## Optional Smoothing
 
 When `input.additional_file` enables `network_smoothing`, the canonical method
 names are `catmull_rom`, `bspline`, `nurbs`, and `chaikin`. Historical aliases
 such as `B_Spline` or `B-Spline` are rejected. See
-[Additional Configuration](../vehicle-profile-config/#network-smoothing) for
+[Additional Configuration](../additional-config/#network-smoothing) for
 the full attribute list, including `preserve_vertiport_interfaces` and
 `blend_endpoint_tangents`.
 
 Output spacing is set by one scale-free knob, `resolution`, in metres. The
-absolute point counts `num_points` and `samples_per_segment` no longer exist
-and are rejected with a message naming the replacement.
+absolute point counts `num_points` and `samples_per_segment` are rejected with
+a message naming the replacement (see
+[Removed Smoothing Attributes](../upgrading/#removed-smoothing-attributes)).
 
 With `smooth_z=false`, smoothing changes XY and restores altitude by original
 3D arc length. With `smooth_z=true`, it smooths XYZ and holds each altitude
@@ -436,17 +225,14 @@ waypoint `smoothing_weight` and `smoothing_anchor` metadata.
 ## Optional Outputs
 
 `<output>` holds **one element per output kind**, and the element **name is the
-kind** — SUMO-style, the way a `.sumocfg` writes `<summary-output/>`,
-`<fcd-output/>` and `<tripinfo-output/>`. There is no `kind` attribute. Each kind
-is named after the root tag of the document it writes, which is the one rule that
-produces all seven names. Omit an element to disable that output entirely.
+kind**; there is no `kind` attribute. Each kind is named after the root tag of
+the document it writes. Omit an element to disable that output entirely.
 
-An output row carries several parameters, so it is a **record** and keeps the
-attribute-row form. Its path attribute is `file`, which is what SUMO calls the
-path of an output definition (`<edgeData id="..." file="..." begin="..."
-end="..." period="..."/>`), and its sampling window is `begin` / `end` /
-`interval` — SUMO spells the last one `period`.
+An output element is a record: its parameters are attributes. The path is
+`file`; the sampling window, for the outputs that have one, is `begin` /
+`end` / `interval` (see the table below).
 
+<!-- loft-xml: inside <simulation_config> -->
 ```xml
 <output>
   <summary_output file="../outputs/summary.xml" interval="60"/>
@@ -463,7 +249,7 @@ end="..." period="..."/>`), and its sampling window is `begin` / `end` /
 | `preflight_schedule` | `file` | Strategic 4D schedule metadata |
 | `corridor_output` | `file`, `begin`, `end`, `interval` (s, default `60`) | Per-corridor state rows |
 | `element_output` | `file`, `begin`, `end`, `interval` (s, default `60`) | Monitored network-operation element state |
-| `safety_metrics_output` | `file`, `begin`, `end` (s), `separation_threshold` (m) | Separation and queueing diagnostics; the threshold defaults to `separation.safe_headway` |
+| `safety_metrics_output` | `file`, `begin`, `end` (s), `separation_threshold` (m) | Separation and queueing diagnostics; the threshold, the distance below which two vehicles count as a separation violation, defaults to `separation.safe_headway` |
 
 ### Where output files are written
 
@@ -499,24 +285,11 @@ kind, and the rejection says which:
 - `preflight_schedule` is resolved before the simulation clock advances, so no
   part of a window applies to it.
 
-Because the kind is the element name, the generated XSD declares exactly the
-parameters each kind honours — the previous `<file kind="..."/>` shape forced the
-union of every kind's attributes onto one row, since XSD 1.0 cannot make an
-attribute conditional on another attribute's value.
-
-### Rejected spellings
-
-| Retired | Replacement |
-| --- | --- |
-| `<file kind="..." path="..."/>` | the per-kind element, with `file="..."` |
-| `<summary .../>` | `<summary_output .../>` |
-| `<fcd .../>` | `<fcd_output .../>` |
-| `<tripinfo .../>` | `<tripinfo_output .../>` |
-| `<safety_metrics .../>` | `<safety_metrics_output .../>` |
-| `path="..."` | `file="..."` |
-
 A duplicate element, an unknown kind, and a parameter the kind cannot honour are
-all hard errors.
+all hard errors. Older spellings (`<file kind="..." path="..."/>`, the short
+kind names such as `<summary/>`, and the `path` attribute) are rejected with the
+replacement named; [Output Spellings](../upgrading/#output-spellings) lists
+them.
 
 Output *column* names follow the same unit convention as configuration keys:
 SI base units are implicit and carry no suffix (`x`, `speed`, `energy`), and
@@ -555,17 +328,38 @@ only a non-SI unit is named, spelled out in full (`density_per_km`). See
 </simulation_config>
 ```
 
-## Validate and Inspect
-
-```bash
-loft-sim validate -c example/scenarios/default/config/simulation_config.xml
-loft-sim dump-effective-config -c example/scenarios/default/config/simulation_config.xml
-```
-
-`dump-effective-config` expands the simulation configuration. During full run
-construction the optional operation strategy is resolved and bound to the
-loaded network. An attached controller can inspect the complete runtime result
-with `aci.simulation.getResolvedConfiguration()`.
-
-Continue with [Operation Strategy Configuration](../operation-strategy/) and
+To check a configuration and print it with every default filled in, see
+[Validate and Inspect](../#validate-and-inspect). Continue with
+[Operation Strategy Configuration](../operation-strategy/) and
 [Demand Configuration](../demand-config/).
+
+<details markdown="1">
+<summary>Design notes</summary>
+
+**One element per setting.** This file is LOFT-Sim's `.sumocfg` and follows
+SUMO's configuration form, which writes `<net-file value="net.net.xml"/>` under
+`<input>`. It is a deliberate exception, scoped to this file, to the rule that
+one record is one element whose values are its attributes. These are the few,
+top-level, frequently hand-edited settings that connect a scenario: one setting
+per line diffs cleanly, a comment attaches to the setting it explains, and
+anyone who has edited a `.sumocfg` already knows the shape.
+`tools/check_conventions.py` RULE-10 enforces the split in both directions: it
+fails on a section here that is not in the option form, and on an option-style
+leaf in `additional.xml`, `demand_config.xml` or `operation_strategy.xml`.
+
+**`<output>` names the kind.** `<output>` is the recorded exception inside the
+exception. Its elements are named the way a `.sumocfg` writes
+`<summary-output/>`, `<fcd-output/>` and `<tripinfo-output/>`, and naming each
+kind after the root tag of the document it writes is the one rule that
+produces all seven names. An output carries several parameters, so it is a
+record and keeps the attribute form. `file` is what SUMO calls the path of an
+output definition (`<edgeData id="..." file="..." begin="..." end="..."
+period="..."/>`); SUMO spells `interval` as `period`. Because the kind is the
+element name, the generated XSD declares exactly the parameters each kind
+honours.
+
+**Altitude datum.** `loft.core.osm_schema.ALTITUDE_DECLARATION` records the
+altitude unit and the AGL datum together. The datum is stated now, while there
+is no terrain model, so that adding terrain does not silently decide it.
+
+</details>

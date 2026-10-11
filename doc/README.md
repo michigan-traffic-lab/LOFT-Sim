@@ -44,10 +44,25 @@ doc/
   documentation.md       documentation home ("Introduction")
   getting-started.md     install, run the sample, understand a scenario, build your own
   installation.md        LOFT-Sim + LOFT-Edit installation and environment binding
+  glossary.md            terms used across the site, linked from the pages that use them
+  troubleshooting.md     Troubleshooting & FAQ for the simulator and the setup
   tutorials.md, tutorials/        simulator tutorials (first run, config files, ACI)
-  airspace-editor.md, airspace-editor/   LOFT-Edit manual (user guide, configuration, reference)
-  simulation.md, simulation/      simulator manual (architecture, models, CLI, viewer, batch, outputs)
-  configuration.md, configuration/ input-file reference (simulation, demand, strategy, additional)
+  airspace-editor.md, airspace-editor/   LOFT-Edit manual, grouped in docs_nav.yml as
+                         Get started / How-to / Reference:
+    user-guide/          the end-to-end workflow, workflow checklist, create a
+                         project, drawing, presets, Object Schema panel, routes,
+                         demand panel, validation, export, locate, filter
+    configuration/       CNS infrastructure, smoothing, simulation configuration
+                         and demand pages of the editor
+    network-editing/objects.md   Airspace Objects (reference)
+    reference/           tags and relations, project structure, validation rules
+    tutorials/real-world-project.md, visualization.md, troubleshooting.md
+  simulation.md, simulation/      simulator manual (Running simulations: CLI, viewer,
+                         example cases, batch, outputs; Concepts: architecture,
+                         traffic model, model library)
+  configuration.md, configuration/ input-file reference (simulation, demand, operation
+                         strategy, additional, CNS infrastructure file, upgrading
+                         older scenarios)
   airspace-network.md    the OSM network contract read by the loader
   aci.md, aci/           Airspace Control Interface reference
 ```
@@ -58,12 +73,38 @@ Every page carries `permalink:` front matter; internal links use
 
 When a page moves, keep its old file as a redirect stub: front matter
 `layout: default`, the OLD `permalink`, `redirect_to:` the new URL and
-`search: false`, plus one line linking the new page. Old bookmarks keep
-working, and so do the panel help buttons of LOFT-Edit releases already
-installed, which open fixed URLs (`HelpLinks.java` in the LOFT-Edit plugin).
-The redirect keeps the URL's `#fragment`. `airspace-editor/network-authoring.md`,
-`airspace-editor/network-authoring/` and `simulation/traffic-model-architecture.md`
-are such stubs.
+`search: false`, plus one line linking the new page. Point `redirect_to` at a
+real page, never at another stub, and link the new page directly everywhere
+else (navigation, other pages, `HelpLinks.java`). Old bookmarks keep working,
+and so do the panel help buttons of LOFT-Edit releases already installed,
+which open fixed URLs (`HelpLinks.java` in the LOFT-Edit plugin).
+
+The redirect script in `_layouts/default.html` appends the incoming
+`#fragment` only when `redirect_to` has none, so an old deep link lands on the
+same section of the new page. A `redirect_to` that names a section itself
+(`.../cns-infrastructure/#from-site-to-simulation-effect`) is used as written
+and the incoming `#fragment` is dropped: that stub stands for one section of
+the new page, and the target URL never gets two fragments.
+
+The stubs, and the page each one redirects to (also listed for readers under
+"Documentation Addresses" in `configuration/upgrading.md`):
+
+| Stub file | Redirects to |
+| --- | --- |
+| `airspace-editor/cns-infrastructure-structure.md` | `/airspace-editor/configuration/cns-infrastructure/#from-site-to-simulation-effect` |
+| `airspace-editor/configuration.md` | `/airspace-editor/reference/project-structure/` |
+| `airspace-editor/network-authoring.md` | `/airspace-editor/network-editing/objects/` |
+| `airspace-editor/network-authoring/objects.md` | `/airspace-editor/network-editing/objects/` |
+| `airspace-editor/network-authoring/routes-and-smoothing.md` | `/airspace-editor/user-guide/create-routes/` |
+| `airspace-editor/network-editing.md` | `/airspace-editor/network-editing/objects/` |
+| `airspace-editor/network-editing/routes-and-smoothing.md` | `/airspace-editor/user-guide/create-routes/` |
+| `airspace-editor/reference.md` | `/airspace-editor/` |
+| `airspace-editor/tutorials.md` | `/airspace-editor/tutorials/real-world-project/` |
+| `airspace-editor/user-guide.md` | `/airspace-editor/` |
+| `airspace-editor/validation.md` | `/airspace-editor/user-guide/validate/` |
+| `configuration/vehicle-profile-config.md` | `/configuration/additional-config/` |
+| `simulation/aci-runtime-control.md` | `/aci/` |
+| `simulation/traffic-model-architecture.md` | `/simulation/architecture/` |
 
 The product page uses small, editable SVG illustrations for airspace resources
 and vehicle execution. Resource and vehicle readouts are labeled illustrative;
@@ -107,8 +148,9 @@ The same units are reported one-per-test by `tests/test_doc_examples.py`, so
   are imported by the scripts anyway.
 - Every ```` ```python ```` block in `README.md` and in every `.md` file under
   `doc/` and `example/`. Blocks in other languages are never executed:
-  ```` ```bash ````, ```` ```xml ```` and ```` ```text ```` blocks are
-  illustrative by nature and have no runner.
+  ```` ```bash ```` and ```` ```text ```` blocks are illustrative and have no
+  runner. ```` ```xml ```` blocks are not executed either, but they are
+  validated; see [XML blocks](#xml-blocks).
 
 ### Marking a block
 
@@ -128,6 +170,35 @@ single script the reader ends up with.
 
 Documentation blocks that start an ACI session pass `gui=False` explicitly so
 that neither a reader nor CI opens the browser viewer by accident.
+
+`tests/test_doc_examples.py` also guards the guard: it fails when fewer than
+10 runnable documentation blocks are found. Keep complete, runnable sessions
+on the pages (for example the Minimal Example of the request domain) rather
+than marking them `skip`.
+
+### XML blocks
+
+`tests/test_doc_xml_blocks.py` validates every ```` ```xml ```` block under
+`doc/` and in `README.md` against the XSD in `schema/` that its root element
+selects (the table `ROOT_TO_SCHEMA` in `tools/generate_xsd.py`). A fragment or
+an OpenStreetMap snippet needs a directive, written like the `loft-example`
+ones on the line immediately before the opening fence:
+
+```text
+<!-- loft-xml: inside <simulation_config> -->
+<!-- loft-xml: inside <demand_config><flows> -->
+<!-- loft-xml: inside <operation_strategy strategy_id="example" schema_version="2.0"> -->
+<!-- loft-xml: illustrative - reason the block has no LOFT schema -->
+```
+
+`inside` wraps the fragment in the named elements, outermost first and with
+any attributes the schema requires, before validating it. `illustrative`
+skips the block; the reason is mandatory, and it is meant for OpenStreetMap
+data, which no LOFT schema covers. A block with no schema and no directive
+fails. The schema accepts any string as an ID, so give an `element_id` in an
+operation-strategy example a real value from a shipped network, such as
+`example/scenarios/default/`: a run rejects an `element_id` that matches no
+element.
 
 ## Maintenance checklist
 

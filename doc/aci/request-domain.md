@@ -178,11 +178,11 @@ unless the strategy sets another value).
 
 | Command | Python method |
 | --- | --- |
-| Accept a request, optionally scheduling/routing it | `aci.request.confirm(requestID, scheduled_departure_time=None, route=None, reason="aci")` |
-| Hold a request in the pending set | `aci.request.hold(requestID, until=None, reason="aci")` |
-| Delay by `delay` seconds from the later of the current schedule and the current time, or set an absolute `scheduled_departure_time` | `aci.request.delay(requestID, delay=None, scheduled_departure_time=None, reason="aci")` |
-| Reject a request as an operator decision | `aci.request.decline(requestID, reason="aci")` |
-| Withdraw an ACI-submitted request as its demand owner | `aci.request.cancel(requestID, reason="aci")` |
+| Accept a request, optionally scheduling/routing it | `aci.request.confirm(requestID, *, scheduled_departure_time=None, route=None, reason="aci")` |
+| Hold a request in the pending set | `aci.request.hold(requestID, *, until=None, reason="aci")` |
+| Delay by `delay` seconds from the later of the current schedule and the current time, or set an absolute `scheduled_departure_time` | `aci.request.delay(requestID, *, delay=None, scheduled_departure_time=None, reason="aci")` |
+| Reject a request as an operator decision | `aci.request.decline(requestID, *, reason="aci")` |
+| Withdraw an ACI-submitted request as its demand owner | `aci.request.cancel(requestID, *, reason="aci")` |
 | Return to the internal/default decision | `aci.request.clearDecisionOverride(requestID)` |
 
 State-changing methods return a structured result dictionary. These commands
@@ -212,19 +212,31 @@ each request once (as in the example below) decides that request again.
 
 ## Minimal Example
 
-This is the body of a control loop, not a whole program; it assumes a session
-started as shown in [Session lifecycle](../lifecycle/).
+A complete session on the bundled `default` scenario, run from the repository
+root. On every step it confirms the pending requests whose priority rank is
+above 0 and delays the others by 30 s. The start options are described in
+[Session lifecycle](../lifecycle/).
 
-<!-- loft-example: skip - control-loop body, assumes an open session -->
 ```python
-for request_id in aci.request.getPendingIDList():
-    if aci.request.getDecisionOverride(request_id) is not None:
-        continue  # already decided on an earlier step
-    priority = aci.request.getPriority(request_id)
-    if priority["rank"] > 0:
-        aci.request.confirm(request_id)
-    else:
-        aci.request.delay(request_id, delay=30)
+from loft import aci
+
+aci.start(
+    config_file="example/scenarios/default/config/simulation_config.xml",
+    gui=False,
+)
+try:
+    for _ in range(500):
+        for request_id in aci.request.getPendingIDList():
+            if aci.request.getDecisionOverride(request_id) is not None:
+                continue  # already decided on an earlier step
+            priority = aci.request.getPriority(request_id)
+            if priority["rank"] > 0:
+                aci.request.confirm(request_id)
+            else:
+                aci.request.delay(request_id, delay=30)
+        aci.simulationStep()
+finally:
+    aci.close()
 ```
 
 The `getDecisionOverride()` guard decides each request once. Without it, the

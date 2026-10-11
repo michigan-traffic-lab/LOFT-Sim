@@ -30,11 +30,9 @@ point (vehicles per km). Higher values lower `nav_quality` and
 `environment.comm_quality_density_penalty` settings.
 
 The arguments after `x, y, z` are keyword-only: write
-`getSample(x, y, z, time=10.0)`, not `getSample(x, y, z, 10.0)`. ACI commands
-follow the same convention. Their optional arguments, such as `reason`,
-`until`, `duration`, `delay` and `scheduled_departure_time`, are
-keyword-only, while required values such as a speed, a rule or a capacity are
-positional.
+`getSample(x, y, z, time=10.0)`, not `getSample(x, y, z, 10.0)`. Every
+optional argument of an ACI command works this way; see
+[IDs and method conventions]({{ '/aci/' | relative_url }}#aci-conventions).
 
 In a scenario with a CNS infrastructure layer (`input.infrastructure_file`),
 each corridor carries its own navigation and communication quality, and a
@@ -47,7 +45,7 @@ vehicle on that corridor experiences.
 
 | Command | Python method |
 | --- | --- |
-| Override supported runtime environment/CNS inputs | `aci.environment.setOverride(...)` |
+| Override supported runtime environment/CNS inputs | `aci.environment.setOverride(*, ...)` |
 | Return selected or all values to the configured model | `aci.environment.clearOverride(*parameter_names)` |
 
 `setOverride()` accepts only these explicit keyword arguments:

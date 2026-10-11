@@ -112,15 +112,11 @@ The strategic layer decides how requests are admitted, delayed, assigned, or
 scheduled. It does not generate demand. Arrival processes belong exclusively
 to the demand input.
 
-Canonical built-in models are:
-
-| Model | Behavior |
-| --- | --- |
-| `4d_volume` | Build a conflict-free route/departure schedule with 4D reservations |
-| `4d_volume_opt` | Use the same reservation constraints while optimizing request order with seeded local search |
-| `capacity_limited_departure` | Hold and release requests under route/origin/resource capacity meters |
-| `element_centric_dcb` | Admit requests only when projected element/time-window capacity envelopes remain feasible |
-| `element_centric_dcb_opt` | Batch (announced-ahead) element-centric DCB that optimizes the request booking order with the same seeded local search as `4d_volume_opt` |
+`<strategic model="...">` names one of the built-in models: `4d_volume`,
+`4d_volume_opt`, `capacity_limited_departure`, `element_centric_dcb` or
+`element_centric_dcb_opt`. What each one does is described under
+[Strategic Models](../../simulation/model-library/#strategic-models) in the
+Default Model Library.
 
 There is no `none` model name. Omit `<strategic>` (or leave it empty) to select
 no strategic operation. `poisson` is a demand-arrival model, not a strategic
@@ -128,9 +124,7 @@ model. ACI is a runtime interface and is not a strategic model either.
 
 Model parameters belong below `<strategic><parameters>`. Only the keys listed
 in the [Strategic Parameter Reference](#strategic-parameter-reference) below
-are accepted; anything else is rejected while loading the file. Behavioral
-descriptions of each model live in the
-[Default Model Library](../../simulation/model-library/).
+are accepted; anything else is rejected while loading the file.
 
 `max_flights` is a strategic **admission cap**, not a demand-generation limit.
 Every request from the demand input is still created in the request ledger;
@@ -269,13 +263,14 @@ file.
 attribute-style rows. A `<class>` row is keyed by `name`; an `<element>` row is
 keyed by `element_id`.
 
+<!-- loft-xml: inside <operation_strategy strategy_id="example" schema_version="2.0"> -->
 ```xml
 <tactical>
   <class_defaults>
     <class name="corridor" min_headway="60" />
   </class_defaults>
   <element_overrides>
-    <element element_id="hospital_merge" sequencing_rule="fcfs" />
+    <element element_id="intersection_001" sequencing_rule="fcfs" />
   </element_overrides>
 </tactical>
 ```
@@ -348,35 +343,19 @@ the XML/internal result remains in force. See the [ACI Reference](../../aci/).
 
 ## Migrating Old Files
 
-Old `operating_policy.xml` files must be converted once:
-
-| Old | V2 |
-| --- | --- |
-| `<operating_policy>` | `<operation_strategy>` |
-| `<strategy_id>` child element | `strategy_id` attribute on `<operation_strategy>` |
-| `input.operating_policy_file` | `input.operation_strategy_file` |
-| `<strategic><mode>` | `model` attribute: `<strategic model="...">` |
-| `capacity_per_hour` | `default_capacity_per_hour` |
-| Strategic/contingency values beside the model | Move them into `<parameters>` |
-| Tactical module values directly below `<tactical>` | Move them into `<defaults>` |
-| `preflight_4d` | `4d_volume` |
-| `poisson` strategic mode | Configure the arrival process in the demand file; omit `<strategic>` |
-| `external_policy` / `external_aci` | Remove; ACI requires no XML selection |
-| Retired shared-ID field in `element_overrides` | `element_id` attribute on the `<element>` row (value is the element's semantic `node_id` or `corridor_id`) |
-
-A file that still writes values as element text
-(`<strategy_id>demo</strategy_id>`, `<model>4d_volume</model>`,
-`<parameters><planning_horizon>600</planning_horizon></parameters>`) loads with
+An `operating_policy.xml` file from an older version, and its old element and
+model names, must be converted once;
+[Upgrading Older Scenarios](../upgrading/#operation-strategy) maps each of them
+to its current form. A file that still writes values as element text loads with
 the same values for now, but prints one warning per file, and
-`schema/operation_strategy.xsd` rejects it. Move every value into an attribute,
-as in the example at the top of this page.
+`schema/operation_strategy.xsd` rejects it.
 
-The network loader ignores legacy operation tags in OSM: it prints one warning
-per affected element and never applies their values. A two-dimensional network
-whose corridor nodes carry no altitude is rejected. Use the one-time network
-migration tool to extract valid local rules into the operation-strategy file and
-to materialize explicit 3D paths for old two-dimensional networks.
-The simulator does not infer an operation strategy or silently insert vertical
+The network loader ignores operation tags in an OSM network, with one warning
+per affected element, and rejects a two-dimensional network whose corridor
+nodes carry no altitude. `scripts/migrate_legacy_network.py` moves the
+supported tags into this file and writes the explicit 3D path; see
+[Migrate an Older Network](../upgrading/#migrate-an-older-network). The
+simulator does not infer an operation strategy or silently insert vertical
 geometry at runtime.
 
 ## Validate

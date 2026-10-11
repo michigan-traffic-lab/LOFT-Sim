@@ -33,8 +33,8 @@ is not exposed as an ACI domain.
 
 | Command | Python method |
 | --- | --- |
-| Set an ACI closed override | `aci.junction.close(junctionID, duration=None, reason="aci")` |
-| Set an ACI open override | `aci.junction.open(junctionID, reason="aci")` |
+| Set an ACI closed override | `aci.junction.close(junctionID, *, duration=None, reason="aci")` |
+| Set an ACI open override | `aci.junction.open(junctionID, *, reason="aci")` |
 | Return to baseline closure state | `aci.junction.clearClosureOverride(junctionID)` |
 | Override the local tactical rule | `aci.junction.setTacticalRule(junctionID, rule)` |
 | Return to the operation-strategy/internal rule | `aci.junction.clearTacticalRule(junctionID)` |

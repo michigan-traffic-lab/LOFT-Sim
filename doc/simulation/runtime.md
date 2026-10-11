@@ -27,26 +27,21 @@ scenario in the browser viewer. Headless mode is the reproducible way to
 generate outputs; this scenario writes XML outputs to
 `example/scenarios/default/outputs/preflight/`.
 
-For independent random-seed replications, use batch mode:
-
-```bash
-loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml \
-  --batch-runs 100 --batch-workers 16
-```
-
-Batch mode is always headless and writes per-run metrics plus a top-level
-`summary.json`. See [Batch Replication](../batch-replication/) for details.
+Every option of `loft-sim run` is listed under
+[`loft-sim run` options](../cli/#loft-sim-run-options). Independent
+random-seed replications, and the paper's throughput benchmark, are described
+in [Batch Replication](../batch-replication/).
 
 An external real-time controller starts and advances its own session through
-ACI; no special XML mode is required. See [ACI Runtime Control](../aci-runtime-control/).
+ACI; no special XML mode is required. See the [ACI Reference](../../aci/).
 
 ## Execution Modes
 
 | Mode | How to request it | Behavior |
 | --- | --- | --- |
-| Web UI mode | `--visualization web`, `--webui`, `--gui`, or `runtime.gui=true` | Opens the browser-based simulation viewer (default GUI) |
-| Headless mode | `--visualization none`, `--nogui`, or `runtime.gui=false` | Runs without a visualization UI |
-| Batch replication | `loft-sim batch --batch-runs N --batch-workers W` | Runs independent random seeds in parallel worker processes |
+| Web UI mode | `runtime.gui=true` (the default), or `--visualization web` / `--gui` | Opens the browser-based simulation viewer (default GUI) |
+| Headless mode | `runtime.gui=false`, or `--visualization none` / `--nogui` | Runs without a visualization UI |
+| Batch replication | `loft-sim batch` ([Batch Replication](../batch-replication/)) | Runs independent random seeds in parallel worker processes |
 
 When a UI is enabled by the config and no backend is specified, the browser
 web viewer is the default visualization backend. The browser viewer and
@@ -57,8 +52,6 @@ opens the legacy Qt/VisPy desktop viewer, which needs the optional `viz` extra
 (`python -m pip install -e ".[viz]"`); this site documents only the browser
 viewer.
 
-The compatibility flag `--webui` is equivalent to `--visualization web`.
-
 ## Headless Progress
 
 Headless runs print a progress bar by default so long fast-time runs do not look
@@ -68,13 +61,11 @@ interval, the last `Progress` line shows `100.0%` and the `Complete` line
 repeats it. The run ends with either `Complete` or `Stopped`, then
 `Generated output files:` with the configured outputs this run actually wrote.
 
-```bash
-loft-sim run -c example/scenarios/default/config/sim_config_preflight.xml --nogui --progress-interval-s 100 --progress-interval-steps 1000
-```
-
-Use `--no-progress` to disable periodic progress output. The starting
+By default a line is due every 100 simulated seconds and every 1000 steps;
+`--progress-interval-s` and `--progress-interval-steps` change the two
+intervals. `--no-progress` disables periodic progress output: the starting
 `Progress: ... 0.0%` line and the final `Complete` or `Stopped` line are still
-printed.
+printed. See [`loft-sim run` options](../cli/#loft-sim-run-options).
 
 ## Shared Simulation Behavior
 
@@ -104,6 +95,8 @@ second, subject to local CPU and rendering limits.
 
 The browser page defaults to `http://127.0.0.1:8888/`. If the port is already
 occupied, the runtime searches nearby ports and opens the actual local URL.
+`--webui-host`, `--webui-port` and `--no-browser` change the address, the port
+and whether a browser tab opens.
 The viewer is not a public control interface; ACI is the only supported
 external real-time control surface.
 
@@ -206,18 +199,3 @@ names the npm executable when it is not on `PATH`.
 Working on the viewer itself (the development server, tests and the release
 procedure) is described in
 [`ui/README.md`](https://github.com/michigan-traffic-lab/LOFT-Sim/blob/main/ui/README.md).
-
-## Computation Benchmark
-
-Reproducibility runs should use the active CLI entry points above, especially
-`loft-sim batch` for independent seed replications; the paper case-study
-pipeline lives under `experiments/`. Generated timing and result files belong under `outputs/`, which
-is ignored by Git.
-
-The paper batch benchmark used the same pre-flight scenario on a Linux
-workstation with an AMD Ryzen 9 9950X processor, 16 physical cores, 32 logical
-CPUs, and 123.5 GiB of memory. It ran 100 random seeds on 16 worker processes
-and completed 100 × 3600 s of simulated time in 549.9 s of wall-clock
-time, for an aggregate fast-time throughput of 654.7×. These figures come from
-the simulator version used for the paper; see
-[Batch Replication](../batch-replication/#paper-benchmark).

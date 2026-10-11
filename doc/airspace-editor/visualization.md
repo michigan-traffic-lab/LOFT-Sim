@@ -58,7 +58,7 @@ parameters, and confirm the dialog. The preview is generated from the editable
 network plus `config/additional.xml`. Use **Visualization > Smoothing Preview**
 to hide or regenerate it later.
 
-See [Smoothing Configuration]({{ '/airspace-editor/configuration/smoothing/' | relative_url }})
+See [Smoothing]({{ '/airspace-editor/configuration/smoothing/' | relative_url }})
 for the parameter definitions.
 
 ![Smoothed corridor preview over the editable network]({{ '/figures/editor/smoothing-preview.webp' | relative_url }})

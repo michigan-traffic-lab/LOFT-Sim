@@ -11,6 +11,9 @@ one platform. Install them into the same Python environment and keep their
 checkouts side by side. This ensures that LOFT-Edit creates network, demand,
 and configuration files using the exact schema understood by LOFT-Sim.
 
+To run simulations without the editor, the shorter
+[Install the Simulator Only](#install-the-simulator-only) is enough.
+
 ## Requirements
 
 - **Python 3.12 or newer.** Python 3.12 and 3.13 are supported by the current
@@ -26,6 +29,34 @@ and configuration files using the exact schema understood by LOFT-Sim.
 
 LOFT-Edit runs on Windows, macOS and Linux. Each platform has a launcher in the
 `launchers/` folder of the LOFT-Edit repository.
+
+## Install the Simulator Only
+
+The simulator alone needs Python, Git and internet access, but no Java or
+JOSM. Install it into a virtual environment, so that other Python packages
+cannot change the simulator's dependencies:
+
+```bash
+git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
+cd LOFT-Sim
+python3 -m venv .venv           # Python 3.12 or newer; Windows: py -3.13 -m venv .venv
+source .venv/bin/activate       # Windows PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+The core install contains the simulation engine, the `loft-sim` command and
+the server side of the browser viewer. Check that the shipped sample scenario
+loads:
+
+```bash
+loft-sim validate -c example/scenarios/sample_demo/config/simulation_config.xml
+```
+
+Run `loft-sim` from the repository root: the bundled scenarios and example
+configurations are referenced relative to it. The rest of this page installs
+LOFT-Edit as well. To add it later, clone LOFT-Edit next to this checkout and
+continue with [Create a Python environment](#create-a-python-environment); you
+can keep the LOFT-Sim clone you already have.
 
 ## Clone the repositories
 
@@ -347,22 +378,11 @@ the next launch.
 
 ## Troubleshooting
 
-| Symptom | Check | Resolution |
-| --- | --- | --- |
-| `loft-sim` is not recognized | `python -m pip show loft-sim` | Activate the intended environment and run `python -m pip install -e ../LOFT-Sim`. |
-| `loft-edit` or `loft-edit-launch` is not recognized | `python -m pip show loft-edit` | Activate the intended environment and run `python -m pip install -e .` from `LOFT-Edit`. |
-| `import loft` fails | `python -c "import loft; print(loft.__file__)"` | Install LOFT-Sim in the same environment used by LOFT-Edit. |
-| The wrong simulator checkout is imported | `loft-edit doctor` | Remove a stale editable install or set `LOFT_SIM_PATH` to the intended checkout. |
-| `Setup is usable.` is not reported, or the launcher says the simulator binding is not usable | Read the complete `loft-edit doctor` output | Each finding names its fix. Usually: update both repositories and reinstall both into the launcher's environment. |
-| Java cannot be found | `java -version` | Install Java 17+ or set `JAVA_HOME`/`JAVA`. |
-| The launcher reports that the JOSM plugin build failed | `python plugin/build_plugin.py` | Install a JDK 17+ or set `JAVA_HOME`/`JAVAC`. |
-| JOSM cannot be found | Check the installed JOSM path | Set `JOSM_JAR`, `JOSM_HOME`, or `JOSM_APP`. |
-| JOSM opens without the LOFT-Edit menus | Was JOSM started by a LOFT-Edit launcher? | Start JOSM through a launcher; only its dedicated profile loads the plugin. |
-| Browser viewer files are unavailable | `loft-sim ui status` | Run `loft-sim ui fetch` while online, or point `LOFT_UI_DIR` at a folder with a built viewer. Headless runs do not require the viewer bundle. |
-
-The LOFT-Edit manual has a
-[Troubleshooting]({{ '/airspace-editor/troubleshooting/' | relative_url }})
-page for problems inside the editor.
+Installation problems, such as a command that is not recognized, the wrong
+simulator checkout, a failed `loft-edit doctor` check, or Java and JOSM not
+being found, are answered under
+[Installation and Setup]({{ '/troubleshooting/' | relative_url }}#installation-and-setup)
+in Troubleshooting & FAQ.
 
 ## Next step
 

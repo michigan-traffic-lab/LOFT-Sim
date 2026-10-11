@@ -6,44 +6,31 @@ permalink: /tutorials/hello-world/
 
 ## Goal
 
-This tutorial runs complete LOFT-Sim scenarios using the checked-in North
-Campus files. It checks end to end that the simulator, runtime
-configuration, visualization, and output writers are working. For the full
-from-zero scenario-creation workflow, see [Getting Started]({{ '/getting-started/' | relative_url }}).
+This tutorial follows on from
+[Getting Started]({{ '/getting-started/' | relative_url }}), which installs the
+simulator and runs the sample [scenario]({{ '/glossary/' | relative_url }}#scenario). It looks at what that
+run produced, then uses the [browser viewer]({{ '/glossary/' | relative_url }}#browser-viewer), a strategic
+[4D]({{ '/glossary/' | relative_url }}#4d-volume) example and a small [batch]({{ '/glossary/' | relative_url }}#batch-replication) to check
+end to end that the simulator, runtime configuration, visualization, and output
+writers are working, all with the checked-in North Campus files.
 
 Every scenario here simulates one hour of traffic. On a 4-core machine the
-headless runs in steps 2 and 4 take about 2 to 3 and 4 to 7 minutes, and the
+[headless]({{ '/glossary/' | relative_url }}#headless-run) runs in steps 2 and 4 take about 2 to 3 and 4 to 7 minutes, and the
 batch in step 5 takes about 5 minutes. The longer times apply when other
 programs are busy on the same machine.
 
-## 1. Install Dependencies
+## 1. Before You Start
 
-You need a clone of LOFT-Sim and an activated Python 3.12 (or newer) virtual
-environment; [Installation]({{ '/installation/' | relative_url }}) gives the
-Windows and macOS/Linux commands. Then, from the repository root:
+Complete [Installation]({{ '/installation/' | relative_url }}) (the simulator
+alone is enough) and activate its Python environment. Run every command on this
+page from the repository root. The first viewer run downloads the
+browser-viewer bundle once, so it needs internet access.
 
-```bash
-pip install -e .
-```
+## 2. Read the Sample Run's Outputs
 
-Run every command on this page from the repository root. The first viewer run
-downloads the browser-viewer bundle once, so it needs internet access.
-
-## 2. Run The Sample Scenario
-
-```bash
-loft-sim run
-```
-
-Without arguments, `loft-sim run` executes the flagship `sample_demo`
-scenario and opens the browser viewer described in step 3:
-
-```text
-example/scenarios/sample_demo/config/simulation_config.xml
-```
-
-For the quickest check, run the same scenario headless, without any
-visualization. It takes about 2 to 3 minutes:
+Step 2 of Getting Started runs the flagship `sample_demo` scenario, which a
+bare `loft-sim run` executes. If you have not run it headless yet, do it now;
+it takes about 2 to 3 minutes:
 
 ```bash
 loft-sim run --nogui
@@ -60,13 +47,15 @@ each file contains.
 
 Two kinds of console message are informational, not errors:
 
-- `Saturation report (informational): ...` lists quantities the models
-  clamped during the run, such as airspeed commands held to the vehicle
-  profile's speed range, or a safety percentile that fell outside the range
-  the output can report.
+- `Saturation report (informational): ...`, the
+  [saturation report]({{ '/glossary/' | relative_url }}#saturation-report), lists quantities the models
+  clamped during the run, such as airspeed commands held to the
+  [vehicle type]({{ '/glossary/' | relative_url }}#vehicle-type)'s speed range, or a safety percentile that
+  fell outside the range the output can report.
 - `Warning: smoothed corridor '...' reaches curvature ...`, printed by the
-  `default` scenario in steps 4 and 5, notes a smoothed bend that is tighter
-  than the vehicle can fly at that corridor's nominal speed.
+  `default` scenario in steps 4 and 5, notes a [smoothed]({{ '/glossary/' | relative_url }}#smoothing) bend
+  that is tighter than the vehicle can fly at that
+  corridor's [nominal speed]({{ '/glossary/' | relative_url }}#nominal-speed).
 
 ## 3. The Browser Viewer
 
@@ -84,9 +73,10 @@ complete ones; run `loft-sim run --nogui` again to regenerate them.
 ## 4. Run The Strategic 4D Example
 
 `example/scenarios/default/` is the recommended-defaults showcase. Steps 4 and
-5 pass its configurations explicitly with `-c`. Its strategic pre-flight
-configuration builds a bounded route and departure-time schedule before the
-simulation clock advances:
+5 pass its configurations explicitly with `-c`. Its
+strategic [pre-flight]({{ '/glossary/' | relative_url }}#preflight-schedule)
+configuration builds a bounded [route]({{ '/glossary/' | relative_url }}#route) and departure-time schedule
+before the simulation clock advances:
 
 ```bash
 loft-sim run -c example/scenarios/default/config/sim_config_preflight.xml --nogui
@@ -107,7 +97,8 @@ The files are `summary.xml`, `fcd.xml`, `tripinfo.xml`, `corridor_output.xml`,
 loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml --batch-runs 2 --batch-workers 2 --batch-disable-xml-outputs --batch-output-dir outputs/batch/tutorial_2x2
 ```
 
-Batch replication runs independent random seeds in parallel worker processes.
+Batch replication runs independent [random seeds]({{ '/glossary/' | relative_url }}#random-seed) in
+parallel worker processes.
 Each run writes its own `metrics.json`, and the batch root writes
 `summary.json` with aggregate statistics.
 

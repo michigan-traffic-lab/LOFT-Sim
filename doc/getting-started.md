@@ -4,41 +4,19 @@ title: Getting Started
 permalink: /getting-started/
 ---
 
-This page takes you from a fresh checkout to a running simulation, then shows
-how a scenario is put together so you can build your own. It assumes Python
-3.12 or newer. The full installation guide, including LOFT-Edit, Java and
-JOSM, is on the [Installation]({{ '/installation/' | relative_url }}) page.
+This page takes you from an installed simulator to a running simulation, then
+shows how a scenario is put together so you can build your own.
 
-## 1. Install the simulator
+## 1. Install
 
-Install into a virtual environment, so that other Python packages cannot
-change the simulator's dependencies:
-
-```bash
-git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
-cd LOFT-Sim
-python3 -m venv .venv           # Python 3.12 or newer; Windows: py -3.13 -m venv .venv
-source .venv/bin/activate       # Windows PowerShell: .\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-```
-
-This quick install covers the simulator only. To use LOFT-Edit as well,
-follow [Installation]({{ '/installation/' | relative_url }}) instead: it puts
-one environment in the LOFT-Edit checkout and installs both repositories into
-it.
-
-The core install contains the simulation engine, the `loft-sim` command and
-the server side of the browser viewer. Check that the shipped sample scenario
-loads:
-
-```bash
-loft-sim validate -c example/scenarios/sample_demo/config/simulation_config.xml
-```
-
-Run `loft-sim` from the repository root: the bundled scenarios and example
-configurations are referenced relative to it.
+Complete [Installation]({{ '/installation/' | relative_url }}): the
+[simulator alone]({{ '/installation/' | relative_url }}#install-the-simulator-only),
+or LOFT-Sim together with LOFT-Edit if you will build scenarios in the editor.
 
 ## 2. Run the sample scenario
+
+Run `loft-sim` from the root of the LOFT-Sim checkout: the bundled scenarios
+and example configurations are referenced relative to it.
 
 ```bash
 loft-sim run
@@ -49,15 +27,19 @@ Without arguments, `loft-sim run` executes the flagship sample scenario,
 viewer run downloads the pinned web-UI bundle once and caches it; `loft-sim ui
 fetch` does the same ahead of time. The scenario is a compact medical and
 research logistics network over the University of Michigan North Campus:
-four vertiports, merging and diverging corridors, contingency landing sites,
-three built-in vehicle types and a CNS infrastructure layer.
+four [vertiports]({{ '/glossary/' | relative_url }}#vertiport), merging and diverging
+[corridors]({{ '/glossary/' | relative_url }}#corridor),
+[contingency landing sites]({{ '/glossary/' | relative_url }}#contingency-landing-site), three built-in
+[vehicle types]({{ '/glossary/' | relative_url }}#vehicle-type) and a [CNS]({{ '/glossary/' | relative_url }}#cns) infrastructure layer.
+The [Glossary]({{ '/glossary/' | relative_url }}) explains these and the other terms the documentation
+uses.
 
 <figure>
   <img src="{{ '/figures/simulator/sample-demo-web-viewer.webp' | relative_url }}" alt="LOFT-Sim browser viewer running the sample scenario, with vehicle, network and simulation panels">
   <figcaption>The browser viewer streams live telemetry: the network over the base map, vehicles and route envelopes, run metrics, and details for the selected vehicle.</figcaption>
 </figure>
 
-For a reproducible, output-only run use headless mode:
+For a reproducible, output-only run use [headless]({{ '/glossary/' | relative_url }}#headless-run) mode:
 
 ```bash
 loft-sim run --nogui
@@ -140,11 +122,11 @@ geometry, place the support services, then validate and export.
   <figcaption>The LOFT-Edit design workflow on the Ann Arbor case-study network: element creation (left), smoothed corridor geometry (right), and the five stages from study area to export.</figcaption>
 </figure>
 
-1. Clone LOFT-Edit next to your LOFT-Sim checkout and install both into one
-   environment, as described under
-   [Installation]({{ '/installation/' | relative_url }}#clone-the-repositories)
-   (this replaces the quick install of step 1; you can keep the LOFT-Sim clone
-   you already have). Then verify the setup with `loft-edit doctor`.
+1. If you installed the simulator alone, clone LOFT-Edit next to your
+   LOFT-Sim checkout and install both into one environment, as described
+   under [Installation]({{ '/installation/' | relative_url }}#clone-the-repositories);
+   you can keep the LOFT-Sim clone you already have. Then verify the setup
+   with `loft-edit doctor`.
 2. Follow the [End-to-End Workflow]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }})
    in the LOFT-Edit manual: create a project, draw the network, create
    corridors, vertiports and routes, add demand, write the simulation
@@ -166,3 +148,4 @@ Keep the package folder together: the paths written into its
 - [Configuration]({{ '/configuration/' | relative_url }}): the reference for every input file.
 - [ACI]({{ '/aci/' | relative_url }}): observe and control a running simulation from Python.
 - [LOFT-Edit]({{ '/airspace-editor/' | relative_url }}): the editor manual.
+- [Troubleshooting & FAQ]({{ '/troubleshooting/' | relative_url }}): answers to common problems with installation, runs and outputs.

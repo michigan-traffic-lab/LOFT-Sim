@@ -1,26 +1,24 @@
 ---
 layout: default
-title: Real-World Project
+title: Example Projects
 permalink: /airspace-editor/tutorials/real-world-project/
 ---
 
-# Real-World Project
+# Example Projects
 
-Real-world projects show how LOFT-Edit can turn a geographically anchored UAM
+The example projects show how LOFT-Edit can turn a geographically anchored UAM
 concept into a simulator-ready scenario. Instead of presenting an abstract
 network, these examples place vertiports, corridors, routes, demand flows, CNS
 infrastructure, and operation settings over real map context so that the same
 scenario can be inspected visually, validated in the editor, exported, and run
 in LOFT-Sim.
 
-## Example Projects
-
 LOFT-Edit ships one real-world example project, the compact Ann Arbor North
 Campus sample. The regional M-Air network described below was also built in
 the editor, but its editable project is no longer shipped with LOFT-Edit; only
 its exported package is kept, in the LOFT-Sim repository.
 
-### Ann Arbor North Campus
+## Ann Arbor North Campus
 
 `examples/sample_demo` in the LOFT-Edit repository is the default real-world
 sample project. It uses an Ann Arbor North Campus background map and
@@ -57,7 +55,7 @@ empty demand and default configuration. The LOFT-Sim repository carries the
 complete sample's exported package as the scenario
 `example/scenarios/sample_demo/`.
 
-### M-Air
+## M-Air
 
 The M-Air project is a larger real-world network built around the University of
 Michigan M-Air concept. M-Air is framed as a real advanced air mobility testbed
@@ -75,9 +73,9 @@ Detroit UMCI, and Willow Run. The project included bidirectional corridor
 segments, route relations, route-flow demand, simulation configuration, and an
 operation strategy file.
 
-![M-Air real-world project]({{ '/figures/editor/m-air-project.webp' | relative_url }})
+![M-Air project]({{ '/figures/editor/m-air-project.webp' | relative_url }})
 
-*M-Air real-world project in LOFT-Edit.*
+*M-Air project in LOFT-Edit.*
 
 This project is useful for demonstrating regional-scale corridor design,
 multi-vertiport route definition, demand assignment across longer routes, and

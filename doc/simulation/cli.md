@@ -8,19 +8,22 @@ permalink: /simulation/cli/
 
 `loft-sim` is the stable command-line interface for running the fast-time
 simulator, validating configs, printing effective configs, and launching batch
-replications. The repository-level `python run_sim.py` entry point remains as a
-compatibility wrapper for `loft-sim run`.
+replications. Options given without a command run `loft-sim run`, and the
+repository-level `python run_sim.py` entry point remains as a compatibility
+wrapper for `loft-sim run`.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `loft-sim run` | Run one configured scenario with the web viewer (default GUI) or headless |
-| `loft-sim batch` | Run independent random-seed replications in worker processes |
-| `loft-sim validate` | Check config parseability, referenced files, numeric fields, and model selections |
-| `loft-sim dump-effective-config` | Print the canonical config after built-in defaults are applied |
+| `loft-sim run` | Run one configured scenario with the web viewer (default GUI) or headless; see [its options](#loft-sim-run-options) |
+| `loft-sim batch` | Run independent random-seed replications in worker processes; see [Batch Replication](../batch-replication/#arguments) for its options |
+| `loft-sim validate` | Check config parseability, referenced files, numeric fields, and model selections; see [Config Validation](#config-validation) |
+| `loft-sim dump-effective-config` | Print the canonical config after built-in defaults are applied; see [Effective Config](#effective-config) |
 | `loft-sim ui fetch\|status\|clear` | Download the pinned browser-viewer build (`--version`, `--force`), show the installed location and version, or remove the downloaded assets |
 | `loft-sim ui build` | Build the browser viewer from `ui/` of a source checkout with Node.js 20.19+ or 22.12+ (`--install`, `--source DIR` for another `ui/` folder, `--skip-npm-ci`) |
+
+Every command prints its own options with `-h`.
 
 ## Single Run
 
@@ -28,15 +31,9 @@ compatibility wrapper for `loft-sim run`.
 loft-sim run -c example/scenarios/default/config/simulation_config.xml --nogui
 ```
 
-Visualization choices:
-
-```bash
-loft-sim run --visualization web    # browser viewer (default GUI)
-loft-sim run --visualization none   # headless
-```
-
-`--webui` remains available as a compatibility alias for
-`--visualization web`.
+`-c` names the simulation configuration; without it the flagship `sample_demo`
+scenario runs. `--nogui` runs headless, and `--visualization web` (or `--gui`)
+opens the browser viewer, whatever the configuration's `runtime.gui` says.
 
 ### `loft-sim run` options
 
@@ -45,52 +42,35 @@ loft-sim run --visualization none   # headless
 | `-c`, `--config FILE` | `example/scenarios/sample_demo/config/simulation_config.xml` | Simulation configuration to run |
 | `--visualization web\|none\|vispy` | `web` when `runtime.gui` is true, else `none` | Viewer backend; `vispy` is the legacy desktop viewer and needs the `viz` extra. `--interface` is an alias |
 | `--gui` / `--nogui` | from `runtime.gui` | Force the browser viewer on or off, whatever the configuration says |
-| `--webui` | | Alias for `--visualization web` |
+| `--webui` | | Alias for `--visualization web`; it cannot be combined with `--gui`, `--nogui` or another `--visualization` value |
 | `--webui-host HOST` | `127.0.0.1` | Address the viewer and telemetry server bind to |
-| `--webui-port PORT` | `8888` | Port of the viewer; if it is taken, a free port above it is used |
+| `--webui-port PORT` | `8888` | Port of the viewer. If it is taken, the next free port up to `PORT + 19` is used; the run fails when all 20 are taken |
 | `--ws-path PATH` | `/ws` | Path of the telemetry websocket |
 | `--no-browser` | | Serve the viewer without opening a browser tab |
 | `--progress-interval-s S` | `100` | Headless progress interval in simulated seconds |
 | `--progress-interval-steps N` | `1000` | Headless progress interval in simulation steps |
 | `--no-progress` | | Print only the first and last progress lines |
-| `--batch` and the `--batch-*` options | | Run a batch instead; the same as `loft-sim batch` (see [Batch Replication](../batch-replication/#arguments)) |
+| `--batch` and the `--batch-*` options | | Run a batch instead; the same as `loft-sim batch` (see [Batch Replication](../batch-replication/#arguments)). It cannot be combined with a viewer option |
+
+`--visualization`, `--gui` and `--nogui` are mutually exclusive. The progress
+options apply to headless runs only, and a progress line is printed whenever
+either interval has elapsed. The `--webui-*`, `--ws-path` and `--no-browser`
+options apply to web-viewer runs only.
 
 ## Browser Viewer Files
 
 The web viewer's built files are downloaded once from the pinned release and
-cached; `loft-sim ui` manages them:
-
-```bash
-loft-sim ui fetch     # download the pinned build ahead of time
-loft-sim ui status    # pinned version, installed version and location
-loft-sim ui clear     # remove the managed install
-```
-
-In a source checkout with Node.js 20.19+ or 22.12+ (Node 22 LTS recommended),
-`loft-sim ui build` builds the viewer from `ui/` instead:
-
-```bash
-loft-sim ui build             # npm ci and npm run build in ui/, prints ui/dist
-loft-sim ui build --install   # also serve this build in place of the pinned release
-```
-
-Setting the `LOFT_UI_DIR` environment variable to a folder that contains a
-built viewer (`index.html`) makes every run serve that folder. See
-[Runtime and Viewer](../runtime/#web-viewer-files) for the resolution order,
-offline use and the build options.
+cached. `loft-sim ui fetch`, `status`, `clear` and `build` manage them;
+[Web Viewer Files](../runtime/#web-viewer-files) gives the resolution order,
+offline use, the `LOFT_UI_DIR` override and the build options.
 
 ## Batch
 
-```bash
-loft-sim batch -c example/scenarios/default/config/sim_config_preflight.xml \
-  --batch-runs 100 \
-  --batch-workers 16 \
-  --batch-output-dir outputs/batch/preflight_100x16_operational
-```
-
-Batch mode is always headless. Each worker receives a canonical per-run
-`simulation_config.xml`, a separate seed, and a `metrics.json` file. The batch
-root writes an aggregate `summary.json`.
+`loft-sim batch` runs independent random-seed replications in worker processes
+and is always headless. Each run gets its own seed, a canonical per-run
+`simulation_config.xml` and a `metrics.json`, and the batch root gets an
+aggregate `summary.json`. The command, its arguments, the output folder and the
+paper benchmark are on [Batch Replication](../batch-replication/).
 
 ## Config Validation
 
@@ -105,7 +85,13 @@ load the network, so a network the loader rejects is reported only when a run
 starts. It also warns about a recognized optional input file that sits next to
 the configuration but is not referenced by it, and so is never read.
 
-Use JSON output for automation:
+| Option | Default | Effect |
+| --- | --- | --- |
+| `-c`, `--config FILE` | `example/scenarios/sample_demo/config/simulation_config.xml` | Simulation configuration to check |
+| `--json` | | Print the result as JSON instead of text |
+
+The command exits with status 0 when the configuration passes and 1 when it
+does not. Use JSON output for automation:
 
 ```bash
 loft-sim validate -c example/scenarios/default/config/simulation_config.xml --json
@@ -122,7 +108,15 @@ The output is canonical JSON. It includes built-in defaults from
 flat top-level keys such as `network_file`, `time_step`, or `drone_speed` are
 not aliases: the loader rejects them as retired keys and points to the nested
 schema, where they are `input.network_file`, `time.step` and
-`vehicle.cruise_speed`.
+`vehicle.cruise_speed`. [Upgrading Older Scenarios](../../configuration/upgrading/#flat-keys-and-operation-sections)
+lists every retired key.
+
+### `loft-sim dump-effective-config` options
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `-c`, `--config FILE` | `example/scenarios/sample_demo/config/simulation_config.xml` | Simulation configuration to expand |
+| `-o`, `--output FILE` | standard output | Write the JSON to `FILE` instead, creating its folders, and print `Wrote effective config: FILE` |
 
 Write the effective config to a file:
 

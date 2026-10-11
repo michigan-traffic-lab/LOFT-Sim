@@ -5,11 +5,38 @@
 - **Docs use plain words, and the network pages moved.**
   - The documentation says "editing", "drawn", "set" and "created" where it
     said "authoring" and "authored".
-  - The Network authoring pages moved to `/airspace-editor/network-editing/`
-    (overview, Airspace Objects, Routes and Smoothing). The old URLs redirect
-    there and keep the `#section` part, so a LOFT-Edit help button that opens
-    an old address still lands on the right section.
+  - Airspace Objects, formerly a Network authoring page, is now
+    `/airspace-editor/network-editing/objects/`. The former overview pages
+    (`/airspace-editor/network-authoring/` and
+    `/airspace-editor/network-editing/`) redirect to it, and Routes and
+    Smoothing (under either folder) redirects to Create Routes,
+    `/airspace-editor/user-guide/create-routes/`. The redirects keep the
+    `#section` part, so a LOFT-Edit help button that opens an old address
+    still lands on the right section.
   - Every documentation page now shows its title.
+
+- **Documentation reorganized.**
+  - New pages: Glossary, Troubleshooting & FAQ, Upgrading Older Scenarios
+    (every retired key, tag and spelling with its replacement) and CNS
+    Infrastructure File.
+  - The LOFT-Edit manual is grouped into Get started, How-to and Reference.
+    The two validation pages are merged into one Validation page, the Object
+    Schema panel is described on one page, and new Create a Project and
+    Workflow Checklist pages describe the launcher and the checklist dialog.
+  - The Simulation section groups its pages under Running simulations and
+    Concepts, and the Command Line page lists every `loft-sim run` option in
+    one table.
+  - Additional Configuration is at `/configuration/additional-config/`.
+  - Every old URL redirects to the page that now holds its content; Upgrading
+    Older Scenarios lists them.
+
+- **"Drawn" instead of "authored" in messages.** Error and warning messages,
+  command-line help and the comments of the shipped example configurations
+  say "drawn", "written" or "created" where they said "authored". In
+  LOFT-Edit, the soft-check report of `loft-edit validate --json` now gives
+  `geometry_mode` as `drawn` where it gave `authored`; update a script that
+  compares that value. The paper's results and the golden fingerprints do not
+  change.
 
 - **Clearer rejection of bad input.**
   - A `<vType>` row named after an alias of a built-in type (`quad`,
@@ -87,7 +114,7 @@
   - `simulation_config.xml` no longer accepts the 28 per-vehicle
     `performance.*` and `dynamics.*` keys (`mass`, `battery_capacity`,
     `max_accel`, `max_decel`, `hover_power`, `max_roll` and the rest; the full
-    list is in `doc/configuration/simulation-config.md`). They never took
+    list is in `doc/configuration/upgrading.md`). They never took
     effect: every vehicle type's profile defines each of them and the profile
     always won, so a value set there was loaded and ignored. A configuration
     that sets one now fails to load, and fails `loft-sim validate` and the
@@ -506,7 +533,7 @@
   The complete parameter list, with every built-in's default and every unit, is
   now GENERATED from the new frozen `BUILTIN_VEHICLE_PROFILES` snapshot in
   `loft.models.vehicle` into
-  `doc/configuration/vehicle-profile-config.md` by the new
+  `doc/configuration/demand-config.md` (Vehicle types) by the new
   `tools/generate_doc_tables.py` (`--check` is a CI gate and runs in the suite),
   so it cannot drift from the registry. The snapshot exists because
   `VEHICLE_PROFILES` is a mutable process-global that any loaded scenario's

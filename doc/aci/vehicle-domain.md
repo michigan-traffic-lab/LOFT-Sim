@@ -152,7 +152,7 @@ held.
 
 | Command | Python method |
 | --- | --- |
-| Hold a vehicle, airborne or still at its origin | `aci.vehicle.hold(vehicleID, reason="aci")` |
+| Hold a vehicle, airborne or still at its origin | `aci.vehicle.hold(vehicleID, *, reason="aci")` |
 | Resume from an ACI hold | `aci.vehicle.resume(vehicleID)` |
 | Set a persistent target-speed override | `aci.vehicle.setTargetSpeed(vehicleID, speed)` |
 | Linearly transition from the current along-path speed to a target, then restore tactical control | `aci.vehicle.slowDown(vehicleID, speed, duration)` |

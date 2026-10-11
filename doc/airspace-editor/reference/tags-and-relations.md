@@ -75,6 +75,7 @@ the simulator contract.
 
 Routes live in `network/airspace_network.osm` as OSM `<relation>` elements. Their members are corridor ways.
 
+<!-- loft-xml: illustrative - OpenStreetMap data; no LOFT schema covers OSM files -->
 ```xml
 <relation id="-75">
   <member type="way" ref="-1796" role="" />
@@ -254,6 +255,8 @@ pad_counts
 
 Current equivalents include `node_id`, `corridor_id`, `route_id`, `node_type`,
 `way_type`, `pad_count`, and CNS site tags in `network/infrastructure.osm`.
+[Upgrading Older Scenarios]({{ '/configuration/upgrading/' | relative_url }}#airspace-network)
+gives the replacement of each retired tag and how the simulator treats it.
 
 ## Units and Value Types
 

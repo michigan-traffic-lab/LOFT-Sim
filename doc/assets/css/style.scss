@@ -2035,6 +2035,24 @@ body.docs-page .page-content { padding: 0 32px 4rem; }
 
 .docs-callout { border-radius: 0 8px 8px 0; }
 
+/* Collapsible "Design notes" at the end of a reference page */
+.docs-main details {
+  margin: 2rem 0 1.4rem;
+  padding: 0.75rem 1.1rem;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $soft;
+}
+
+.docs-main details > summary {
+  color: $ink;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.docs-main details[open] > summary { margin-bottom: 0.8rem; }
+.docs-main details > :last-child { margin-bottom: 0; }
+
 /* Section numbers: only when the page numbers its own headings */
 .docs-section-number {
   display: inline-grid;

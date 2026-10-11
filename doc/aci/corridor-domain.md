@@ -89,8 +89,8 @@ carries the same flag as `capacity_consumed`.
 
 | Command | Python method |
 | --- | --- |
-| Set an ACI closed override | `aci.corridor.close(corridorID, duration=None, reason="aci")` |
-| Set an ACI open override | `aci.corridor.open(corridorID, reason="aci")` |
+| Set an ACI closed override | `aci.corridor.close(corridorID, *, duration=None, reason="aci")` |
+| Set an ACI open override | `aci.corridor.open(corridorID, *, reason="aci")` |
 | Return to baseline closure state | `aci.corridor.clearClosureOverride(corridorID)` |
 | Set a speed restriction | `aci.corridor.setSpeedRestriction(corridorID, speed)` |
 | Return to baseline speed restriction | `aci.corridor.clearSpeedRestriction(corridorID)` |

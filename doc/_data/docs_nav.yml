@@ -7,12 +7,16 @@ sections:
   - title: Introduction
     home: /documentation/
     links:
-      - title: What is LOFT-Sim
+      - title: What is LOFT-Sim?
         url: /documentation/
-      - title: Getting Started
-        url: /getting-started/
       - title: Installation
         url: /installation/
+      - title: Getting Started
+        url: /getting-started/
+      - title: Glossary
+        url: /glossary/
+      - title: "Troubleshooting & FAQ"
+        url: /troubleshooting/
 
   - title: Tutorials
     home: /tutorials/
@@ -24,87 +28,73 @@ sections:
         url: /tutorials/hello-world/
       - title: Configuration Files
         url: /tutorials/configuration-files/
-      - title: Toy Simulation
+      - title: Toy Simulation with ACI
         url: /tutorials/toy-simulation/
-      - title: ACI Runtime Control
+      - title: Build an ACI Controller
         url: /tutorials/aci-runtime-control/
-      - title: Real-World Project (LOFT-Edit)
-        url: /airspace-editor/tutorials/real-world-project/
+      - title: Build Your First Scenario (LOFT-Edit)
+        url: /airspace-editor/user-guide/end-to-end/
 
   - title: LOFT-Edit
     home: /airspace-editor/
     prefix: /airspace-editor/
     links:
+      - title: Get started
+        heading: true
       - title: What is LOFT-Edit
         url: /airspace-editor/
+      - title: Install LOFT-Edit
+        url: /installation/#install-loft-edit
       - title: End-to-End Workflow
         url: /airspace-editor/user-guide/end-to-end/
-      - title: User guide
+      - title: Workflow Checklist
+        url: /airspace-editor/user-guide/workflow-checklist/
+      - title: Example Projects
+        url: /airspace-editor/tutorials/real-world-project/
+      - title: How-to
         heading: true
-      - title: User Guide Overview
-        url: /airspace-editor/user-guide/
+      - title: Create a Project
+        url: /airspace-editor/user-guide/create-project/
       - title: Drawing
         url: /airspace-editor/user-guide/draw-network/
       - title: Presets
         url: /airspace-editor/user-guide/presets/
       - title: Object Schema Panel
         url: /airspace-editor/user-guide/schema-panel/
+      - title: CNS Infrastructure
+        url: /airspace-editor/configuration/cns-infrastructure/
+      - title: Smoothing
+        url: /airspace-editor/configuration/smoothing/
       - title: Create Routes
         url: /airspace-editor/user-guide/create-routes/
       - title: Demand Panel
         url: /airspace-editor/user-guide/edit-demand/
+      - title: Simulation Configuration
+        url: /airspace-editor/configuration/simulation-config/
+      - title: Validation
+        url: /airspace-editor/user-guide/validate/
+      - title: Export Package
+        url: /airspace-editor/user-guide/export-package/
+      - title: Visualization
+        url: /airspace-editor/visualization/
       - title: Locate
         url: /airspace-editor/user-guide/locate/
       - title: Filter Objects
         url: /airspace-editor/user-guide/filter-objects/
-      - title: Validation
-        url: /airspace-editor/user-guide/validate/
-      - title: Visualization
-        url: /airspace-editor/visualization/
-      - title: Export Package
-        url: /airspace-editor/user-guide/export-package/
-      - title: Network editing
-        heading: true
-      - title: Network Editing Overview
-        url: /airspace-editor/network-editing/
-      - title: Airspace Objects
-        url: /airspace-editor/network-editing/objects/
-      - title: Routes and Smoothing
-        url: /airspace-editor/network-editing/routes-and-smoothing/
-      - title: Configuration files
-        heading: true
-      - title: Configuration Overview
-        url: /airspace-editor/configuration/
-      - title: Smoothing
-        url: /airspace-editor/configuration/smoothing/
-      - title: Simulation Configuration
-        url: /airspace-editor/configuration/simulation-config/
-      - title: Demand
-        url: /airspace-editor/configuration/demand/
-      - title: CNS Infrastructure
-        url: /airspace-editor/configuration/cns-infrastructure/
-      - title: CNS Infrastructure Structure
-        url: /airspace-editor/cns-infrastructure-structure/
       - title: Reference
         heading: true
-      - title: Reference Overview
-        url: /airspace-editor/reference/
-      - title: Project Structure
-        url: /airspace-editor/reference/project-structure/
+      - title: Airspace Objects
+        url: /airspace-editor/network-editing/objects/
       - title: Tags and Relations
         url: /airspace-editor/reference/tags-and-relations/
+      - title: Demand Configuration
+        url: /airspace-editor/configuration/demand/
+      - title: Project Structure
+        url: /airspace-editor/reference/project-structure/
       - title: Validation Rules
         url: /airspace-editor/reference/validation-rules/
-      - title: Validation Review
-        url: /airspace-editor/validation/
       - title: Troubleshooting
         url: /airspace-editor/troubleshooting/
-      - title: Tutorials
-        heading: true
-      - title: Tutorials Overview
-        url: /airspace-editor/tutorials/
-      - title: Real-World Project
-        url: /airspace-editor/tutorials/real-world-project/
 
   - title: Simulation
     home: /simulation/
@@ -112,26 +102,26 @@ sections:
     links:
       - title: Simulation Overview
         url: /simulation/
-      - title: Architecture
-        url: /simulation/architecture/
-      - title: Default Model Library
-        url: /simulation/model-library/
+      - title: Running simulations
+        heading: true
       - title: Command Line (loft-sim)
         url: /simulation/cli/
       - title: Runtime and Viewer
         url: /simulation/runtime/
       - title: Example Cases
         url: /simulation/example-cases/
-      - title: ACI Runtime Control
-        url: /simulation/aci-runtime-control/
       - title: Batch Replication
         url: /simulation/batch-replication/
       - title: Output Files
         url: /simulation/output-files/
+      - title: Concepts
+        heading: true
+      - title: Architecture
+        url: /simulation/architecture/
       - title: Traffic Model
         url: /simulation/traffic-model/
-      - title: Airspace Network (OSM contract)
-        url: /airspace-network/
+      - title: Default Model Library
+        url: /simulation/model-library/
 
   - title: Configuration
     home: /configuration/
@@ -146,7 +136,13 @@ sections:
       - title: Operation Strategy
         url: /configuration/operation-strategy/
       - title: Additional Configuration
-        url: /configuration/vehicle-profile-config/
+        url: /configuration/additional-config/
+      - title: Airspace Network (OSM contract)
+        url: /airspace-network/
+      - title: CNS Infrastructure File
+        url: /configuration/cns-infrastructure/
+      - title: Upgrading Older Scenarios
+        url: /configuration/upgrading/
 
   - title: ACI Reference
     home: /aci/

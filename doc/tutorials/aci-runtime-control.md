@@ -1,14 +1,15 @@
 ---
 layout: page
-title: ACI Runtime Control Tutorial
+title: Build an ACI Controller
 permalink: /tutorials/aci-runtime-control/
 ---
 
 ## Goal
 
-This tutorial attaches a Python controller to a normal scenario, observes
-demand requests, applies strategic decisions, and advances the simulation. No
-special ACI value is needed in either configuration XML.
+This tutorial attaches a Python controller to a normal
+[scenario]({{ '/glossary/' | relative_url }}#scenario), observes demand [requests]({{ '/glossary/' | relative_url }}#request), applies
+[strategic]({{ '/glossary/' | relative_url }}#strategic-layer) decisions, and advances the simulation. No
+special [ACI]({{ '/glossary/' | relative_url }}#aci) value is needed in either configuration XML.
 
 ## 1. Start a Normal Scenario
 
@@ -23,8 +24,9 @@ aci.start(
 
 If the configuration references `operation_strategy.xml`, its internal models
 form the baseline. If that optional input is absent, LOFT-Sim uses no strategic
-model, Newell corridor/terminal following, FCFS controlled-junction sequencing,
-and no network-level contingency model.
+model, [Newell]({{ '/glossary/' | relative_url }}#newell-model) corridor/terminal following,
+[FCFS]({{ '/glossary/' | relative_url }}#fcfs) controlled-junction sequencing, and no network-level
+[contingency model]({{ '/glossary/' | relative_url }}#contingency-layer).
 
 ## 2. Submit or Observe Requests
 
@@ -59,11 +61,11 @@ observable while the effective strategic decision is resolved.
 ## 3. Override a Strategic Decision
 
 `should_accept` below stands in for your policy. Anything that reads the
-request and returns a bool will do; this one meters everything the internal
-model was not already going to confirm. `getDefaultDecision()` returns `None`
-while the internal model has not decided yet, for example under DCB or for a
-request submitted after a batch 4D schedule was built, so the policy must
-tolerate a missing decision.
+request and returns a bool will do; this one [meters]({{ '/glossary/' | relative_url }}#metering) everything
+the internal model was not already going to confirm. `getDefaultDecision()`
+returns `None` while the internal model has not decided yet, for example under
+[DCB]({{ '/glossary/' | relative_url }}#dcb) or for a request submitted after a batch [4D]({{ '/glossary/' | relative_url }}#4d-volume)
+schedule was built, so the policy must tolerate a missing decision.
 
 <!-- loft-example: continue -->
 ```python
@@ -108,8 +110,8 @@ internal result.
 ## 4. Apply Element or Vehicle Overrides
 
 Nothing is airborne yet at t=0, so first advance the clock until a vehicle is
-flying the corridor you want to close (in the `default` scenario that takes
-about 300 simulated seconds):
+flying the [corridor]({{ '/glossary/' | relative_url }}#corridor) you want to [close]({{ '/glossary/' | relative_url }}#closure) (in the
+`default` scenario that takes about 300 simulated seconds):
 
 <!-- loft-example: continue -->
 ```python
@@ -129,10 +131,10 @@ Each reroute returns a result such as
 `{'ok': True, 'action': 'vehicle_reroute', 'target_id': 'D16', ..., 'route': [...]}`.
 In a real controller this check belongs inside the step loop of step 5.
 
-An ACI `open()` command is an explicit open override. To stop overriding the
-internal/XML closure state, call `clearClosureOverride()` instead. Vehicle
-commands remain constrained by valid 3D routes, dynamics, and hard safety
-logic.
+An ACI `open()` command is an explicit open [override]({{ '/glossary/' | relative_url }}#override). To stop
+overriding the internal/XML closure state, call `clearClosureOverride()`
+instead. Vehicle commands remain constrained by valid 3D [routes]({{ '/glossary/' | relative_url }}#route),
+dynamics, and hard safety logic.
 
 ## 5. Step and Close
 
@@ -146,8 +148,7 @@ finally:
     aci.close()
 ```
 
-Read [ACI Runtime Control](../../simulation/aci-runtime-control/) for the
-architecture and [ACI Reference](../../aci/) for every domain.
+Read the [ACI Reference](../../aci/) for the control model and every domain.
 
 ## Runnable Scripts
 

@@ -40,6 +40,17 @@ package's `config/simulation_config.xml`.
 
 ![Run simulation]({{ '/figures/editor/run-simulation.webp' | relative_url }})
 
+After the run:
+
+- [Output Files]({{ '/simulation/output-files/' | relative_url }}) describes
+  each file written to `export/sim_outputs/`.
+- [Batch Replication]({{ '/simulation/batch-replication/' | relative_url }})
+  runs the package with several random seeds, for example
+  `loft-sim batch -c <package>/config/simulation_config.xml --batch-runs 4 --batch-workers 2`.
+- The [Build an ACI Controller]({{ '/tutorials/aci-runtime-control/' | relative_url }}) tutorial
+  controls a running simulation from Python. Start the package with
+  `aci.start(config_file="<package>/config/simulation_config.xml", gui=False)`.
+
 ## Expected Package Content
 
 | Item | Purpose |

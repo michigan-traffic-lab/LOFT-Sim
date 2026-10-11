@@ -9,8 +9,23 @@ permalink: /airspace-editor/configuration/simulation-config/
 `config/simulation_config.xml` is the LOFT-Sim run manifest. Open
 **Configuration > Write Simulation Config** after saving at least one demand
 flow. Before that, the action does not open its dialog and reports `Add demand
-flows first; no OD or route flows were found.`, and the **Workflow Checklist**
+flows first; no OD or route flows were found.`, and the
+[Workflow Checklist]({{ '/airspace-editor/user-guide/workflow-checklist/' | relative_url }})
 does not mark this step complete.
+
+## Write the Configuration
+
+1. Open **Configuration > Write Simulation Config**.
+2. Select the **Strategic layer**: **None**, **4D volume**, **4D volume
+   optimized**, **Capacity-limited departure**, **Element-centric DCB**, or
+   **Element-centric DCB optimized** (see [Strategic Layer](#strategic-layer)).
+3. Enter simulation duration.
+4. Enter random seed.
+5. Select the output sections to write.
+6. Set output intervals.
+7. Click **OK**.
+
+![Write the simulation config]({{ '/figures/editor/write-simulation-config-dialog.png' | relative_url }})
 
 ## Input Files
 
@@ -26,6 +41,7 @@ does not mark this step complete.
 The config is option-style: each option stores its content in a `value`
 attribute.
 
+<!-- loft-xml: inside <simulation_config> -->
 ```xml
 <input>
   <network_file value="../network/airspace_network.osm" />
@@ -83,6 +99,7 @@ it runs, so hand edits to that file are overwritten the next time the dialog is
 used. Besides the `<strategic>` block selected above, the writer always emits
 the same tactical defaults and an empty contingency block:
 
+<!-- loft-xml: inside <operation_strategy strategy_id="loft_edit" schema_version="2.0"> -->
 ```xml
 <tactical>
   <defaults corridor_model="newell" vertiport_model="newell" intersection_model="fcfs" />
@@ -136,6 +153,7 @@ written with the schema default interval of `60`. Safety metrics accept a
 separation threshold. The writer saves output paths in the `file` attribute,
 for example:
 
+<!-- loft-xml: inside <simulation_config> -->
 ```xml
 <output>
   <summary_output file="../export/sim_outputs/summary_output.xml" interval="60" />

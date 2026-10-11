@@ -1,6 +1,7 @@
 ---
 layout: page
-title: Tutorials
+title: Tutorials Overview
+nav_title: Tutorials
 permalink: /tutorials/
 ---
 
@@ -8,15 +9,26 @@ permalink: /tutorials/
 
 These tutorials use the checked-in North Campus scenarios (`sample_demo`, and
 `default` for the configuration and ACI lessons), so each command can be run
-from the repository root:
+from the repository root. They follow on from
+[Getting Started]({{ '/getting-started/' | relative_url }}):
 
-1. [Hello World Run](./hello-world/): install dependencies, run the sample scenario, open the viewer, inspect outputs, then run a strategic 4D example and a small batch.
-2. [Configuration Files](./configuration-files/): separate network, demand, optional operation strategy, runtime settings, and outputs.
-3. [Toy Simulation](./toy-simulation/): submit one request through ACI, advance the simulator, and read state.
-4. [ACI Runtime Control](./aci-runtime-control/): build a controller that observes requests/elements/vehicles and applies runtime overrides.
+1. [Hello World Run](./hello-world/): read the sample run's outputs and console
+   messages, use the browser viewer, then run a strategic 4D example and a
+   small batch.
+2. [Configuration Files](./configuration-files/): separate network, demand,
+   optional operation strategy, runtime settings, and outputs.
+3. [Toy Simulation with ACI](./toy-simulation/): submit one request through
+   ACI, advance the simulator, and read state.
+4. [Build an ACI Controller](./aci-runtime-control/): build a controller that
+   observes requests, elements and vehicles and applies runtime overrides.
+5. [Build Your First Scenario (LOFT-Edit)]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }}):
+   draw a network in LOFT-Edit, add demand and settings, validate, export a
+   package and run it in LOFT-Sim, following the End-to-End Workflow of the
+   LOFT-Edit manual.
 
-For a from-zero workflow that starts in LOFT-Edit, use
-[Getting Started]({{ '/getting-started/' | relative_url }}).
+The [Glossary]({{ '/glossary/' | relative_url }}) explains the terms these
+tutorials use, and [Troubleshooting & FAQ]({{ '/troubleshooting/' | relative_url }})
+answers common questions about runs and outputs.
 
 ## Before You Start
 
