@@ -48,10 +48,11 @@ each file contains.
 Two kinds of console message are informational, not errors:
 
 - `Saturation report (informational): ...`, the
-  [saturation report]({{ '/glossary/' | relative_url }}#saturation-report), lists quantities the models
-  clamped during the run, such as airspeed commands held to the
+  [saturation report]({{ '/glossary/' | relative_url }}#saturation-report), says how many quantities the
+  models clamped during the run, such as airspeed commands held to the
   [vehicle type]({{ '/glossary/' | relative_url }}#vehicle-type)'s speed range, or a safety percentile that
-  fell outside the range the output can report.
+  fell outside the range the output can report. `--saturation-details` lists
+  them.
 - `Warning: smoothed corridor '...' reaches curvature ...`, printed by the
   `default` scenario in steps 4 and 5, notes a [smoothed]({{ '/glossary/' | relative_url }}#smoothing) bend
   that is tighter than the vehicle can fly at that

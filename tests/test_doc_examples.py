@@ -64,7 +64,7 @@ def test_documentation_block_runs_against_the_real_simulator(unit):
 def test_there_is_something_to_run():
     """A discovery bug that silently found nothing would pass every test."""
     assert len(_SCRIPTS) >= 3, _ids(_SCRIPTS)
-    assert len(_BLOCKS) >= 10, _ids(_BLOCKS)
+    assert len(_BLOCKS) >= 8, _ids(_BLOCKS)
 
 
 def test_a_stale_api_reference_fails():

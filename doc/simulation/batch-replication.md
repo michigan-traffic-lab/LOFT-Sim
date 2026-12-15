@@ -74,30 +74,6 @@ outputs are then missing from `metrics.json` (see
 What each `metrics.json` and the top-level `summary.json` contain is
 described under [Batch Metrics](../output-files/#batch-metrics).
 
-## Paper Benchmark
-
-The numbers in this section were measured with the simulator version used for
-the paper. The branch `archive/paper-reproduction` keeps that behaviour.
-The simulator has been corrected since, so the current version gives different
-plan and delivery counts for the same scenario and seeds. The paper case-study
-pipeline lives under `experiments/`; generated timing and result files belong
-under `outputs/`, which is ignored by Git.
-
-The paper batch benchmark was run on a Linux x86_64 workstation with an AMD
-Ryzen 9 9950X processor using Python 3.13. The machine has 16 physical
-cores, 32 logical CPUs, and 123.5 GiB of system memory, or about 7.7 GiB per
-physical core. The benchmark used the pre-flight scenario with XML metric
-outputs enabled and ran 100 seeds on 16 worker processes. The batch completed
-100 × 3600 s of simulated time in 549.9 s of wall-clock time,
-corresponding to an aggregate fast-time throughput of 654.7×.
-
-Across the 100 seeds, the mean number of feasible strategic plans was 212.2
-with a standard deviation of 12.7, and the mean number of completed deliveries
-was 184.6 with a standard deviation of 8.5. Medical-priority requests had zero
-strategic rejections across all 100 seeds, and the safety diagnostics reported
-zero same-corridor separation violations below 10 m and zero geofence
-violations.
-
 ## Practical Notes
 
 - Use `--batch-disable-xml-outputs` for timing studies or large sweeps where

@@ -69,8 +69,8 @@ unused.
 
 ### Which console messages are not errors?
 
-`Saturation report (informational): ...` lists quantities the models clamped
-during the run, and `Warning: smoothed corridor '...' reaches curvature ...`
+`Saturation report (informational): ...` says how many quantities the models
+clamped during the run (`--saturation-details` lists them), and `Warning: smoothed corridor '...' reaches curvature ...`
 notes a smoothed bend that is tighter than the vehicle can fly at that
 corridor's nominal speed. Both are informational; see
 [Read the Sample Run's Outputs]({{ '/tutorials/hello-world/' | relative_url }}#2-read-the-sample-runs-outputs).
@@ -202,13 +202,12 @@ controller must handle a missing decision.
 
 ## Results
 
-### My case-study numbers differ from the paper
+### How do I reproduce the numbers in the paper?
 
-The simulator has been corrected since the paper's numbers were produced, so
-`tests/data/case_study/` and `experiments/` no longer reproduce them.
-To reproduce the published numbers, check out the `archive/paper-reproduction`
-branch; see
-[Reproducing the Paper's Numbers]({{ '/configuration/upgrading/' | relative_url }}#reproducing-the-papers-numbers).
+The simulator has been corrected since the paper's experiments were run, so
+the current version does not reproduce the published numbers. Check out the
+`archive/paper-reproduction` branch, which keeps the simulator version and the
+experiment scripts that produced them.
 
 ## LOFT-Edit
 

@@ -1530,8 +1530,8 @@ def check_global_rng(violations: list[Violation]) -> None:
 def _authored_python_files() -> list[str]:
     return [
         path
-        for path in _walk("loft", "scripts", "tools",
-                          "aci.py", suffixes=(".py",))
+        for path in _walk("loft", "scripts", "tools", "aci.py",
+                          suffixes=(".py",))
         if os.path.basename(path) != "check_conventions.py"
     ]
 

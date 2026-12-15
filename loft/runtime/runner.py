@@ -175,6 +175,8 @@ class SimulationSession:
     begin_time: float = 0.0
     visualization_backend: str = "none"
     web_runtime: Any = None
+    #: Print one line per clamped quantity at close() instead of the count only.
+    saturation_details: bool = False
 
     @property
     def time(self) -> float:
@@ -222,12 +224,19 @@ class SimulationSession:
             self.sim.close()
         lines = saturation_registry().summary_lines()
         if lines:
+            noun = "quantity was" if len(lines) == 1 else "quantities were"
             print(
-                f"Saturation report (informational): {len(lines)} "
-                "quantity/quantities were clamped to a model limit in this run."
+                f"Saturation report (informational): {len(lines)} {noun} "
+                "clamped to a model limit in this run."
             )
-            for line in lines:
-                print(f"  {line}")
+            if self.saturation_details:
+                for line in lines:
+                    print(f"  {line}")
+            else:
+                print(
+                    "  To list them, run with --saturation-details or read "
+                    'aci.simulation.getSnapshot()["saturation"].'
+                )
         if self.web_runtime is not None:
             self.web_runtime.stop()
 

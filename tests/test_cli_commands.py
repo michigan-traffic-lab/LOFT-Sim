@@ -91,12 +91,9 @@ def test_bare_invocation_dispatches_to_run(monkeypatch):
 
     assert cli.main([]) == 0
     assert cli.main(["-c", "scenario.xml", "--nogui"]) == 0
-    # run_sim.py: every argument belongs to run, even a command name.
-    assert cli.main(["validate"], prog="run_sim.py", default_command="run") == 0
     assert calls == [
         ([], "loft-sim"),
         (["-c", "scenario.xml", "--nogui"], "loft-sim"),
-        (["validate"], "run_sim.py"),
     ]
 
 

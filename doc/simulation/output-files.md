@@ -143,5 +143,4 @@ geofence counts) are left out.
 ## Output Analysis
 
 Outputs are analysed offline with your own scripts; the editor has no
-output-analysis action. The `experiments/` directory shows the pipeline used
-for the paper results.
+output-analysis action.

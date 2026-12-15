@@ -1,6 +1,5 @@
 """Ensure the repository root is importable so tests can import the
-`scripts` and `experiments` helper packages regardless of how pytest is
-invoked."""
+`scripts` and `tools` helper packages regardless of how pytest is invoked."""
 
 import os
 import sys

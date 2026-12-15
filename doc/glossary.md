@@ -432,9 +432,10 @@ each run its own seed.
 
 ### Saturation report
 
-An informational summary printed at the end of a run that lists quantities
-the models clamped, such as airspeed commands held to a vehicle type's speed
-range. It is not an error.
+An informational summary printed at the end of a run that says how many
+quantities the models clamped, such as airspeed commands held to a vehicle
+type's speed range. `loft-sim run --saturation-details` lists them. It is not
+an error.
 
 ### Simulation step
 

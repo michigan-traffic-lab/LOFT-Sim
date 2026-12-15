@@ -1,4 +1,4 @@
-"""Acceptance tests for the Round 2 code-review fixes (CR-02..CR-05).
+"""Demand-capacity balancing release and operation-strategy validation.
 
 Covers: fractional DCB bucket-capacity rejection, closure re-check between
 DCB acceptance and release, effective-model validation after the

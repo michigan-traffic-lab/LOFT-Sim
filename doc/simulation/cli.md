@@ -48,6 +48,7 @@ opens the browser viewer, whatever the configuration's `runtime.gui` says.
 | `--progress-interval-s S` | `100` | Headless progress interval in simulated seconds |
 | `--progress-interval-steps N` | `1000` | Headless progress interval in simulation steps |
 | `--no-progress` | | Print only the first and last progress lines |
+| `--saturation-details` | | At the end of the run, list every quantity that a model clamped to a limit; without it only their number is printed |
 | `--batch` and the `--batch-*` options | | Run a batch instead; the same as `loft-sim batch` (see [Batch Replication](../batch-replication/#arguments)). It cannot be combined with a viewer option |
 
 `--visualization`, `--gui` and `--nogui` are mutually exclusive. The progress

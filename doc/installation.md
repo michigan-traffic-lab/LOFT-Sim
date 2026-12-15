@@ -124,12 +124,12 @@ reinstalling the package.
 
 ### Optional LOFT-Sim components
 
-Install these extras only when you need them. From `LOFT-Edit`, with the same
+The `dev` extra adds the test runner and the schema validator. Install it only
+when you want to run the test suite. From `LOFT-Edit`, with the same
 environment active:
 
 ```bash
-python -m pip install -e "../LOFT-Sim[experiments]"  # plotting for the paper experiment scripts
-python -m pip install -e "../LOFT-Sim[all]"          # tests, schema validator, plotting and the legacy desktop viewer
+python -m pip install -e "../LOFT-Sim[dev]"
 ```
 
 The browser viewer is the default interface and needs no optional extra.

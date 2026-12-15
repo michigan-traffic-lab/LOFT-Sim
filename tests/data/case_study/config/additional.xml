@@ -5,7 +5,7 @@
        ====================================================================
 
        config/simulation_config.xml (the golden-run entry point, and the
-       config used by experiments/run_ops_mode_comparison.py) carries NO
+       config used by the paper's experiment scripts) carries NO
        additional_file attribute, so nothing in this file has ever taken
        effect for the published runs. Neither config/sim_config_default.xml
        nor config/sim_config_baseline.xml references it either. The only

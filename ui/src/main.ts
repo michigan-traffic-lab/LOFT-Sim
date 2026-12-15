@@ -23,11 +23,11 @@ const LOADING_OVERLAY_CONTENT = `
 
 root.innerHTML = `
   <main class="app-shell">
-    <section class="scene-shell" aria-label="UAM Simulator">
+    <section class="scene-shell" aria-label="LOFT-Sim">
       <div id="scene-host" class="scene-host"></div>
       <div id="label-layer" class="label-layer" aria-hidden="true"></div>
       <div class="hud">
-        <div class="hud__title">UAM Simulator</div>
+        <div class="hud__title">LOFT-Sim</div>
         <div id="hud-stats" class="hud__stats">Loading scene data...</div>
       </div>
       <div class="help-panel">

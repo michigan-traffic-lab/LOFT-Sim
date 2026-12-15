@@ -474,10 +474,6 @@ on the new page; otherwise the redirect opens the section the page moved to.
 The simulator has been corrected in nine places since the numbers in the
 LOFT-Sim paper were produced (see
 [The Removed legacy Block](#the-removed-legacy-block)), so the current version
-does not reproduce them. `example/scenarios/case_study/` keeps the paper's
-network, demand and operation strategy, and `experiments/` keeps its pipeline,
-but both run the corrected simulator. To reproduce the published numbers,
-check out the branch `archive/paper-reproduction`, which is frozen at the last
-commit that carried the nine reproduction pins. The paper's batch benchmark is
-described under
-[Paper Benchmark]({{ '/simulation/batch-replication/' | relative_url }}#paper-benchmark).
+does not reproduce them. To reproduce the published numbers, check out the
+branch `archive/paper-reproduction`, which is frozen at the last commit that
+carried the nine reproduction pins and also keeps the experiment scripts.

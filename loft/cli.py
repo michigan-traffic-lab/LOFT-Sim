@@ -33,12 +33,12 @@ COMMANDS = {"run", "batch", "validate", "dump-effective-config", "ui"}
 DEBUG_ENV = "LOFT_DEBUG"
 
 
-def main(argv=None, *, prog: str | None = None, default_command: str | None = None) -> int:
+def main(argv=None, *, prog: str | None = None) -> int:
     """Dispatch the LOFT-Sim command line interface."""
     argv = list(sys.argv[1:] if argv is None else argv)
     prog = prog or "loft-sim"
     try:
-        return _dispatch(argv, prog=prog, default_command=default_command)
+        return _dispatch(argv, prog=prog)
     except FileNotFoundError as exc:
         # A mistyped -c path (or a config that names a missing input file) is a
         # user error, not a crash: one line on stderr instead of a traceback.
@@ -67,10 +67,7 @@ def _report_config_error(prog: str, exc: Exception) -> int:
     return 1
 
 
-def _dispatch(argv: list[str], *, prog: str, default_command: str | None) -> int:
-    if default_command == "run":
-        return _run_command(argv, prog=prog)
-
+def _dispatch(argv: list[str], *, prog: str) -> int:
     if argv and argv[0] in COMMANDS:
         command = argv.pop(0)
         if command == "run":
@@ -212,6 +209,14 @@ def _add_progress_arguments(parser: argparse.ArgumentParser) -> None:
         "--no-progress",
         action="store_true",
         help="Disable periodic headless progress output.",
+    )
+    parser.add_argument(
+        "--saturation-details",
+        action="store_true",
+        help=(
+            "At the end of the run, list every quantity that a model clamped "
+            "to a limit instead of printing only how many there were."
+        ),
     )
 
 
@@ -393,6 +398,7 @@ def _run_command(argv: list[str], *, prog: str) -> int:
         if webui_runtime is not None:
             webui_runtime.stop()
         if session is not None:
+            session.saturation_details = bool(args.saturation_details)
             session.close()
 
     if progress_reporter is not None:
