@@ -7,10 +7,16 @@ by pushing a ``ui-vX.Y.Z`` tag, which builds ``ui/`` and attaches
 (``.github/workflows/ui-release.yml``). Plain ``v*`` tags stay reserved for
 loft-sim package releases.
 
-Until the first UI release is cut from this repository, the pin stays on the
-release the UI was last published from, in the original standalone repository
-(``zihaooo/LOFT-Sim-UI``, tagged with the bare version). Its source is the
-v0.10.0 tag imported into ``ui/``, so nothing changes for users.
+The pin is still on the release the UI was last published from, in the
+original standalone repository (``zihaooo/LOFT-Sim-UI``, tagged with the bare
+version). Its source is the v0.10.0 tag imported into ``ui/``.
+
+The first release built from this repository is ``ui-v0.10.1``
+(``loft-ui-v0.10.1.tar.gz``, SHA-256
+``e0135a548942318ccd972758b8e823a49b2d38b4d60159da0db16a5d2919eba0``). Pin it
+when this repository is public: the release files of a private repository
+cannot be downloaded without signing in, so pinning it earlier would stop the
+viewer download for every user.
 
 To adopt a new UI build, change the three constants below together:
 ``WEB_UI_REPO`` to this repository, ``WEB_UI_VERSION`` to the released version

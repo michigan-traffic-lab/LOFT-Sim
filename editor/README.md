@@ -73,7 +73,7 @@ If you use LOFT-Edit in your research, please cite the LOFT-Sim paper listed in
 ## Contact
 
 For questions about using LOFT-Edit, open an issue. Other contact information
-is on the [documentation website](https://michigan-traffic-lab.github.io/LOFT-Sim/).
+is on the [project page](https://michigan-traffic-lab.github.io/LOFT-Sim/).
 
 ## License
 

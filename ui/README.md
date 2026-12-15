@@ -138,7 +138,7 @@ A viewer release is a checksummed archive of `dist/` attached to a GitHub Releas
 
    Verify with `loft-sim ui fetch --force` and a GUI run, and record the change in `../CHANGELOG.md`. Users receive the new viewer with the commit or `loft-sim` release that carries this pin.
 
-The current pin, v0.10.0, is the build of the source imported into this folder; it was published before the source moved here, so its download URL still points at its original release location (`web_ui_pin.py` keeps that URL form for it).
+The current pin, v0.10.0, is the build of the source imported into this folder; it was published before the source moved here, so its download URL still points at its original release location (`web_ui_pin.py` keeps that URL form for it). The first release built from this folder is `ui-v0.10.1`; `web_ui_pin.py` records its SHA-256 and says when to pin it.
 
 ## Project layout
 

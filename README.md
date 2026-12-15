@@ -35,7 +35,8 @@ a run, and the demand flow and CNS coverage overlays in LOFT-Edit.
 ## Where to get it
 
 - Source code: <https://github.com/michigan-traffic-lab/LOFT-Sim>
-- Documentation: <https://michigan-traffic-lab.github.io/LOFT-Sim/>
+- Project page: <https://michigan-traffic-lab.github.io/LOFT-Sim/>
+- Documentation: <https://michigan-traffic-lab.github.io/LOFT-Sim/documentation/>
 
 ## Build and installation
 
@@ -68,7 +69,7 @@ explains the sample scenario and how a scenario is put together, and
 
 ## Documentation
 
-- [Documentation website](https://michigan-traffic-lab.github.io/LOFT-Sim/)
+- [Documentation website](https://michigan-traffic-lab.github.io/LOFT-Sim/documentation/)
 - [Tutorials](https://michigan-traffic-lab.github.io/LOFT-Sim/tutorials/)
 - [Configuration reference](https://michigan-traffic-lab.github.io/LOFT-Sim/configuration/)
 - [ACI reference](https://michigan-traffic-lab.github.io/LOFT-Sim/aci/)
@@ -96,7 +97,7 @@ in the paper is kept on the `archive/paper-reproduction` branch.
 ## Contact
 
 For questions about using LOFT-Sim, open an issue. Other contact information is
-on the [documentation website](https://michigan-traffic-lab.github.io/LOFT-Sim/).
+on the [project page](https://michigan-traffic-lab.github.io/LOFT-Sim/).
 
 ## License
 

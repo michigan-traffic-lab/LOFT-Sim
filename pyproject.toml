@@ -55,7 +55,7 @@ dev = [
 
 [project.urls]
 Homepage = "https://github.com/michigan-traffic-lab/LOFT-Sim"
-Documentation = "https://michigan-traffic-lab.github.io/LOFT-Sim/"
+Documentation = "https://michigan-traffic-lab.github.io/LOFT-Sim/documentation/"
 Repository = "https://github.com/michigan-traffic-lab/LOFT-Sim"
 
 [project.scripts]
