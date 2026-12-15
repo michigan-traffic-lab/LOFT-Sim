@@ -231,17 +231,11 @@ def test_startup_imagery_option_is_forwarded_by_all_launch_paths() -> None:
         assert stale not in DESKTOP_SOURCE, stale
 
 
-def test_python_override_prefers_the_new_variable_and_warns_on_the_old(monkeypatch, capsys) -> None:
+def test_python_override_reads_loft_edit_python(monkeypatch) -> None:
     monkeypatch.delenv("LOFT_EDIT_PYTHON", raising=False)
-    monkeypatch.delenv("LOFT_AIRSPACE_PYTHON", raising=False)
-    monkeypatch.setattr(python_envs, "_legacy_notice_shown", False)
     assert python_envs.python_override() == ""
-    monkeypatch.setenv("LOFT_AIRSPACE_PYTHON", "/old/python")
-    assert python_envs.python_override() == "/old/python"
-    assert "deprecated" in capsys.readouterr().err
     monkeypatch.setenv("LOFT_EDIT_PYTHON", "/new/python")
     assert python_envs.python_override() == "/new/python"
-    assert capsys.readouterr().err == ""
     assert not hasattr(python_envs, "_python_bin"), "the dead helper is gone"
 
 
@@ -369,7 +363,6 @@ _DISCOVERY_ENV_VARS = (
     "CONDA_PREFIX",
     "CONDA_EXE",
     "LOFT_EDIT_PYTHON",
-    "LOFT_AIRSPACE_PYTHON",
     "JOSM_JAR",
     "JOSM_HOME",
     "JOSM_APP",

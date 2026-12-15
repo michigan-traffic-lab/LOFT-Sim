@@ -27,9 +27,7 @@ committed.
 | [`scenarios/m_air/`](scenarios/m_air/README.md) | Early | A long-corridor regional network (Ann Arbor → Willow Run → Dearborn → Detroit). Runs, but its inputs are still incomplete. |
 
 `default` and `sample_demo` are fingerprinted by
-`tests/golden/`; `m_air` is not (yet). The `sample_demo_1` editor export that used to
-sit beside the scenarios is a test fixture and lives in
-`tests/data/sample_demo_1/`.
+`tests/golden/`; `m_air` is not (yet).
 
 Run any scenario headless from the repo root:
 

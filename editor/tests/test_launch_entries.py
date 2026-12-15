@@ -169,10 +169,6 @@ def test_every_launcher_execs_the_one_entry_module():
     assert "/loft-edit.sh" in wrapper
     for text in (sh, cmd):
         assert "LOFT_EDIT_PYTHON" in text
-        # The old name is still honoured, with a notice, so an existing shell
-        # profile keeps working.
-        assert "LOFT_AIRSPACE_PYTHON" in text
-        assert "deprecated" in text
         for stale in RETIRED_ENTRY_NAMES:
             assert stale not in text, stale
 
@@ -222,7 +218,7 @@ def test_the_desktop_entry_template_points_at_files_that_exist():
 
 # ---------------------------------------------------------------------------
 # The wrappers actually start, and pick the interpreter in the documented
-# order: LOFT_EDIT_PYTHON > LOFT_AIRSPACE_PYTHON (deprecated) >
+# order: LOFT_EDIT_PYTHON >
 # runtime/python_environment.json > .venv > PATH.
 # ---------------------------------------------------------------------------
 
@@ -234,7 +230,7 @@ def _clean_env(**extra: str) -> dict[str, str]:
     env = {
         key: value
         for key, value in os.environ.items()
-        if key not in ("LOFT_EDIT_PYTHON", "LOFT_AIRSPACE_PYTHON")
+        if key != "LOFT_EDIT_PYTHON"
     }
     env.update(extra)
     return env
@@ -306,7 +302,6 @@ def _fake_sh_python(path: Path, name: str) -> Path:
     ("case", "expected"),
     [
         ("everything", "env"),
-        ("legacy", "legacy"),
         ("missing-override", "json"),
         ("recorded", "json"),
         ("venv", "venv"),
@@ -330,14 +325,11 @@ def test_the_posix_launcher_picks_the_interpreter_in_order(tmp_path, case, expec
     )
     if case == "everything":
         env["LOFT_EDIT_PYTHON"] = str(_fake_sh_python(tmp_path / "env" / "python", "env"))
-        env["LOFT_AIRSPACE_PYTHON"] = str(_fake_sh_python(tmp_path / "legacy" / "python", "legacy"))
-    if case == "legacy":
-        env["LOFT_AIRSPACE_PYTHON"] = str(_fake_sh_python(tmp_path / "legacy" / "python", "legacy"))
     if case == "missing-override":
         env["LOFT_EDIT_PYTHON"] = str(tmp_path / "no-such-python")
-    if case in ("everything", "legacy", "missing-override", "recorded"):
+    if case in ("everything", "missing-override", "recorded"):
         _record(repo, _fake_sh_python(tmp_path / "recorded" / "bin" / "python", "json"))
-    if case in ("everything", "legacy", "missing-override", "recorded", "venv"):
+    if case in ("everything", "missing-override", "recorded", "venv"):
         _fake_sh_python(repo / ".venv" / "bin" / "python", "venv")
 
     result = _run([SH, script.as_posix(), "--help"], env)
@@ -345,8 +337,6 @@ def test_the_posix_launcher_picks_the_interpreter_in_order(tmp_path, case, expec
     assert "usage: loft-edit-launch" in result.stdout
     launched = [line for line in result.stderr.splitlines() if line.startswith("LAUNCHED:")]
     assert launched == [f"LAUNCHED:{expected}"], result.stderr
-    if case == "legacy":
-        assert "LOFT_AIRSPACE_PYTHON is deprecated" in result.stderr
     if case == "missing-override":
         assert "LOFT_EDIT_PYTHON=" in result.stderr and "ignoring it" in result.stderr
 
@@ -363,7 +353,6 @@ def _fake_bat_python(path: Path, name: str) -> Path:
     ("case", "expected"),
     [
         ("everything", "env"),
-        ("legacy", "legacy"),
         ("missing-override", "json"),
         ("recorded", "json"),
     ],
@@ -374,9 +363,6 @@ def test_the_windows_launcher_picks_the_interpreter_in_order(tmp_path, case, exp
     env = _clean_env()
     if case == "everything":
         env["LOFT_EDIT_PYTHON"] = str(_fake_bat_python(tmp_path / "env" / "python.bat", "env"))
-        env["LOFT_AIRSPACE_PYTHON"] = str(_fake_bat_python(tmp_path / "legacy" / "python.bat", "legacy"))
-    if case == "legacy":
-        env["LOFT_AIRSPACE_PYTHON"] = str(_fake_bat_python(tmp_path / "legacy" / "python.bat", "legacy"))
     if case == "missing-override":
         env["LOFT_EDIT_PYTHON"] = str(tmp_path / "no such python.exe")
     _record(repo, _fake_bat_python(tmp_path / "recorded" / "python.bat", "json"))
@@ -386,7 +372,5 @@ def test_the_windows_launcher_picks_the_interpreter_in_order(tmp_path, case, exp
     assert "usage: loft-edit-launch" in result.stdout
     launched = [line.strip() for line in result.stderr.splitlines() if line.startswith("LAUNCHED:")]
     assert launched == [f"LAUNCHED:{expected}"], result.stderr
-    if case == "legacy":
-        assert "LOFT_AIRSPACE_PYTHON is deprecated" in result.stderr
     if case == "missing-override":
         assert "LOFT_EDIT_PYTHON=" in result.stderr and "ignoring it" in result.stderr

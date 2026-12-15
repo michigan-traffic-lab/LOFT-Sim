@@ -330,8 +330,7 @@ layer and base map, with empty demand and default configuration.
 
 The launchers choose the Python interpreter in this order:
 
-1. `LOFT_EDIT_PYTHON`. The previous name, `LOFT_AIRSPACE_PYTHON`, is still
-   accepted with a deprecation notice.
+1. `LOFT_EDIT_PYTHON`.
 2. The interpreter selected in the project launcher, saved in
    `editor/runtime/python_environment.json`.
 3. The `.venv` in the `editor/` folder, then the `.venv` in the repository

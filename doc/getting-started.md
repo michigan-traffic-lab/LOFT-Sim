@@ -129,7 +129,7 @@ geometry, place the support services, then validate and export.
    in the LOFT-Edit manual: create a project, draw the network, create
    corridors, vertiports and routes, add demand, write the simulation
    configuration, validate, and export a package.
-3. Run the exported package from the simulator repository root:
+3. Run the exported package from the repository root:
 
 ```bash
 loft-sim validate -c path/to/my_package/config/simulation_config.xml

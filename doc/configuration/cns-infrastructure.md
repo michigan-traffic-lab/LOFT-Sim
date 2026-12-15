@@ -139,7 +139,7 @@ Support resolution is split into two channels:
   `uncertainty.nav.*` error stds and the `uncertainty.comm.*`
   latency/loss/update-rate settings consumed inside the estimator and the
   communication laws remain ONE network-wide aggregate (averaged across
-  covered corridors, exactly as the editor's export used to write them).
+  covered corridors).
   Making these per-corridor is deferred to a later stage.
 
 ## The Network File Carries No Infrastructure

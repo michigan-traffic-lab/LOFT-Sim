@@ -187,7 +187,7 @@ loft-sim run</code></pre>
     <div class="landing-next">
       <h3>Then continue with</h3>
       <a href="{{ '/getting-started/' | relative_url }}"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-rocket"/></svg><span><strong>Getting started</strong><small>Run the sample, understand a scenario, build your own</small></span></a>
-      <a href="{{ '/installation/' | relative_url }}"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-download"/></svg><span><strong>Installation</strong><small>LOFT-Sim and LOFT-Edit side by side, Java and JOSM</small></span></a>
+      <a href="{{ '/installation/' | relative_url }}"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-download"/></svg><span><strong>Installation</strong><small>LOFT-Sim and LOFT-Edit from one repository, Java and JOSM</small></span></a>
       <a href="{{ '/tutorials/' | relative_url }}"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-play"/></svg><span><strong>Tutorials</strong><small>Configuration files, ACI control, batch runs</small></span></a>
       <a href="{{ '/documentation/' | relative_url }}"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-book"/></svg><span><strong>Documentation</strong><small>The full manual for both tools</small></span></a>
     </div>

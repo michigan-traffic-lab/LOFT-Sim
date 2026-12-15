@@ -8,12 +8,9 @@ maintained scenarios it exercises the most input features, so it is the one
 to read when you want to see every document kind in use.
 
 Created in LOFT-Edit; its editable project is
-[`editor/examples/sample_demo/`](../../../editor/examples/sample_demo/README.md). This copy is the simulator-side import: the
-editor-only project files (`scenario.json`, the `export/` tree) are not part
-of the simulator input contract and are not imported, and
-`background_osm_file` points at the shared
-[`example/basemap/`](../../basemap/README.md) map instead of carrying its own
-14 MB copy.
+[`editor/examples/sample_demo/`](../../../editor/examples/sample_demo/README.md).
+This folder holds the files the simulator reads. Its `background_osm_file`
+points at the shared [`example/basemap/`](../../basemap/README.md) map.
 
 ```text
 example/scenarios/sample_demo/
@@ -49,23 +46,3 @@ loft-sim run -c example/scenarios/sample_demo/config/simulation_config.xml --nog
 
 Generated outputs land in this folder's `outputs/` directory and are never
 committed.
-
-## Import notes (differences from the editor copy at import time)
-
-The editor's copy could not be loaded by the simulator as of its
-import (2026-08-19); the loader rejects it with *"Duplicate OSM semantic id
-'node_051'"*. Three data defects were fixed here at import, and LOFT-Edit's
-`examples/sample_demo/` has since adopted the same renames:
-
-- two waypoints (OSM `-29050`, `-29059`) both carried `node_id=node_051`;
-  the second is renamed `node_056`.
-- one waypoint's id was `node 047`, with a space; renamed `node_057`
-  (`node_047` proper already exists).
-- the contingency sites were named `n0`–`n3`; renamed `cont_site_001`–`004`
-  to match the project's `waypoint_001`-style naming.
-
-Which node was *meant* to carry which number (the numbering has a gap at
-`node_043`) is for whoever created the editor project to decide; these renames only restore
-uniqueness and well-formedness. Ways reference nodes by OSM ref and no demand
-or strategy document names a waypoint, so the renames change no topology and
-no behavior.

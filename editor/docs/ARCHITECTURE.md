@@ -39,7 +39,7 @@ simulator binding is broken (`--skip-setup-check` overrides, for diagnostics).
 | --- | --- |
 | `launcher/entry` | Argument parsing. The default opens the start screen; `--josm` hands the remaining arguments (`--scenario`, `--network`, `--prepare-only`, `--offline`, `--online`, `--with-imagery`, `--wait`) to `launcher/josm`. |
 | `launcher/desktop` | The Tk project start screen: interpreter selection and dependency install, new project (synthetic blank canvas, real-world OSM background with a confirmed bounding box, or the Ann Arbor sample, created under `workspace/`), open project, open in JOSM. Scenario work belongs in JOSM. |
-| `launcher/python_envs` | Chooses the interpreter for the editor side: `LOFT_EDIT_PYTHON` (`LOFT_AIRSPACE_PYTHON` as a deprecated fallback), then `runtime/python_environment.json`, then the running interpreter, then common Conda locations and `PATH`. Also discovers environments for the start screen. |
+| `launcher/python_envs` | Chooses the interpreter for the editor side: `LOFT_EDIT_PYTHON`, then `runtime/python_environment.json`, then the running interpreter, then common Conda locations and `PATH`. Also discovers environments for the start screen. |
 | `launcher/josm` | Finds Java and the JOSM jar (`JOSM_JAR`, `JOSM_HOME`, `JOSM_APP`, common install paths), writes the profile under `runtime/`, and starts JOSM against it. |
 | `launcher/plugin_build` | Runs `plugin/build_plugin.py` as a subprocess (it rebuilds only when stale) and stops the launch, naming the build script and the jar path, when the build fails or no jar results. |
 

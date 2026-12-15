@@ -17,7 +17,6 @@
 #
 # Resolution order, matching the Windows launcher:
 #   1. $LOFT_EDIT_PYTHON                explicit override
-#      ($LOFT_AIRSPACE_PYTHON is still honoured, with a notice)
 #   2. runtime/python_environment.json  the interpreter chosen in the desktop UI
 #   3. .venv/bin/python                 a virtualenv in the editor folder, then
 #                                       the repository root's (also their
@@ -43,10 +42,6 @@ try_python() {
 if [ -n "${LOFT_EDIT_PYTHON:-}" ]; then
     try_python "$LOFT_EDIT_PYTHON" ||
         echo "Warning: LOFT_EDIT_PYTHON=$LOFT_EDIT_PYTHON is not an executable file; ignoring it." >&2
-elif [ -n "${LOFT_AIRSPACE_PYTHON:-}" ]; then
-    echo "Notice: LOFT_AIRSPACE_PYTHON is deprecated; set LOFT_EDIT_PYTHON instead." >&2
-    try_python "$LOFT_AIRSPACE_PYTHON" ||
-        echo "Warning: LOFT_AIRSPACE_PYTHON=$LOFT_AIRSPACE_PYTHON is not an executable file; ignoring it." >&2
 fi
 
 # 2. The interpreter chosen in the desktop UI. Read with whichever python we can

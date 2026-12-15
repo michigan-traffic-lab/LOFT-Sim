@@ -22,7 +22,7 @@ permalink: /airspace-editor/
 <section class="docs-intro-section" aria-labelledby="loft-edit-workflow">
   <h2 id="loft-edit-workflow"><svg class="docs-icon" aria-hidden="true"><use href="#i-route"/></svg>Start here</h2>
   <div class="docs-user-links">
-    <a href="{{ '/installation/' | relative_url }}#install-loft-edit"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-download"/></svg>Install</strong><span>Install LOFT-Edit next to the simulator, bind it to that checkout, and launch it.</span></a>
+    <a href="{{ '/installation/' | relative_url }}#install-loft-edit"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-download"/></svg>Install</strong><span>Install LOFT-Edit from the <code>editor/</code> folder into the simulator's Python environment, and launch it.</span></a>
     <a href="{{ '/airspace-editor/user-guide/end-to-end/' | relative_url }}"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-rocket"/></svg>End-to-End Workflow</strong><span>The steps from a new project to an exported package and a LOFT-Sim run, each linked to its page.</span></a>
     <a href="{{ '/airspace-editor/user-guide/workflow-checklist/' | relative_url }}"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-check"/></svg>Workflow Checklist</strong><span>The editor window that marks which workflow steps the open project has done.</span></a>
     <a href="{{ '/airspace-editor/tutorials/real-world-project/' | relative_url }}"><strong><svg class="docs-icon" aria-hidden="true"><use href="#i-map"/></svg>Example Projects</strong><span>The Ann Arbor North Campus sample project, and the regional M-Air network.</span></a>

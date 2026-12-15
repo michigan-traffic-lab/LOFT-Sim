@@ -8,6 +8,8 @@ First public release.
   manages airspace elements (corridors, intersections and vertiports) and a
   vehicle execution layer in which each vehicle flies its route with state
   estimation, guidance, performance limits and reduced-order dynamics.
+- LOFT-Edit, a JOSM-based editor for airspace networks and scenarios, in
+  `editor/`. Each release carries its compiled JOSM plugin, `loft-edit.jar`.
 - Airspace networks and scenarios are loaded from OSM-based scenario packages
   built with LOFT-Edit (`example/scenarios/`).
 - Built-in strategic models: 4D volume reservation (`4d_volume`,

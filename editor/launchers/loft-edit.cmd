@@ -6,7 +6,7 @@ rem launchers/loft-edit.sh and stays deliberately short: the real environment
 rem choice happens in loft_edit.launcher.python_envs.get_preferred_python().
 rem
 rem Resolution order:
-rem   1. LOFT_EDIT_PYTHON (LOFT_AIRSPACE_PYTHON, deprecated, only when unset)
+rem   1. LOFT_EDIT_PYTHON
 rem   2. runtime\python_environment.json, the interpreter chosen in the launcher
 rem   3. .venv in the editor folder, then in the repository root above it
 rem   4. common conda locations
@@ -19,15 +19,10 @@ set "PYTHON_LAUNCHER="
 set "SELECTED_ENV_JSON=%REPO_ROOT%\runtime\python_environment.json"
 
 rem An override that names no interpreter is reported, not silently replaced by
-rem whatever the search below finds. The old name is read only when the new one
-rem is unset, exactly as loft_edit.launcher.python_envs.python_override() does.
+rem whatever the search below finds.
 if defined LOFT_EDIT_PYTHON (
   if exist "%LOFT_EDIT_PYTHON%" if not exist "%LOFT_EDIT_PYTHON%\*" set "PYTHON_EXE=%LOFT_EDIT_PYTHON%"
   if not defined PYTHON_EXE echo Warning: LOFT_EDIT_PYTHON="%LOFT_EDIT_PYTHON%" is not a file; ignoring it. 1>&2
-) else if defined LOFT_AIRSPACE_PYTHON (
-  echo Notice: LOFT_AIRSPACE_PYTHON is deprecated; set LOFT_EDIT_PYTHON instead. 1>&2
-  if exist "%LOFT_AIRSPACE_PYTHON%" if not exist "%LOFT_AIRSPACE_PYTHON%\*" set "PYTHON_EXE=%LOFT_AIRSPACE_PYTHON%"
-  if not defined PYTHON_EXE echo Warning: LOFT_AIRSPACE_PYTHON="%LOFT_AIRSPACE_PYTHON%" is not a file; ignoring it. 1>&2
 )
 
 if not defined PYTHON_EXE (

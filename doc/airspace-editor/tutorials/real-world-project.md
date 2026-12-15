@@ -15,8 +15,8 @@ in LOFT-Sim.
 
 LOFT-Edit ships one real-world example project, the compact Ann Arbor North
 Campus sample. The regional M-Air network described below was also built in
-the editor, but its editable project is no longer shipped with LOFT-Edit; only
-its exported package is kept, in the LOFT-Sim repository.
+the editor. Its editable project is not shipped; its exported package is
+`example/scenarios/m_air/`.
 
 ## Ann Arbor North Campus
 

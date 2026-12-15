@@ -3,8 +3,7 @@
 The interpreter the editor runs its backend commands with is chosen in this
 order (the shell wrappers under ``launchers/`` follow the same order):
 
-1. ``LOFT_EDIT_PYTHON`` - an explicit override. The previous name,
-   ``LOFT_AIRSPACE_PYTHON``, is still honoured with a deprecation notice.
+1. ``LOFT_EDIT_PYTHON`` - an explicit override.
 2. ``runtime/python_environment.json`` - the interpreter chosen in the desktop
    launcher, persisted when a project is opened.
 3. The interpreter running this code.
@@ -26,8 +25,6 @@ SELECTED_ENV = RUNTIME_ROOT / "python_environment.json"
 
 #: The environment variable naming the interpreter the editor must use.
 PYTHON_ENV_VAR = "LOFT_EDIT_PYTHON"
-#: Its previous name. Read as a fallback, with a one-line notice on stderr.
-LEGACY_PYTHON_ENV_VAR = "LOFT_AIRSPACE_PYTHON"
 
 #: What a usable interpreter must be able to import: the editor's own
 #: dependency, the simulator, and the editor package itself.
@@ -38,28 +35,9 @@ REQUIRED_IMPORTS = [
 ]
 OPTIONAL_IMPORTS: list[str] = []
 
-_legacy_notice_shown = False
-
-
 def python_override() -> str:
-    """The interpreter named by the environment, or ``""``.
-
-    ``LOFT_EDIT_PYTHON`` wins. ``LOFT_AIRSPACE_PYTHON`` is accepted as a
-    fallback so an existing shell profile keeps working, with a deprecation
-    notice printed once per process.
-    """
-    global _legacy_notice_shown
-    value = str(os.environ.get(PYTHON_ENV_VAR, "") or "").strip()
-    if value:
-        return value
-    legacy = str(os.environ.get(LEGACY_PYTHON_ENV_VAR, "") or "").strip()
-    if legacy and not _legacy_notice_shown:
-        _legacy_notice_shown = True
-        print(
-            f"Notice: {LEGACY_PYTHON_ENV_VAR} is deprecated; set {PYTHON_ENV_VAR} instead.",
-            file=sys.stderr,
-        )
-    return legacy
+    """The interpreter named by ``LOFT_EDIT_PYTHON``, or ``""``."""
+    return str(os.environ.get(PYTHON_ENV_VAR, "") or "").strip()
 
 
 def _looks_like_path(value: str) -> bool:

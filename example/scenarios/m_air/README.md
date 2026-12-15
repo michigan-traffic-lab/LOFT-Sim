@@ -6,19 +6,15 @@ Detroit, 10 corridors over 32 nodes, flown at a 14 m/s nominal speed. Where
 — trips are long relative to the observation window, which makes it the
 natural testbed for en-route behavior over sustained cruise.
 
-Created in LOFT-Edit. Its editable project is not shipped, so this copy,
-the simulator-side import, is the only one. Its `background_osm_file` points
-at the shared [`example/basemap/`](../../basemap/README.md) map.
+Created in LOFT-Edit. Its editable project is not shipped; this exported
+package is the only copy. Its `background_osm_file` points at the shared
+[`example/basemap/`](../../basemap/README.md) map.
 
 **Status: early.** The scenario loads and runs headless (vehicles depart,
 cruise and consume energy), but its inputs are incomplete:
 
-- the editor project it was imported from had an `infrastructure.osm`
-  containing **zero sites**, and its config never declared it — an empty
-  undeclared layer is exactly the on-disk-but-never-loaded shape this
-  project treats as a defect, so the file was deliberately **not
-  imported**. When the scenario gets real CNS sites, add the layer and
-  declare it in one commit.
+- it has no CNS infrastructure layer, so every corridor assumes nominal
+  communication, navigation and surveillance support.
 - no corridor sets an `altitude` tag yet (the loader's default
   applies).
 - the background map is the North Campus extract, which does not cover the
