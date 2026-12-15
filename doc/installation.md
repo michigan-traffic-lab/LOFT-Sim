@@ -309,12 +309,14 @@ project. Open it with **Open Existing Project**, or bypass the project launcher
 and open it directly in JOSM:
 
 ```bash
-loft-edit-launch --josm --scenario editor/examples/sample_demo
+loft-edit-launch --josm --scenario examples/sample_demo
 ```
 
-The scripts in `editor/launchers/` accept the same options, for example
-`editor\launchers\loft-edit.cmd --josm --scenario editor/examples/sample_demo`
-on Windows.
+The launcher reads a relative `--scenario` path from the `editor/` folder,
+whichever folder the command is run in. The scripts in `editor/launchers/`
+accept the same options, for example
+`editor\launchers\loft-edit.cmd --josm --scenario examples/sample_demo` on
+Windows.
 Opening the sample this way edits the copy tracked in the repository. To
 experiment freely, create a new project from **Ann Arbor sample project**
 instead. It starts a project under `editor/workspace/` from the sample's network, CNS
