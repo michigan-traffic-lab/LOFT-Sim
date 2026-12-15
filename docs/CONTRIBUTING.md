@@ -7,7 +7,7 @@ read the manual on the LOFT-Sim site:
 
 ## Development setup
 
-Install the prerequisites listed in the [README](../README.md#requirements)
+Install the prerequisites listed in the [README](../README.md#build-and-installation)
 (Python 3.12+, a JDK 17+, JOSM). Then clone LOFT-Sim and LOFT-Edit side by
 side, install both in editable mode into one Python environment, add the test
 runner, and verify the binding:
@@ -154,9 +154,9 @@ push to `main` and every pull request.
 5. Commit, tag `vX.Y.Z`, push the tag.
 6. Create the GitHub release for the tag and attach
    `plugin/dist/loft-edit.jar` as `loft-edit.jar`. No release has carried the
-   jar yet, so the README ("The plugin jar") and the LOFT-Sim installation
-   page say a JDK is required. With the first release that has the asset, add
-   download steps for users without a JDK to both pages.
+   jar yet, so the README and the LOFT-Sim installation page say a JDK is
+   required. With the first release that has the asset, add download steps
+   for users without a JDK to both pages.
 7. Update the manual on the LOFT-Sim site (`LOFT-Sim/doc/airspace-editor/`
    and `doc/installation.md`) for anything the release changed for users, and
    publish the site.

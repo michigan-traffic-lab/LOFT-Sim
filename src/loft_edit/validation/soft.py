@@ -367,7 +367,7 @@ def soft_check_report(
     #
     # The simulator smooths only when the scenario's simulation_config.xml
     # declares a non-empty input/additional_file AND that file enables
-    # network_smoothing; example/scenarios/case_study declares it empty on
+    # network_smoothing; the simulator's tests/data/case_study declares it empty on
     # purpose and flies the authored polyline. Both answers are normal, so the
     # report says which one it got AND what it read to get there: a finding that
     # did not fire because the corridor was evaluated straight is otherwise
@@ -516,7 +516,7 @@ def soft_check_report(
             # derived from the simulator while the curvature came from here.
             #
             # It was wrong in both directions. On
-            # example/scenarios/case_study .../airspace_network_enriched.osm
+            # the simulator's tests/data/case_study .../airspace_network_enriched.osm
             # with the hybrid profile (14 deg/s), the fillet radius passed
             # arterial_corridor_001/002 and corridor_001/002 as "ok" while the
             # simulator flies them at 24.9 / 27.7 / 21.2 / 26.4 m/s against an

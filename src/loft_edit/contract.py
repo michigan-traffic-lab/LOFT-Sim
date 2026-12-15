@@ -45,7 +45,7 @@ _INSTALL_HINT = (
     "then install this editor:\n"
     "  pip install -e .\n"
     f"or point {SIMULATOR_PATH_ENV_VAR} at a LOFT-Sim checkout.\n"
-    "See README.md (Requirements) for details."
+    "See README.md (Build and installation) for details."
 )
 
 
@@ -489,7 +489,7 @@ def load_scenario_inputs(scenario_dir) -> dict[str, str]:
     THAT EQUIVALENCE IS LOAD-BEARING, not incidental. ``runner.py`` and
     ``batch.py`` both gate on ``if additional_file:`` -- an option written
     ``<additional_file value=""/>`` is never opened, so
-    ``example/scenarios/case_study`` flies the AUTHORED polyline even though a
+    the simulator's ``tests/data/case_study`` flies the AUTHORED polyline even though a
     fully populated ``additional.xml`` with ``network_smoothing enabled="true"``
     sits beside its config. Everything the editor predicts about that scenario
     has to be predicted about the authored geometry, so "declared" here means
@@ -652,7 +652,7 @@ def simulator_curvature_speed_cap_mps(points, max_turn_rate_deg: float) -> float
     radius ``0.5 * min(leg) / tan(theta / 2)`` fitted to each authored corner.
     The relation was right and the curvature was not, so the advice was wrong
     in both directions at once. Measured on
-    ``example/scenarios/case_study/network/airspace_network_enriched.osm`` with
+    the simulator's ``tests/data/case_study/network/airspace_network_enriched.osm`` with
     the built-in ``hybrid`` profile (max_turn_rate 14 deg/s):
 
         corridor                 authored  editor said   simulator caps at

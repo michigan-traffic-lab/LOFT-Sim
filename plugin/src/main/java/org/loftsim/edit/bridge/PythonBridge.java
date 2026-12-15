@@ -95,7 +95,7 @@ public final class PythonBridge {
         // "what does this scenario load" and answers a different question from
         // the one the simulator asks. The simulator reads
         // config/simulation_config.xml and opens input/additional_file only when
-        // that option is non-empty: example/scenarios/case_study ships a
+        // that option is non-empty: the simulator's tests/data/case_study ships a
         // complete additional.xml with network_smoothing enabled="true" and an
         // <additional_file value=""/> that deliberately never loads it, and
         // every published number for that scenario was flown on the authored

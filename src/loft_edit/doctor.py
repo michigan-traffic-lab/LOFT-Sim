@@ -297,7 +297,7 @@ STALE_FIX = (
     "The binding resolves but the simulator behind it is STALE: it does not\n"
     "  carry names this editor depends on. Update the checkout it points at:\n"
     "    cd ../LOFT-Sim && git pull\n"
-    "  or re-install from the lab repository (see README, Install).\n"
+    "  or re-install from the lab repository (see README, Build and installation).\n"
     "  Do NOT work around a missing name with a default value: the editor\n"
     "  writes these spellings into every file it emits, so a guess becomes a\n"
     "  document the simulator refuses to load."

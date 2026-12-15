@@ -537,7 +537,7 @@ def test_the_editor_predicts_the_speed_cap_the_simulator_will_actually_apply() -
 
     networks = [FIXTURES / "valid_airspace_network.osm", SAMPLE / "network" / "airspace_network.osm"]
     if SIMULATOR_ROOT is not None:
-        case_study = SIMULATOR_ROOT / "example" / "scenarios" / "case_study" / "network"
+        case_study = SIMULATOR_ROOT / "tests" / "data" / "case_study" / "network"
         networks += [case_study / "airspace_network.osm", case_study / "airspace_network_enriched.osm"]
     networks = [path for path in networks if path.is_file()]
     assert networks

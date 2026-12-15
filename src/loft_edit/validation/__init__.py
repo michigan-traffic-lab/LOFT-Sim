@@ -73,7 +73,7 @@ def scenario_declared_inputs(network: Path) -> dict[str, str]:
     own loader, and it is the only signal that means anything: the simulator
     opens ``input/additional_file`` when that option is non-empty and never
     otherwise, so an ``additional.xml`` sitting beside the config is not
-    evidence about the run. ``example/scenarios/case_study`` is the worked case
+    evidence about the run. The simulator's ``tests/data/case_study`` is the worked case
     -- a complete additional.xml with ``network_smoothing enabled="true"``, an
     ``<additional_file value=""/>`` that deliberately does not load it, and
     every published number produced on the authored polyline.
