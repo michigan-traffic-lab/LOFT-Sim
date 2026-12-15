@@ -379,9 +379,9 @@ WAY_TAG_DEFAULTS = {
 }
 
 # The optional way attributes and the value the simulator uses when they are
-# absent. Nothing stamps these: they are here so the one-time migration can
-# DROP a legacy tag that merely restates the default, and so the editor can
-# report what an unset attribute resolves to.
+# absent. Nothing stamps these: they are here so validation can flag a tag
+# that merely restates the default, and so the editor can report what an
+# unset attribute resolves to.
 #
 # Configuration keys carry no unit suffix (SI base units are implicit), so the
 # lookups below read `cruise_speed` / `geofencing_buffer`, not the retired

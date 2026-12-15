@@ -513,12 +513,6 @@ _DELETED_OSM_TAG_VALUES = {
     ("type", "route"): "retired route relation gate; the gate is type=air_route",
 }
 
-# Files that legitimately name removed keys.
-_MIGRATION_FILES = {
-    # The migration tool's entire job is to recognise and strip dead keys.
-    os.path.join("scripts", "migrate_legacy_network.py"),
-}
-
 # Assignment targets whose contents are, by name, the retired vocabulary.
 _RETIRED_CONTAINER_RE = re.compile(
     r"(RETIRED|REMOVED|LEGACY|DEPRECATED|RENAMED|_ALIASES)"
@@ -537,9 +531,6 @@ _AS_AUTHORED_TAG_EXCEPTION = {"comm_level", "nav_level", "surv_level"}
 
 def _permitted_deleted_name_context(path: str, source: str, lineno: int) -> bool:
     """True when this occurrence is a rejection/migration/explanation."""
-    relative = os.path.relpath(path, REPO_ROOT)
-    if relative in _MIGRATION_FILES:
-        return True
     lines = source.split("\n")
     # Scan a small window: the enclosing statement is what matters.
     window = "\n".join(lines[max(0, lineno - 12):lineno + 2])
@@ -644,16 +635,13 @@ def check_deleted_fields(violations: list[Violation]) -> None:
 # ``corridor_type`` was first an inert free-form label and was then retired
 # as a field. The rule is therefore "does not exist": the name
 # may appear only where retirements are recorded -- CHANGELOG/history files,
-# retired-vocabulary registry containers (RETIRED/REMOVED/LEGACY/... named
-# assignments), and the one-time migration tool, whose job is to recognise
-# the dead label and drop it. Comments and docstrings keep the same prose
+# and retired-vocabulary registry containers (RETIRED/REMOVED/LEGACY/... named
+# assignments). Comments and docstrings keep the same prose
 # latitude as rule 3: explaining a removal is not reviving it.
 
 def check_corridor_type(violations: list[Violation]) -> None:
     name = "corridor_type"
     for path in _authored_python_files():
-        if os.path.relpath(path, REPO_ROOT) in _MIGRATION_FILES:
-            continue
         source = _read(path)
         if name not in source:
             continue
@@ -665,8 +653,8 @@ def check_corridor_type(violations: list[Violation]) -> None:
             violations.append(Violation(
                 path, lineno, "RULE-4",
                 "corridor_type is retired and must not appear in live code; "
-                "only CHANGELOG/history, retired-vocabulary registries, and "
-                "the migration tool may name it",
+                "only CHANGELOG/history and retired-vocabulary registries "
+                "may name it",
             ))
 
     for path in _authored_osm_files():
@@ -798,14 +786,6 @@ def check_xml_element_text(violations: list[Violation]) -> None:
 
     # Every XML writer we own must emit attributes only.
     for path in _authored_python_files():
-        # Recorded exception: the legacy migration tool exists to READ and
-        # REWRITE documents authored in the pre-attribute form, so
-        # manipulating element text is intrinsic to its job. The one place it
-        # authors a FRESH current-schema document
-        # (``build_operation_strategy_tree``) emits attributes, and every
-        # document it produces is checked as XML above.
-        if os.path.relpath(path, REPO_ROOT) in _MIGRATION_FILES:
-            continue
         source = _read(path)
         if "ET.SubElement" not in source and "_format_element" not in source:
             continue
@@ -1510,7 +1490,7 @@ def check_global_rng(violations: list[Violation]) -> None:
 def _authored_python_files() -> list[str]:
     return [
         path
-        for path in _walk("loft", "scripts", "tools", "aci.py",
+        for path in _walk("loft", "tools", "aci.py",
                           suffixes=(".py",))
         if os.path.basename(path) != "check_conventions.py"
     ]

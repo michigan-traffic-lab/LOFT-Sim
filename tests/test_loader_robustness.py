@@ -306,7 +306,6 @@ def test_a_missing_semantic_id_names_a_fix_that_exists(tmp_path):
     assert "missing required semantic corridor_id" in message
     assert "Enrich" not in message
     assert "LOFT-V-H01" in message
-    assert "scripts/migrate_legacy_network.py" in message
 
 
 def test_standalone_cont_site_requires_structural_id(tmp_path):

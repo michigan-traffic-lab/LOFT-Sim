@@ -107,8 +107,7 @@ The output is canonical JSON. It includes built-in defaults from
 flat top-level keys such as `network_file`, `time_step`, or `drone_speed` are
 not aliases: the loader rejects them as retired keys and points to the nested
 schema, where they are `input.network_file`, `time.step` and
-`vehicle.cruise_speed`. [Upgrading Older Scenarios](../../configuration/upgrading/#flat-keys-and-operation-sections)
-lists every retired key.
+`vehicle.cruise_speed`.
 
 ### `loft-sim dump-effective-config` options
 

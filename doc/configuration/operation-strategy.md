@@ -341,22 +341,16 @@ Python run script. It can inspect an internal model's default decision and
 apply a request, vehicle, or element override. When no ACI command is active,
 the XML/internal result remains in force. See the [ACI Reference](../../aci/).
 
-## Migrating Old Files
+## Retired Forms
 
-An `operating_policy.xml` file from an older version, and its old element and
-model names, must be converted once;
-[Upgrading Older Scenarios](../upgrading/#operation-strategy) maps each of them
-to its current form. A file that still writes values as element text loads with
-the same values for now, but prints one warning per file, and
-`schema/operation_strategy.xsd` rejects it.
+A file that writes values as element text loads with the same values for now,
+but prints one warning per file, and `schema/operation_strategy.xsd` rejects
+it.
 
 The network loader ignores operation tags in an OSM network, with one warning
 per affected element, and rejects a two-dimensional network whose corridor
-nodes carry no altitude. `scripts/migrate_legacy_network.py` moves the
-supported tags into this file and writes the explicit 3D path; see
-[Migrate an Older Network](../upgrading/#migrate-an-older-network). The
-simulator does not infer an operation strategy or silently insert vertical
-geometry at runtime.
+nodes carry no altitude. The simulator does not infer an operation strategy or
+silently insert vertical geometry at runtime.
 
 ## Validate
 

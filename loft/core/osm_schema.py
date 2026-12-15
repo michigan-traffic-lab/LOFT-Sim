@@ -1,9 +1,8 @@
 """Shared strict-network vocabulary for canonical OSM inputs.
 
-The Simulation Core and the one-time legacy migration tool deliberately import
-this same registry.  A tag the loader warns about and ignores therefore cannot
-be omitted accidentally by a migration pass and survive into a purportedly
-canonical network.
+The Simulation Core and LOFT-Edit read the same registry, so the tags the
+loader accepts, the tags it warns about and ignores, and the tags the editor
+reports are one list.
 """
 
 from __future__ import annotations
@@ -66,9 +65,10 @@ def parse_canonical_bool(value: object) -> bool | None:
     return None
 
 
-# Historical OSM spellings that the one-time migration tool can represent as
-# node element overrides in operation_strategy.xml. The runtime warns and
-# ignores them on ingested elements (their values are never honored).
+# Operation rules written as OSM tags on a node. They belong in
+# operation_strategy.xml as node element overrides (right-hand side). The
+# runtime warns and ignores them on ingested elements (their values are never
+# honored).
 NODE_STRATEGY_TAG_MAP = {
     "priority_rule": "sequencing_rule",
     "sequencing_rule": "sequencing_rule",
@@ -85,7 +85,8 @@ NODE_STRATEGY_TAG_MAP = {
 }
 
 
-# Historical OSM spellings that can be migrated to Corridor strategy overrides.
+# Operation rules written as OSM tags on a way. They belong in
+# operation_strategy.xml as corridor element overrides (right-hand side).
 CORRIDOR_STRATEGY_TAG_MAP = {
     "control_rule": "control_rule",
     "min_headway": "min_headway",
@@ -98,8 +99,7 @@ CORRIDOR_STRATEGY_TAG_MAP = {
 
 
 # These are operational inputs but have no exact element-override field in the
-# current Operation Strategy schema. Migration requires explicit acknowledgement
-# before removing them and records the decision in the migration audit comments.
+# current Operation Strategy schema. Each hint says where the setting lives now.
 UNMAPPED_STRATEGY_TAG_HINTS = {
     "access_rule": (
         "Operation Strategy schema 2.0 has no access_rule because the old tag "
@@ -221,11 +221,11 @@ ROUTE_RELATION_TYPE = "air_route"
 # gate ``type=route``; the loader REJECTS that spelling and names the
 # replacement. There is no alias and no back-compat acceptance -- a document
 # asserting a public OSM relation type it does not satisfy is wrong input, not
-# an older dialect. The one-time migration tool rewrites the value.
+# an older dialect.
 LEGACY_ROUTE_RELATION_TYPE = "route"
 
-# One-time spelling migrations for static network attributes. Runtime loading
-# accepts only the values on the right-hand side.
+# Earlier spellings of static network attributes. Runtime loading accepts
+# only the values on the right-hand side.
 LEGACY_STATIC_TAG_ALIASES = {
     "pad_counts": "pad_count",
     "nominal_speed_mps": "nominal_speed",
@@ -301,8 +301,7 @@ LEGACY_NODE_TYPE_ALIASES = {
 }
 
 # Retired network tags: the runtime never reads them, the loader warns once
-# per ingested element and ignores them, and the one-time migration tool
-# DROPS them. Corridor resources are always canonical ``corridor`` resources
+# per ingested element and ignores them. Corridor resources are always canonical ``corridor`` resources
 # and node resources derive from node_type; way service/priority labels had
 # no runtime meaning; a route relation's display ``name`` was write-only.
 #
@@ -340,9 +339,7 @@ def forbidden_network_tags(
     """Return strategy, geometry, static-alias, retired, and identity tags known to be non-network input.
 
     The runtime loader IGNORES these tags with one warning per ingested
-    element (their values are never honored); the one-time migration tool
-    uses the same registry to rename/relocate/drop them so a migrated network
-    is warning-free. The fifth item is the per-kind rename target for a legacy
+    element (their values are never honored). The fifth item is the per-kind rename target for a legacy
     ``object_id`` tag (``node_id`` / ``corridor_id`` / ``route_id``), or
     ``None`` when the element carries no ``object_id`` tag.
     """

@@ -40,10 +40,8 @@ Linux. If only 3.12 is installed, use `py -3.12` or `python3.12` instead. See
 `loft-sim run`, `batch` and `dump-effective-config` print one line on stderr,
 such as `loft-sim run: error: Retired simulation configuration key(s): ...`,
 and exit with status 1. The message names the key or element and usually its
-replacement. A file written for an older version is the common cause:
-[Upgrading Older Scenarios]({{ '/configuration/upgrading/' | relative_url }})
-lists every retired form. Set the `LOFT_DEBUG` environment variable to `1` to
-see the full traceback; see [Errors]({{ '/simulation/cli/' | relative_url }}#errors).
+replacement. Set the `LOFT_DEBUG` environment variable to `1` to see the full
+traceback; see [Errors]({{ '/simulation/cli/' | relative_url }}#errors).
 
 ### `loft-sim validate` passes, but the run fails
 
@@ -165,14 +163,6 @@ smoothing attribute is ignored and its default applies. Check each name
 against [Network Smoothing]({{ '/configuration/additional-config/' | relative_url }}#network-smoothing),
 and check that the simulation configuration lists the file in
 `input.additional_file`.
-
-### An older scenario fails to load
-
-Keys, sections, tags and spellings from older versions are retired.
-[Upgrading Older Scenarios]({{ '/configuration/upgrading/' | relative_url }})
-lists each with its replacement, and `scripts/migrate_legacy_network.py`
-converts an older network once; see
-[Migrate an Older Network]({{ '/configuration/upgrading/' | relative_url }}#migrate-an-older-network).
 
 ## ACI
 

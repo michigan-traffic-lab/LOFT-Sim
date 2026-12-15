@@ -157,10 +157,8 @@ strategy.
 The current simulation schema is strict: unknown sections and keys are errors,
 and a retired key or section is rejected with a message. A `<legacy>` element,
 for example, is rejected with a message naming the `archive/paper-reproduction`
-branch, which still has the nine reproduction pins the block held.
-[Upgrading Older Scenarios](../upgrading/#simulation-configuration) lists the
-retired flat keys, operation sections, per-vehicle keys and the `<legacy>`
-block with their replacements.
+branch; see
+[How do I reproduce the numbers in the paper?](../../troubleshooting/#how-do-i-reproduce-the-numbers-in-the-paper).
 
 ### Vehicle parameters are set per vehicle type
 
@@ -178,12 +176,9 @@ type lists only the fields that change:
 </vTypes>
 ```
 
-A configuration that still sets one of the 28 per-vehicle `performance.*` or
-`dynamics.*` keys this file used to accept fails to load, and
-`loft-sim validate` fails, with a message that names the key and shows the
-`<vType>` row that replaces it.
-[Upgrading Older Scenarios](../upgrading/#vehicle-parameters-moved-to-vtype)
-lists the 28 keys.
+A configuration that sets a per-vehicle `performance.*` or `dynamics.*` key
+in this file fails to load, and `loft-sim validate` fails, with a message that
+names the key and shows the `<vType>` row that replaces it.
 
 ## Optional Infrastructure Support
 
@@ -213,8 +208,7 @@ the full attribute list, including `preserve_vertiport_interfaces` and
 
 Output spacing is set by one scale-free knob, `resolution`, in metres. The
 absolute point counts `num_points` and `samples_per_segment` are rejected with
-a message naming the replacement (see
-[Removed Smoothing Attributes](../upgrading/#removed-smoothing-attributes)).
+a message naming the replacement.
 
 With `smooth_z=false`, smoothing changes XY and restores altitude by original
 3D arc length. With `smooth_z=true`, it smooths XYZ and holds each altitude
@@ -287,8 +281,7 @@ kind, and the rejection says which:
 A duplicate element, an unknown kind, and a parameter the kind cannot honour are
 all hard errors. Older spellings (`<file kind="..." path="..."/>`, the short
 kind names such as `<summary/>`, and the `path` attribute) are rejected with the
-replacement named; [Output Spellings](../upgrading/#output-spellings) lists
-them.
+replacement named.
 
 Output *column* names follow the same unit convention as configuration keys:
 SI base units are implicit and carry no suffix (`x`, `speed`, `energy`), and

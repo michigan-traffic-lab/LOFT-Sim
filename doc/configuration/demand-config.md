@@ -149,8 +149,7 @@ ignored).
   ad hoc attributes.
 - Retired demand fields (such as a flow's `route_id`) and retired sections
   (such as `<od_demand>` or `<traffic>`) are rejected with a message naming the
-  replacement; [Upgrading Older Scenarios](../upgrading/#demand-configuration)
-  lists them all. A child-element value anywhere in the document is rejected
+  replacement. A child-element value anywhere in the document is rejected
   with the attribute-style spelling of the same element.
 
 ## Vehicle types
@@ -162,9 +161,8 @@ same demand document as the flows that reference it. The two belong together:
 `<vType>` is the one place to set a vehicle parameter: mass, battery, speed and
 acceleration limits, response time constants, power coefficients, inertia, drag
 and attitude limits. A per-vehicle `performance.*` or `dynamics.*` key in
-`simulation_config.xml` fails to load with the `<vType>` row that replaces it;
-see
-[Vehicle Parameters Moved to vType](../upgrading/#vehicle-parameters-moved-to-vtype).
+`simulation_config.xml` fails to load with a message that shows the `<vType>`
+row that replaces it.
 
 `vehicle_type` is both the row's identity and the name that a
 `<flow vehicle_type="...">` or a corridor `vehicle_access` tag uses to

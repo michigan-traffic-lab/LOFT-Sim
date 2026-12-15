@@ -305,9 +305,7 @@ plugin, schema or examples. The editor's own list of tags it never writes
 (`retired_network_tags` in the JSON) adds the dead CNS level tags
 `comm_level`, `nav_level`, `surv_level` and `surveillance_level` (CNS support
 is derived from the infrastructure layer), `object_type`, and the old
-`airspace` presence marker. The simulator's one-time migration script,
-`scripts/migrate_legacy_network.py` in LOFT-Sim, rewrites an old network into
-the current form.
+`airspace` presence marker.
 
 ## Configuration documents
 

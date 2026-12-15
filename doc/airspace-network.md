@@ -80,9 +80,7 @@ the whole document). Route relations that reference a split way expand in
 place into the ordered segments. The loader reports each auto-split; running
 Auto-Split Corridors in the editor remains the recommended way to get stable
 IDs **written in the network file** that downstream configs can reference reliably. Split siblings have no parent
-grouping and no shared override semantics. The one-time
-`scripts/migrate_legacy_network.py` tool performs the same canonicalization
-for legacy networks.
+grouping and no shared override semantics.
 
 Vertiport pad capacity is a node resource (`pad_count`, default `1` when the
 tag is absent). At load time the simulator derives departure and arrival
@@ -118,18 +116,14 @@ and the only way classification there is:
 | `vertiport_terminal` | A corridor drawn as an explicit vertiport interface leg |
 
 An absent `way_type` defaults to `corridor` silently. An unknown value produces
-one warning and is treated as `corridor`. Set it explicitly;
-`scripts/migrate_legacy_network.py` writes it for legacy files that only
-implied it through the retired `corridor_type` label (see
-[Retired Tags](#retired-tags)).
+one warning and is treated as `corridor`. Set it explicitly.
 
 The travel direction of a corridor IS the order of its nodes in the file (the
 OSM `nd` order); reverse/bidirectional execution is not implemented.
 
 A corridor without a `nominal_speed` tag has exactly ONE fallback: the
 configured `vehicle.cruise_speed`. Set `nominal_speed` on every corridor that
-should not fly at the vehicle cruise speed; the older per-label speed keys are
-gone (see [Other Retired Keys](../configuration/upgrading/#other-retired-keys)).
+should not fly at the vehicle cruise speed.
 
 ## Tag Units
 
@@ -177,10 +171,7 @@ rewrite the geometry at load time. Optional
 [network smoothing](../configuration/additional-config/#network-smoothing)
 (`catmull_rom`, `bspline`, `nurbs` or `chaikin`, the same strict names
 LOFT-Edit's preview uses) changes only the runtime and preview geometry; the
-OSM file remains the editable source. Use the one-time
-`scripts/migrate_legacy_network.py` converter for an older two-dimensional map;
-[Migrate an Older Network](../configuration/upgrading/#migrate-an-older-network)
-shows its dry run and its `--write` options.
+OSM file remains the editable source.
 
 ## Tag Policy
 
@@ -197,12 +188,11 @@ shows its dry run and its `--write` options.
   (`pad_counts`, `nominal_speed_mps`, `geofencing_buffer_m`, `vehicle_class`),
   and the retired `object_id` tag — produce one warning per element and are
   **ignored**; their values are never honored.
-  `scripts/migrate_legacy_network.py` renames/relocates them.
 - **Retired tags** — node and way `resource_type`, way `service_class` and
   `priority_level`, and a route relation's display `name` — are treated the
-  same way: one warning per element, and the value is ignored. The migration
-  tool drops them. A corridor resource is always the canonical `corridor`
-  resource, and a node resource derives from its `node_type`.
+  same way: one warning per element, and the value is ignored. A corridor
+  resource is always the canonical `corridor` resource, and a node resource
+  derives from its `node_type`.
 - The relation gate is `type=air_route` only. `type=route` is rejected with the
   replacement named, and the retired `object_type=route` alias is gone.
 - **Genuinely unknown tags** are silently ignored.
@@ -215,14 +205,9 @@ shows its dry run and its `--write` options.
 
 ## Retired Tags
 
-Older files can carry tags that are no longer part of the contract, such as
-the way tags `corridor_type`, `direction` and `priority_corridor`. They load:
-each produces one warning per element, its value is ignored, and
-`scripts/migrate_legacy_network.py` drops it or moves it to its replacement.
-[Retired and Legacy Tags](../configuration/upgrading/#retired-and-legacy-tags)
-lists every one with what replaces it, and
-[Retired Forms That Stop the Load](../configuration/upgrading/#retired-forms-that-stop-the-load)
-lists the older forms the loader rejects.
+Some tags are no longer part of the contract, such as the way tags
+`corridor_type`, `direction` and `priority_corridor`. A file that carries one
+still loads: each produces one warning per element, and its value is ignored.
 
 ## See Also
 

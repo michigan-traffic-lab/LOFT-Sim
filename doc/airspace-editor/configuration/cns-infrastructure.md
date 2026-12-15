@@ -156,5 +156,3 @@ sites. LOFT-Edit does not convert a project written in that layout:
 re-create its sites in `network/infrastructure.osm` with
 **Presets > LOFT-Edit Objects > Infrastructure** and remove the retired site
 sections and keys.
-[Upgrading Older Scenarios]({{ '/configuration/upgrading/' | relative_url }}#cns-infrastructure)
-lists the retired CNS keys.

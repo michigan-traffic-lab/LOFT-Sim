@@ -60,8 +60,7 @@ doc/
                          example cases, batch, outputs; Concepts: architecture,
                          traffic model, model library)
   configuration.md, configuration/ input-file reference (simulation, demand, operation
-                         strategy, additional, CNS infrastructure file, upgrading
-                         older scenarios)
+                         strategy, additional, CNS infrastructure file)
   airspace-network.md    the OSM network contract read by the loader
   aci.md, aci/           Airspace Control Interface reference
 ```
@@ -85,8 +84,7 @@ same section of the new page. A `redirect_to` that names a section itself
 and the incoming `#fragment` is dropped: that stub stands for one section of
 the new page, and the target URL never gets two fragments.
 
-The stubs, and the page each one redirects to (also listed for readers under
-"Documentation Addresses" in `configuration/upgrading.md`):
+The stubs, and the page each one redirects to:
 
 | Stub file | Redirects to |
 | --- | --- |

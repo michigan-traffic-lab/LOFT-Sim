@@ -1,8 +1,8 @@
 """Canonical corridor-path smoothing algorithms.
 
 The public :func:`smooth_path` API consumes and returns three-dimensional
-points.  Method names are intentionally strict: configuration aliases belong
-in migrations, not in the simulation core.
+points.  Method names are intentionally strict: the simulation core accepts
+no aliases.
 
 Shape and resolution are separate concerns:
 

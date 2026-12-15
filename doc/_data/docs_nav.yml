@@ -141,8 +141,6 @@ sections:
         url: /airspace-network/
       - title: CNS Infrastructure File
         url: /configuration/cns-infrastructure/
-      - title: Upgrading Older Scenarios
-        url: /configuration/upgrading/
 
   - title: ACI Reference
     home: /aci/

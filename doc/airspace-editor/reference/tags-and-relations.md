@@ -255,8 +255,8 @@ pad_counts
 
 Current equivalents include `node_id`, `corridor_id`, `route_id`, `node_type`,
 `way_type`, `pad_count`, and CNS site tags in `network/infrastructure.osm`.
-[Upgrading Older Scenarios]({{ '/configuration/upgrading/' | relative_url }}#airspace-network)
-gives the replacement of each retired tag and how the simulator treats it.
+[Tag Policy]({{ '/airspace-network/' | relative_url }}#tag-policy) says how
+the simulator treats a retired tag.
 
 ## Units and Value Types
 

@@ -111,13 +111,10 @@ network: geometry, topology, nominal speed/capacity, eligibility, pad count
 strategy: following/sequencing, active headway, queues, reservations, DCB
 ```
 
-An older network may still carry policy tags such as `min_headway`. The
-runtime ignores them: loading prints one warning per affected element and
-never applies the tag values, and `loft-sim validate` does not report them.
-[Migrate an Older Network]({{ '/configuration/upgrading/' | relative_url }}#migrate-an-older-network)
-shows how `scripts/migrate_legacy_network.py` moves them into the operation
-strategy's `<element_overrides>` and writes an old 2D map as an explicit 3D
-network.
+The runtime ignores policy tags such as `min_headway` in a network file:
+loading prints one warning per affected element and never applies the tag
+values, and `loft-sim validate` does not report them. Set a local rule in the
+operation strategy's `<element_overrides>`.
 
 ## Attach ACI Without Configuration
 

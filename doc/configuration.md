@@ -55,9 +55,8 @@ attribute and never element text; and nesting only groups.
 This ownership keeps the simulator stable and makes network, demand, and
 strategy independently reusable. Retired and unknown keys in
 `simulation_config.xml`, `demand_config.xml` and `operation_strategy.xml` are
-rejected with a message instead of being silently mapped to new names;
-[Upgrading Older Scenarios](./upgrading/) lists every retired form with its
-replacement. The checks are not uniform everywhere:
+rejected with a message that names the key. The checks are not uniform
+everywhere:
 
 - `additional.xml` does not reject unknown sections or attributes; a
   misspelled smoothing attribute is ignored and its default applies.
@@ -142,5 +141,4 @@ override.
 - [Additional Configuration](./additional-config/)
 - [Airspace Network (OSM contract)](../airspace-network/)
 - [CNS Infrastructure File](./cns-infrastructure/)
-- [Upgrading Older Scenarios](./upgrading/)
 - [ACI Reference](../aci/)

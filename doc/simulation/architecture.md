@@ -162,8 +162,7 @@ assigns a stable `corridor_id` to every resulting way, so each way is one
 independent corridor and an operation-strategy `element_id` override targets
 exactly one element. Networks with unsplit interior junctions are
 auto-split at load time (the first segment keeps the original ID, later
-segments get derived `__sN` IDs); run Auto-Split Corridors (or the one-time
-`scripts/migrate_legacy_network.py` converter for old maps) when downstream
+segments get derived `__sN` IDs); run Auto-Split Corridors when downstream
 configs need a stable ID in the file for every segment. JSON and custom-XML network load/save
 interfaces are not part of the maintained runtime contract.
 
@@ -173,8 +172,6 @@ and vertiport `pad_count`. Following/headway/queue rules, reservation buffers,
 sequencing, node timing, and contingency thresholds live in the independent
 XML operation-strategy file. OSM policy tags and legacy runtime-geometry flags are
 ignored with one warning per element, and their values are never applied.
-Use `scripts/migrate_legacy_network.py` once to convert an older map and extract
-supported policy values before loading it.
 
 Optional post-load smoothing, configured with `input.additional_file`, replaces
 runtime/visualized path points without changing the OSM source file. Its

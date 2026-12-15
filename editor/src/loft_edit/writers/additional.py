@@ -76,7 +76,7 @@ def write_additional_config(
             "preserve_vertiport_interfaces": str(bool(preserve_vertiport_interfaces)).lower(),
             "blend_endpoint_tangents": str(bool(blend_endpoint_tangents)).lower(),
             # Structural class filter; the retired corridor_types spelling is
-            # rejected by the simulator with a migration message.
+            # rejected by the simulator.
             "way_types": str(way_types or "all"),
         },
     )

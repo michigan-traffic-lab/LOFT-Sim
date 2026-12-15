@@ -507,7 +507,7 @@ def _split_csv(value: str) -> list[str]:
 def _restates_simulator_default(current: str, default_text: str) -> bool:
     """Whether an authored tag merely repeats the simulator default.
 
-    Numeric-aware, mirroring the one-time migration: ``1`` and ``1.0`` both
+    Numeric-aware: ``1`` and ``1.0`` both
     restate a ``1.0`` default; anything else is a plain string match. A value
     that DIFFERS from the default is an authored choice and is never flagged.
     """
@@ -569,8 +569,7 @@ def _restated_default_messages(root: ET.Element) -> list[dict[str, str]]:
     objects and "simulator default" on others. The value is not wrong - the
     simulator behaves identically either way - so the finding is
     informational, and it carries a quick fix that removes the tag(s). The
-    comparison is numeric-aware, the same rule the one-time migration
-    applies when it drops restated defaults.
+    comparison is numeric-aware.
     """
     node_defaults, way_defaults = _schema_optional_defaults()
     if not node_defaults and not way_defaults:

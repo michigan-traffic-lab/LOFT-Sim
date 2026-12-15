@@ -148,7 +148,4 @@ The airspace network file carries no infrastructure content. A stray CNS node
 left in an old network file is harmless: no airspace way references it, so it
 stays inert context like any other unused node. The former
 `input.infrastructure_support_file` JSON sidecar input was removed;
-configurations that still name it fail strict validation. The older CNS
-layouts are described under
-[CNS Infrastructure](../upgrading/#cns-infrastructure) in Upgrading Older
-Scenarios.
+configurations that still name it fail strict validation.

@@ -131,8 +131,6 @@ Shape and resolution are separate concerns. `method`, `tension`,
 `num_points`, `samples_per_segment` and `corridor_types` are rejected with a
 message naming the replacement: `resolution` for the first two, `way_types`
 for the third.
-[Removed Smoothing Attributes](../upgrading/#removed-smoothing-attributes)
-explains why each one went.
 
 ### `resolution`
 
@@ -259,5 +257,4 @@ infrastructure support.
 They live in the demand configuration, beside the flows that reference them:
 `<vTypes><vType vehicle_type="..." .../></vTypes>` in `demand_config.xml`. See
 [Demand Configuration](../demand-config/#vehicle-types). A `<vehicle_types>`
-section in an additional file is rejected with a message pointing there; see
-[Vehicle Types Moved to the Demand File](../upgrading/#vehicle-types-moved-to-the-demand-file).
+section in an additional file is rejected with a message pointing there.

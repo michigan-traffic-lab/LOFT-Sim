@@ -785,8 +785,7 @@ class AirspaceNetwork:
         """Load the canonical 3-D OSM network representation."""
         if os.path.splitext(str(filepath))[1].lower() != ".osm":
             raise ValueError(
-                f"Network files must use the canonical .osm format: {filepath}. "
-                "Run scripts/migrate_legacy_network.py once for an older map."
+                f"Network files must use the canonical .osm format: {filepath}."
             )
         if not os.path.isfile(filepath):
             # An installed wheel carries ``loft/`` only, so the repo-relative
@@ -834,8 +833,7 @@ class AirspaceNetwork:
                     f"'type={LEGACY_ROUTE_RELATION_TYPE}', which is "
                     "OpenStreetMap's public relation type for real-world "
                     "transport routes; use "
-                    f"'type={ROUTE_RELATION_TYPE}' instead or run "
-                    "scripts/migrate_legacy_network.py"
+                    f"'type={ROUTE_RELATION_TYPE}' instead"
                 )
 
         # Structural-id uniqueness. <nd ref> and route <member ref> resolve
@@ -1002,7 +1000,8 @@ class AirspaceNetwork:
             if node_type and node_type not in CANONICAL_NODE_TYPES:
                 raise ValueError(
                     f"OSM {label} has unsupported node_type "
-                    f"{node_type!r}; run scripts/migrate_legacy_network.py"
+                    f"{node_type!r}; supported values: "
+                    + ", ".join(sorted(str(value) for value in CANONICAL_NODE_TYPES))
                 )
             node_id = cls._require_semantic_id(
                 tags,
@@ -1063,8 +1062,7 @@ class AirspaceNetwork:
                 raise ValueError(
                     f"OSM corridor {node_label} has no altitude. The Simulation Core "
                     "requires every corridor node, including vertiports, to provide an "
-                    "explicit 3-D waypoint; run scripts/migrate_legacy_network.py once "
-                    "for a 2-D map."
+                    "explicit 3-D waypoint; add an altitude tag to the node."
                 )
             # Cosmetic/capacity node tags degrade gracefully: a malformed
             # value falls back to the built-in default with a warning instead
@@ -1316,13 +1314,12 @@ class AirspaceNetwork:
         if not semantic_id:
             raise ValueError(
                 f"OSM {label} is missing required semantic {id_tag}; "
-                "apply the LOFT-V-H01 Fix in LOFT-Edit (Validation > Validate) "
-                "or run scripts/migrate_legacy_network.py"
+                "apply the LOFT-V-H01 Fix in LOFT-Edit (Validation > Validate)"
             )
         if is_legacy_raw_derived_semantic_id(semantic_id):
             raise ValueError(
                 f"OSM {label} uses a legacy raw-derived {id_tag}; assign a stable "
-                "semantic ID or run scripts/migrate_legacy_network.py"
+                "semantic ID"
             )
         return semantic_id
 
@@ -1353,7 +1350,7 @@ class AirspaceNetwork:
         if value and is_legacy_raw_derived_semantic_id(value):
             raise ValueError(
                 f"OSM {label} uses a legacy raw-derived {expected}; assign a stable "
-                "semantic ID or run scripts/migrate_legacy_network.py"
+                "semantic ID"
             )
 
     @staticmethod
@@ -1387,8 +1384,7 @@ class AirspaceNetwork:
         These tag spellings are registered non-network input (strategy rules,
         retired geometry flags, legacy static aliases, retired network tags,
         the retired shared-ID tag). Their values are IGNORED — never honored —
-        and loading continues; scripts/migrate_legacy_network.py
-        renames/relocates/drops them. Genuinely unknown tags are silently
+        and loading continues. Genuinely unknown tags are silently
         ignored without any warning.
         """
         (
@@ -1449,7 +1445,7 @@ class AirspaceNetwork:
         print(
             f"Warning: OSM {element}: "
             + "; ".join(details)
-            + ". Run scripts/migrate_legacy_network.py to rename/relocate them."
+            + ". These tags are ignored; remove them or use the current names."
         )
 
     @staticmethod
@@ -1541,9 +1537,7 @@ class AirspaceNetwork:
         way, access-controlled, a diverging point, or a vertiport is such a
         boundary, so the way is split there: the node becomes the end node of
         one segment and the start node of the next. Returns the ordered list
-        of ref-list segments (a single segment when no split is required) —
-        the same canonicalization scripts/migrate_legacy_network.py performs
-        ahead of time.
+        of ref-list segments (a single segment when no split is required).
         """
         segments = []
         current = [refs[0]]
