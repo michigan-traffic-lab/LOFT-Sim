@@ -85,7 +85,7 @@ def _add_candidate(candidates: dict[str, dict[str, str]], path: str | Path, *, s
     py = Path(resolved).expanduser()
     if not py.exists() or not py.is_file():
         return
-    resolved_path = str(py.resolve())
+    resolved_path = runnable_path(py)
     key = resolved_path.lower() if sys.platform == "win32" else resolved_path
     if key not in candidates:
         candidates[key] = {
@@ -449,8 +449,19 @@ def install_command(python: str | Path) -> list[str]:
     return cmd
 
 
+def runnable_path(path: str | Path) -> str:
+    """Absolute form of an interpreter path, without following symlinks.
+
+    On macOS and Linux a virtual environment's ``bin/python`` is a symlink to
+    the base interpreter. Running the link's target starts the base
+    interpreter, which does not see the packages installed in the
+    environment, so the path that is stored and run must stay the link.
+    """
+    return os.path.abspath(os.path.expanduser(str(path)))
+
+
 def save_selected_python(path: str | Path) -> Path:
-    py = Path(path).expanduser().resolve()
+    py = Path(runnable_path(path))
     if not py.exists():
         raise FileNotFoundError(f"Python executable not found: {py}")
     RUNTIME_ROOT.mkdir(parents=True, exist_ok=True)
@@ -471,7 +482,7 @@ def load_selected_python() -> str:
         return ""
     raw = str(data.get("python", "") or "").strip()
     if raw and Path(raw).exists():
-        return str(Path(raw).resolve())
+        return runnable_path(raw)
     return ""
 
 
@@ -485,7 +496,7 @@ def get_preferred_python() -> str:
     ):
         raw = str(candidate or "").strip()
         if raw and Path(raw).exists():
-            return str(Path(raw).resolve())
+            return runnable_path(raw)
     for command in ("python3", "python"):
         resolved = shutil.which(command)
         if resolved:

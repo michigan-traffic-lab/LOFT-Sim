@@ -30,11 +30,6 @@ jobs:
         include:
           - os: windows-latest
             python-version: "3.13"
-            # Short basetemp: several tests build nested scenario packages
-            # under tmp_path, and the default
-            # pytest-of-<user>/pytest-N/<long-test-name>N/ prefix can push
-            # those past the Windows path limit.
-            pytest-args: --basetemp=${{ runner.temp }}\pt
           - os: macos-latest
             python-version: "3.13"
     steps:
@@ -51,6 +46,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
+      # Short basetemp on Windows: several tests build nested scenario
+      # packages under tmp_path, and the default
+      # pytest-of-<user>/pytest-N/<long-test-name>N/ prefix can push those
+      # past the Windows path limit.
+      - name: Choose the pytest temporary folder
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "PYTEST_ARGS=--basetemp=${RUNNER_TEMP}\\pt" >> "$GITHUB_ENV"
+
       - name: Report the platform the fingerprints are being checked on
         run: |
           python -c "import platform, numpy; print(platform.platform()); print('machine:', platform.machine()); print('numpy:', numpy.__version__)"
@@ -59,13 +63,13 @@ jobs:
       # Run first and on its own so a determinism break is named, immediate and
       # not buried in 700 other results.
       - name: Golden regression (cross-platform determinism guarantee)
-        run: python -m pytest tests/test_golden_run.py -q ${{ matrix.pytest-args }}
+        run: python -m pytest tests/test_golden_run.py -q ${{ env.PYTEST_ARGS }}
 
       - name: Full test suite
         run: >-
           python -m pytest -q
           --deselect tests/test_golden_run.py
-          ${{ matrix.pytest-args }}
+          ${{ env.PYTEST_ARGS }}
 
   # The two jobs below duplicate coverage the pytest matrix already has
   # (tests/test_doc_examples.py and tests/test_config_schemas.py run on every

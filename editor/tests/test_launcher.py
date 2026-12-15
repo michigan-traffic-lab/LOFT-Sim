@@ -233,7 +233,7 @@ def test_the_interpreter_inspection_probes_the_binding_through_the_gate(tmp_path
     monkeypatch.setattr(python_envs, "RUNTIME_ROOT", tmp_path)
     monkeypatch.setattr(python_envs, "SELECTED_ENV", tmp_path / "python_environment.json")
     saved = python_envs.save_selected_python(sys.executable)
-    assert saved == Path(sys.executable).resolve()
+    assert saved == Path(python_envs.runnable_path(sys.executable))
     assert json.loads((tmp_path / "python_environment.json").read_text(encoding="utf-8"))["python"] == str(saved)
     assert python_envs.load_selected_python() == str(saved)
 

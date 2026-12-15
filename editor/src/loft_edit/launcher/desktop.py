@@ -30,6 +30,7 @@ from loft_edit.launcher.python_envs import (
     load_selected_python,
     missing_optional_packages,
     missing_required_packages,
+    runnable_path,
     save_selected_python,
     simulator_install_warning,
 )
@@ -464,14 +465,14 @@ class ProjectLauncher(tk.Tk):
     def python_executable(self) -> str:
         raw = self.python_path.get().strip()
         if raw and Path(raw).exists():
-            return str(Path(raw).resolve())
+            return runnable_path(raw)
         return get_preferred_python()
 
     def refresh_python_envs(self) -> None:
         self.python_envs = discover_python_environments()
         labels = [self.python_label(env) for env in self.python_envs]
         self.python_combo["values"] = labels
-        current = str(Path(self.python_executable()).resolve())
+        current = self.python_executable()
         selected_index = 0
         for index, env in enumerate(self.python_envs):
             if env["path"] == current:
