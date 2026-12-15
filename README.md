@@ -6,22 +6,24 @@
 
 ## What is LOFT-Sim?
 
-LOFT-Sim (**LO**w-altitude **F**ast-time **T**raffic **Sim**ulator) is an
-open-source fast-time traffic simulator for urban air mobility (UAM). It models
-the airspace network (corridors, intersections and vertiports) together with
-the individual aircraft that fly in it, so that different ways of managing the
-airspace can be compared on the same network and demand.
+**LOFT-Sim** (**LO**w-altitude **F**ast-time **T**raffic **Sim**ulator) is an
+open-source fast-time traffic simulation platform for structured low-altitude
+urban air mobility (UAM). It represents shared airspace resources, such as
+corridors, vertiports, crossing points and CNS support services, as managed
+objects with monitored states, alongside the individual vehicles that fly
+through them. That makes it possible to design an airspace network, attach
+demand and an operating policy, and evaluate how the whole system behaves under
+nominal and degraded conditions.
 
-This repository holds the whole platform, which has four parts:
+The platform has two parts. **LOFT-Edit** is a JOSM-based editor for creating
+airspace networks and preparing scenario inputs. **LOFT-Sim** is the simulator
+that runs those scenarios and produces evaluation outputs. Network structure,
+traffic demand, operation strategy and simulation settings are separate files,
+so the same components can be reused across experiments.
 
-- the **simulator**: the `loft-sim` command and the `loft` Python package;
-- the **browser viewer**, which shows a running simulation in 3D (source in
-  [`ui/`](ui/README.md));
-- the **Airspace Control Interface (ACI)**, a Python interface for reading the
-  state of the simulation and controlling airspace elements and vehicles while
-  it runs;
-- **LOFT-Edit**, a map-based editor for building airspace networks and
-  scenarios (in [`editor/`](editor/README.md)).
+In this repository the simulator is in [`loft/`](loft/), LOFT-Edit is in
+[`editor/`](editor/README.md), and the source of the browser viewer is in
+[`ui/`](ui/README.md).
 
 <p align="center">
   <img src="doc/figures/simulator/sample-demo-web-viewer.webp" alt="The LOFT-Sim browser viewer running the sample scenario" width="760">
