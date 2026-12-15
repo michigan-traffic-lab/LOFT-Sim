@@ -1,0 +1,45 @@
+cff-version: 1.2.0
+message: "If you use LOFT-Edit in your research, please cite the LOFT-Sim platform as below."
+title: "LOFT-Edit: Airspace Network Editor for the LOFT-Sim Platform"
+type: software
+repository-code: "https://github.com/michigan-traffic-lab/LOFT-Edit"
+url: "https://michigan-traffic-lab.github.io/LOFT-Sim/"
+authors:
+  - family-names: He
+    given-names: Xingyi
+    affiliation: "University of Michigan"
+  - family-names: Wang
+    given-names: Xingmin
+    affiliation: "University of Michigan"
+  - family-names: Wang
+    given-names: Zihao
+    affiliation: "University of Michigan"
+  - family-names: Zhao
+    given-names: Zhongwei
+    affiliation: "University of Michigan"
+  - family-names: Li
+    given-names: Max Z.
+    affiliation: "University of Michigan"
+  - family-names: Liu
+    given-names: Henry X.
+    affiliation: "University of Michigan"
+version: 1.0.0rc1
+date-released: 2026-10-03
+preferred-citation:
+  type: article
+  title: "LOFT-Sim: A Fast-Time Traffic Simulator for Structured Urban Air Mobility Operations"
+  authors:
+    - family-names: He
+      given-names: Xingyi
+    - family-names: Wang
+      given-names: Xingmin
+    - family-names: Wang
+      given-names: Zihao
+    - family-names: Zhao
+      given-names: Zhongwei
+    - family-names: Li
+      given-names: Max Z.
+    - family-names: Liu
+      given-names: Henry X.
+  year: 2026
+  # TODO: update with venue/DOI once the paper is published.

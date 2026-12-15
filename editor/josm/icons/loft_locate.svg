@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- Sidebar/dockable icon for the Locate Object panel: a target picked out by
+       a small magnifier. It follows the same 24x24 Tango-style rules as the
+       Schema and Demand panel icons so JOSM can scale it without blur. -->
+  <rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff" stroke="#2e3436" stroke-width="2"/>
+  <!-- Target rings. -->
+  <circle cx="10" cy="10" r="6" fill="#ffffff" stroke="#3465a4" stroke-width="2"/>
+  <circle cx="10" cy="10" r="2.5" fill="#3465a4"/>
+  <!-- Magnifier handle, drawn as a solid bar so it stays readable at 16px. -->
+  <path d="M14.5 14.5 L20.5 19.2 L18.7 21 L13.8 15.2 Z" fill="#729fcf" stroke="#2e3436" stroke-width="2" stroke-linejoin="round"/>
+</svg>

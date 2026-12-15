@@ -1,0 +1,12 @@
+#!/bin/sh
+# The macOS .app bundle delegates to the shared POSIX launcher.
+#
+# This file used to carry its own copy of the Python search, which rotted: it
+# looked only in /opt/anaconda3, ignored the override variable and the
+# interpreter chosen in the desktop UI, and was committed with CRLF line
+# endings, so `#!/bin/zsh` followed by a CR made macOS report "bad interpreter"
+# and the bundle never launched at all. There is one launcher now, shared with
+# Linux, and .gitattributes pins this path to LF so the shebang cannot break
+# again.
+
+exec "$(cd "$(dirname "$0")/../../.." && pwd)/loft-edit.sh" "$@"

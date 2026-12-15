@@ -1,0 +1,14 @@
+License: To Be Determined
+
+The license for LOFT-Edit has not been finalized yet. The expected license is
+BSD-3-Clause, pending confirmation by the Mobility Transformation Lab, University of
+Michigan, and will match the license of the LOFT-Sim simulator.
+
+Until a license is granted, all rights are reserved by the authors. Please
+contact the maintainers before redistributing or reusing this code.
+
+LOFT-Edit runs as a plugin of JOSM (https://josm.openstreetmap.de/), which is
+licensed under the GNU GPL. JOSM is not distributed with this repository; the
+plugin is compiled against a JOSM release that the user installs or that the
+build script downloads. The bundled sample base map is OpenStreetMap data,
+(c) OpenStreetMap contributors, licensed under the ODbL.

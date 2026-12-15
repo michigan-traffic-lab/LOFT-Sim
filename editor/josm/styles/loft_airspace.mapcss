@@ -1,0 +1,268 @@
+meta {
+  title: "LOFT-Edit";
+  version: "0.5";
+  description: "Visual style for LOFT-Sim structured UAM airspace networks. way_type is the structural way class and the only way classification anything is keyed on. Altitude is shown by the altitude-gradient overlay.";
+  author: "LOFT-Sim";
+}
+
+/* ---------- nodes ------------------------------------------------------- */
+/* airspace=yes is a legacy, non-functional marker: new presets author
+ * node_type only, so every node rule also matches without airspace=yes.
+ *
+ * `text: auto` below is NOT the node equivalent of the deleted per-corridor id
+ * label, which is why it stays. It renders JOSM's automatic name label, and the
+ * tags that label reads are fixed: name, int_name, distance, railway:position,
+ * ref, operator, brand, addr:unit, addr:flats, addr:housenumber
+ * (DeriveLabelFromNameTagsCompositionStrategy, verified in the jar). An airspace
+ * node carries node_type / node_id / altitude and none of those, so it draws NO
+ * text today. What the rule does is honour a `name` the author added on purpose
+ * - which is the opposite of noise nobody asked for. */
+
+node[node_type=vertiport] {
+  icon-image: "../icons/vertiport.svg";
+  icon-width: 28;
+  text: auto;
+  text-color: #1f2937;
+  font-size: 12;
+}
+
+node[node_type=cont_site] {
+  icon-image: "../icons/cont_site.svg";
+  icon-width: 28;
+  text: auto;
+  text-color: #9a3412;
+  font-size: 12;
+}
+
+node[node_type=intersection] {
+  icon-image: "../icons/intersection.svg";
+  icon-width: 24;
+  text: auto;
+  text-color: #7f1d1d;
+  font-size: 11;
+}
+
+node[node_type=diverging_point] {
+  icon-image: "../icons/diverging_point.svg";
+  icon-width: 22;
+}
+
+node[node_type=waypoint] {
+  icon-image: "../icons/waypoint.svg";
+  icon-width: 14;
+}
+
+/* ---------- CNS infrastructure layer ------------------------------------ */
+/* These nodes live on network/infrastructure.osm, not on the airspace
+ * network. The CNS dimensions abbreviate: comm / nav / surv. */
+
+node[node_type=comm_site],
+node[node_type=nav_site],
+node[node_type=surv_site] {
+  symbol-shape: square;
+  symbol-size: 18;
+  symbol-fill-color: #7c3aed;
+  symbol-stroke-color: #ffffff;
+  text: auto;
+  text-color: #4c1d95;
+  font-size: 11;
+}
+
+node[node_type=comm_site] {
+  icon-image: "../icons/comm_site.svg";
+  icon-width: 26;
+  symbol-size: 0;
+  text-color: #1e3a8a;
+}
+
+node[node_type=nav_site] {
+  icon-image: "../icons/nav_site.svg";
+  icon-width: 26;
+  symbol-size: 0;
+  text-color: #14532d;
+}
+
+node[node_type=surv_site] {
+  icon-image: "../icons/surv_site.svg";
+  icon-width: 26;
+  symbol-size: 0;
+  text-color: #4c1d95;
+}
+
+/* Coverage footprint of a site, drawn from its authored coverage_radius so
+ * the reach of a device is visible on the map instead of only in the tag
+ * panel. */
+node[node_type=comm_site][coverage_radius],
+node[node_type=nav_site][coverage_radius],
+node[node_type=surv_site][coverage_radius] {
+  symbol-shape: circle;
+  symbol-size: 0;
+}
+
+node[airspace=yes][!node_type] {
+  symbol-shape: triangle;
+  symbol-size: 18;
+  symbol-fill-color: #fbbf24;
+  symbol-stroke-color: #92400e;
+}
+
+/* Fallback for an unrecognised node_type (a value this style has no icon for).
+ * Listed values are excluded so the dedicated icon rules above keep rendering;
+ * anything else gets a neutral grey marker instead of disappearing. */
+node[node_type][node_type!=vertiport][node_type!=intersection][node_type!=diverging_point][node_type!=waypoint][node_type!=comm_site][node_type!=nav_site][node_type!=surv_site] {
+  symbol-shape: circle;
+  symbol-size: 16;
+  symbol-fill-color: #9ca3af;
+  symbol-stroke-color: #4b5563;
+  text: auto;
+  text-color: #374151;
+}
+
+/* ---------- corridors: structure only (color comes from altitude) ------- */
+
+/* Corridor COLOR is intentionally NOT tied to any label. Hue is reserved for
+ * the altitude-gradient overlay (LOFT-Edit menu -> "Altitude Coloring
+ * (toggle)"), which shades each corridor segment from its waypoint altitudes
+ * (deep blue = low, yellow = high) and draws a colorbar legend on the map.
+ * Here we only render structure: a neutral centerline whose WIDTH and DASH
+ * pattern distinguish the STRUCTURAL class, plus the geofence casing and the
+ * direction arrows.
+ *
+ * There is NO per-corridor ID text. Owner feedback, fourth batch item 3: this
+ * rule carried `text: eval(tag("corridor_id"))`, so every corridor drew its own
+ * id, and a real network has dozens - it read as visual noise over the map
+ * rather than as information. The id is one click away in Tags/Memberships and
+ * in the Schema panel, it is what every finding and every config row names, and
+ * JOSM's own search finds a corridor by it; none of that needs a label baked
+ * into the base style. The `result:*` metrics overlay at the bottom of this file
+ * DOES label its ways, and stays: that layer exists to show a number, and it is
+ * a separate opt-in layer rather than the base style.
+ *
+ * An airspace way is any way carrying a simulator gate tag: way_type or
+ * corridor_id (loft.core.osm_schema.AIRSPACE_WAY_GATE_TAGS). The retired
+ * corridor_type label is not a gate tag and no rule below keys on it. */
+
+way[way_type],
+way[corridor_id] {
+  width: 2;
+  color: #94a3b8;
+  casing-width: 4;
+  casing-color: #e5e7eb;
+}
+
+/* Structural class: an en-route corridor versus a terminal way. */
+way[way_type=corridor] {
+  width: 3;
+}
+
+way[way_type=vertiport_terminal] {
+  width: 2;
+  dashes: 12,6;
+}
+
+/* The light corridor casing is the horizontal geofence/safety buffer.
+   JOSM's real-width is total corridor width, so use 2 * buffer radius. */
+way[way_type][geofencing_buffer],
+way[corridor_id][geofencing_buffer] {
+  casing-real-width: eval(2 * to_float(tag("geofencing_buffer")));
+}
+
+/* An absent geofencing_buffer is NOT "no buffer": the simulator applies its
+   own default, so the map must render the same effective width an untagged
+   corridor actually flies with. Without this rule JOSM falls back to a thin
+   pixel casing and the map understates the buffer. Editor-written networks
+   now always carry the tag, but hand-authored and third-party networks may
+   not, so this fallback stays.
+   The literal below mirrors separation.geofencing_buffer in the simulator's
+   DEFAULT_SIMULATION_CONFIG (loft/config/loader.py); MapCSS cannot import it,
+   so keep the two in sync when the default changes. */
+way[way_type][!geofencing_buffer],
+way[corridor_id][!geofencing_buffer] {
+  casing-real-width: 80;  /* 2 * 40 m simulator default */
+}
+
+/* ---------- diagnostics: a way with no explicit way_type ---------------- */
+/* A gate-tagged way without way_type silently becomes a plain corridor.
+ * Flag it rather than let it look intentional. */
+
+way[corridor_id][!way_type] {
+  color: #b45309;
+  dashes: 6,4;
+  casing-color: #fde68a;
+}
+
+/* ---------- vehicle-access hints (drawn as a thin overlay casing) ------- */
+
+way[way_type][vehicle_access=quadrotor],
+way[corridor_id][vehicle_access=quadrotor] {
+  dashes: 18,3,3,3;
+}
+
+way[way_type][vehicle_access=fixed_wing],
+way[corridor_id][vehicle_access=fixed_wing] {
+  dashes: 22,4,4,4,4,4;
+}
+
+way[way_type][vehicle_access=hybrid],
+way[corridor_id][vehicle_access=hybrid] {
+  dashes: 14,2;
+}
+
+/* ---------- diagnostics: airspace-intended way without any gate tag ----- */
+/* A way tagged airspace=yes but carrying NEITHER simulator gate tag
+ * (way_type / corridor_id) is ignored by the simulator. */
+
+way[airspace=yes][!way_type][!corridor_id] {
+  width: 4;
+  color: #6b7280;
+  dashes: 4,4;
+  casing-width: 7;
+  casing-color: #fbbf24;
+}
+
+/* ---------- altitude ----------------------------------------------------- */
+/* Altitude is no longer a corridor-level color band or text label. It lives on
+ * the waypoint nodes (each node's "altitude" tag) and is visualized by the
+ * altitude-gradient overlay + colorbar (LOFT-Edit -> "Altitude Coloring
+ * (toggle)"). Layered airspace is fully supported: corridors meeting at one node
+ * can sit at different altitudes, and a single corridor can change altitude
+ * along its waypoints. Click a node to read its exact altitude, or use JOSM's
+ * Filters dialog to isolate a layer (e.g. "node_type=waypoint -altitude=30"). */
+
+/* ---------- direction arrows -------------------------------------------- */
+/* A small chevron repeated along each corridor, automatically rotated to
+ * follow the way's node order, so travel direction is readable straight from
+ * the map. Reverse the way (Tools > Reverse Ways, or press R) to flip it. */
+
+way[way_type],
+way[corridor_id] {
+  repeat-image: "../icons/corridor_arrow.svg";
+  repeat-image-spacing: 26;
+  repeat-image-align: center;
+  repeat-image-opacity: 0.9;
+}
+
+/* ---------- simulation result overlay ----------------------------------- */
+/* A style hook for an OSM layer whose ways carry simulation results, such as
+ * per-corridor metrics taken from the simulator's corridor_output.xml.
+ * LOFT-Edit does not write these tags itself - no command converts results
+ * into OSM - so this rule only draws a layer some other script produced.
+ * Result tags are namespaced with result:* so they can coexist with the
+ * editable design attributes. */
+
+way["result:has_metrics"=true] {
+  z-index: 30;
+  width: 6;
+  color: #2563eb;
+  opacity: 0.9;
+  casing-width: 9;
+  casing-color: #dbeafe;
+  casing-opacity: 0.65;
+  text: eval(concat("avg speed ", tag("result:avg_speed"), " m/s"));
+  text-position: line;
+  text-color: #1e3a8a;
+  text-halo-color: #f8fafc;
+  text-halo-radius: 2.5;
+  font-size: 13;
+  font-weight: bold;
+}

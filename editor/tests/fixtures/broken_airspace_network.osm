@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="LOFT-Edit broken sample">
+  <bounds minlat="42.2800000" minlon="-83.7400000" maxlat="42.2860000" maxlon="-83.7320000" origin="LOFT-Edit broken sample"/>
+
+  <!-- Vertiport with negative pad_counts and duplicate semantic id (shared namespace) -->
+  <node id="-1" lat="42.2810000" lon="-83.7390000">
+    <tag k="airspace" v="yes"/>
+    <tag k="node_type" v="vertiport"/>
+    <tag k="pad_counts" v="-2"/>
+    <tag k="node_id" v="duplicate_id"/>
+  </node>
+
+  <!-- Unknown node_type with a blank editable node_id -->
+  <node id="-2" lat="42.2830000" lon="-83.7360000">
+    <tag k="airspace" v="yes"/>
+    <tag k="node_type" v="unknown_node"/>
+    <tag k="node_id" v=" "/>
+  </node>
+
+  <!-- Orphan vertiport: tagged as airspace but no corridor touches it -->
+  <node id="-3" lat="42.2850000" lon="-83.7340000">
+    <tag k="airspace" v="yes"/>
+    <tag k="object_type" v="node"/>
+    <tag k="node_type" v="vertiport"/>
+    <tag k="pad_counts" v="3"/>
+    <tag k="altitude" v="0"/>
+  </node>
+
+  <!-- Waypoint that meets corridors on different altitude layers -->
+  <node id="-4" lat="42.2840000" lon="-83.7355000">
+    <tag k="airspace" v="yes"/>
+    <tag k="node_type" v="waypoint"/>
+    <tag k="altitude" v="80"/>
+  </node>
+
+  <!-- Endpoint waypoint for a misrouted interface corridor -->
+  <node id="-5" lat="42.2840000" lon="-83.7335000">
+    <tag k="airspace" v="yes"/>
+    <tag k="node_type" v="waypoint"/>
+    <tag k="altitude" v="80"/>
+  </node>
+
+  <!-- Priority corridor with zero speed and negative headway, duplicate semantic id (shared namespace) -->
+  <way id="-10">
+    <nd ref="-1"/>
+    <nd ref="-2"/>
+    <tag k="airspace" v="yes"/>
+    <tag k="corridor_type" v="priority"/>
+    <tag k="nominal_speed" v="0"/>
+    <tag k="min_headway" v="-5"/>
+    <tag k="corridor_id" v="duplicate_id"/>
+  </way>
+
+  <!-- Corridor using a different altitude at node -4; this is valid for layered airspace. -->
+  <way id="-11">
+    <nd ref="-4"/>
+    <nd ref="-5"/>
+    <tag k="airspace" v="yes"/>
+    <tag k="corridor_type" v="arterial_corridor"/>
+    <tag k="altitude" v="200"/>
+    <tag k="nominal_speed" v="30"/>
+    <tag k="min_headway" v="50"/>
+    <tag k="reservation_buffer" v="45"/>
+    <tag k="vehicle_access" v="nonexistent_profile"/>
+  </way>
+
+  <!-- Second corridor meeting at node -4 with a different altitude. -->
+  <way id="-12">
+    <nd ref="-4"/>
+    <nd ref="-2"/>
+    <tag k="airspace" v="yes"/>
+    <tag k="corridor_type" v="arterial_corridor"/>
+    <tag k="altitude" v="80"/>
+    <tag k="nominal_speed" v="30"/>
+    <tag k="min_headway" v="50"/>
+    <tag k="reservation_buffer" v="45"/>
+    <tag k="vehicle_access" v="all"/>
+  </way>
+
+  <!-- Vertiport-interface that doesn't touch a vertiport: both endpoints are waypoints -->
+  <way id="-13">
+    <nd ref="-4"/>
+    <nd ref="-5"/>
+    <tag k="airspace" v="yes"/>
+    <tag k="corridor_type" v="vertiport_interface"/>
+    <tag k="follow_path_altitude" v="true"/>
+    <tag k="nominal_speed" v="10"/>
+    <tag k="min_headway" v="50"/>
+    <tag k="reservation_buffer" v="45"/>
+    <tag k="vehicle_access" v="all"/>
+  </way>
+
+  <!-- Way tagged airspace=yes but missing corridor_type - editor loader will ignore it -->
+  <way id="-14">
+    <nd ref="-4"/>
+    <nd ref="-5"/>
+    <tag k="airspace" v="yes"/>
+  </way>
+</osm>

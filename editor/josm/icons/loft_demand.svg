@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- Sidebar/dockable icon for the Demand Panel: a stack of directional flow
+       arrows of differing length, because demand IS traffic flowing along
+       routes at differing rates.
+
+       JOSM CONVENTIONS, matched rather than invented (measured against the 123
+       images/dialogs/*.svg in the JOSM jar):
+       * 24x24 viewBox. JOSM scales one file to SMALLICON 16 (menu row),
+         SIDEBUTTON 20 (this toolbar) and LARGEICON 24 (dialog slot), so the
+         artwork FILLS the box - an inset frame would spend a quarter of the
+         16px rendering on margin. An SVG stroke straddles its path, so a
+         2-wide frame whose outer edge sits on the viewBox edge is inset by 1
+         and is 22 wide, not 20.
+       * Tango palette only: #ffffff base, #2e3436 outline, #3465a4 primary
+         blue, #729fcf light blue, #c1c2c0 / #999999 greys, #df421e alert.
+       * SOLID silhouettes, no gradients and no hairlines. A 1-unit stroke is
+         0.67px at SMALLICON and vanishes; every shape here is a filled area at
+         least 2.5 units across, so nothing thins out under scaling. The white
+         base is what makes the glyph read on a dark toolbar as well as a light
+         one. -->
+  <rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff" stroke="#2e3436" stroke-width="2"/>
+  <!-- Long flow. Bar plus a SOLID head: a stroked arrowhead would be a hairline
+       at 16px, while a filled triangle is still a triangle. -->
+  <rect x="3.5" y="5.5" width="11" height="3" fill="#3465a4"/>
+  <path d="M14.5 3.5 L20.5 7 L14.5 10.5 Z" fill="#3465a4"/>
+  <!-- Short flow, in the lighter blue: the stack is not three copies of one
+       arrow, it is flows of different size. -->
+  <rect x="3.5" y="10.5" width="6" height="3" fill="#729fcf"/>
+  <path d="M9.5 8.5 L15.5 12 L9.5 15.5 Z" fill="#729fcf"/>
+  <rect x="3.5" y="15.5" width="9" height="3" fill="#3465a4"/>
+  <path d="M12.5 13.5 L18.5 17 L12.5 20.5 Z" fill="#3465a4"/>
+</svg>

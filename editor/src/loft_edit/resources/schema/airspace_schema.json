@@ -1,0 +1,1435 @@
+{
+  "schema_version": "1.0.0",
+  "generated_by": "dev-tools/generate_schema.py - do not edit by hand; regenerate with 'python dev-tools/generate_schema.py'",
+  "source_of_truth": "loft.core.osm_schema (loft-sim simulator package)",
+  "unit_convention": "SI base units are implicit and carry no key suffix (seconds, metres, m/s, kg, Hz, W, J, dB/dBm, degrees). A key spells out its unit in full only when the value is NOT in the base unit, for example arrival_rate_per_hour. Because the unit is therefore NOT recoverable from the key, every attribute record below declares its own 'unit' field; this sentence states the naming rule, the per-attribute field states the fact. 'dimensionless' marks a number with no physical unit (a ratio, a probability, a count) and 'none' marks a value that is not a magnitude at all (an identifier, a label, an enum member, a boolean), so a missing unit can never be mistaken for an unfilled one.",
+  "attribute_record": {
+    "description": "Every attribute record in the blocks listed under 'tables' has the same shape. A documentation generator reads name from the record's key and the rest from the fields named below.",
+    "fields": {
+      "name": "the record's key in its containing table",
+      "type": "'type': one of integer, float, boolean, string, enum",
+      "unit": "'unit': a physical unit, or 'dimensionless' for a unitless number, or 'none' for a value that is not a magnitude",
+      "default": "'simulator_default': the EFFECTIVE value when the attribute is unset. 'creation_default' instead on a required attribute, which is always written and so is never unset; 'default' instead in network_smoothing, whose values the editor writes out in full rather than leaving to a fallback",
+      "default_source": "'default_source': where that value comes from, for the records that delegate to a configuration key",
+      "description": "'description'",
+      "constraints": "'values' (allowed members), 'positive' and 'nonnegative'. Only bounds the simulator genuinely enforces are stated; the absence of a bound means none is enforced, not that none was looked up",
+      "authored_in": "'authored_in': the file that owns the attribute, present only on records that are NOT network tags"
+    },
+    "value_types": [
+      "integer",
+      "float",
+      "boolean",
+      "string",
+      "enum"
+    ],
+    "units": [
+      "m",
+      "s",
+      "m/s",
+      "m/s^2",
+      "deg",
+      "rad",
+      "Hz",
+      "W",
+      "dBm",
+      "dB",
+      "kg",
+      "J",
+      "bit",
+      "1/s",
+      "1/h",
+      "dimensionless",
+      "none"
+    ],
+    "dimensionless_marker": "dimensionless",
+    "not_a_quantity_marker": "none",
+    "tables": [
+      "required_attributes",
+      "node_types/*/optional",
+      "way_types/*/optional",
+      "way_shared_optional_attributes",
+      "routes/attributes",
+      "network_smoothing/parameters",
+      "demand/flow/required",
+      "demand/flow/path_attributes",
+      "demand/flow/arrival_parameters",
+      "demand/flow/optional",
+      "infrastructure_sites/required_parameters",
+      "infrastructure_sites/site_types/*/model_attribute",
+      "infrastructure_sites/site_types/*/models/*"
+    ]
+  },
+  "required_attributes": {
+    "node_id": {
+      "description": "Semantic node identifier, unique across every element of the network. Minted as n0, n1, ... in creation order when left blank.",
+      "type": "string",
+      "unit": "none"
+    },
+    "node_type": {
+      "description": "Node class discriminator. See node_types for the airspace classes and infrastructure_sites.site_types for the CNS site classes.",
+      "type": "enum",
+      "unit": "none",
+      "values": [
+        "cont_site",
+        "diverging_point",
+        "intersection",
+        "vertiport",
+        "waypoint",
+        "comm_site",
+        "nav_site",
+        "surv_site"
+      ]
+    },
+    "altitude": {
+      "description": "Node altitude, on the scenario's local vertical axis. Required on every airspace node; a way has no altitude of its own.",
+      "type": "float",
+      "unit": "m"
+    },
+    "max_landing_rate_per_hour": {
+      "description": "Emergency landing acceptance rate for a contingency landing site. This is not a departure capacity and does not make the node a normal OD origin.",
+      "type": "float",
+      "unit": "1/h",
+      "positive": true
+    },
+    "vehicle_access": {
+      "description": "'all' or comma-separated vehicle profile names. Absent and 'all' both allow every registered vehicle profile.",
+      "type": "string",
+      "unit": "none",
+      "values": [
+        "all",
+        "quadrotor",
+        "fixed_wing",
+        "hybrid"
+      ],
+      "multi_value": true,
+      "simulator_default": "all",
+      "default_source": "simulator built-in"
+    },
+    "corridor_id": {
+      "description": "Semantic way identifier, unique across every element of the network. Minted as c0, c1, ... in creation order when left blank.",
+      "type": "string",
+      "unit": "none"
+    },
+    "way_type": {
+      "description": "Way class discriminator, and the only way classification any simulator behaviour keys on.",
+      "type": "enum",
+      "unit": "none",
+      "values": [
+        "corridor",
+        "vertiport_terminal"
+      ]
+    }
+  },
+  "authoring_contract": "Creation stamps ONLY the class discriminator (node_type/way_type) plus the required attributes; the semantic id is minted in creation order. Optional attributes are left unwritten and the simulator supplies them silently at load time - a network carrying only the required tags loads warning-free and behaves identically. An attribute the user sets IS written, including when the value equals the simulator default: OSM tags carry no 'explicitly set' bit, so intent is never inferred. The plugin's Schema panel lists every attribute of the selected element and labels each one 'required', 'set by you' or 'simulator default', which is what makes omitting defaults safe for discoverability.",
+  "airspace_way_gate_tags": [
+    "way_type",
+    "corridor_id"
+  ],
+  "vehicle_profiles": [
+    "all",
+    "quadrotor",
+    "fixed_wing",
+    "hybrid"
+  ],
+  "node_types": {
+    "cont_site": {
+      "description": "Emergency-only landing node. It may be used by contingency logic as a recovery destination, but it is not an ordinary OD origin.",
+      "required": [
+        "node_id",
+        "altitude",
+        "vehicle_access",
+        "max_landing_rate_per_hour"
+      ],
+      "creation_defaults": {
+        "node_type": "cont_site",
+        "altitude": "0",
+        "vehicle_access": "all",
+        "max_landing_rate_per_hour": "10"
+      },
+      "generated_at_creation": {
+        "node_id": "n<n> in creation order"
+      },
+      "optional": {
+        "smoothing_weight": {
+          "description": "NURBS attraction weight (positive finite number).",
+          "type": "float",
+          "unit": "dimensionless",
+          "positive": true,
+          "simulator_default": "1.0",
+          "default_source": "simulator built-in"
+        },
+        "smoothing_anchor": {
+          "description": "Whether NURBS must pass through this node.",
+          "type": "boolean",
+          "unit": "none",
+          "values": [
+            "true",
+            "false"
+          ],
+          "simulator_default": "false",
+          "default_source": "simulator built-in"
+        },
+        "emergency_only": {
+          "description": "Marks that this node is reserved for contingency landing rather than ordinary departure or OD-demand origin use.",
+          "type": "boolean",
+          "unit": "none",
+          "values": [
+            "true",
+            "false"
+          ],
+          "simulator_default": "true",
+          "default_source": "contingency landing site contract"
+        }
+      }
+    },
+    "diverging_point": {
+      "description": "Network branch point without protected-node access logic.",
+      "required": [
+        "node_id",
+        "altitude"
+      ],
+      "creation_defaults": {
+        "node_type": "diverging_point",
+        "altitude": "0"
+      },
+      "generated_at_creation": {
+        "node_id": "n<n> in creation order"
+      },
+      "optional": {
+        "smoothing_weight": {
+          "description": "NURBS attraction weight (positive finite number).",
+          "type": "float",
+          "unit": "dimensionless",
+          "positive": true,
+          "simulator_default": "1.0",
+          "default_source": "simulator built-in"
+        },
+        "smoothing_anchor": {
+          "description": "Whether NURBS must pass through this node.",
+          "type": "boolean",
+          "unit": "none",
+          "values": [
+            "true",
+            "false"
+          ],
+          "simulator_default": "false",
+          "default_source": "simulator built-in"
+        }
+      }
+    },
+    "intersection": {
+      "description": "Network intersection node with protected-node access logic.",
+      "required": [
+        "node_id",
+        "altitude"
+      ],
+      "creation_defaults": {
+        "node_type": "intersection",
+        "altitude": "0"
+      },
+      "generated_at_creation": {
+        "node_id": "n<n> in creation order"
+      },
+      "optional": {
+        "smoothing_weight": {
+          "description": "NURBS attraction weight (positive finite number).",
+          "type": "float",
+          "unit": "dimensionless",
+          "positive": true,
+          "simulator_default": "1.0",
+          "default_source": "simulator built-in"
+        },
+        "smoothing_anchor": {
+          "description": "Whether NURBS must pass through this node.",
+          "type": "boolean",
+          "unit": "none",
+          "values": [
+            "true",
+            "false"
+          ],
+          "simulator_default": "false",
+          "default_source": "simulator built-in"
+        }
+      }
+    },
+    "vertiport": {
+      "description": "Ground or rooftop terminal node with pad capacity.",
+      "required": [
+        "node_id",
+        "altitude"
+      ],
+      "creation_defaults": {
+        "node_type": "vertiport",
+        "altitude": "0"
+      },
+      "generated_at_creation": {
+        "node_id": "n<n> in creation order"
+      },
+      "optional": {
+        "smoothing_weight": {
+          "description": "NURBS attraction weight (positive finite number).",
+          "type": "float",
+          "unit": "dimensionless",
+          "positive": true,
+          "simulator_default": "1.0",
+          "default_source": "simulator built-in"
+        },
+        "smoothing_anchor": {
+          "description": "Whether NURBS must pass through this node.",
+          "type": "boolean",
+          "unit": "none",
+          "values": [
+            "true",
+            "false"
+          ],
+          "simulator_default": "false",
+          "default_source": "simulator built-in"
+        },
+        "pad_count": {
+          "description": "Vertiport pad capacity (positive integer). Absent means the simulator default (1) applies.",
+          "type": "integer",
+          "unit": "dimensionless",
+          "positive": true,
+          "simulator_default": "1",
+          "default_source": "simulator built-in"
+        }
+      }
+    },
+    "waypoint": {
+      "description": "Geometric waypoint used to shape a corridor centerline.",
+      "required": [
+        "node_id",
+        "altitude"
+      ],
+      "creation_defaults": {
+        "node_type": "waypoint",
+        "altitude": "0"
+      },
+      "generated_at_creation": {
+        "node_id": "n<n> in creation order"
+      },
+      "optional": {
+        "smoothing_weight": {
+          "description": "NURBS attraction weight (positive finite number).",
+          "type": "float",
+          "unit": "dimensionless",
+          "positive": true,
+          "simulator_default": "1.0",
+          "default_source": "simulator built-in"
+        },
+        "smoothing_anchor": {
+          "description": "Whether NURBS must pass through this node.",
+          "type": "boolean",
+          "unit": "none",
+          "values": [
+            "true",
+            "false"
+          ],
+          "simulator_default": "false",
+          "default_source": "simulator built-in"
+        }
+      }
+    }
+  },
+  "way_types": {
+    "corridor": {
+      "description": "Default airspace way class. A way with any gate tag but no way_type is a corridor silently, but every drawn way spells way_type out: the simulator no longer derives it from any other tag.",
+      "required": [
+        "corridor_id"
+      ],
+      "creation_defaults": {
+        "way_type": "corridor"
+      },
+      "generated_at_creation": {
+        "corridor_id": "c<n> in creation order"
+      },
+      "optional": {
+        "nominal_speed": {
+          "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; a value set here pins this corridor.",
+          "type": "float",
+          "unit": "m/s",
+          "positive": true,
+          "simulator_default": "17",
+          "default_source": "simulation_config vehicle.cruise_speed"
+        },
+        "geofencing_buffer": {
+          "description": "Corridor-centerline containment buffer (non-negative). Absent delegates to the scenario's separation.geofencing_buffer.",
+          "type": "float",
+          "unit": "m",
+          "nonnegative": true,
+          "simulator_default": "40",
+          "default_source": "simulation_config separation.geofencing_buffer"
+        },
+        "vehicle_access": {
+          "description": "'all' or comma-separated vehicle profile names. Absent and 'all' both allow every registered vehicle profile.",
+          "type": "string",
+          "unit": "none",
+          "values": [
+            "all",
+            "quadrotor",
+            "fixed_wing",
+            "hybrid"
+          ],
+          "multi_value": true,
+          "simulator_default": "all",
+          "default_source": "simulator built-in"
+        }
+      }
+    },
+    "vertiport_terminal": {
+      "description": "Explicit vertiport terminal way. It must be set as way_type=vertiport_terminal; the structural class is never derived from any other tag.",
+      "required": [
+        "corridor_id"
+      ],
+      "creation_defaults": {
+        "way_type": "vertiport_terminal"
+      },
+      "generated_at_creation": {
+        "corridor_id": "c<n> in creation order"
+      },
+      "optional": {
+        "nominal_speed": {
+          "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; a value set here pins this corridor.",
+          "type": "float",
+          "unit": "m/s",
+          "positive": true,
+          "simulator_default": "17",
+          "default_source": "simulation_config vehicle.cruise_speed"
+        },
+        "geofencing_buffer": {
+          "description": "Corridor-centerline containment buffer (non-negative). Absent delegates to the scenario's separation.geofencing_buffer.",
+          "type": "float",
+          "unit": "m",
+          "nonnegative": true,
+          "simulator_default": "40",
+          "default_source": "simulation_config separation.geofencing_buffer"
+        },
+        "vehicle_access": {
+          "description": "'all' or comma-separated vehicle profile names. Absent and 'all' both allow every registered vehicle profile.",
+          "type": "string",
+          "unit": "none",
+          "values": [
+            "all",
+            "quadrotor",
+            "fixed_wing",
+            "hybrid"
+          ],
+          "multi_value": true,
+          "simulator_default": "all",
+          "default_source": "simulator built-in"
+        }
+      }
+    }
+  },
+  "way_shared_optional_attributes": {
+    "nominal_speed": {
+      "description": "Cruise speed target (positive). Absent DELEGATES to the scenario's vehicle.cruise_speed, so an unset corridor follows a retuned scenario; a value set here pins this corridor.",
+      "type": "float",
+      "unit": "m/s",
+      "positive": true,
+      "simulator_default": "17",
+      "default_source": "simulation_config vehicle.cruise_speed"
+    },
+    "geofencing_buffer": {
+      "description": "Corridor-centerline containment buffer (non-negative). Absent delegates to the scenario's separation.geofencing_buffer.",
+      "type": "float",
+      "unit": "m",
+      "nonnegative": true,
+      "simulator_default": "40",
+      "default_source": "simulation_config separation.geofencing_buffer"
+    },
+    "vehicle_access": {
+      "description": "'all' or comma-separated vehicle profile names. Absent and 'all' both allow every registered vehicle profile.",
+      "type": "string",
+      "unit": "none",
+      "values": [
+        "all",
+        "quadrotor",
+        "fixed_wing",
+        "hybrid"
+      ],
+      "multi_value": true,
+      "simulator_default": "all",
+      "default_source": "simulator built-in"
+    }
+  },
+  "routes": {
+    "description": "A route is an OSM relation of type=air_route whose ordered way members form one consecutive directed corridor chain: each member way starts at the node where the previous one ends, in the nd order as drawn. A member way the simulator auto-splits expands in place into its ordered segments. A route carries no demand information; demand references it by route_id.",
+    "element": "relation",
+    "discriminator": {
+      "type": "air_route"
+    },
+    "members": "ordered <member type='way' ref='...'/> rows; every member is an airspace corridor way, head-to-tail in travel order",
+    "required": [
+      "route_id"
+    ],
+    "creation_defaults": {},
+    "generated_at_creation": {
+      "route_id": "auto-generated by the plugin"
+    },
+    "attributes": {
+      "route_id": {
+        "description": "Semantic route identifier, unique across every element of the network (one namespace with node_id and corridor_id). Minted at creation when left blank.",
+        "type": "string",
+        "unit": "none"
+      }
+    }
+  },
+  "network_smoothing": {
+    "description": "Corridor smoothing, configured in additional.xml as one attribute-style <network_smoothing .../> element. Shape and resolution are separate concerns: the method and its shape parameters choose the curve, and resolution alone sets the output spacing.",
+    "element": "network_smoothing",
+    "parameters": {
+      "enabled": {
+        "description": "Whether the simulator smooths corridor geometry at load time.",
+        "type": "boolean",
+        "unit": "none",
+        "default": "false",
+        "values": [
+          "true",
+          "false"
+        ]
+      },
+      "method": {
+        "description": "Curve family. catmull_rom and nurbs INTERPOLATE the drawn waypoints; bspline and chaikin only APPROXIMATE them.",
+        "type": "enum",
+        "unit": "none",
+        "default": "catmull_rom",
+        "values": [
+          "catmull_rom",
+          "bspline",
+          "nurbs",
+          "chaikin"
+        ]
+      },
+      "resolution": {
+        "description": "The ONE resolution knob: target spacing of the output polyline. The result is resampled by arc length, so the spacing does not depend on how many waypoints a corridor carries.",
+        "type": "float",
+        "unit": "m",
+        "default": "10",
+        "positive": true
+      },
+      "tension": {
+        "description": "Hermite tangent scale (1 - tension). COUNTER-INTUITIVE: a HIGHER tension hugs the drawn polyline more tightly and RAISES peak curvature, i.e. tightens corners. 0 is the loosest, smoothest curve; values above ~0.2 make the path harder to fly.",
+        "type": "float",
+        "unit": "dimensionless",
+        "default": "0"
+      },
+      "parameterization": {
+        "description": "catmull_rom knot spacing. centripetal is cusp-free on unevenly spaced waypoints; uniform is legacy only.",
+        "type": "enum",
+        "unit": "none",
+        "default": "centripetal",
+        "values": [
+          "centripetal",
+          "uniform"
+        ]
+      },
+      "chaikin_iterations": {
+        "description": "Corner-cutting rounds for method=chaikin.",
+        "type": "integer",
+        "unit": "dimensionless",
+        "default": "2"
+      },
+      "smooth_z": {
+        "description": "Smooth altitude as well as the horizontal path.",
+        "type": "boolean",
+        "unit": "none",
+        "default": "false",
+        "values": [
+          "true",
+          "false"
+        ]
+      },
+      "clamp_smoothed_altitude": {
+        "description": "Hold each smoothed altitude inside the band of its two bracketing drawn waypoints.",
+        "type": "boolean",
+        "unit": "none",
+        "default": "true",
+        "values": [
+          "true",
+          "false"
+        ]
+      },
+      "preserve_vertiport_interfaces": {
+        "description": "Skip way_type=vertiport_terminal ways so terminal legs keep their vertical geometry as drawn.",
+        "type": "boolean",
+        "unit": "none",
+        "default": "true",
+        "values": [
+          "true",
+          "false"
+        ]
+      },
+      "blend_endpoint_tangents": {
+        "description": "Take the catmull_rom endpoint tangent across a shared node from the neighbouring corridor (C1 across the boundary).",
+        "type": "boolean",
+        "unit": "none",
+        "default": "false",
+        "values": [
+          "true",
+          "false"
+        ]
+      },
+      "way_types": {
+        "description": "Restrict smoothing to structural way classes (corridor, vertiport_terminal); 'all' smooths every selected way. This replaces the retired corridor_types filter: a label must never decide geometry.",
+        "type": "string",
+        "unit": "none",
+        "default": "all"
+      }
+    },
+    "removed_keys": {
+      "corridor_types": "a filter keyed on the retired corridor_type label; use way_types (the canonical structural class)",
+      "num_points": "an absolute output-point count that truncated long corridors; use resolution (target output spacing in metres)",
+      "samples_per_segment": "a per-segment curve-sample count; use resolution (target output spacing in metres)"
+    }
+  },
+  "demand": {
+    "description": "Demand is ONE <flows> list of attribute-style <flow> rows, one flow per line (SUMO style). A flow declares its path EITHER as origin + destination OR as route (the route_id of a route relation), never both and never neither. flow_id is functional and several flows may share one route; omit it to take the document-order name f0, f1, ...",
+    "container": "flows",
+    "record": "flow",
+    "source_of_truth": "loft.config.loader FLOW_PATH_KEYS / FLOW_ARRIVAL_SOURCE_KEYS / FLOW_ARRIVAL_CONTROL_KEYS / FLOW_DEMAND_PARAMETER_KEYS and flow_defaults(); generation fails on any drift",
+    "arrival_models": [
+      "count",
+      "poisson",
+      "probability",
+      "uniform"
+    ],
+    "flow": {
+      "description": "One <flow> row: an identity, a path declaration (the 'path' one-of group), an arrival process (the 'arrival' one-of group plus the optional arrival_model), and the optional demand parameters. Everything below is verified against the simulator loader's exported flow key sets at generation time.",
+      "required": {
+        "flow_id": {
+          "description": "Semantic flow identifier, unique across the <flows> list. Several flows may share one route or OD pair; the flow_id, not the route, is the demand identity in diagnostics and outputs. Blank takes the document-order name f0, f1, ...",
+          "type": "string",
+          "unit": "none"
+        }
+      },
+      "generated_at_creation": {
+        "flow_id": "f<n> in document order when left blank"
+      },
+      "one_of_groups": {
+        "path": {
+          "description": "A flow declares its path exactly one way: route (route flow) or origin + destination (OD flow). Neither, or both, is a load error.",
+          "required": true,
+          "choices": [
+            {
+              "name": "route flow",
+              "keys": [
+                "route"
+              ]
+            },
+            {
+              "name": "od flow",
+              "keys": [
+                "origin",
+                "destination"
+              ]
+            }
+          ]
+        },
+        "arrival": {
+          "description": "Exactly one arrival-process parameter is set per flow; there are no synonym spellings. arrival_model names the process that consumes it and is implied when unset.",
+          "required": true,
+          "choices": [
+            {
+              "name": "arrival_rate_per_hour",
+              "keys": [
+                "arrival_rate_per_hour"
+              ]
+            },
+            {
+              "name": "arrival_rate",
+              "keys": [
+                "arrival_rate"
+              ]
+            },
+            {
+              "name": "period",
+              "keys": [
+                "period"
+              ]
+            },
+            {
+              "name": "probability",
+              "keys": [
+                "probability"
+              ]
+            },
+            {
+              "name": "count",
+              "keys": [
+                "count"
+              ]
+            }
+          ]
+        }
+      },
+      "path_attributes": {
+        "origin": {
+          "description": "Semantic node_id the OD flow departs from. Set together with destination; meaningless on a route flow.",
+          "type": "string",
+          "unit": "none"
+        },
+        "destination": {
+          "description": "Semantic node_id the OD flow arrives at (must differ from origin).",
+          "type": "string",
+          "unit": "none"
+        },
+        "route": {
+          "description": "Reference to the route the flow follows, naming that route's own route_id. A route already carries its endpoints, so a route flow sets no origin/destination.",
+          "type": "string",
+          "unit": "none"
+        },
+        "routing_mode": {
+          "description": "How an OD flow resolves its path. Unset picks shortest_path, or is implied by routes / route_distribution when they are set. Meaningless on a route flow (the route defines the path); the simulator warns and ignores it there.",
+          "type": "enum",
+          "unit": "none",
+          "values": [
+            "shortest_path",
+            "route",
+            "route_distribution"
+          ],
+          "simulator_default": "shortest_path",
+          "default_source": "simulator built-in"
+        },
+        "routes": {
+          "description": "Comma-separated route references an OD flow samples between, each naming a route's own route_id (routing_mode=route).",
+          "type": "string",
+          "unit": "none"
+        },
+        "route_distribution": {
+          "description": "Name of a weighted route distribution an OD flow samples from (routing_mode=route_distribution).",
+          "type": "string",
+          "unit": "none"
+        }
+      },
+      "arrival_parameters": {
+        "arrival_rate": {
+          "description": "Expected arrivals per second.",
+          "type": "float",
+          "unit": "1/s"
+        },
+        "arrival_rate_per_hour": {
+          "description": "The same rate expressed per hour.",
+          "type": "float",
+          "unit": "1/h"
+        },
+        "period": {
+          "description": "Deterministic headway (implies arrival_model=uniform).",
+          "type": "float",
+          "unit": "s"
+        },
+        "probability": {
+          "description": "Per-second Bernoulli arrival probability.",
+          "type": "float",
+          "unit": "dimensionless"
+        },
+        "count": {
+          "description": "A fixed number of arrivals spread over the flow window.",
+          "type": "integer",
+          "unit": "dimensionless"
+        }
+      },
+      "optional": {
+        "arrival_model": {
+          "description": "Which arrival PROCESS consumes the flow's arrival parameter. Unset is implied by the parameter: a rate implies poisson, period implies uniform, probability and count imply themselves.",
+          "type": "enum",
+          "unit": "none",
+          "values": [
+            "count",
+            "poisson",
+            "probability",
+            "uniform"
+          ],
+          "simulator_default": "poisson",
+          "default_source": "simulator built-in"
+        },
+        "begin": {
+          "description": "Start of the flow window, in simulation time.",
+          "type": "float",
+          "unit": "s",
+          "nonnegative": true,
+          "simulator_default": "0",
+          "default_source": "simulator built-in (demand_defaults)"
+        },
+        "end": {
+          "description": "End of the flow window, in simulation time. Unset (empty) means the end of the simulation.",
+          "type": "float",
+          "unit": "s",
+          "nonnegative": true,
+          "simulator_default": "",
+          "default_source": "simulator built-in (empty = simulation end)"
+        },
+        "vehicle_type": {
+          "description": "Vehicle type name this flow's vehicles use: a built-in profile or a <vTypes> row from demand_config.xml.",
+          "type": "string",
+          "unit": "none",
+          "simulator_default": "hybrid",
+          "default_source": "simulator built-in (demand_defaults)"
+        },
+        "priority_class": {
+          "description": "Allocation-rule input class (e.g. regular, medical).",
+          "type": "string",
+          "unit": "none",
+          "simulator_default": "regular",
+          "default_source": "simulator built-in (demand_defaults)"
+        },
+        "priority_rank": {
+          "description": "Numeric priority rank; higher wins in rank-ordered release.",
+          "type": "integer",
+          "unit": "dimensionless",
+          "simulator_default": "0",
+          "default_source": "simulator built-in (demand_defaults)"
+        },
+        "service_class": {
+          "description": "Mission/service category carried through to outputs and DCB. Distinct from priority_class, which is an allocation rule input.",
+          "type": "string",
+          "unit": "none",
+          "simulator_default": "",
+          "default_source": "simulator built-in (unset)"
+        }
+      }
+    },
+    "renamed_keys": {
+      "arrival_rate_per_sec": "arrival_rate",
+      "begin_s": "begin",
+      "destination_object_id": "destination",
+      "end_s": "end",
+      "id": "flow_id",
+      "number": "count",
+      "origin_object_id": "origin",
+      "period_s": "period",
+      "poisson_period_s": "period",
+      "probability_per_second": "probability",
+      "route_id": "route",
+      "route_ids": "routes",
+      "route_object_id": "route",
+      "vehs_per_hour": "arrival_rate_per_hour",
+      "volume_per_hour": "arrival_rate_per_hour"
+    },
+    "singleton_blocks": {
+      "traffic": {
+        "arrival_rate": "0"
+      },
+      "demand_defaults": {
+        "vehicle_type": "hybrid",
+        "priority_class": "regular",
+        "priority_rank": "0",
+        "begin": "0"
+      }
+    }
+  },
+  "output_kinds": {
+    "summary_output": {
+      "attributes": {
+        "begin": "",
+        "end": "",
+        "interval": "60"
+      }
+    },
+    "fcd_output": {
+      "attributes": {
+        "begin": "",
+        "end": "",
+        "interval": "1"
+      }
+    },
+    "tripinfo_output": {
+      "attributes": {
+        "begin": "",
+        "end": ""
+      }
+    },
+    "corridor_output": {
+      "attributes": {
+        "begin": "",
+        "end": "",
+        "interval": "60"
+      }
+    },
+    "element_output": {
+      "attributes": {
+        "begin": "",
+        "end": "",
+        "interval": "60"
+      }
+    },
+    "safety_metrics_output": {
+      "attributes": {
+        "begin": "",
+        "end": "",
+        "separation_threshold": "10"
+      }
+    },
+    "preflight_schedule": {
+      "attributes": {}
+    }
+  },
+  "infrastructure_sites": {
+    "description": "CNS sites are geographic objects: position and parameters live together on one <node> of the scenario's infrastructure .osm layer (network/infrastructure.osm, wired up as input.infrastructure_file). JOSM opens it as an ordinary layer next to the airspace network. airspace_network.osm carries no infrastructure content and there is no join with any other file.",
+    "source_of_truth": "parameter names/defaults mirror loft.environment.infrastructure",
+    "layer_file": "network/infrastructure.osm",
+    "simulation_config_input": "infrastructure_file",
+    "authoring_contract": "Sites follow the same minimal-tagging rule as the airspace network. Creation stamps the class discriminator (node_type), the model key that selects the parameter block, and the required parameters; the semantic id is minted in creation order. Every other device parameter is left unwritten and the simulator supplies it silently - it reads each one as _float_tag(tags, key, <built-in>), so an absent tag is a silent default, never a warning or an error. An attribute the user sets IS written, including when the value equals the default. The preset dialog and the Schema panel list the complete parameter set of the selected site, which is what makes omitting defaults safe for discoverability.",
+    "required": [
+      "node_id",
+      "node_type",
+      "coverage_radius"
+    ],
+    "generated_at_creation": {
+      "node_id": "auto-generated by the plugin"
+    },
+    "required_parameters": {
+      "coverage_radius": {
+        "description": "Coverage radius (positive). REQUIRED: the simulator defaults it to 0, which under radius_decay switches the site off entirely and under the other models removes the range limit altogether, so it is never safe to leave unwritten.",
+        "type": "float",
+        "unit": "m",
+        "positive": true,
+        "creation_default": "500",
+        "required_because": "loft.environment.infrastructure.facility_quality_at_distance: 'if radius <= 0.0 or distance_m > radius: return 0.0'"
+      }
+    },
+    "default_model": "radius_decay",
+    "site_types": {
+      "comm_site": {
+        "dimension": "comm",
+        "model_key": "comm_model",
+        "default_model": "radius_decay",
+        "model_attribute": {
+          "description": "Selects which device-parameter block the simulator evaluates for this site. Absent falls back to radius_decay.",
+          "type": "enum",
+          "unit": "none",
+          "values": [
+            "ppp_2d_sinr",
+            "radius_decay"
+          ],
+          "simulator_default": "radius_decay",
+          "default_source": "simulator built-in"
+        },
+        "creation_defaults": {
+          "node_type": "comm_site",
+          "comm_model": "radius_decay",
+          "coverage_radius": "500"
+        },
+        "models": {
+          "radius_decay": {
+            "core_radius": {
+              "description": "Full-quality core radius.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "0",
+              "default_source": "simulator built-in"
+            },
+            "max_quality": {
+              "description": "Quality inside the core radius (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.85",
+              "default_source": "simulator built-in"
+            },
+            "min_quality": {
+              "description": "Quality at the coverage edge (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.25",
+              "default_source": "simulator built-in"
+            }
+          },
+          "ppp_2d_sinr": {
+            "comm_protocol": {
+              "description": "Protocol abstraction applied after SINR is computed.",
+              "type": "enum",
+              "unit": "none",
+              "simulator_default": "finite_blocklength_direct",
+              "default_source": "simulator built-in",
+              "values": [
+                "finite_blocklength_direct",
+                "cellular_c2_simplified"
+              ]
+            },
+            "transmit_power": {
+              "description": "Site transmit power.",
+              "type": "float",
+              "unit": "dBm",
+              "simulator_default": "30",
+              "default_source": "simulator built-in"
+            },
+            "path_loss_exponent": {
+              "description": "2-D path-loss exponent.",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "3.0",
+              "default_source": "simulator built-in"
+            },
+            "path_loss_constant": {
+              "description": "Constant path-loss term.",
+              "type": "float",
+              "unit": "dB",
+              "simulator_default": "30",
+              "default_source": "simulator built-in"
+            },
+            "noise_power": {
+              "description": "Receiver noise power.",
+              "type": "float",
+              "unit": "dBm",
+              "simulator_default": "-100",
+              "default_source": "simulator built-in"
+            },
+            "min_link_distance": {
+              "description": "Path-loss near-field floor.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "10",
+              "default_source": "simulator built-in"
+            },
+            "max_interference_range": {
+              "description": "Interference cut-off radius. Unset falls back to this site's coverage_radius.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "coverage_radius",
+              "default_source": "simulator built-in (this site's coverage_radius)"
+            },
+            "sinr_quality_min": {
+              "description": "SINR mapped to comm quality 0.",
+              "type": "float",
+              "unit": "dB",
+              "simulator_default": "-5",
+              "default_source": "simulator built-in"
+            },
+            "sinr_quality_max": {
+              "description": "SINR mapped to comm quality 1.",
+              "type": "float",
+              "unit": "dB",
+              "simulator_default": "20",
+              "default_source": "simulator built-in"
+            },
+            "packet_size": {
+              "description": "Status/control packet payload.",
+              "type": "float",
+              "unit": "bit",
+              "simulator_default": "512",
+              "default_source": "simulator built-in"
+            },
+            "blocklength": {
+              "description": "Finite-blocklength code length, counted in channel uses (symbols).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "300",
+              "default_source": "simulator built-in"
+            },
+            "status_link_bandwidth": {
+              "description": "Status-link bandwidth.",
+              "type": "float",
+              "unit": "Hz",
+              "simulator_default": "20000",
+              "default_source": "simulator built-in"
+            },
+            "target_packet_error_rate": {
+              "description": "Reliability target for the rate backoff.",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.001",
+              "default_source": "simulator built-in"
+            },
+            "base_latency": {
+              "description": "Latency floor before transmission penalties.",
+              "type": "float",
+              "unit": "s",
+              "simulator_default": "0.08",
+              "default_source": "simulator built-in"
+            },
+            "retransmission_delay": {
+              "description": "Expected per-retry delay penalty.",
+              "type": "float",
+              "unit": "s",
+              "simulator_default": "0.05",
+              "default_source": "simulator built-in"
+            },
+            "min_update_rate": {
+              "description": "Lower bound for the derived update rate.",
+              "type": "float",
+              "unit": "Hz",
+              "simulator_default": "1",
+              "default_source": "simulator built-in"
+            },
+            "max_update_rate": {
+              "description": "Upper bound for the derived update rate.",
+              "type": "float",
+              "unit": "Hz",
+              "simulator_default": "20",
+              "default_source": "simulator built-in"
+            },
+            "channel_group": {
+              "description": "Only same-group comm sites interfere.",
+              "type": "string",
+              "unit": "none",
+              "simulator_default": "default",
+              "default_source": "simulator built-in"
+            },
+            "scheduler_interval": {
+              "description": "Cellular scheduling interval.",
+              "type": "float",
+              "unit": "s",
+              "simulator_default": "0.02",
+              "default_source": "simulator built-in"
+            },
+            "max_retransmissions": {
+              "description": "Maximum link-layer retransmissions.",
+              "type": "integer",
+              "unit": "dimensionless",
+              "simulator_default": "1",
+              "default_source": "simulator built-in"
+            },
+            "channel_load": {
+              "description": "Fraction of resources occupied by other traffic (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.30",
+              "default_source": "simulator built-in"
+            },
+            "desired_update_rate": {
+              "description": "Application-desired status update rate.",
+              "type": "float",
+              "unit": "Hz",
+              "simulator_default": "10",
+              "default_source": "simulator built-in"
+            }
+          }
+        }
+      },
+      "nav_site": {
+        "dimension": "nav",
+        "model_key": "nav_model",
+        "default_model": "radius_decay",
+        "model_attribute": {
+          "description": "Selects which device-parameter block the simulator evaluates for this site. Absent falls back to radius_decay.",
+          "type": "enum",
+          "unit": "none",
+          "values": [
+            "radius_decay",
+            "rtk_single_base"
+          ],
+          "simulator_default": "radius_decay",
+          "default_source": "simulator built-in"
+        },
+        "creation_defaults": {
+          "node_type": "nav_site",
+          "nav_model": "radius_decay",
+          "coverage_radius": "500"
+        },
+        "models": {
+          "radius_decay": {
+            "core_radius": {
+              "description": "Full-quality core radius.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "0",
+              "default_source": "simulator built-in"
+            },
+            "max_quality": {
+              "description": "Quality inside the core radius (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.85",
+              "default_source": "simulator built-in"
+            },
+            "min_quality": {
+              "description": "Quality at the coverage edge (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.25",
+              "default_source": "simulator built-in"
+            }
+          },
+          "rtk_single_base": {
+            "rtk_baseline_midpoint": {
+              "description": "Sigmoid midpoint of baseline-distance decay.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "16000",
+              "default_source": "simulator built-in"
+            },
+            "rtk_baseline_transition": {
+              "description": "Sigmoid transition width.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "4000",
+              "default_source": "simulator built-in"
+            },
+            "rtk_correction_quality": {
+              "description": "Quality of the correction data (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.95",
+              "default_source": "simulator built-in"
+            },
+            "rtk_correction_link_quality": {
+              "description": "Correction-link reliability multiplier (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "1.0",
+              "default_source": "simulator built-in"
+            },
+            "rtk_fixed_horizontal_error": {
+              "description": "Horizontal error in the RTK-fixed case.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "0.05",
+              "default_source": "simulator built-in"
+            },
+            "standalone_horizontal_error": {
+              "description": "Horizontal error at standalone GNSS.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "2.0",
+              "default_source": "simulator built-in"
+            },
+            "rtk_fixed_vertical_error": {
+              "description": "Vertical error in the RTK-fixed case.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "0.10",
+              "default_source": "simulator built-in"
+            },
+            "standalone_vertical_error": {
+              "description": "Vertical error at standalone GNSS.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "3.0",
+              "default_source": "simulator built-in"
+            },
+            "max_quality": {
+              "description": "Upper bound of the RTK quality band (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.95",
+              "default_source": "simulator built-in"
+            },
+            "min_quality": {
+              "description": "Lower bound of the RTK quality band (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.20",
+              "default_source": "simulator built-in"
+            }
+          }
+        }
+      },
+      "surv_site": {
+        "dimension": "surv",
+        "model_key": "surv_model",
+        "default_model": "radius_decay",
+        "model_attribute": {
+          "description": "Selects which device-parameter block the simulator evaluates for this site. Absent falls back to radius_decay.",
+          "type": "enum",
+          "unit": "none",
+          "values": [
+            "radius_decay",
+            "remote_id_network_receiver"
+          ],
+          "simulator_default": "radius_decay",
+          "default_source": "simulator built-in"
+        },
+        "creation_defaults": {
+          "node_type": "surv_site",
+          "surv_model": "radius_decay",
+          "coverage_radius": "500"
+        },
+        "models": {
+          "radius_decay": {
+            "core_radius": {
+              "description": "Full-quality core radius.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "0",
+              "default_source": "simulator built-in"
+            },
+            "max_quality": {
+              "description": "Quality inside the core radius (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.85",
+              "default_source": "simulator built-in"
+            },
+            "min_quality": {
+              "description": "Quality at the coverage edge (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.25",
+              "default_source": "simulator built-in"
+            }
+          },
+          "remote_id_network_receiver": {
+            "remote_id_d50": {
+              "description": "Distance of ~50% Remote ID reception. Unset is derived from this site's coverage_radius.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "coverage_radius / 2",
+              "default_source": "simulator built-in (derived from coverage_radius)"
+            },
+            "remote_id_transition": {
+              "description": "Sigmoid transition width for reception decay. Unset is derived from the reception midpoint.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "remote_id_d50 / 4",
+              "default_source": "simulator built-in (derived from remote_id_d50)"
+            },
+            "receiver_availability": {
+              "description": "Ground receiver availability (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.99",
+              "default_source": "simulator built-in"
+            },
+            "backend_success_rate": {
+              "description": "UTM/backend success probability (0-1).",
+              "type": "float",
+              "unit": "dimensionless",
+              "simulator_default": "0.94",
+              "default_source": "simulator built-in"
+            },
+            "remote_id_nominal_rate": {
+              "description": "Nominal Remote ID report rate.",
+              "type": "float",
+              "unit": "Hz",
+              "simulator_default": "2.36",
+              "default_source": "simulator built-in"
+            },
+            "remote_id_min_update_rate": {
+              "description": "Lower bound for the derived update rate.",
+              "type": "float",
+              "unit": "Hz",
+              "simulator_default": "0.2",
+              "default_source": "simulator built-in"
+            },
+            "remote_id_base_latency": {
+              "description": "Base receiver/backend latency.",
+              "type": "float",
+              "unit": "s",
+              "simulator_default": "1.2",
+              "default_source": "simulator built-in"
+            },
+            "remote_id_extra_gap_latency": {
+              "description": "Extra latency as reception degrades.",
+              "type": "float",
+              "unit": "s",
+              "simulator_default": "1.5",
+              "default_source": "simulator built-in"
+            },
+            "remote_id_latency_std": {
+              "description": "Base latency standard deviation.",
+              "type": "float",
+              "unit": "s",
+              "simulator_default": "0.8",
+              "default_source": "simulator built-in"
+            },
+            "source_position_error_std": {
+              "description": "Broadcast source position error std.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "5.0",
+              "default_source": "simulator built-in"
+            },
+            "source_altitude_error_std": {
+              "description": "Broadcast source altitude error std.",
+              "type": "float",
+              "unit": "m",
+              "simulator_default": "10.0",
+              "default_source": "simulator built-in"
+            }
+          }
+        }
+      }
+    },
+    "retired_keys": [
+      "airspace",
+      "infrastructure_type",
+      "object_type",
+      "rtk_fixed_velocity_error",
+      "rtk_fixed_velocity_error_mps",
+      "source_velocity_error_std",
+      "source_velocity_error_std_mps",
+      "standalone_velocity_error",
+      "standalone_velocity_error_mps",
+      "support_dimension",
+      "support_level"
+    ],
+    "renamed_keys": {
+      "base_latency_s": "base_latency",
+      "blocklength_symbols": "blocklength",
+      "communication_model": "comm_model",
+      "core_radius_m": "core_radius",
+      "coverage_radius_m": "coverage_radius",
+      "desired_update_rate_hz": "desired_update_rate",
+      "max_interference_range_m": "max_interference_range",
+      "max_update_rate_hz": "max_update_rate",
+      "min_link_distance_m": "min_link_distance",
+      "min_update_rate_hz": "min_update_rate",
+      "navigation_model": "nav_model",
+      "noise_power_dbm": "noise_power",
+      "packet_size_bits": "packet_size",
+      "path_loss_constant_db": "path_loss_constant",
+      "remote_id_base_latency_s": "remote_id_base_latency",
+      "remote_id_d50_m": "remote_id_d50",
+      "remote_id_extra_gap_latency_s": "remote_id_extra_gap_latency",
+      "remote_id_latency_std_s": "remote_id_latency_std",
+      "remote_id_min_update_rate_hz": "remote_id_min_update_rate",
+      "remote_id_nominal_rate_hz": "remote_id_nominal_rate",
+      "remote_id_transition_m": "remote_id_transition",
+      "retransmission_delay_s": "retransmission_delay",
+      "rtk_baseline_midpoint_m": "rtk_baseline_midpoint",
+      "rtk_baseline_transition_m": "rtk_baseline_transition",
+      "rtk_fixed_horizontal_error_m": "rtk_fixed_horizontal_error",
+      "rtk_fixed_vertical_error_m": "rtk_fixed_vertical_error",
+      "scheduler_interval_s": "scheduler_interval",
+      "sinr_quality_max_db": "sinr_quality_max",
+      "sinr_quality_min_db": "sinr_quality_min",
+      "source_altitude_error_std_m": "source_altitude_error_std",
+      "source_position_error_std_m": "source_position_error_std",
+      "standalone_horizontal_error_m": "standalone_horizontal_error",
+      "standalone_vertical_error_m": "standalone_vertical_error",
+      "status_link_bandwidth_hz": "status_link_bandwidth",
+      "surveillance_model": "surv_model",
+      "transmit_power_dbm": "transmit_power"
+    },
+    "renamed_node_types": {
+      "communication_site": "comm_site",
+      "navigation_site": "nav_site",
+      "surveillance_site": "surv_site"
+    }
+  },
+  "retired_network_tags": [
+    "comm_level",
+    "nav_level",
+    "surv_level",
+    "surveillance_level",
+    "service_class",
+    "priority_level",
+    "object_type",
+    "resource_type",
+    "airspace",
+    "name",
+    "pad_counts"
+  ],
+  "simulator_retired_tags_by_kind": {
+    "node": [
+      "resource_type"
+    ],
+    "relation": [
+      "name"
+    ],
+    "way": [
+      "resource_type",
+      "service_class",
+      "priority_level",
+      "direction",
+      "priority_corridor",
+      "corridor_type"
+    ]
+  },
+  "network_renamed_keys": {
+    "geofencing_buffer_m": "geofencing_buffer",
+    "nominal_speed_mps": "nominal_speed",
+    "pad_counts": "pad_count",
+    "vehicle_class": "vehicle_access"
+  }
+}

@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<presets xmlns="http://josm.openstreetmap.de/tagging-preset-1.0"
+         author="LOFT-Sim"
+         version="0.7"
+         shortdescription="LOFT-Edit"
+         description="LOFT-Sim structured UAM airspace objects">
+  <!-- GENERATED FILE - do not edit by hand.
+       Regenerate with 'python dev-tools/generate_schema.py', which builds
+       this preset and airspace_schema.json from one table so
+       the JOSM forms cannot drift from the simulator vocabulary.
+
+       Contract:
+       * Presets never add non-functional tags (name, airspace,
+         object_type, resource_type, service_class, priority_level,
+         comm_level/nav_level/surv_level). The simulator reads none of
+         them.
+       * ONLY WHAT THE USER TOUCHES IS WRITTEN. Creation stamps just
+         the class discriminator and the required attributes; every
+         optional field is listed but carries NO default= value, so
+         accepting the dialog untouched writes nothing for it and the
+         simulator supplies it silently at load time. The inherited
+         value is shown in each field's label as '[unset = X]'.
+         (This REVERSES the earlier materialize-at-creation rule. That
+         rule existed because JOSM's Tags/Memberships panel can only
+         show tags that exist, so omitting defaults destroyed
+         discoverability. The plugin's Schema panel now reads
+         airspace_schema.json at run time and lists every
+         attribute, labelled 'required' / 'set by you' /
+         'simulator default', for whatever
+         is selected, so that constraint is gone.)
+       * A value the user DOES set is written even when it equals the
+         simulator default. OSM tags carry no 'explicitly set' bit and
+         intent is never inferred.
+       * way_type is the canonical structural class and must be
+         set explicitly; no label ever derives it.
+       * CNS sites belong on network/infrastructure.osm, not on the
+         airspace network layer, and they follow the SAME minimal
+         rule: node_type, the model key and coverage_radius are
+         written, every other device parameter only if the user fills
+         it in. coverage_radius is required rather than optional
+         because the simulator defaults it to 0, which under
+         radius_decay yields quality 0 at every distance - an unset
+         radius would switch the site off, not inherit a default. -->
+  <group name="LOFT-Edit Objects" icon="../icons/loft_sim_object.png">
+    <group name="Airspace" icon="../icons/loft_sim_object.png">
+      <item name="Vertiport" type="node" icon="../icons/vertiport.svg">
+        <key key="node_type" value="vertiport"/>
+        <label text="Required (always written):"/>
+        <text key="node_id" text="Node ID (blank = auto n0, n1, ... in creation order)"/>
+        <text key="altitude" text="Altitude (m)" default="0"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <text key="pad_count" text="Pad count [unset = 1]"/>
+        <combo key="smoothing_anchor" text="Smoothing anchor (NURBS must pass through) [unset = false]" values="true,false" editable="true"/>
+        <text key="smoothing_weight" text="Smoothing weight (NURBS) [unset = 1.0]"/>
+      </item>
+
+      <item name="Contingency Landing Site" type="node" icon="../icons/cont_site.svg">
+        <key key="node_type" value="cont_site"/>
+        <label text="Required (always written):"/>
+        <text key="node_id" text="Node ID (blank = auto n0, n1, ... in creation order)"/>
+        <text key="altitude" text="Altitude (m)" default="0"/>
+        <multiselect key="vehicle_access" text="Vehicle access" values="all,quadrotor,fixed_wing,hybrid" default="all" delimiter=","/>
+        <text key="max_landing_rate_per_hour" text="Max landing rate (1/h)" default="10"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <combo key="emergency_only" text="Emergency only [unset = true]" values="true,false" editable="true"/>
+        <combo key="smoothing_anchor" text="Smoothing anchor (NURBS must pass through) [unset = false]" values="true,false" editable="true"/>
+        <text key="smoothing_weight" text="Smoothing weight (NURBS) [unset = 1.0]"/>
+      </item>
+
+      <item name="Controlled Node" type="node" icon="../icons/intersection.svg">
+        <key key="node_type" value="intersection"/>
+        <label text="Required (always written):"/>
+        <text key="node_id" text="Node ID (blank = auto n0, n1, ... in creation order)"/>
+        <text key="altitude" text="Altitude (m)" default="0"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <combo key="smoothing_anchor" text="Smoothing anchor (NURBS must pass through) [unset = false]" values="true,false" editable="true"/>
+        <text key="smoothing_weight" text="Smoothing weight (NURBS) [unset = 1.0]"/>
+      </item>
+
+      <item name="Diverging Point" type="node" icon="../icons/diverging_point.svg">
+        <key key="node_type" value="diverging_point"/>
+        <label text="Required (always written):"/>
+        <text key="node_id" text="Node ID (blank = auto n0, n1, ... in creation order)"/>
+        <text key="altitude" text="Altitude (m)" default="0"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <combo key="smoothing_anchor" text="Smoothing anchor (NURBS must pass through) [unset = false]" values="true,false" editable="true"/>
+        <text key="smoothing_weight" text="Smoothing weight (NURBS) [unset = 1.0]"/>
+      </item>
+
+      <item name="Corridor" type="way" icon="../icons/arterial_corridor.svg">
+        <key key="way_type" value="corridor"/>
+        <label text="Altitude is set per waypoint node, not on the way."/>
+        <label text="Required (always written):"/>
+        <text key="corridor_id" text="Corridor ID (blank = auto c0, c1, ... in creation order)"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <text key="geofencing_buffer" text="Geofencing buffer (m) [unset = 40 m]"/>
+        <text key="nominal_speed" text="Nominal speed (m/s) [unset = 17 m/s]"/>
+        <multiselect key="vehicle_access" text="Vehicle access [unset = all]" values="all,quadrotor,fixed_wing,hybrid" delimiter=","/>
+      </item>
+
+      <item name="Vertiport Terminal" type="way" icon="../icons/interface_corridor.svg">
+        <key key="way_type" value="vertiport_terminal"/>
+        <label text="Altitude is set per waypoint node, not on the way."/>
+        <label text="Required (always written):"/>
+        <text key="corridor_id" text="Corridor ID (blank = auto c0, c1, ... in creation order)"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <text key="geofencing_buffer" text="Geofencing buffer (m) [unset = 40 m]"/>
+        <text key="nominal_speed" text="Nominal speed (m/s) [unset = 17 m/s]"/>
+        <multiselect key="vehicle_access" text="Vehicle access [unset = all]" values="all,quadrotor,fixed_wing,hybrid" delimiter=","/>
+      </item>
+
+    </group>
+
+    <group name="Infrastructure" icon="../icons/loft_sim_object.png">
+      <label text="CNS sites live on network/infrastructure.osm. Select that layer before creating one; a site on the airspace network layer is relocated on the next write."/>
+      <item name="Communication Site" type="node" icon="../icons/comm_site.svg">
+        <key key="node_type" value="comm_site"/>
+        <label text="Required (always written):"/>
+        <text key="node_id" text="Site ID (blank = auto-generated by the plugin)"/>
+        <combo key="comm_model" text="Comm model" values="ppp_2d_sinr,radius_decay" default="radius_decay" editable="false"/>
+        <text key="coverage_radius" text="Coverage radius (m)" default="500"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <text key="base_latency" text="Base latency (s) [unset = 0.08 s]"/>
+        <text key="blocklength" text="Blocklength [unset = 300]"/>
+        <text key="channel_group" text="Channel group [unset = default]"/>
+        <text key="channel_load" text="Channel load [unset = 0.30]"/>
+        <combo key="comm_protocol" text="Comm protocol [unset = finite_blocklength_direct]" values="finite_blocklength_direct,cellular_c2_simplified" editable="true"/>
+        <text key="desired_update_rate" text="Desired update rate (Hz) [unset = 10 Hz]"/>
+        <text key="max_interference_range" text="Max interference range (m) [unset = coverage_radius]"/>
+        <text key="max_retransmissions" text="Max retransmissions [unset = 1]"/>
+        <text key="max_update_rate" text="Max update rate (Hz) [unset = 20 Hz]"/>
+        <text key="min_link_distance" text="Min link distance (m) [unset = 10 m]"/>
+        <text key="min_update_rate" text="Min update rate (Hz) [unset = 1 Hz]"/>
+        <text key="noise_power" text="Noise power (dBm) [unset = -100 dBm]"/>
+        <text key="packet_size" text="Packet size (bit) [unset = 512 bit]"/>
+        <text key="path_loss_constant" text="Path loss constant (dB) [unset = 30 dB]"/>
+        <text key="path_loss_exponent" text="Path loss exponent [unset = 3.0]"/>
+        <text key="retransmission_delay" text="Retransmission delay (s) [unset = 0.05 s]"/>
+        <text key="scheduler_interval" text="Scheduler interval (s) [unset = 0.02 s]"/>
+        <text key="sinr_quality_max" text="Sinr quality max (dB) [unset = 20 dB]"/>
+        <text key="sinr_quality_min" text="Sinr quality min (dB) [unset = -5 dB]"/>
+        <text key="status_link_bandwidth" text="Status link bandwidth (Hz) [unset = 20000 Hz]"/>
+        <text key="target_packet_error_rate" text="Target packet error rate [unset = 0.001]"/>
+        <text key="transmit_power" text="Transmit power (dBm) [unset = 30 dBm]"/>
+        <text key="core_radius" text="Core radius (m) [unset = 0 m]"/>
+        <text key="max_quality" text="Max quality [unset = 0.85]"/>
+        <text key="min_quality" text="Min quality [unset = 0.25]"/>
+      </item>
+
+      <item name="Navigation Site" type="node" icon="../icons/nav_site.svg">
+        <key key="node_type" value="nav_site"/>
+        <label text="Required (always written):"/>
+        <text key="node_id" text="Site ID (blank = auto-generated by the plugin)"/>
+        <combo key="nav_model" text="Nav model" values="radius_decay,rtk_single_base" default="radius_decay" editable="false"/>
+        <text key="coverage_radius" text="Coverage radius (m)" default="500"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <text key="core_radius" text="Core radius (m) [unset = 0 m]"/>
+        <text key="max_quality" text="Max quality [unset = 0.85; rtk_single_base: 0.95]"/>
+        <text key="min_quality" text="Min quality [unset = 0.25; rtk_single_base: 0.20]"/>
+        <text key="rtk_baseline_midpoint" text="Rtk baseline midpoint (m) [unset = 16000 m]"/>
+        <text key="rtk_baseline_transition" text="Rtk baseline transition (m) [unset = 4000 m]"/>
+        <text key="rtk_correction_link_quality" text="Rtk correction link quality [unset = 1.0]"/>
+        <text key="rtk_correction_quality" text="Rtk correction quality [unset = 0.95]"/>
+        <text key="rtk_fixed_horizontal_error" text="Rtk fixed horizontal error (m) [unset = 0.05 m]"/>
+        <text key="rtk_fixed_vertical_error" text="Rtk fixed vertical error (m) [unset = 0.10 m]"/>
+        <text key="standalone_horizontal_error" text="Standalone horizontal error (m) [unset = 2.0 m]"/>
+        <text key="standalone_vertical_error" text="Standalone vertical error (m) [unset = 3.0 m]"/>
+      </item>
+
+      <item name="Surveillance Site" type="node" icon="../icons/surv_site.svg">
+        <key key="node_type" value="surv_site"/>
+        <label text="Required (always written):"/>
+        <text key="node_id" text="Site ID (blank = auto-generated by the plugin)"/>
+        <combo key="surv_model" text="Surv model" values="radius_decay,remote_id_network_receiver" default="radius_decay" editable="false"/>
+        <text key="coverage_radius" text="Coverage radius (m)" default="500"/>
+        <space/>
+        <label text="Optional - blank means the simulator default in brackets; a value you enter is always written:"/>
+        <text key="core_radius" text="Core radius (m) [unset = 0 m]"/>
+        <text key="max_quality" text="Max quality [unset = 0.85]"/>
+        <text key="min_quality" text="Min quality [unset = 0.25]"/>
+        <text key="backend_success_rate" text="Backend success rate [unset = 0.94]"/>
+        <text key="receiver_availability" text="Receiver availability [unset = 0.99]"/>
+        <text key="remote_id_base_latency" text="Remote id base latency (s) [unset = 1.2 s]"/>
+        <text key="remote_id_d50" text="Remote id d50 (m) [unset = coverage_radius / 2]"/>
+        <text key="remote_id_extra_gap_latency" text="Remote id extra gap latency (s) [unset = 1.5 s]"/>
+        <text key="remote_id_latency_std" text="Remote id latency std (s) [unset = 0.8 s]"/>
+        <text key="remote_id_min_update_rate" text="Remote id min update rate (Hz) [unset = 0.2 Hz]"/>
+        <text key="remote_id_nominal_rate" text="Remote id nominal rate (Hz) [unset = 2.36 Hz]"/>
+        <text key="remote_id_transition" text="Remote id transition (m) [unset = remote_id_d50 / 4]"/>
+        <text key="source_altitude_error_std" text="Source altitude error std (m) [unset = 10.0 m]"/>
+        <text key="source_position_error_std" text="Source position error std (m) [unset = 5.0 m]"/>
+      </item>
+
+    </group>
+
+    <group name="Route" icon="../icons/loft_sim_object.png">
+      <item name="Route" type="relation" icon="../icons/loft_sim_object.png">
+        <key key="type" value="air_route"/>
+        <label text="Select the corridor ways in travel order first; the members are the route."/>
+        <label text="Required (always written):"/>
+        <text key="route_id" text="Route id (blank = auto-generated)"/>
+        <roles>
+            <role key="" text="corridor (in travel order)" requisite="required" type="way"/>
+        </roles>
+      </item>
+    </group>
+  </group>
+</presets>

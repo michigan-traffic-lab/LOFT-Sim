@@ -1,0 +1,113 @@
+meta {
+  title: "Airspace network (tag rules)";
+  version: "0.6";
+  description: "The few airspace tag conditions the Python validator does not report into JOSM's Validation Results window. Everything else is reported there once, by the Python validator, which calls the simulator's own loader.";
+  author: "LOFT-Sim";
+}
+
+/* ---------- WHY THIS FILE IS SHORT ---------------------------------------
+ *
+ * It used to hold ~30 rules, and every one of them restated a condition
+ * the Python validator (loft_edit.validation) already checks. Both engines report into
+ * the SAME window, so the owner saw each condition twice: "corridor has no
+ * nominal_speed" (4 lines) and "corridor has no vehicle_access" (26 lines)
+ * beside LOFT-V-H12, which says exactly that and says it once as a count.
+ *
+ * The premise that justified the duplication - "MapCSS is instant and works
+ * while typing" - does not hold. MapCSSTagChecker is an ordinary
+ * Test$TagTest (verified in the jar), and JOSM's only runner for a Test is
+ * ValidationTask, started by the Validate button or the upload hook. There is
+ * no live-while-typing validation, so both engines fire at exactly the same
+ * moment, on the same data (the Python validator writes the layer's unsaved
+ * edits to its file first, so it sees them too).
+ *
+ * WHO OWNS WHAT, then:
+ *
+ *   The Python validator owns every condition it can report. It is
+ *   authoritative because it dry-runs loft.core.network.AirspaceNetwork
+ *   .load_osm and takes its vocabulary from loft.core.osm_schema, so its
+ *   severities are the loader's actual behaviour rather than a guess. Three
+ *   of the deleted rules had it wrong: unknown node_type was a warning here
+ *   and is a loader REJECTION (LOFT-V-H02, error); the missing-altitude rule
+ *   excluded vertiports, which the simulator requires altitude on
+ *   (LOFT-V-H32); and two selectors both matched a CNS site with no node_id,
+ *   so this file double-reported inside itself before the two engines even
+ *   met. Most of the Python findings also carry a Quick Fix, which a
+ *   throwOther here cannot.
+ *
+ *   MapCSS keeps only what the Python validator does NOT put in this window.
+ *   That is a short list, and each entry below says why it is on it.
+ *
+ * The one capability genuinely lost: the corridor_id-without-way_type rule
+ * carried a fixAdd. LOFT-V-H42 reports the same condition with no fix, because
+ * the validator's fix vocabulary is remove_tag / mint_ids. Author way_type in
+ * the preset instead.
+ */
+
+/* A node the author MEANT as an airspace node but gave no node_type. The
+ * simulator treats an absent node_type as `waypoint`, so this is the exact
+ * counterpart of LOFT-V-H42 for ways - and the Python validator has no
+ * equivalent node check: it substitutes "waypoint" and moves on, so nothing
+ * else says the class was never authored. */
+node[airspace=yes][!node_type] {
+  throwWarning: tr("Airspace node has no node_type - it silently loads as a waypoint. Set node_type explicitly.");
+}
+
+/* The RETIRED route gate. type=route claims OpenStreetMap's public relation
+ * type for real-world transport routes, which obliges a route=<mode> subtag a
+ * UAM corridor chain does not satisfy; the simulator's loader REJECTS the
+ * network over it.
+ *
+ * Kept deliberately alongside LOFT-V-H27. H27 is not a check, it is the
+ * loader's VERDICT on the whole network - its object is "network", so it
+ * cannot be clicked and cannot zoom - and it names the relation only by
+ * ordinal ("OSM relation #1"). This rule is what puts the finding ON the
+ * relation, which is the only way to reach it in a network that does not
+ * load. */
+relation[type=route] {
+  throwError: tr("Retired route type - the simulator rejects type=route; change it to type=air_route.");
+}
+
+/* ---------- retired and dead CNS tags ------------------------------------
+ *
+ * The Python validator reports the CNS-site cases as LOFT-V-S30, a SOFT
+ * diagnostic, and the owner's ruling is that the soft family stays in the HTML
+ * report and out of this window (LoftValidationTest.isHardCheck). The
+ * WAY-level cases it does not report at all: comm_level on a corridor is not
+ * in the simulator's RETIRED_NETWORK_TAGS_BY_KIND, so LOFT-V-H36 never sees
+ * it. So these are this file's, and they are the reason it still exists. */
+
+/* The canonical CNS vocabulary carries no unit suffix (SI base units are
+ * implicit) and the support dimension IS the node_type. */
+node[infrastructure_type], node[support_dimension], node[support_level] {
+  throwWarning: tr("Retired CNS site tag - node_type classifies the site; the plugin normalizer removes infrastructure_type/support_dimension/support_level.");
+}
+
+node[surveillance_model] {
+  throwWarning: tr("Retired CNS key - surveillance_model is now surv_model.");
+}
+
+node[coverage_radius_m], node[transmit_power_dbm], node[noise_power_dbm],
+node[path_loss_constant_db], node[packet_size_bits], node[blocklength_symbols],
+node[status_link_bandwidth_hz], node[base_latency_s], node[scheduler_interval_s],
+node[remote_id_d50_m], node[remote_id_base_latency_s] {
+  throwWarning: tr("Retired unit-suffixed CNS key - SI base units are implicit, so the canonical key carries no suffix.");
+}
+
+/* Dead CNS-level fields. The simulator reads none of them: CNS support is
+ * derived from network/infrastructure.osm at run time, never authored on a
+ * network element. */
+way[comm_level], way[nav_level], way[surv_level], way[surveillance_level],
+node[comm_level], node[nav_level], node[surv_level], node[surveillance_level] {
+  throwWarning: tr("Dead CNS-level tag - the simulator never reads it; CNS support is derived from network/infrastructure.osm at run time.");
+}
+
+/* Isolated service/fallback sites are authored as standalone point assets.
+ * If one of these node types is also a member of a way, it becomes part of the
+ * corridor topology and can be interpreted as an ordinary path node. */
+way > node[node_type=comm_site],
+way > node[node_type=nav_site],
+way > node[node_type=surv_site],
+way > node[node_type=cont_site] {
+  throwError: tr("Isolated site node is connected to a way - move CNS and contingency landing site nodes off corridor geometry.");
+}

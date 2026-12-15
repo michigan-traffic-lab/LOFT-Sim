@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- Sidebar/dockable icon for the Object Schema panel: an attribute table -
+       a header band over two columns of key/value rows. Deliberately not a
+       checkmark; that is JOSM's validator glyph and means something else.
+
+       See loft_demand.svg for the JOSM conventions all three of these follow
+       (24x24 filled to the edge, Tango palette, solid shapes, no hairlines).
+
+       The header band is a FILLED band rather than a rule, because a 2-unit
+       rule is 1.3px at SMALLICON and reads as dirt. The last value row is grey
+       and BROKEN on purpose: that is how the panel itself renders a row nothing
+       is written for, where the simulator supplies the value. -->
+  <rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff" stroke="#2e3436" stroke-width="2"/>
+  <!-- Header band. Squared off against the frame's inner edge at 2. -->
+  <rect x="2" y="2" width="20" height="5" fill="#3465a4"/>
+  <!-- The key/value column divider. Grey, so it separates without competing
+       with the rows. -->
+  <rect x="10.25" y="7" width="1.75" height="15" fill="#c1c2c0"/>
+  <!-- Row 1: an authored value. Key dark, value blue. -->
+  <rect x="3.5" y="9.5" width="5.5" height="2.5" fill="#2e3436"/>
+  <rect x="13" y="9.5" width="7" height="2.5" fill="#3465a4"/>
+  <!-- Row 2, shorter value: a table, not a barcode. -->
+  <rect x="3.5" y="14" width="5.5" height="2.5" fill="#2e3436"/>
+  <rect x="13" y="14" width="5.5" height="2.5" fill="#3465a4"/>
+  <!-- Row 3: the key is authored, the value is INHERITED - grey and broken, the
+       way the panel greys an unwritten row. -->
+  <rect x="3.5" y="18.5" width="5.5" height="2.5" fill="#2e3436"/>
+  <rect x="13" y="18.5" width="2.5" height="2.5" fill="#999999"/>
+  <rect x="17" y="18.5" width="3" height="2.5" fill="#999999"/>
+</svg>

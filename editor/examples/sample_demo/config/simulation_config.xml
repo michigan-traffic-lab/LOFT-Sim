@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='utf-8'?>
+<simulation_config>
+  <input>
+    <network_file value="../network/airspace_network.osm" />
+    <demand_file value="demand_config.xml" />
+    <additional_file value="additional.xml" />
+    <operation_strategy_file value="operation_strategy.xml" />
+    <background_osm_file value="../network/ann_arbor_north_campus.osm" />
+    <infrastructure_file value="../network/infrastructure.osm" />
+  </input>
+  <runtime>
+    <gui value="false" />
+    <random_seed value="2002" />
+    <randomize_seed value="false" />
+  </runtime>
+  <time>
+    <begin value="0" />
+    <total_duration value="3600" />
+  </time>
+  <output>
+    <summary_output file="../export/sim_outputs/summary_output.xml" interval="60" />
+    <fcd_output file="../export/sim_outputs/fcd_output.xml" interval="1" />
+    <tripinfo_output file="../export/sim_outputs/tripinfo_output.xml" />
+    <corridor_output file="../export/sim_outputs/corridor_output.xml" interval="60" />
+    <element_output file="../export/sim_outputs/element_output.xml" interval="60" />
+    <safety_metrics_output file="../export/sim_outputs/safety_metrics_output.xml" separation_threshold="10" />
+  </output>
+</simulation_config>
