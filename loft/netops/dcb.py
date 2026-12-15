@@ -182,8 +182,8 @@ class DemandCapacityBalancingPolicy:
             release_step = 1.0
         # The authored range is enforced at the input boundary now (minimum
         # 1.0), so this clamp can bind only for a caller that builds the cfg
-        # dict in-process and never goes through the validator -- which is
-        # every experiment script in experiments/. It stays for them:
+        # dict in-process and never goes through the validator (a script that
+        # constructs the controller directly). It stays for them:
         # clamp-ok: the increment of the release search loop, whose only other
         # exit is ``release <= latest``. A non-positive step does not produce a
         # different schedule, it never returns.

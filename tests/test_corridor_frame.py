@@ -40,6 +40,13 @@ from loft.core.infrastructure import Corridor, Node, NodeType
 SCENARIO_DIR = os.path.join(
     os.path.dirname(__file__), "..", "example", "scenarios"
 )
+
+
+def _scenario_root(scenario: str) -> str:
+    """``default`` is a shipped example; ``case_study`` is a test fixture."""
+    if scenario == "case_study":
+        return os.path.join(os.path.dirname(__file__), "data", "case_study")
+    return os.path.join(SCENARIO_DIR, scenario)
 # The recommended-defaults showcase, deliberately: the frozen paper scenario
 # pins the defect on purpose so its published numbers stay reproducible.
 DEFAULT_CONFIG = os.path.join(
@@ -118,7 +125,7 @@ def _shipped_network(scenario: str):
     from loft.core.network import AirspaceNetwork
 
     path = os.path.join(
-        SCENARIO_DIR, scenario, "network", "airspace_network_enriched.osm"
+        _scenario_root(scenario), "network", "airspace_network_enriched.osm"
     )
     network, _buildings, _bounds = AirspaceNetwork.load_osm(path)
     return network

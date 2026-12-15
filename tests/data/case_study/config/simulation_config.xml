@@ -41,7 +41,7 @@
     <!-- Deliberately empty for the same reason: the paper's runs used no CNS
          infrastructure layer, so nominal support applies everywhere. -->
     <infrastructure_file value=""/>
-    <background_osm_file value="../../../basemap/ann_arbor_north_campus.osm"/>
+    <background_osm_file value="../../../../example/basemap/ann_arbor_north_campus.osm"/>
   </input>
 
   <map_context>

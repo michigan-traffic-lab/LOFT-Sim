@@ -95,7 +95,6 @@ holding the others fixed is how policy comparisons stay comparable. The
 | --- | --- |
 | `example/scenarios/sample_demo/` | The flagship export from LOFT-Edit and the most feature-complete input set. What a bare `loft-sim run` executes. |
 | `example/scenarios/default/` | The recommended-defaults showcase. The tutorials draw their inputs from here. |
-| `example/scenarios/case_study/` | The paper's case-study network, demand and operation strategy. |
 | `example/scenarios/m_air/` | A long-corridor regional network from Ann Arbor to Detroit; runs headless, inputs still being completed. |
 
 `example/tutorials/cases/` holds one configuration per feature, each run with

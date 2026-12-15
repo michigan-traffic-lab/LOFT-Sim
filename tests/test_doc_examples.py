@@ -131,7 +131,6 @@ def test_the_headless_guard_covers_the_packaged_import_spelling():
             'aci.start(config_file='
             '"example/scenarios/default/config/simulation_config.xml")\n'
             "try:\n"
-            "    assert aci.simulation.getPaused() is False\n"
             "    assert aci.simulation.getTime() == 0.0\n"
             "finally:\n"
             "    aci.close()\n"

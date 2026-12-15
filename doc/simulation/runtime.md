@@ -13,7 +13,6 @@ loft-sim run
 ```
 
 With no `-c`, this runs the flagship `example/scenarios/sample_demo/config/simulation_config.xml`.
-`python run_sim.py` remains a compatibility wrapper for the same command.
 
 The repository also includes a strategic 4D pre-flight example on the North
 Campus network:
@@ -47,10 +46,7 @@ When a UI is enabled by the config and no backend is specified, the browser
 web viewer is the default visualization backend. The browser viewer and
 headless runs load the same simulation config, network, demand file, random
 seed, and optional `additional_file`, so the route geometry and vehicle
-dynamics are driven by the same simulation core. `--visualization vispy` still
-opens the legacy Qt/VisPy desktop viewer, which needs the optional `viz` extra
-(`python -m pip install -e ".[viz]"`); this site documents only the browser
-viewer.
+dynamics are driven by the same simulation core.
 
 ## Headless Progress
 

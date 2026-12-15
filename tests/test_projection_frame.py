@@ -39,7 +39,7 @@ SHIPPED_NETWORKS = [
     os.path.join(REPO_ROOT, relative, "network", "airspace_network_enriched.osm")
     for relative in (
         "example/scenarios/default",
-        "example/scenarios/case_study",
+        "tests/data/case_study",
         "tests/data/sample_demo_1",
     )
 ]

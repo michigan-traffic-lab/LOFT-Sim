@@ -71,8 +71,8 @@ _UPSTREAM_OSM = {"ann_arbor_north_campus.osm"}
 
 # The paper's case-study scenario. Its network file is kept as the paper
 # authored it rather than being rewritten, so it is the one place a retired but
-# inert tag is tolerated; see ``example/scenarios/case_study/README.md``.
-_AS_AUTHORED_SCENARIO = os.path.join("example", "scenarios", "case_study")
+# inert tag is tolerated; see ``tests/data/case_study/README.md``.
+_AS_AUTHORED_SCENARIO = os.path.join("tests", "data", "case_study")
 
 
 def _walk(*relative_roots: str, suffixes: tuple[str, ...]) -> list[str]:
@@ -500,12 +500,7 @@ _DELETED_FIELDS = {
 # because an external API happens to use the same word. Keyed by
 # (relative path, name); each entry records why the occurrence is not the
 # retired vocabulary.
-_DELETED_FIELD_CODE_EXCEPTIONS = {
-    # plotly's Cone trace takes a ``direction`` kwarg ('+z'); that is the
-    # upstream plotting API, not the retired corridor way tag.
-    (os.path.join("loft", "ui", "visualization.py"), "direction"):
-        "plotly Cone API keyword argument, not the retired way tag",
-}
+_DELETED_FIELD_CODE_EXCEPTIONS: dict[tuple[str, str], str] = {}
 
 # ``service_class`` is DELIBERATELY NOT in the list above. The decision that
 # removed it (config_audit_decisions.md section C) scoped it to the WAY tag --
@@ -545,7 +540,7 @@ _RETIRED_CONTAINER_RE = re.compile(
 # Recorded exception: the paper's case-study network still carries six inert
 # ``comm_level`` / ``nav_level`` / ``surv_level`` tags (two ways, three tags
 # each). Nothing reads them, and the network is kept as the paper authored it
-# (example/scenarios/case_study/README.md), so they are left in place and
+# (tests/data/case_study/README.md), so they are left in place and
 # recorded here rather than silently deleted. Every other shipped network has
 # been stripped. (``surv_level`` was missing from both this set and the
 # retired-tag registry, which spelled only ``surveillance_level`` -- so the
@@ -1535,8 +1530,8 @@ def check_global_rng(violations: list[Violation]) -> None:
 def _authored_python_files() -> list[str]:
     return [
         path
-        for path in _walk("loft", "scripts", "experiments", "tools",
-                          "aci.py", "run_sim.py", suffixes=(".py",))
+        for path in _walk("loft", "scripts", "tools",
+                          "aci.py", suffixes=(".py",))
         if os.path.basename(path) != "check_conventions.py"
     ]
 

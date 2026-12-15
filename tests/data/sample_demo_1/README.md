@@ -8,7 +8,7 @@ carry no recommendation.
 It used to sit in `example/scenarios/`, where a reader could easily mistake it
 for a third supported scenario. The maintained set is exactly two:
 
-- `example/scenarios/case_study/` — the paper's case-study scenario, run by
+- `tests/data/case_study/` — the paper's case-study scenario, run by
   the corrected simulator.
 - `example/scenarios/default/` — evolving; the recommended-defaults showcase.
 

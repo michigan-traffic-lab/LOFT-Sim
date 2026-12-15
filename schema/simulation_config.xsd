@@ -200,12 +200,6 @@
       </xs:simpleType>
     </xs:union>
   </xs:simpleType>
-  <xs:simpleType name="sim_visualization_color_mode">
-    <xs:restriction base="xs:string">
-      <xs:enumeration value="flight_state"/>
-      <xs:enumeration value="layer"/>
-    </xs:restriction>
-  </xs:simpleType>
   <!-- <output> is a container of one attribute-style record per output KIND, and the element name IS the kind (SUMO-style). Each kind therefore declares exactly the parameters it honours; the sampling window a kind does NOT honour is absent here and rejected by the loader (loader.OUTPUT_WINDOW_KEYS). -->
   <xs:complexType name="output_summary_outputRow">
     <xs:attribute name="file" type="xs:string" use="required"/>
@@ -760,15 +754,6 @@
       </xs:element>
     </xs:all>
   </xs:complexType>
-  <xs:complexType name="visualizationSection">
-    <xs:all>
-      <xs:element name="color_mode" minOccurs="0">
-        <xs:complexType>
-          <xs:attribute name="value" type="sim_visualization_color_mode" use="required"/>
-        </xs:complexType>
-      </xs:element>
-    </xs:all>
-  </xs:complexType>
   <xs:element name="simulation_config">
     <xs:complexType>
       <xs:all>
@@ -785,7 +770,6 @@
         <xs:element name="time" type="timeSection" minOccurs="0"/>
         <xs:element name="uncertainty" type="uncertaintySection" minOccurs="0"/>
         <xs:element name="vehicle" type="vehicleSection" minOccurs="0"/>
-        <xs:element name="visualization" type="visualizationSection" minOccurs="0"/>
       </xs:all>
     </xs:complexType>
   </xs:element>

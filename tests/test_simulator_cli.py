@@ -229,31 +229,6 @@ class _FakeUISession:
         self.closed = True
 
 
-def test_vispy_entry_uses_canonical_config(monkeypatch):
-    import loft.cli as cli
-
-    observed = {}
-    session = _FakeUISession()
-
-    def fake_start_simulation_session(**kwargs):
-        observed.update(kwargs)
-        return session
-
-    monkeypatch.setattr(cli, "start_simulation_session", fake_start_simulation_session)
-
-    result = cli.main(
-        ["run", "-c", SMOKE_CONFIG, "--visualization", "vispy"],
-        prog="loft-sim",
-    )
-
-    assert result == 0
-    assert observed == {
-        "config_file": SMOKE_CONFIG,
-        "visualization_backend": "vispy",
-    }
-    assert session.closed
-
-
 def test_web_ui_entry_uses_canonical_config(monkeypatch, tmp_path):
     import loft.cli as cli
     from loft.telemetry import fetch

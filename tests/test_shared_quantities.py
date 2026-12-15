@@ -39,6 +39,13 @@ import pytest
 SCENARIO_DIR = os.path.join(
     os.path.dirname(__file__), "..", "example", "scenarios"
 )
+
+
+def _scenario_root(scenario: str) -> str:
+    """``default`` is a shipped example; ``case_study`` is a test fixture."""
+    if scenario == "case_study":
+        return os.path.join(os.path.dirname(__file__), "data", "case_study")
+    return os.path.join(SCENARIO_DIR, scenario)
 SHOWCASE_CONFIG = os.path.join(
     SCENARIO_DIR, "default", "config", "simulation_config.xml"
 )
@@ -244,7 +251,7 @@ def test_agent_and_intersection_tactic_agree_on_the_stop_line(scenario):
     from loft.tactics import IntersectionTactic
 
     path = os.path.join(
-        SCENARIO_DIR, scenario, "network", "airspace_network_enriched.osm"
+        _scenario_root(scenario), "network", "airspace_network_enriched.osm"
     )
     network, _, _ = AirspaceNetwork.load_osm(path)
     network.compute_airspace_zones()
@@ -347,95 +354,3 @@ def _complete_profile(**performance_overrides):
     profile = deepcopy(get_vehicle_profile("hybrid"))
     profile["performance"].update(performance_overrides)
     return profile
-
-
-# ---------------------------------------------------------------------------
-# The simulation step travels with the artifact
-# ---------------------------------------------------------------------------
-
-
-def test_summariser_reads_the_step_from_the_rows():
-    from experiments.summarize_ops_eval import step_seconds
-
-    assert step_seconds([{"time_step_s": 0.2}, {"time_step_s": 0.2}]) == 0.2
-    # An errored row carries no measurements and is ignored.
-    assert step_seconds([{"error": "boom"}, {"time_step_s": 0.05}]) == 0.05
-
-
-def test_summariser_rejects_a_row_with_no_step_and_a_mixed_merge():
-    from experiments.summarize_ops_eval import step_seconds
-
-    with pytest.raises(SystemExit, match="no time_step_s"):
-        step_seconds([{"time_step_s": 0.2}, {"all_pair_gap_below_10_count": 5}])
-
-    with pytest.raises(SystemExit, match="mix simulation steps"):
-        step_seconds([{"time_step_s": 0.2}, {"time_step_s": 0.05}])
-
-
-def test_the_runner_emits_the_step_it_ran_with_on_every_row():
-    """The step must be written where NO branch can skip it.
-
-    Asserting only that the source mentions ``time_step_s`` somewhere is what
-    let the field live inside the ``else:`` arm that excludes ``strategy ==
-    "dcb"``.  The text check passed for the whole life of that defect while
-    every dcb row shipped without a step: 590 of the 2950 rows in
-    ops_mode_comparison_v20.json lack it, and they are exactly the dcb rows.
-    summarize_ops_eval.py hard-requires the field on every non-error row, so
-    the sweep produced an artifact its own table script refuses to read.
-
-    The step is a property of the RUN, not of the strategy.  This test walks
-    the function body and fails if the only place the key is set sits under a
-    conditional -- the precise shape of the original defect.
-    """
-    import ast
-    import inspect
-    import textwrap
-
-    from experiments import run_ops_mode_comparison as runner
-
-    tree = ast.parse(textwrap.dedent(inspect.getsource(runner._run_one)))
-
-    def writes_step(node) -> bool:
-        """True if ``node``'s expressions set the ``time_step_s`` key."""
-        for child in ast.walk(node):
-            # ``"time_step_s": ...`` in a dict literal.
-            if isinstance(child, ast.Dict):
-                for key in child.keys:
-                    if isinstance(key, ast.Constant) and key.value == "time_step_s":
-                        return True
-            # ``result["time_step_s"] = ...``
-            if (
-                isinstance(child, ast.Subscript)
-                and isinstance(child.slice, ast.Constant)
-                and child.slice.value == "time_step_s"
-                and isinstance(child.ctx, ast.Store)
-            ):
-                return True
-        return False
-
-    assert writes_step(tree), "the runner never emits the step it ran with"
-
-    # Descend only through blocks that ALWAYS execute.  ``if``/``for``/``while``
-    # /``try`` bodies are not entered: a write reachable only through one of
-    # them is exactly the defect (the write lived under ``if strategy ==
-    # "dcb": ... else:``), so this walk must not credit it.
-    def unconditional_write(body) -> bool:
-        for statement in body:
-            if isinstance(statement, (ast.FunctionDef, ast.With, ast.AsyncWith)):
-                if unconditional_write(statement.body):
-                    return True
-                continue
-            if isinstance(
-                statement,
-                (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.Match),
-            ):
-                continue
-            if writes_step(statement):
-                return True
-        return False
-
-    assert unconditional_write(tree.body), (
-        "every write of time_step_s sits under a branch; a strategy that does "
-        "not take that branch ships rows with no step and the summariser "
-        "refuses the whole artifact"
-    )

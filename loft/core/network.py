@@ -800,7 +800,7 @@ class AirspaceNetwork:
                 "LOFT-Sim ships no scenario inside the installed package, so "
                 "there is no network to fall back on. Point at one explicitly:\n"
                 "  loft-sim run -c <scenario>/config/simulation_config.xml\n"
-                "The shipped scenarios (example/scenarios/case_study and "
+                "The shipped scenarios (example/scenarios/sample_demo and "
                 "example/scenarios/default) live in the repository; clone it, or "
                 "create a scenario with LOFT-Edit."
             )

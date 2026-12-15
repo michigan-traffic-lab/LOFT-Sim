@@ -246,9 +246,14 @@ def test_planned_curvature_stays_in_scale_with_the_projects_own_menger_curvature
 
     import os
 
+    here = os.path.dirname(__file__)
+    scenario_root = (
+        os.path.join(here, "data", "case_study")
+        if scenario == "case_study"
+        else os.path.join(here, "..", "example", "scenarios", scenario)
+    )
     network_path = os.path.join(
-        os.path.dirname(__file__), "..", "example", "scenarios", scenario,
-        "network", "airspace_network_enriched.osm",
+        scenario_root, "network", "airspace_network_enriched.osm"
     )
     network, _, _ = AirspaceNetwork.load_osm(network_path)
     planner = RouteSpeedProfilePlanner()

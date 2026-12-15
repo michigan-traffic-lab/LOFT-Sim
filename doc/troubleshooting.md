@@ -205,7 +205,7 @@ controller must handle a missing decision.
 ### My case-study numbers differ from the paper
 
 The simulator has been corrected since the paper's numbers were produced, so
-`example/scenarios/case_study/` and `experiments/` no longer reproduce them.
+`tests/data/case_study/` and `experiments/` no longer reproduce them.
 To reproduce the published numbers, check out the `archive/paper-reproduction`
 branch; see
 [Reproducing the Paper's Numbers]({{ '/configuration/upgrading/' | relative_url }}#reproducing-the-papers-numbers).

@@ -35,9 +35,7 @@ import pytest
 # simulated time.
 CONFIG_PATH = os.path.join(
     os.path.dirname(__file__),
-    "..",
-    "example",
-    "scenarios",
+    "data",
     "case_study",
     "config",
     "simulation_config.xml",

@@ -8,8 +8,6 @@ These four places had drifted apart, and each is pinned below:
 * the loader still accepts the retired element-text strategy form that the
   schema rejects. It keeps loading (existing files must not break) but now
   warns once per file;
-* ``visualization.color_mode`` accepted any string, and every value other than
-  the two the code branches on silently colored all vehicles blue;
 * several doc statements had drifted from the code (the
   ``priority_vehicle_type`` fallback, the saturation-report prefix, the batch
   run-folder contents, where ``outputs/`` paths land).
@@ -374,73 +372,6 @@ def test_there_are_shipped_strategies_to_check():
 @pytest.mark.parametrize("relative", _SHIPPED_STRATEGIES, ids=_SHIPPED_STRATEGIES)
 def test_shipped_strategies_use_the_attribute_form(relative):
     _load_quietly(str(REPO_ROOT / relative))
-
-
-# ---------------------------------------------------------------------------
-# visualization.color_mode is a closed vocabulary
-# ---------------------------------------------------------------------------
-
-
-def _color_modes_the_code_branches_on() -> set[str]:
-    """Every string compared against ``....visualization.color_mode``."""
-    found: set[str] = set()
-    for path in sorted((REPO_ROOT / "loft").rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Compare):
-                continue
-            sides = [node.left, *node.comparators]
-            if not any(
-                isinstance(side, ast.Attribute) and side.attr == "color_mode"
-                for side in sides
-            ):
-                continue
-            for side in sides:
-                if isinstance(side, ast.Constant) and isinstance(side.value, str):
-                    found.add(side.value)
-    return found
-
-
-def test_color_mode_vocabulary_is_exactly_what_the_code_implements():
-    assert _color_modes_the_code_branches_on() == set(loader.VISUALIZATION_COLOR_MODES)
-    default = loader.DEFAULT_SIMULATION_CONFIG["visualization"]["color_mode"]
-    assert default in loader.VISUALIZATION_COLOR_MODES
-
-
-def _color_mode_config(directory: Path, value: str) -> str:
-    return _write(
-        directory,
-        "simulation_config.xml",
-        "<simulation_config><visualization>"
-        f'<color_mode value="{value}"/>'
-        "</visualization></simulation_config>",
-    )
-
-
-@pytest.mark.parametrize("value", loader.VISUALIZATION_COLOR_MODES)
-def test_supported_color_modes_load_and_match_the_schema(tmp_path, value):
-    path = _color_mode_config(tmp_path, value)
-    assert loader.load_simulation_config(path)["visualization"]["color_mode"] == value
-    _schema(SIMULATION_SCHEMA_PATH).validate(path)
-
-
-@pytest.mark.parametrize("value", ["rainbow", "Layer", "flight-state", ""])
-def test_unknown_color_mode_fails_loading_validate_and_the_schema(tmp_path, value, capsys):
-    path = _color_mode_config(tmp_path, value)
-    with pytest.raises(ValueError, match=r"visualization\.color_mode .*flight_state, layer"):
-        loader.load_simulation_config(path)
-
-    result = loader.validate_simulation_config(path)
-    assert not result["ok"]
-    assert any("visualization.color_mode" in error for error in result["errors"])
-
-    from loft.cli import main
-
-    assert main(["validate", "-c", path]) == 1
-    assert "visualization.color_mode" in capsys.readouterr().out
-
-    with pytest.raises(Exception):
-        _schema(SIMULATION_SCHEMA_PATH).validate(path)
 
 
 # ---------------------------------------------------------------------------

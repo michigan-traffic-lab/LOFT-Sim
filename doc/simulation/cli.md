@@ -8,9 +8,7 @@ permalink: /simulation/cli/
 
 `loft-sim` is the stable command-line interface for running the fast-time
 simulator, validating configs, printing effective configs, and launching batch
-replications. Options given without a command run `loft-sim run`, and the
-repository-level `python run_sim.py` entry point remains as a compatibility
-wrapper for `loft-sim run`.
+replications. Options given without a command run `loft-sim run`.
 
 ## Commands
 
@@ -40,7 +38,7 @@ opens the browser viewer, whatever the configuration's `runtime.gui` says.
 | Option | Default | Effect |
 | --- | --- | --- |
 | `-c`, `--config FILE` | `example/scenarios/sample_demo/config/simulation_config.xml` | Simulation configuration to run |
-| `--visualization web\|none\|vispy` | `web` when `runtime.gui` is true, else `none` | Viewer backend; `vispy` is the legacy desktop viewer and needs the `viz` extra. `--interface` is an alias |
+| `--visualization web\|none` | `web` when `runtime.gui` is true, else `none` | Viewer backend. `--interface` is an alias |
 | `--gui` / `--nogui` | from `runtime.gui` | Force the browser viewer on or off, whatever the configuration says |
 | `--webui` | | Alias for `--visualization web`; it cannot be combined with `--gui`, `--nogui` or another `--visualization` value |
 | `--webui-host HOST` | `127.0.0.1` | Address the viewer and telemetry server bind to |

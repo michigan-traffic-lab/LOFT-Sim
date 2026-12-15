@@ -32,7 +32,6 @@ simulation_config elements    ``loader.DEFAULT_SIMULATION_CONFIG``
                               check, so the two cannot disagree)
 simulation_config bounds      ``loader.SIMULATION_EXCLUSIVE_MINIMUMS``,
                               ``loader.SIMULATION_NONNEGATIVE_KEYS``
-simulation_config enums       ``loader.VISUALIZATION_COLOR_MODES``
 <output> records              ``loader.OUTPUT_KINDS`` (the element NAME of
                               each record) and the per-kind attribute sets of
                               ``DEFAULT_SIMULATION_CONFIG``
@@ -352,14 +351,6 @@ def _simulation_facet_types(xsd: Xsd) -> dict[str, str]:
             type_name, minimum=0.0, minimum_inclusive=True, integer_only=False
         )
         named[dotted] = type_name
-    # No empty member: the loader merges an authored "" over the default and
-    # then rejects it, so "unset" is spelled by omitting the option.
-    xsd.enumeration(
-        "sim_visualization_color_mode",
-        loader.VISUALIZATION_COLOR_MODES,
-        allow_empty=False,
-    )
-    named["visualization.color_mode"] = "sim_visualization_color_mode"
     return named
 
 
@@ -980,7 +971,7 @@ def shipped_config_files() -> list[str]:
                     # shipped file was unreadable: the count was of files that
                     # passed, not of files that exist, so a malformed one simply
                     # left the population. That is how
-                    # example/scenarios/case_study/config/additional.xml sat for
+                    # tests/data/case_study/config/additional.xml sat for
                     # 40+ commits with an illegal `--` inside an XML comment,
                     # unparseable by ElementTree and by the simulator's own
                     # load_additional_config, while this check reported success.

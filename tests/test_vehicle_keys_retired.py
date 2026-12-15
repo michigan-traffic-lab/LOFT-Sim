@@ -466,7 +466,7 @@ def test_the_case_study_pad_holds_keep_their_paper_values(restore_active_setting
     from loft.core.network import AirspaceNetwork
     from loft.netops.dcb import vertiport_movement_hold_s
 
-    scenario = REPO_ROOT / "example" / "scenarios" / "case_study"
+    scenario = REPO_ROOT / "tests" / "data" / "case_study"
     settings.activate_simulation_config(
         str(scenario / "config" / "simulation_config.xml")
     )

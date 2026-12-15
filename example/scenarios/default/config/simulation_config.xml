@@ -29,8 +29,7 @@
        infrastructure_file: optional CNS infrastructure .osm layer. -->
   <!-- additional_file is wired up here on purpose: this scenario is the
        recommended-defaults showcase, so it runs the recommended corridor
-       smoothing. example/scenarios/case_study/ deliberately leaves it
-       unreferenced, because the paper's runs never loaded it. -->
+       smoothing. -->
   <input>
     <network_file value="../network/airspace_network_enriched.osm"/>
     <demand_file value="demand_config.xml"/>

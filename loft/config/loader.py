@@ -186,9 +186,6 @@ DEFAULT_SIMULATION_CONFIG = {
             "altitude_error_std": 3.0,
         },
     },
-    "visualization": {
-        "color_mode": "flight_state",
-    },
     "map_context": {
         "place_name": "North Campus, Ann Arbor, USA",
         "building_safe_buffer": 15.0,
@@ -314,12 +311,6 @@ SIMULATION_NONNEGATIVE_KEYS = (
     "separation.vertiport_clearance_altitude",
 )
 
-#: The values ``visualization.color_mode`` can take: the two branches
-#: ``Drone.color`` in ``loft/core/agent.py`` implements. Any other string used
-#: to load and then paint every vehicle the same fallback blue, so it is
-#: rejected at load time, and ``tools/generate_xsd.py`` emits this set as the
-#: schema's enumeration.
-VISUALIZATION_COLOR_MODES = ("flight_state", "layer")
 
 _RETIRED_SIMULATION_KEYS = {
     "network_file", "demand_file", "additional_file", "gui", "random_seed",
@@ -1731,7 +1722,6 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
                 )
         _deep_update(cfg, updates)
         if kind == "simulation":
-            _reject_unsupported_color_mode(cfg)
             _warn_unreferenced_optional_inputs(path)
     return cfg
 
@@ -1781,28 +1771,13 @@ _NO_EFFECT_NOTE = (
 )
 
 
-def _reject_unsupported_color_mode(cfg) -> None:
-    visualization = cfg.get("visualization")
-    if not isinstance(visualization, dict):
-        return
-    value = visualization.get("color_mode")
-    if value in VISUALIZATION_COLOR_MODES:
-        return
-    raise ValueError(
-        f"visualization.color_mode {value!r} is not supported; use one of: "
-        + ", ".join(VISUALIZATION_COLOR_MODES)
-        + ". 'flight_state' colors each vehicle by its flight phase and "
-        "'layer' by its altitude layer."
-    )
-
-
 # Canonical filenames for each OPTIONAL input, as produced by the Airspace
 # Network Editor and used throughout the docs and the shipped scenarios.
 #
 # A file with one of these names sitting in a scenario's config directory
 # while the simulation config declares no matching ``input`` attribute has
 # almost certainly been authored and then silently forgotten. That is exactly
-# how ``example/scenarios/case_study/config/additional.xml`` -- a fully
+# how ``tests/data/case_study/config/additional.xml`` -- a fully
 # populated file including ``network_smoothing enabled="true"`` -- went unread
 # by that scenario for the whole life of the published case study: no error, no
 # warning, and a simulation that behaved as if the file did not exist.

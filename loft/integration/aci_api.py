@@ -70,10 +70,6 @@ class _SimulationDomain:
     def getMinExpectedNumber(self) -> int:
         return int(self._api._call_sim("get_min_expected_number"))
 
-    def getPaused(self) -> bool:
-        visualizer = self._api.visualizer
-        return bool(visualizer.is_paused) if visualizer is not None else False
-
     def getSnapshot(self) -> dict:
         return self._api._require_mapping(self._api._call_sim("get_snapshot"), "simulation")
 
@@ -837,13 +833,11 @@ class _ACIAPI:
         self.environment = _EnvironmentDomain(self)
 
     def reset(self) -> None:
-        self.app = None
         self.airspace_network = None
         self.buildings = None
         self.map_bounds = None
         self.sim: Optional["AirspaceSimulation"] = None
         self.session = None
-        self.visualizer = None
         self.time_step = None
         self.total_duration = None
         self.begin_time = None
@@ -892,13 +886,13 @@ class _ACIAPI:
                 gui = bool(cfg["runtime"]["gui"])
 
         # ``gui`` accepts a bool (True -> the default web viewer) or an
-        # explicit backend name ("web", "vispy", "none").
+        # explicit backend name ("web", "none").
         if isinstance(gui, str):
             visualization_backend = gui.strip().lower()
-            if visualization_backend not in {"web", "vispy", "none"}:
+            if visualization_backend not in {"web", "none"}:
                 raise ACIException(
                     f"Unsupported gui backend '{gui}'. Use True/False, "
-                    "'web', 'vispy', or 'none'."
+                    "'web', or 'none'."
                 )
         else:
             visualization_backend = "web" if gui else "none"
@@ -942,8 +936,6 @@ class _ACIAPI:
         self.buildings = self.session.buildings
         self.map_bounds = self.session.map_bounds
         self.sim = self.session.sim
-        self.app = self.session.app
-        self.visualizer = self.session.visualizer
         self.loaded_config = cfg
         self.is_started = True
 

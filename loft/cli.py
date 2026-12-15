@@ -174,12 +174,11 @@ def _add_visualization_arguments(parser: argparse.ArgumentParser) -> None:
     ui_group.add_argument(
         "--visualization",
         "--interface",
-        choices=("vispy", "web", "none"),
+        choices=("web", "none"),
         default=None,
         help=(
             "Visualization backend to use. 'web' (default GUI) serves the "
-            "browser UI, 'vispy' opens the legacy Qt/VisPy desktop viewer "
-            "(requires 'pip install loft-sim[viz]'), and 'none' runs headless."
+            "browser viewer and 'none' runs headless."
         ),
     )
     ui_group.add_argument(
@@ -281,7 +280,7 @@ def _run_command(argv: list[str], *, prog: str) -> int:
     parser = _build_run_parser(prog)
     args = parser.parse_args(argv)
     if args.batch:
-        if args.webui or args.visualization in {"vispy", "web"} or args.gui is True:
+        if args.webui or args.visualization == "web" or args.gui is True:
             parser.error("--batch runs headless and cannot be combined with GUI or web visualization.")
         return _run_batch_from_args(args, prog=prog)
 
@@ -298,7 +297,6 @@ def _run_command(argv: list[str], *, prog: str) -> int:
     except ValueError as exc:
         return _report_config_error(prog, exc)
     visualization_backend = _resolve_visualization_backend(args, cfg)
-    session_backend = "vispy" if visualization_backend == "vispy" else "none"
     progress_reporter = None
     if visualization_backend == "none":
         progress_reporter = SimulationProgressReporter(
@@ -319,7 +317,7 @@ def _run_command(argv: list[str], *, prog: str) -> int:
         try:
             session = start_simulation_session(
                 config_file=args.config,
-                visualization_backend=session_backend,
+                visualization_backend="none",
             )
         except RuntimeError as exc:
             print(str(exc), file=sys.stderr)

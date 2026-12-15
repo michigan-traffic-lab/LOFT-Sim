@@ -41,7 +41,7 @@ normal studies.
 | `config_file` | path | Simulation-configuration XML |
 | `network_file` | path | Override the Digital Airspace Network file |
 | `demand_file` | path | Override the demand file |
-| `gui` | `bool` or `str` | `True` opens the browser web viewer for this direct session, `False` runs headless; the strings `"web"` and `"none"` select a backend explicitly, and `"vispy"` the legacy desktop viewer (needs the `viz` extra). When omitted, the configuration's `runtime.gui` decides, which is `true` unless the file sets it, so pass `gui=False` for a headless controller |
+| `gui` | `bool` or `str` | `True` opens the browser web viewer for this direct session, `False` runs headless; the strings `"web"` and `"none"` select a backend explicitly. When omitted, the configuration's `runtime.gui` decides, which is `true` unless the file sets it, so pass `gui=False` for a headless controller |
 | `time_step` | `float` | Override the configured step duration |
 | `begin_time` | `float` | Override the simulation start time |
 | `total_duration` | `float` | Override the run duration |

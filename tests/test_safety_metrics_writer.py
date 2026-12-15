@@ -12,7 +12,6 @@ from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 
 from loft.output.writers import QUEUE_SPEED_MPS, SafetyMetricsWriter
-from experiments import run_ops_mode_comparison as runner
 
 
 def _drone(
@@ -67,7 +66,7 @@ def _corridor(corridor_id: str, terminal_zone=None):
     )
 
 
-# The observed artifact, from example/scenarios/case_study seed 4242 at
+# The observed artifact, from tests/data/case_study seed 4242 at
 # t = 452.4 s: two vehicles on two different physical pads of vertiport M-Air,
 # which the model collapses to one coordinate at dist_on_path = 0. The trailing
 # vehicle is parked (commanded speed 0, held by the separation floor); the
@@ -131,12 +130,6 @@ def test_slow_queue_pair_is_visible_in_all_pair_sensitivity_once(tmp_path):
     assert float(metrics.get("queue_pair_seconds")) == 0.4
     assert float(metrics.get("cruise_flight_seconds")) == 0.8
     assert float(metrics.get("queue_pair_seconds_per_cruise_flight_hour")) == 1800.0
-
-    parsed = runner._parse_safety(str(output))
-    assert parsed["all_pair_separation_violations"] == 1
-    assert parsed["all_pair_min_separation_m"] == 2.0
-    assert parsed["all_pair_gap_min_m"] == 2.0
-    assert parsed["queue_pair_seconds"] == 0.4
 
 
 def test_nonqueue_pair_has_matching_primary_and_sensitivity_metrics(tmp_path):

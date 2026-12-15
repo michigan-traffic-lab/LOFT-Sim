@@ -9,7 +9,6 @@ from loft.dynamics import CorridorSixDofDynamics
 from loft.environment import CorridorEnvironmentModel
 from loft.estimation import VehicleEstimator
 from loft.guidance import CorridorGuidanceModel
-from loft.core.layer_palette import layer_color_name
 from loft.mission import BehaviorIntentModel, MissionPlanner
 from loft.netops.density import (
     configured_vicinity_radius_m,
@@ -238,8 +237,6 @@ class Drone:
         self.dynamics.true_state.flight_mode = "hover"
         self.dynamics.true_state.corridor_id = first_corridor.corridor_id
 
-        self._layer_color = layer_color_name(first_corridor.altitude)
-
     def _unimpeded_duration(self) -> float:
         from loft.netops.travel_time import estimate_element_etas
 
@@ -311,26 +308,6 @@ class Drone:
             or self.closure_hold
             or self.aci_hold_active
         )
-
-    @property
-    def color(self):
-        if settings.active.visualization.color_mode == "layer":
-            return self._layer_color
-        if settings.active.visualization.color_mode == "flight_state":
-            if self.state == DroneState.TAKEOFF:
-                return "orange"
-            if self.state == DroneState.LANDING:
-                return "magenta"
-            if self.is_tactical_hold:
-                return "red"
-            if self.state == DroneState.CRUISE:
-                return "cyan"
-            if self.state == DroneState.WAITING:
-                return "cyan"
-            if self.state == DroneState.IDLE:
-                return "lightgray"
-            return "black"
-        return "blue"
 
     # ------------------------------------------------------------------
     # Typed ACI speed-command state

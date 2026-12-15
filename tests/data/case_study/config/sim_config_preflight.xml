@@ -4,7 +4,7 @@
     <network_file value="../network/airspace_network_enriched.osm"/>
     <demand_file value="demand_config.xml"/>
     <operation_strategy_file value="operation_strategy_4d_volume.xml"/>
-    <background_osm_file value="../../../basemap/ann_arbor_north_campus.osm"/>
+    <background_osm_file value="../../../../example/basemap/ann_arbor_north_campus.osm"/>
     <additional_file value="additional.xml"/>
   </input>
   <runtime>

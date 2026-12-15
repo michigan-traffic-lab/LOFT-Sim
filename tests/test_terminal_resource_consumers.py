@@ -381,9 +381,10 @@ def test_preflight_reserves_climb_limited_interface_traversal(terminal_corridor)
     # tail, ending at the realistic (climb-limited) landing time.
     hold_s = 500.0 / 3.0
     assert [
-        (reservation["start_s"], reservation["end_s"])
+        value
         for reservation in pad_reservations
-    ] == pytest.approx([(0.0, hold_s), (0.0, hold_s)])
+        for value in (reservation["start_s"], reservation["end_s"])
+    ] == pytest.approx([0.0, hold_s, 0.0, hold_s])
     assert [reservation["terminal_role"] for reservation in pad_reservations] == [
         "departure",
         "arrival",

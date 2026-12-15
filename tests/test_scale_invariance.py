@@ -29,6 +29,13 @@ SCENARIO_DIR = os.path.join(
 )
 
 
+def _scenario_root(scenario: str) -> str:
+    """``default`` is a shipped example; ``case_study`` is a test fixture."""
+    if scenario == "case_study":
+        return os.path.join(os.path.dirname(__file__), "data", "case_study")
+    return os.path.join(SCENARIO_DIR, scenario)
+
+
 def _straight(length_m, waypoint_count=2, corridor_id="C"):
     """A straight corridor of *length_m* drawn with *waypoint_count* points."""
     nodes = {
@@ -298,7 +305,7 @@ def test_no_shipped_corridor_mixes_segment_slopes(scenario):
     from loft.mission.speed_profile import RouteSpeedProfilePlanner
 
     path = os.path.join(
-        SCENARIO_DIR, scenario, "network", "airspace_network_enriched.osm"
+        _scenario_root(scenario), "network", "airspace_network_enriched.osm"
     )
     network, _, _ = AirspaceNetwork.load_osm(path)
     planner = RouteSpeedProfilePlanner()

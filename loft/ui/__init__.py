@@ -1,1 +1,0 @@
-"""Visualization and UI components."""

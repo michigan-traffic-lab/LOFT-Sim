@@ -9,13 +9,9 @@ and demand inputs from here. It mirrors the LOFT-Edit project
 layout so network and simulation inputs live together instead of being split
 between top-level `configs/` and `map/output/` directories.
 
-It is deliberately NOT the paper's case study. That is
-`example/scenarios/case_study/`, which keeps the paper's network, demand and
-operation strategy and therefore does not adopt every recommended default. Both
-scenarios carry a golden fingerprint under `tests/golden/`, and both are
-expected to move when a default or a behaviour changes intentionally — they
-exist so the move is deliberate rather than accidental. This one's fingerprint
-is `defaults_showcase_600s.json`.
+Its golden fingerprint under `tests/golden/` is `defaults_showcase_600s.json`.
+The fingerprint is expected to move when a default or a behaviour changes
+intentionally; it exists so the move is deliberate rather than accidental.
 
 ```text
 example/scenarios/default/

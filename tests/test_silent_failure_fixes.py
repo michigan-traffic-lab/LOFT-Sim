@@ -58,26 +58,6 @@ def test_zero_iteration_budget_is_authorable():
     assert (minimum, inclusive, integer_only) == (0.0, True, True)
 
 
-def test_experiment_driver_pins_the_published_dcb_heur_budget():
-    """The paper reproduction path states its 240-iteration budget explicitly.
-
-    It used to be written as ``0`` and reach the scheduler as 240 only through
-    the falsey-zero fallback. With that fallback fixed, the budget has to be
-    stated for real or the published numbers would move.
-    """
-    import re
-
-    source = open(
-        os.path.join(REPO_ROOT, "experiments", "run_ops_mode_comparison.py"),
-        encoding="utf-8",
-    ).read()
-    match = re.search(
-        r'iterations = 150 if strategy == "dcb_opt" else (\d+)', source
-    )
-    assert match, "the dcb_opt/dcb_heur budget line moved"
-    assert match.group(1) == "240"
-
-
 # --- 1b: saturation is reported, never fabricated ----------------------------
 
 def test_percentile_inside_the_binned_range_is_unchanged():
@@ -190,7 +170,7 @@ def test_case_study_declares_its_additional_file_deliberately_empty():
     Reporting it as forgotten would tell authors the declaration does nothing.
     """
     config = os.path.join(
-        REPO_ROOT, "example", "scenarios", "case_study", "config",
+        REPO_ROOT, "tests", "data", "case_study", "config",
         "simulation_config.xml",
     )
     assert unreferenced_optional_config_files(config) == []
@@ -216,10 +196,12 @@ def test_a_declared_single_valued_input_is_a_choice_not_a_forgotten_file(scenari
     """
     from loft.config.loader import load_simulation_config
 
-    config = os.path.join(
-        REPO_ROOT, "example", "scenarios", scenario, "config",
-        "sim_config_preflight.xml",
+    scenario_root = (
+        os.path.join(REPO_ROOT, "tests", "data", "case_study")
+        if scenario == "case_study"
+        else os.path.join(REPO_ROOT, "example", "scenarios", scenario)
     )
+    config = os.path.join(scenario_root, "config", "sim_config_preflight.xml")
     assert unreferenced_optional_config_files(config) == []
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -279,7 +261,7 @@ def test_loading_case_study_does_not_warn_about_its_declared_empty_input():
     from loft.config.loader import load_simulation_config
 
     config = os.path.join(
-        REPO_ROOT, "example", "scenarios", "case_study", "config",
+        REPO_ROOT, "tests", "data", "case_study", "config",
         "simulation_config.xml",
     )
     with warnings.catch_warnings(record=True) as caught:

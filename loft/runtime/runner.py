@@ -174,8 +174,6 @@ class SimulationSession:
     total_duration: float
     begin_time: float = 0.0
     visualization_backend: str = "none"
-    app: Any = None
-    visualizer: Any = None
     web_runtime: Any = None
 
     @property
@@ -201,33 +199,12 @@ class SimulationSession:
         # step is preferable to silently running the physics and demand model
         # beyond the declared horizon.
         dt = min(dt, remaining)
-        if self.visualizer is None:
-            self.sim.step(dt)
-            if self.web_runtime is not None:
-                # Session-owned web viewer: publish the fresh frame. The
-                # caller (e.g. an ACI script) owns pacing, so browser-side
-                # pause/speed controls are display-only in this mode.
-                self.web_runtime.server.publish(self.sim)
-            return
-
-        while True:
-            if self.visualizer is None or getattr(self.visualizer, "_aci_closed", False):
-                raise SimulationClosed("Simulation GUI was closed.")
-
-            step_started = time.monotonic()
-            self.app.processEvents()
-            if self.visualizer.advance_exact_step(dt):
-                playback_rate = max(float(getattr(self.visualizer, "playback_rate", 1.0)), 1e-9)
-                target_wall_dt = dt / playback_rate
-                remaining = target_wall_dt - (time.monotonic() - step_started)
-                if remaining > 0.0:
-                    time.sleep(remaining)
-                return
-
-            if self.sim.time >= self.total_duration:
-                return
-
-            time.sleep(0.005)
+        self.sim.step(dt)
+        if self.web_runtime is not None:
+            # Session-owned web viewer: publish the fresh frame. The caller
+            # (e.g. an ACI script) owns pacing, so browser-side pause/speed
+            # controls are display-only in this mode.
+            self.web_runtime.server.publish(self.sim)
 
     def saturation_report(self) -> list[dict]:
         """Every silently clamped quantity observed so far, by channel.
@@ -253,10 +230,6 @@ class SimulationSession:
                 print(f"  {line}")
         if self.web_runtime is not None:
             self.web_runtime.stop()
-        if self.visualizer is not None:
-            self.visualizer.close()
-        if self.app is not None:
-            self.app.processEvents()
 
 
 def start_simulation_session(
@@ -294,7 +267,7 @@ def start_simulation_session(
             gui = bool(cfg["runtime"]["gui"])
         visualization_backend = "web" if gui else "none"
     visualization_backend = str(visualization_backend).strip().lower()
-    if visualization_backend not in {"none", "vispy", "web"}:
+    if visualization_backend not in {"none", "web"}:
         raise ValueError(f"Unsupported session visualization backend: {visualization_backend}")
 
     resolved_network_file = resolve_path(
@@ -398,8 +371,6 @@ def start_simulation_session(
         },
     )
 
-    app = None
-    visualizer = None
     web_runtime = None
     if visualization_backend == "web":
         from loft.telemetry.fetch import resolve_web_ui_dir
@@ -417,34 +388,6 @@ def start_simulation_session(
         )
         web_runtime.start()
         web_runtime.server.publish(sim)
-    elif visualization_backend == "vispy":
-        try:
-            from PyQt5 import QtWidgets
-        except ModuleNotFoundError as exc:
-            raise RuntimeError(
-                "The VisPy desktop viewer requires the optional GUI "
-                "dependencies. Install them with: pip install loft-sim[viz] "
-                "(or use the default web viewer / --nogui instead)."
-            ) from exc
-        from loft.ui.visualization import SimVisualizer
-
-        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-        visualizer = SimVisualizer(
-            network=network,
-            buildings=buildings,
-            map_bounds=map_bounds,
-            sim=sim,
-            total_duration=duration_s,
-            time_step=step_s,
-            auto_start_timer=False,
-        )
-        visualizer.show()
-        visualizer.raise_()
-        visualizer.activateWindow()
-        visualizer.canvas.native.show()
-        app.processEvents()
-        app.processEvents()
-
     return SimulationSession(
         config_path=config_file,
         config=cfg,
@@ -456,8 +399,6 @@ def start_simulation_session(
         total_duration=duration_s,
         begin_time=begin_s,
         visualization_backend=visualization_backend,
-        app=app,
-        visualizer=visualizer,
         web_runtime=web_runtime,
     )
 

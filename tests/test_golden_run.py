@@ -4,11 +4,11 @@ Runs an example scenario headless with a fixed seed and compares a behavioral
 fingerprint (sampled fleet aggregates + final counters) against a stored golden
 file. Any unintended behavior change shows up as a fingerprint mismatch.
 
-Three golden cases, on the fingerprinted shipped scenarios:
+Three golden cases:
 
 ``case_study``
-    The paper's case-study scenario -- its network, demand and operation
-    strategy -- run by the corrected simulator.
+    The paper's case-study scenario, kept as a test fixture under
+    ``tests/data/case_study``.
 ``default``
     The recommended-defaults showcase.
 ``sample_demo``
@@ -33,24 +33,20 @@ import os
 import pytest
 
 GOLDEN_DIR = os.path.join(os.path.dirname(__file__), "golden")
-SCENARIO_DIR = os.path.join(
-    os.path.dirname(__file__), "..", "example", "scenarios"
-)
+REPO_ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 
 def _config_path(scenario: str) -> str:
-    return os.path.join(SCENARIO_DIR, scenario, "config", "simulation_config.xml")
+    return os.path.join(REPO_ROOT, *GOLDEN_CASES[scenario][1].split("/"))
 
 
-# scenario folder -> (golden file, ``config`` provenance string)
+# scenario -> (golden file, config path relative to the repository root)
 #
-# The provenance string is the ``config`` field written into the fingerprint.
-# It is metadata, not a lookup key: each entry names the config the scenario
-# is actually run from.
+# The config path is also written into the fingerprint as its ``config`` field.
 GOLDEN_CASES = {
     "case_study": (
         "case_study_600s.json",
-        "example/scenarios/case_study/config/simulation_config.xml",
+        "tests/data/case_study/config/simulation_config.xml",
     ),
     "default": (
         "defaults_showcase_600s.json",

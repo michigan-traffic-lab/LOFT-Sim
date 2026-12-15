@@ -105,7 +105,6 @@ def test_closure_commands_change_state_restore_the_baseline_and_expire(aci, doma
 def test_min_expected_number_loop_runs_to_the_horizon_and_stops(aci):
     aci.request.submit(origin="M-Air", destination="Michigan Medicine", requested_departure_time=5.0)
     assert aci.simulation.getMinExpectedNumber() == 1
-    assert aci.simulation.getPaused() is False
 
     steps = 0
     limit = round(DURATION_S / aci.simulation.getDeltaT()) + 1
