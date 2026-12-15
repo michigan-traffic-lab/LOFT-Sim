@@ -26,8 +26,11 @@ In this repository the simulator is in [`loft/`](loft/), LOFT-Edit is in
 [`ui/`](ui/README.md).
 
 <p align="center">
-  <img src="doc/figures/simulator/sample-demo-web-viewer.webp" alt="The LOFT-Sim browser viewer running the sample scenario" width="760">
+  <img src="doc/figures/readme-overview.webp" alt="Four LOFT-Sim screenshots: the LOFT-Edit editor, the browser viewer, a demand flow overlay and a CNS coverage overlay" width="100%">
 </p>
+
+From left to right: an airspace network in LOFT-Edit, the browser viewer during
+a run, and the demand flow and CNS coverage overlays in LOFT-Edit.
 
 ## Where to get it
 
