@@ -208,7 +208,13 @@ def test_default_rates_macro_step_quantization_and_fingerprint(monkeypatch):
         float(sum(d.z for d in fleet)),
         float(sum(d.speed for d in fleet)),
     )
-    assert fingerprint == DEFAULT_FINGERPRINT, (
+    # The two counts are compared exactly. The four sums are compared to
+    # 1e-6: the last digits of a sum differ between processor architectures
+    # (x86-64 and arm64 round the math-library functions differently), while a
+    # changed gating decision or random draw moves a sum by meters.
+    assert fingerprint[:2] == DEFAULT_FINGERPRINT[:2] and fingerprint[2:] == pytest.approx(
+        DEFAULT_FINGERPRINT[2:], rel=0.0, abs=1e-6
+    ), (
         "Default-configuration run moved. With every cadence equal to the "
         "macro step the sub-step clock must not change a single gating "
         "decision or np.random draw, so this is either that invariance "
