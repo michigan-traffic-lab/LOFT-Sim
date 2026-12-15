@@ -449,7 +449,8 @@ def _plugin_jar(report: Report) -> None:
     report.warn(
         "the JOSM plugin jar has not been built yet",
         "  The launcher builds it on first launch when a JDK is available, or run\n"
-        "  python plugin/build_plugin.py",
+        "  python plugin/build_plugin.py\n"
+        "  Without a JDK, save the loft-edit.jar of a release as plugin/dist/loft-edit.jar.",
     )
 
 

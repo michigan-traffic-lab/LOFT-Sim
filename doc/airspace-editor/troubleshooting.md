@@ -24,9 +24,10 @@ python editor/plugin/build_plugin.py
 ```
 
 The usual cause is a missing JDK: install Java 17 or newer as a JDK, or set
-`JAVA_HOME`, and launch again. LOFT-Edit does not publish a prebuilt jar yet,
-so the launcher needs a JDK. If the build reports that the jar is locked,
-close the running JOSM and launch again.
+`JAVA_HOME`, and launch again. Without a JDK, download `loft-edit.jar` from a
+[release](https://github.com/michigan-traffic-lab/LOFT-Sim/releases) and save
+it as `editor/plugin/dist/loft-edit.jar`. If the build reports that the jar
+is locked, close the running JOSM and launch again.
 
 ## LOFT-Sim Import or Contract Error
 

@@ -137,6 +137,32 @@ def test_ensure_jar_fails_loudly_when_there_is_nothing_to_install(tmp_path, monk
     assert plugin_build.ensure_jar() == tmp_path / "dist" / "loft-edit.jar"
 
 
+def test_ensure_jar_without_a_jdk_uses_the_jar_that_is_there(tmp_path, monkeypatch, capsys) -> None:
+    """The build script exits 3 when it finds no JDK. A jar that is already in
+    place (downloaded from a release) is then used; with no jar the message
+    says where to get one."""
+    assert plugin_build.NO_JDK_EXIT_CODE == _load_build_script().EXIT_NO_JDK
+    script = tmp_path / "build_plugin.py"
+    script.write_text(f"raise SystemExit({plugin_build.NO_JDK_EXIT_CODE})\n", encoding="utf-8")
+    jar = tmp_path / "dist" / "loft-edit.jar"
+    monkeypatch.setattr(plugin_build, "BUILD_SCRIPT", script)
+    monkeypatch.setattr(plugin_build, "PLUGIN_JAR", jar)
+    with pytest.raises(SystemExit) as excinfo:
+        plugin_build.ensure_jar()
+    message = str(excinfo.value)
+    assert "no JDK was found" in message
+    assert plugin_build.RELEASES_URL in message and str(jar) in message
+    jar.parent.mkdir()
+    jar.write_bytes(b"PK")
+    assert plugin_build.ensure_jar() == jar
+    assert "no JDK found" in capsys.readouterr().err
+    # Any other build failure still stops the launch, jar or no jar.
+    script.write_text("raise SystemExit(5)\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as excinfo:
+        plugin_build.ensure_jar()
+    assert "build failed (exit 5)" in str(excinfo.value)
+
+
 def test_launcher_rejects_invalid_explicit_scenario_and_accepts_a_valid_one(tmp_path) -> None:
     invalid = tmp_path / "not_a_project"
     invalid.mkdir()

@@ -46,8 +46,9 @@ python -m pytest tests/test_josm_plugin_runtime.py   # the same harnesses from p
 ```
 
 The jar lands at `plugin/dist/loft-edit.jar`; the launcher builds it on
-first start when it is missing or older than its sources. It is not committed,
-and no prebuilt jar is published yet, so building it needs a JDK 17+.
+first start when it is missing or older than its sources. It is not committed;
+building it needs a JDK 17+. Each release carries the compiled jar, and the
+launcher uses a jar that is already in place when it finds no JDK.
 Two builds of the same sources are byte-identical (sorted entries, fixed
 timestamps); set `SOURCE_DATE_EPOCH` to pin the manifest's `Plugin-Date` too.
 

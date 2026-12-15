@@ -1,7 +1,9 @@
 name: Build and release package
 
 # Builds the sdist and wheel whenever a version tag (v*) is pushed, attaches
-# them to a GitHub Release, and — optionally — publishes to PyPI.
+# them to a GitHub Release, and — optionally — publishes to PyPI. The same
+# release also gets the compiled LOFT-Edit JOSM plugin, loft-edit.jar, so that
+# a user without a JDK can run the editor (job "plugin").
 #
 # PyPI publishing is disabled until the project is registered there. To
 # enable it: create the project on PyPI, configure "Trusted Publishing" for
@@ -55,6 +57,67 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+
+  # The compiled LOFT-Edit JOSM plugin. A user saves it as
+  # editor/plugin/dist/loft-edit.jar; the launcher then starts the editor
+  # with a Java runtime and does not need a JDK to build the plugin.
+  plugin:
+    name: LOFT-Edit JOSM plugin
+    # After "build", so that one job creates the release and this one adds to it.
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the simulator and the editor
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install -e editor
+
+      # SOURCE_DATE_EPOCH fixes the Plugin-Date in the manifest to the tagged
+      # commit, so rebuilding a tag reproduces the same file.
+      - name: Build the plugin and run its harnesses
+        working-directory: editor
+        env:
+          LOFT_EDIT_REQUIRE_JOSM_HARNESS: "1"
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          python plugin/build_plugin.py --force --test
+
+      - name: Write the checksum
+        working-directory: editor/plugin/dist
+        run: |
+          sha256sum loft-edit.jar > loft-edit.jar.sha256
+          cat loft-edit.jar.sha256
+
+      - name: Upload the plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: loft-edit-plugin
+          path: |
+            editor/plugin/dist/loft-edit.jar
+            editor/plugin/dist/loft-edit.jar.sha256
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            editor/plugin/dist/loft-edit.jar
+            editor/plugin/dist/loft-edit.jar.sha256
 
   publish-pypi:
     needs: build

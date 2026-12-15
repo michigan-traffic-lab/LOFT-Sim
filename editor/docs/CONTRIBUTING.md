@@ -148,19 +148,15 @@ push to `main` and every pull request.
    in `../CITATION.cff`.
 3. `python dev-tools/generate_schema.py --check` passes and
    `python dev-tools/build_sample_demo.py` leaves the tree clean.
-4. Build the release jar from a clean tree:
-   `python plugin/build_plugin.py --force --test`, with
-   `SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)` set so that `Plugin-Date`,
-   and with it the jar, is reproducible. Record the jar's SHA-256 in the
-   release notes.
-5. Commit, tag `vX.Y.Z`, push the tag.
-6. Create the GitHub release for the tag and attach
-   `plugin/dist/loft-edit.jar` as `loft-edit.jar`. No release has carried the
-   jar yet, so the README and the LOFT-Sim installation page say a JDK is
-   required. With the first release that has the asset, add download steps
-   for users without a JDK to both pages.
-7. Update the manual on the LOFT-Sim site (`../doc/airspace-editor/`
+4. Commit, tag `vX.Y.Z`, push the tag.
+5. The release workflow (`../.github/workflows/release.yml`, job `plugin`)
+   builds the jar from the tagged commit with
+   `python plugin/build_plugin.py --force --test`, with `SOURCE_DATE_EPOCH`
+   set to the commit time so that the jar is reproducible, and attaches
+   `loft-edit.jar` and `loft-edit.jar.sha256` to the GitHub release. Check
+   that both files are on the release page.
+6. Update the manual on the LOFT-Sim site (`../doc/airspace-editor/`
    and `../doc/installation.md`) for anything the release changed for users, and
    publish the site.
-8. If the release depends on a simulator change, say in the release notes
+7. If the release depends on a simulator change, say in the release notes
    which LOFT-Sim version or commit it requires.

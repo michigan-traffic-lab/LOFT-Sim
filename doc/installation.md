@@ -19,9 +19,10 @@ To run simulations without the editor, the shorter
 - **Python 3.12 or newer.** Python 3.12 and 3.13 are supported by the current
   LOFT-Sim package metadata.
 - **Git** for cloning and updating the repository.
-- **Java 17 or newer, as a full JDK**, to run JOSM. The LOFT-Edit launcher
-  builds the editor's JOSM plugin with the JDK; a Java runtime alone is not
-  enough (see [The JOSM plugin jar](#the-josm-plugin-jar)).
+- **Java 17 or newer**, to run JOSM. Install the full JDK: the LOFT-Edit
+  launcher builds the editor's JOSM plugin with it. With a Java runtime alone,
+  use the compiled plugin of a release (see
+  [The JOSM plugin jar](#the-josm-plugin-jar)).
 - **JOSM**, installed from the [official JOSM website](https://josm.openstreetmap.de/).
   The LOFT-Edit plugin requires JOSM revision 19481 or newer.
 - Internet access for cloning the repository and downloading the browser Web
@@ -190,8 +191,8 @@ intentionally preferred over any local checkout.
 ### Install Java
 
 Install Java 17 or newer, for example the free
-[Eclipse Temurin](https://adoptium.net/) build. Choose the JDK, not the JRE:
-the launcher builds the plugin jar with it. Confirm that Java is available:
+[Eclipse Temurin](https://adoptium.net/) build. Choose the JDK: the launcher
+builds the plugin jar with it. Confirm that Java is available:
 
 ```bash
 java -version
@@ -240,8 +241,11 @@ sources change. To build it by hand:
 python editor/plugin/build_plugin.py
 ```
 
-LOFT-Edit does not publish a prebuilt `loft-edit.jar` yet, so a JDK is
-required: without one the build fails and the launcher stops.
+Without a JDK the launcher cannot build the jar. Each
+[release](https://github.com/michigan-traffic-lab/LOFT-Sim/releases) includes
+the compiled `loft-edit.jar`: download it from the release that matches your
+checkout and save it as `editor/plugin/dist/loft-edit.jar`. The launcher then
+uses that file.
 
 ## Verify the installation
 
