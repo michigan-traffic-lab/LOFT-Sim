@@ -317,7 +317,7 @@ public class SchemaPanel extends ToggleDialog {
      * the identity.
      *
      * <p>A DEMAND FLOW comes first, before anything is read off the tags.
-     * Owner feedback, fourth batch item 4: selecting a flow changed the
+     * User feedback, fourth batch item 4: selecting a flow changed the
      * native Tags panel and left this one showing the previous object. A
      * flow's mirror object is a {@code Node} carrying no {@code node_type},
      * so it fell into the "node with no node_type defaults to waypoint"

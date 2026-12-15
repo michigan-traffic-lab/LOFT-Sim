@@ -39,7 +39,7 @@ public final class StartupImagery {
      *
      * <p>The launcher already writes Esri World Imagery into JOSM's imagery
      * preferences so the menu entry exists. This hook is the extra step the
-     * owner asked for: actually opening the imagery layer when a project opens.
+     * user asked for: actually opening the imagery layer when a project opens.
      * It waits until a data layer exists, adds the imagery without making it the
      * active layer, and never duplicates a layer the user already opened by
      * hand.

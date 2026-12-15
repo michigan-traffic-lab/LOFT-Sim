@@ -228,10 +228,9 @@ def _discover_common_paths(candidates: dict[str, dict[str, str]]) -> None:
         Path.home() / "mambaforge",
         Path.home() / ".conda",
         REPO_ROOT / ".venv",
+        # The repository root's virtualenv, the usual home of the editable
+        # loft-sim and loft-edit installs.
         REPO_ROOT.parent / ".venv",
-        # The simulator's own virtualenv, the usual home of an editable
-        # loft-sim install when the two repositories sit side by side.
-        REPO_ROOT.parent / "LOFT-Sim" / ".venv",
         REPO_ROOT / "venv",
         REPO_ROOT.parent / "venv",
     ]
@@ -381,8 +380,8 @@ def simulator_checkout() -> Path | None:
     """The LOFT-Sim checkout an install should take the simulator from.
 
     The same order as the import gate: ``LOFT_SIM_PATH`` (the checkout, or the
-    ``loft`` package inside it), then a sibling ``LOFT-Sim`` beside this
-    repository. Only a directory pip can install (one holding
+    ``loft`` package inside it), then the LOFT-Sim repository that contains
+    this ``editor/`` folder. Only a directory pip can install (one holding
     ``pyproject.toml``) counts. ``None`` when there is no such checkout, or
     when ``LOFT_SIM_PATH=installed`` asks for the installed distribution.
     """
@@ -395,7 +394,8 @@ def simulator_checkout() -> Path | None:
             root = root.parent
         candidates = [root]
     else:
-        candidates = [REPO_ROOT.parent / "LOFT-Sim"]
+        containing = REPO_ROOT.parent
+        candidates = [containing] if (containing / "loft" / "__init__.py").is_file() else []
     for root in candidates:
         if (root / "pyproject.toml").is_file():
             return root.resolve()
@@ -420,13 +420,14 @@ def simulator_install_warning() -> str:
     if override:
         where = f"{SIMULATOR_PATH_ENV_VAR}={override} does not name a LOFT-Sim checkout (no pyproject.toml there)"
     else:
-        where = f"no LOFT-Sim checkout was found at {REPO_ROOT.parent / 'LOFT-Sim'}"
+        where = f"{REPO_ROOT.parent} is not a LOFT-Sim checkout (no 'loft' package there)"
     return (
         f"{where}, so the install cannot take the simulator from source. pip will "
         "keep a loft-sim this interpreter already has, and otherwise resolve "
         "'loft-sim' on the package index, which fails or fetches whatever is "
-        "published under that name. Clone https://github.com/michigan-traffic-lab/LOFT-Sim "
-        f"beside this repository or set {SIMULATOR_PATH_ENV_VAR} to your checkout "
+        "published under that name. Run the editor from the editor/ folder of a LOFT-Sim "
+        "checkout (https://github.com/michigan-traffic-lab/LOFT-Sim) "
+        f"or set {SIMULATOR_PATH_ENV_VAR} to your checkout "
         f"(or {SIMULATOR_PATH_ENV_VAR}={_USE_INSTALLED} to accept the installed one)."
     )
 
@@ -434,9 +435,9 @@ def simulator_install_warning() -> str:
 def install_command(python: str | Path) -> list[str]:
     """The pip command that makes *python* a usable editor interpreter.
 
-    Editable installs of both repositories: the simulator from the checkout
-    the import gate binds to (``LOFT_SIM_PATH``, else the sibling
-    ``LOFT-Sim``), so pulling it is immediately visible, then this editor.
+    Editable installs of both packages: the simulator from the checkout
+    the import gate binds to (``LOFT_SIM_PATH``, else the repository that
+    contains this editor), so pulling it is immediately visible, then this editor.
     When there is no such checkout the editor is installed alone; callers show
     :func:`simulator_install_warning` alongside the command.
     """

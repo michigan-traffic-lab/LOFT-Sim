@@ -56,7 +56,7 @@ import org.loftsim.edit.bridge.PythonBridge;
  * </table>
  * Anything else defaults to {@link Severity#OTHER} rather than being dropped.
  *
- * <p>The level word is not decided per call site any more. The owner ran
+ * <p>The level word is not decided per call site any more. The user ran
  * validation and saw all 91 findings under "Other (91)", with nothing to say
  * which mattered; three checks were also classified as errors on numbers
  * derived from an assumed in-trail headway their own message disclaims. So the
@@ -159,7 +159,7 @@ public class LoftValidationTest extends Test {
      * <p>Nothing thrown in here may leave: {@code PleaseWaitRunnable.doRealRun}
      * catches whatever escapes a {@code ValidationTask} and hands it to
      * {@code BugReportExceptionHandler}, which is the "You have encountered a
-     * bug in JOSM" dialog the owner saw. So this catches {@link Exception} AND
+     * bug in JOSM" dialog the user saw. So this catches {@link Exception} AND
      * {@link Error} rather than {@code RuntimeException} alone - a
      * {@code LinkageError} or an {@code AssertionError} from the subprocess path
      * would otherwise reach that dialog with our name on it. The findings list
@@ -192,7 +192,7 @@ public class LoftValidationTest extends Test {
      * from walking the graph in Java.
      *
      * <p>It used to take the DataSet to resolve findings against FROM this
-     * collection, which is the second half of the owner's third-batch item 1.
+     * collection, which is the second half of the user's third-batch item 1.
      * JOSM validates whatever data set is active - {@code ValidateAction} reads
      * {@code MainLayerManager.getActiveDataSet()}, verified in the jar - so
      * selecting a flow handed this test the demand mirror's primitives, and the
@@ -245,7 +245,7 @@ public class LoftValidationTest extends Test {
     /**
      * One informational row saying how many soft diagnostics the report holds.
      *
-     * <p>This is the deeper half of the owner's finding. Splitting the checks was
+     * <p>This is the deeper half of the user's finding. Splitting the checks was
      * right - a cross-object plausibility judgement has no object to attach to and
      * no edit to apply, so it made the Fix button look broken sitting next to
      * fixable rows - but it left the user with no reason to suspect the other half
@@ -295,7 +295,7 @@ public class LoftValidationTest extends Test {
     /**
      * Whether a check id belongs to the HARD family, i.e. in this window.
      *
-     * <p>Owner ruling: the native window carries the hard checks, the HTML
+     * <p>Design decision: the native window carries the hard checks, the HTML
      * report carries the soft ones. The hard checks are the ones that describe
      * the file itself - a missing required attribute, a value the simulator
      * loader rejects, a restated default - so each of them can name the object
@@ -382,7 +382,7 @@ public class LoftValidationTest extends Test {
      * capacity against an assumed headway, curvature against planned speed,
      * speed ratios between neighbours. {@link Severity#ERROR} in JOSM's window
      * means "this will not work"; a judgement claiming that would be telling the
-     * owner the network does not load when it does. Owner ruling, and the reason
+     * owner the network does not load when it does. Design decision, and the reason
      * three checks were reclassified on the Python side: H30, H31 and H34 were
      * errors on numbers their own messages label as assumptions.
      *

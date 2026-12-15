@@ -445,11 +445,10 @@ def test_the_sample_ships_its_basemap() -> None:
 def test_the_sample_network_has_no_stray_geometry() -> None:
     """Every corridor of the default example reaches a vertiport.
 
-    Old-repo commit 9a15528 committed three test waypoints (n0, n1, n2, one of
-    them outside the bounds) and two bare corridors (c0, c1) along with an
-    unrelated cleanup, so a new user's first validate reported two
-    LOFT-V-H29 warnings and the sample stopped matching the simulator's
-    example/scenarios/sample_demo, which is its import.
+    Stray test waypoints (n0, n1, n2) or bare corridors in the sample would
+    make a new user's first validate report LOFT-V-H29 warnings, and the
+    sample would stop matching the simulator's example/scenarios/sample_demo,
+    which is its import.
     """
     from loft_edit import validation
 
@@ -463,3 +462,35 @@ def test_the_sample_network_has_no_stray_geometry() -> None:
         for tag in node.findall("tag") if tag.get("k") == "node_id"
     }
     assert not {"n0", "n1", "n2"} & node_ids
+
+
+def test_the_simulator_copy_of_the_sample_is_this_project() -> None:
+    """``example/scenarios/sample_demo`` in the repository root is this project's import.
+
+    The network, the CNS layer, the demand, the operation strategy and the
+    additional file are the same documents in both places, and both use the
+    same base map. Only ``simulation_config.xml`` differs, because the shipped
+    scenario points at the shared base map and its own output folder.
+    """
+    from loft_edit.contract import SIMULATOR_ROOT
+
+    if SIMULATOR_ROOT is None:
+        pytest.skip("no simulator checkout is pinned")
+    imported = SIMULATOR_ROOT / "example" / "scenarios" / "sample_demo"
+    if not imported.is_dir():
+        pytest.skip("the pinned simulator checkout does not ship the sample scenario")
+
+    def text(path: Path) -> bytes:
+        return path.read_bytes().replace(b"\r\n", b"\n")
+
+    for relative in (
+        "config/additional.xml",
+        "config/demand_config.xml",
+        "config/operation_strategy.xml",
+        "network/airspace_network.osm",
+        "network/infrastructure.osm",
+    ):
+        assert text(SAMPLE / relative) == text(imported / relative), relative
+    assert text(SAMPLE / "network" / "ann_arbor_north_campus.osm") == text(
+        SIMULATOR_ROOT / "example" / "basemap" / "ann_arbor_north_campus.osm"
+    )

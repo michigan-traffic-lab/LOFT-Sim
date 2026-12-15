@@ -290,14 +290,14 @@ def _fake_checkout(root: Path) -> Path:
 
 
 def test_the_install_command_takes_the_simulator_from_the_checkout_the_gate_binds_to(tmp_path, monkeypatch) -> None:
-    """LOFT_SIM_PATH first, then the sibling LOFT-Sim, as in loft_edit.contract.
+    """LOFT_SIM_PATH first, then the containing repository, as in loft_edit.contract.
 
     ``loft-edit`` depends on ``loft-sim``; installing the editor without a
     checkout to take the simulator from lets pip resolve that name on the
     package index, so the command never does it silently.
     """
-    repo = tmp_path / "LOFT-Edit"
-    repo.mkdir()
+    repo = tmp_path / "LOFT-Sim" / "editor"
+    repo.mkdir(parents=True)
     monkeypatch.setattr(python_envs, "REPO_ROOT", repo)
     monkeypatch.delenv(python_envs.SIMULATOR_PATH_ENV_VAR, raising=False)
 
@@ -306,12 +306,12 @@ def test_the_install_command_takes_the_simulator_from_the_checkout_the_gate_bind
     warning = python_envs.simulator_install_warning()
     assert "package index" in warning and "LOFT_SIM_PATH" in warning
 
-    # The sibling layout.
-    sibling = _fake_checkout(tmp_path / "LOFT-Sim")
-    assert python_envs.install_command("py")[4:] == ["-e", str(sibling.resolve()), "-e", str(repo)]
+    # The normal layout: the editor folder inside the simulator repository.
+    containing = _fake_checkout(tmp_path / "LOFT-Sim")
+    assert python_envs.install_command("py")[4:] == ["-e", str(containing.resolve()), "-e", str(repo)]
     assert python_envs.simulator_install_warning() == ""
 
-    # LOFT_SIM_PATH wins over the sibling, whether it names the checkout or
+    # LOFT_SIM_PATH wins over the containing repository, whether it names the checkout or
     # the package inside it.
     elsewhere = _fake_checkout(tmp_path / "elsewhere" / "sim")
     for value in (elsewhere, elsewhere / "loft"):
@@ -320,7 +320,7 @@ def test_the_install_command_takes_the_simulator_from_the_checkout_the_gate_bind
         assert python_envs.simulator_install_warning() == ""
 
     # A LOFT_SIM_PATH that is not an installable checkout is reported, not
-    # quietly replaced by the sibling.
+    # quietly replaced by the containing repository.
     monkeypatch.setenv(python_envs.SIMULATOR_PATH_ENV_VAR, str(tmp_path / "nowhere"))
     assert python_envs.install_command("py")[4:] == ["-e", str(repo)]
     assert "LOFT_SIM_PATH=" in python_envs.simulator_install_warning()

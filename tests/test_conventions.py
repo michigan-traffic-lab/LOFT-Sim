@@ -1,9 +1,8 @@
 """Run the naming/format conformance checker as part of the normal suite.
 
-The conventions in ``tools/check_conventions.py`` were agreed over many review
-rounds and were previously backed only by prose claims in commit messages.
-This test makes them machine-enforced: a regression fails here, with
-``file:line`` and the rule it broke, rather than surviving to the next audit.
+This test makes the conventions in ``tools/check_conventions.py``
+machine-enforced: a regression fails here, with ``file:line`` and the rule it
+broke.
 """
 
 import os

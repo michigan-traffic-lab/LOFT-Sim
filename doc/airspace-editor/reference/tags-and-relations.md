@@ -278,4 +278,4 @@ Booleans are spelled `true` / `false`, not JOSM's `yes` / `no`.
 
 ## Source of Truth
 
-The generated schema is `src/loft_edit/resources/schema/airspace_schema.json` in the LOFT-Edit repository. It is produced by `python dev-tools/generate_schema.py` from the simulator vocabulary, together with the JOSM presets and the validator ignore file; `python dev-tools/generate_schema.py --check` fails when they are stale, and `loft-edit doctor` reports it. The JOSM plugin reads the generated schema at runtime, so vocabulary changes should be regenerated rather than hand-edited in Java or presets.
+The generated schema is `editor/src/loft_edit/resources/schema/airspace_schema.json`. It is produced by `python dev-tools/generate_schema.py` (run from `editor/`) from the simulator vocabulary, together with the JOSM presets and the validator ignore file; `python dev-tools/generate_schema.py --check` fails when they are stale, and `loft-edit doctor` reports it. The JOSM plugin reads the generated schema at runtime, so vocabulary changes should be regenerated rather than hand-edited in Java or presets.

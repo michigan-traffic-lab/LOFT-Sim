@@ -8,8 +8,7 @@ builds and deploys it with GitHub Pages on every push to `main` that touches
 
 The site must stay consistent with the root `README.md`, the runnable examples
 under `example/`, the implementation under `loft/`, the browser viewer under
-`ui/`, and the editor repository (LOFT-Edit,
-<https://github.com/michigan-traffic-lab/LOFT-Edit>).
+`ui/`, and the editor (LOFT-Edit) under `editor/`.
 
 ## Size discipline
 
@@ -208,7 +207,7 @@ When the simulator, the editor or the paper changes, update:
 - `index.md` (landing page) for scope, feature claims, the case-study
   summary and the citation
 - `getting-started.md` and `installation.md` for commands, default scenario,
-  and the install/binding procedure of both repositories
+  and the install/binding procedure of the simulator and the editor
 - `simulation/*.md` for the CLI, viewer, default models, batch replication,
   outputs and architecture
 - `simulation/runtime.md`, `simulation/cli.md`, `installation.md` and
@@ -220,8 +219,8 @@ When the simulator, the editor or the paper changes, update:
   methods or semantics change
 - `airspace-editor/**` when LOFT-Edit menus, dialogs, presets, validation
   rules or the exported package change (check the plugin's `tr("...")`
-  labels under `plugin/src/main/java/` and the launcher and command-line
-  tools under `src/loft_edit/` in the LOFT-Edit repository)
+  labels under `editor/plugin/src/main/java/` and the launcher and
+  command-line tools under `editor/src/loft_edit/`)
 - `_data/docs_nav.yml` and `_config.yml` `header_pages` when pages are added,
   renamed or removed
 

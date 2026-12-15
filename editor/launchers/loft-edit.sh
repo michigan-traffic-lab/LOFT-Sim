@@ -19,8 +19,8 @@
 #   1. $LOFT_EDIT_PYTHON                explicit override
 #      ($LOFT_AIRSPACE_PYTHON is still honoured, with a notice)
 #   2. runtime/python_environment.json  the interpreter chosen in the desktop UI
-#   3. .venv/bin/python                 a virtualenv in the checkout, then the
-#                                       sibling simulator checkout's (also their
+#   3. .venv/bin/python                 a virtualenv in the editor folder, then
+#                                       the repository root's (also their
 #                                       Windows layout, .venv/Scripts/python.exe,
 #                                       for Git Bash / MSYS2 / Cygwin)
 #   4. common conda locations
@@ -71,8 +71,8 @@ PYEOF
     done
 fi
 
-# 3. A virtualenv in the checkout, or the sibling simulator's.
-for venv in "$REPO_ROOT/.venv" "$REPO_ROOT/../LOFT-Sim/.venv"; do
+# 3. A virtualenv in the editor folder, or in the repository root above it.
+for venv in "$REPO_ROOT/.venv" "$REPO_ROOT/../.venv"; do
     [ -z "$PYTHON" ] && try_python "$venv/bin/python" || true
     [ -z "$PYTHON" ] && try_python "$venv/Scripts/python.exe" || true
 done

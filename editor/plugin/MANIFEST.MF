@@ -4,6 +4,6 @@ Plugin-Description: LOFT-Edit airspace network editor for the LOFT-Sim simulator
 Plugin-Version: 1.0.0rc1
 Plugin-Mainversion: 19481
 Plugin-Early: false
-Plugin-Link: https://github.com/michigan-traffic-lab/LOFT-Edit
+Plugin-Link: https://github.com/michigan-traffic-lab/LOFT-Sim
 Author: LOFT-Sim team, University of Michigan
 Plugin-Minimum-Java-Version: 17

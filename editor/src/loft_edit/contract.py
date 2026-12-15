@@ -17,8 +17,8 @@ loud. ``import loft`` is easy to satisfy from the wrong place — a stale
 for ``loft`` long after the checkout it points at has been superseded — and an
 editor silently authoring against a superseded tag vocabulary is worse than an
 editor that refuses to start. So the pin is explicit (``LOFT_SIM_PATH``, else
-a sibling ``LOFT-Sim`` checkout next to this repository) and the resolved
-package is verified against it at import time.
+the LOFT-Sim repository that contains this ``editor/`` folder) and the
+resolved package is verified against it at import time.
 """
 
 from __future__ import annotations
@@ -40,8 +40,8 @@ _USE_INSTALLED = "installed"
 _INSTALL_HINT = (
     "error: the LOFT-Sim simulator package ('loft-sim') is required by the "
     "LOFT-Edit tools but is not importable in this Python environment.\n"
-    "Install it from the sibling checkout:\n"
-    "  pip install -e ../LOFT-Sim\n"
+    "From the editor/ folder, install it from the repository root:\n"
+    "  pip install -e ..\n"
     "then install this editor:\n"
     "  pip install -e .\n"
     f"or point {SIMULATOR_PATH_ENV_VAR} at a LOFT-Sim checkout.\n"
@@ -52,10 +52,10 @@ _INSTALL_HINT = (
 def _pinned_simulator_root() -> Path | None:
     """Return the LOFT-Sim checkout this editor is pinned to, if any.
 
-    ``LOFT_SIM_PATH`` wins; otherwise a sibling ``LOFT-Sim`` checkout beside
-    this repository is treated as the intended simulator, which is the normal
-    "clone both repos side by side" layout. ``None`` means no pin is in force
-    and the installed distribution is accepted as-is.
+    ``LOFT_SIM_PATH`` wins; otherwise the LOFT-Sim repository that contains
+    this ``editor/`` folder is the intended simulator, which is the normal
+    layout. ``None`` means no pin is in force and the installed distribution
+    is accepted as-is.
     """
     override = os.environ.get(SIMULATOR_PATH_ENV_VAR, "").strip().strip('"')
     if override:
@@ -75,9 +75,9 @@ def _pinned_simulator_root() -> Path | None:
                 "loft-sim distribution instead."
             )
         return root.resolve()
-    sibling = _REPO_ROOT.parent / "LOFT-Sim"
-    if (sibling / "loft" / "__init__.py").is_file():
-        return sibling.resolve()
+    containing = _REPO_ROOT.parent
+    if (containing / "loft" / "__init__.py").is_file():
+        return containing.resolve()
     return None
 
 
@@ -567,7 +567,7 @@ def airspace_network_class():
             f"  import error:  {exc}\n"
             "Its optional dependencies (networkx, shapely) are installed "
             "with the simulator:\n"
-            "  pip install -e ../LOFT-Sim"
+            "  pip install -e ..  (from the editor/ folder)"
         ) from exc
     return AirspaceNetwork
 

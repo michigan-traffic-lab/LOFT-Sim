@@ -137,7 +137,7 @@ public class LoftEditPlugin extends Plugin {
     /**
      * Dock the Demand panel, with a sidebar button the user can actually see.
      *
-     * <p>Owner feedback, fourth batch, item 2: anything that appears as a panel
+     * <p>User feedback, fourth batch, item 2: anything that appears as a panel
      * must be reachable from the left sidebar the way {@code Schema} is. It was
      * not, and the reason was one boolean. {@code MapFrame.addToggleDialog(dialog,
      * expert)} builds {@code new IconToggleButton(action, isExpert)}, and

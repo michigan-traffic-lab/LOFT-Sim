@@ -109,4 +109,4 @@ route, `LOFT-V-H30` emits an error rather than its normal capacity warning.
 
 ## Thresholds
 
-Soft-check ranges come from `src/loft_edit/resources/schema/validation_thresholds.json` in the LOFT-Edit repository. If a warning is technically correct but too strict for a research scenario, adjust the threshold file deliberately and record the reason in the scenario notes.
+Soft-check ranges come from `editor/src/loft_edit/resources/schema/validation_thresholds.json`. If a warning is technically correct but too strict for a research scenario, adjust the threshold file deliberately and record the reason in the scenario notes.

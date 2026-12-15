@@ -22,13 +22,13 @@ lists) is never touched; the site tags go through the editor's own
 :func:`loft_edit.infrastructure.normalize_site_tags`, which is the contract the
 CNS layer follows everywhere.
 
-The committed sample is the truth. The simulator repository's
-``example/scenarios/sample_demo`` (LOFT-Sim, the sibling checkout) is its
-import, and the simulator's golden tests fingerprint the run it produces, so
+The committed sample is the truth. The simulator's
+``example/scenarios/sample_demo`` (in the repository root above this folder)
+is its import, and the simulator's golden tests fingerprint the run it produces, so
 this file reproduces the committed content byte for byte.
 ``tests/test_sample_demo_story.py`` asserts exactly that.
 
-Run from the repository root::
+Run from the ``editor/`` folder::
 
     python dev-tools/build_sample_demo.py           rewrite the sample in place
     python dev-tools/build_sample_demo.py --check   build a temporary copy and

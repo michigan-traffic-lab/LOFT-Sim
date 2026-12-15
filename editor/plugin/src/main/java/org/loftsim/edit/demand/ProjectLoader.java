@@ -20,7 +20,7 @@ public final class ProjectLoader {
     /**
      * Load the project's demand with the project, not on request.
      *
-     * <p>Owner feedback, third batch, item 4: the Flows list was EMPTY on
+     * <p>User feedback, third batch, item 4: the Flows list was EMPTY on
      * startup and only filled in by a menu item. A scenario is a FOLDER that
      * already contains config/demand_config.xml, and the launcher already opens
      * airspace_network.osm, infrastructure.osm and the basemap from it - so the

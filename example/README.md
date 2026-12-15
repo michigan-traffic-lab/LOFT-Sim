@@ -15,7 +15,7 @@ is display data and not a simulation input.
 ## Scenarios
 
 Every scenario is the same self-contained unit
-[LOFT-Edit](https://github.com/michigan-traffic-lab/LOFT-Edit) produces:
+[LOFT-Edit](../editor/README.md) produces:
 `config/` holds the four input documents, `network/` the OSM layers, and
 generated outputs land in a scenario-local `outputs/` directory that is never
 committed.

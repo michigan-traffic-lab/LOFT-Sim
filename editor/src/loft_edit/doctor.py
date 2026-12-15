@@ -175,7 +175,7 @@ def _declared_python_floor() -> tuple[int, int] | None:
     Read rather than hard-coded: a copy of the number here is a second place
     to update, and the two would disagree the first time the floor moves.
     Installed metadata first, then the pinned checkout's pyproject.toml, which
-    covers the normal "clone side by side" layout.
+    covers the normal layout (the editor inside the simulator repository).
     """
     raw = ""
     try:
@@ -232,7 +232,7 @@ def _third_party(report: Report) -> None:
     if missing:
         report.fail(
             "missing Python packages: " + ", ".join(missing),
-            "  python -m pip install -e ../LOFT-Sim -e .",
+            "  python -m pip install -e .. -e .   (from the editor/ folder)",
         )
     else:
         report.ok("third-party packages present")
@@ -253,8 +253,8 @@ def _pip_record() -> str:
             key, _, value = line.partition(": ")
             fields[key.strip()] = value.strip()
     if not fields:
-        # Legitimate whenever the binding comes from the sibling-checkout rule
-        # or LOFT_SIM_PATH: the package is imported by path, never installed.
+        # Legitimate whenever the binding comes from the containing-repository
+        # rule or LOFT_SIM_PATH: the package is imported by path, never installed.
         return "not installed (the binding is by path; see below)"
     editable = fields.get("Editable project location")
     where = editable or fields.get("Location", "?")
@@ -296,7 +296,7 @@ def _binding(report: Report) -> bool:
 STALE_FIX = (
     "The binding resolves but the simulator behind it is STALE: it does not\n"
     "  carry names this editor depends on. Update the checkout it points at:\n"
-    "    cd ../LOFT-Sim && git pull\n"
+    "    git pull   (the editor and the simulator are one repository)\n"
     "  or re-install from the lab repository (see README, Build and installation).\n"
     "  Do NOT work around a missing name with a default value: the editor\n"
     "  writes these spellings into every file it emits, so a guess becomes a\n"

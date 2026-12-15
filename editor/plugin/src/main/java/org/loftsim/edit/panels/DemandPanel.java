@@ -48,7 +48,7 @@ import org.loftsim.edit.schema.SemanticIds;
 /**
  * Standard ToggleDialog layout: the title bar is JOSM's, not ours.
  *
- * <p>Owner feedback, second batch, item 4: the Schema panel could only be
+ * <p>User feedback, second batch, item 4: the Schema panel could only be
  * dismissed by re-clicking its toolbar icon, because it had no close (X)
  * button - and the demand panel's Validate button appeared to float over
  * its content. One root cause. {@code ToggleDialog}'s constructor does
@@ -138,7 +138,7 @@ public class DemandPanel extends ToggleDialog {
             }
         });
         SelectionEventManager.getInstance().addSelectionListenerForEdt(this::syncDemandListWithMapSelection);
-        // Add and Delete only. Owner ruling, after using the panel:
+        // Add and Delete only. Design decision, after using the panel:
         // there is NO Edit button, and it was removed rather than never
         // built. It had no editing surface of its own -- clicking it
         // reopened the creation dialog scoped to the selected flow's kind,
@@ -167,7 +167,7 @@ public class DemandPanel extends ToggleDialog {
         // There is no hint line either. It listed the plugin's menus and had
         // drifted into "text, memberships, menus, workflow, checklists,
         // LOFT, validation, visualization, configuration" - a menu bar
-        // leaking into a label, which is the owner's word for it and the
+        // leaking into a label, which is the user's word for it and the
         // right one. A panel does not narrate the menu bar.
         emptyState.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
         emptyState.setVisible(false);
@@ -189,7 +189,7 @@ public class DemandPanel extends ToggleDialog {
      * {@code LoftEditPlugin$DemandPanel}.
      *
      * <p>{@code ToggleDialog.helpTopic()} derives it from the class name, which
-     * leaked the inner-class dollar into the error dialog the owner saw. The
+     * leaked the inner-class dollar into the error dialog the user saw. The
      * help BUTTON no longer uses this value - see
      * {@link HelpLinks#redirectHelpButton(Container, String)} - but JOSM's
      * context-sensitive help ({@code HelpUtil.getContextSpecificHelpTopic}) can
@@ -380,7 +380,7 @@ public class DemandPanel extends ToggleDialog {
     /**
      * Say WHY there are no flows, in one line.
      *
-     * <p>Owner ruling: a scenario with no demand file shows an empty state
+     * <p>Design decision: a scenario with no demand file shows an empty state
      * with an explanation, never a file chooser. The chooser was the old
      * behaviour and it asked the user to find a file the project is supposed
      * to own.

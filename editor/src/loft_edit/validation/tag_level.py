@@ -121,7 +121,7 @@ ASSUMED_HEADWAY_NOTE = " (assumed min_headway; in-trail spacing is not a network
 
 # --- Severity classification -------------------------------------------------
 #
-# WHY THIS TABLE EXISTS. The owner ran validation and every one of 91 findings
+# WHY THIS TABLE EXISTS. The user ran validation and every one of 91 findings
 # sat under "Other (91)", so nothing said which of them mattered. Severity was
 # being decided one message at a time by whichever level word the call site
 # happened to pass, and three checks had it wrong in the direction that costs

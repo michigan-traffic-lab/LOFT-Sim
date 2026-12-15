@@ -549,7 +549,7 @@ class ProjectLauncher(tk.Tk):
     def install_python_dependencies(self, launch_after: bool = False) -> None:
         selected = self.python_executable()
         # Editable installs of the simulator checkout the import gate binds to
-        # (LOFT_SIM_PATH, else the sibling LOFT-Sim) and of this editor, so
+        # (LOFT_SIM_PATH, else the containing repository) and of this editor, so
         # pulling either is immediately visible.
         cmd = install_command(selected)
         warning = simulator_install_warning()

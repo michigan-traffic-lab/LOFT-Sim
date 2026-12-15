@@ -58,7 +58,7 @@ import org.openstreetmap.josm.gui.layer.OsmDataLayer;
  * </ul>
  *
  * <h2>The flow objects are NODES, and this layer draws nothing</h2>
- * Owner feedback, third batch, item 1: with a flow selected, JOSM's own
+ * User feedback, third batch, item 1: with a flow selected, JOSM's own
  * Validation Results window filled up with complaints about the mirror. They
  * were JOSM's, not ours, and they were about an internal representation the user
  * never authored.

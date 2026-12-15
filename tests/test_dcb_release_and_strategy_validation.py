@@ -56,7 +56,7 @@ def demand_file(tmp_path):
 
 
 # ----------------------------------------------------------------------
-# CR-02 / R3-03: fractional per-bucket capacity must preserve the long-run
+# Fractional per-bucket capacity must preserve the long-run
 # rate exactly (fractional-credit quota calendar), for sub-1 and non-integer
 # per-bucket rates alike.
 # ----------------------------------------------------------------------
@@ -117,7 +117,7 @@ def _greedy_admissions(policy, offset_s, horizon_s=900.0):
 
 
 def test_two_element_fractional_route_capacity_is_phase_free():
-    # Round 4 phase-locking case: both elements constrained at 90/h, the
+    # Phase-locking case: both elements constrained at 90/h, the
     # downstream ETA exactly one 60 s bucket later. A shared bucket-phase
     # quota would cap the route at 60/h. Independent rolling windows preserve
     # 90/h long-run capacity and allow an initial quota-sized burst.
@@ -167,7 +167,7 @@ def test_dcb_long_run_release_rate_conforms_to_envelope(network, demand_file):
 
 
 # ----------------------------------------------------------------------
-# CR-03: a closure between acceptance and release must block the spawn,
+# A closure between acceptance and release must block the spawn,
 # roll back the ledger, and release the flight after recovery.
 # ----------------------------------------------------------------------
 
@@ -243,7 +243,7 @@ def test_dcb_closure_after_acceptance_blocks_release_until_recovery(network, dem
 
 
 # ----------------------------------------------------------------------
-# R3-01: a contingency closure issued in the SAME policy cycle must block
+# A contingency closure issued in the SAME policy cycle must block
 # a DCB release (contingency precedence over strategic release).
 # ----------------------------------------------------------------------
 
@@ -349,7 +349,7 @@ def test_dcb_same_cycle_contingency_closure_blocks_release_and_requeues(network,
 
 
 # ----------------------------------------------------------------------
-# R3-02: policy decisions must be JSON-serializable and mutation-isolated
+# Policy decisions must be JSON-serializable and mutation-isolated
 # in external snapshots.
 # ----------------------------------------------------------------------
 
@@ -390,7 +390,7 @@ def test_dcb_decision_snapshot_is_json_serializable_and_isolated(network, demand
 
 
 # ----------------------------------------------------------------------
-# CR-04: unknown model IDs supplied only via operation_strategy.xml must
+# Unknown model IDs supplied only via operation_strategy.xml must
 # fail before the session starts.
 # ----------------------------------------------------------------------
 
@@ -439,12 +439,12 @@ def test_unknown_element_rule_value_fails(network, tmp_path):
 
 
 # ----------------------------------------------------------------------
-# CR-05: service_class must survive the preflight 4D and capacity-metered
+# service_class must survive the preflight 4D and capacity-metered
 # strategic modes end to end.
 # ----------------------------------------------------------------------
 
 # ----------------------------------------------------------------------
-# CR-01: DCB decisions must flow through the PolicyManager decision log
+# DCB decisions must flow through the PolicyManager decision log
 # alongside contingency decisions.
 # ----------------------------------------------------------------------
 

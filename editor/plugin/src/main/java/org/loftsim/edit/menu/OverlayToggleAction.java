@@ -9,7 +9,7 @@ import javax.swing.SwingUtilities;
  * One Visualization entry: an overlay that is either on or off.
  *
  * <p>Owner's UI-simplification round. These entries used to be labelled
- * {@code "Altitude Coloring (toggle)"} and the owner could not tell from that
+ * {@code "Altitude Coloring (toggle)"} and the user could not tell from that
  * what the word was doing there - the label was naming a WIDGET KIND, which
  * is the menu's job to show, not the label's job to say. So the label is now
  * the name of the overlay itself, matching the layer that appears in the

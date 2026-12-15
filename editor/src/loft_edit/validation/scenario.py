@@ -204,7 +204,7 @@ def _scenario_input_messages(inputs: dict[str, str]) -> list[dict[str, str]]:
     demand yet is a project being built - so this is information, never a
     defect, and it is stated EXPLICITLY rather than left as silence. Silence is
     what makes an incomplete scenario indistinguishable from a complete one
-    that passed, which is the failure mode the owner asked about: "what happens
+    that passed, which is the failure mode the user asked about: "what happens
     when the scenario is incomplete".
 
     The missing NETWORK is the one exception, and it is an error: there is
@@ -352,7 +352,7 @@ def scenario_report(
             "inputs": inputs,
             # The same keys every other report carries, so the text and HTML
             # writers render an incomplete scenario instead of dying on a
-            # missing field. "Never a crash and never silence" is the owner's
+            # missing field. "Never a crash and never silence" is the user's
             # requirement, and a KeyError in the printer is a crash.
             "input": inputs.get("network_file", "") or f"{scenario_dir} (no network_file)",
             "additional_file": inputs.get("additional_file", ""),

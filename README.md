@@ -12,7 +12,7 @@ the airspace network (corridors, intersections and vertiports) together with
 the individual aircraft that fly in it, so that different ways of managing the
 airspace can be compared on the same network and demand.
 
-The platform has four parts:
+This repository holds the whole platform, which has four parts:
 
 - the **simulator**: the `loft-sim` command and the `loft` Python package;
 - the **browser viewer**, which shows a running simulation in 3D (source in
@@ -20,8 +20,8 @@ The platform has four parts:
 - the **Airspace Control Interface (ACI)**, a Python interface for reading the
   state of the simulation and controlling airspace elements and vehicles while
   it runs;
-- **[LOFT-Edit](https://github.com/michigan-traffic-lab/LOFT-Edit)**, a
-  map-based editor for building airspace networks and scenarios.
+- **LOFT-Edit**, a map-based editor for building airspace networks and
+  scenarios (in [`editor/`](editor/README.md)).
 
 <p align="center">
   <img src="doc/figures/simulator/sample-demo-web-viewer.webp" alt="The LOFT-Sim browser viewer running the sample scenario" width="760">

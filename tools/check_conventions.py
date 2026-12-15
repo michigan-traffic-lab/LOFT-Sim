@@ -3,16 +3,12 @@
 
 Why this file exists
 ====================
-A long series of review rounds settled a set of vocabulary and format rules
-(see ``E:\\Project\\loft-sim_config_audit_decisions.md``,
-``loft-sim_network_schema_decision.md``, ``loft-sim_release_note.md`` and the
-editor handover documents). Those rules were previously enforced only by
-prose claims in commit messages and review replies -- which is to say, not
-enforced at all. This checker turns every one of them into a test that fails
-loudly on regression.
+LOFT-Sim has a set of vocabulary and format rules for its code, configuration
+files and documentation. This checker turns every one of them into a test that
+fails loudly on regression.
 
-Every rule below records, in this file, *what* it enforces, *where the
-decision came from*, and *why each exception exists*. An exception with no
+Every rule below records, in this file, *what* it enforces and *why each
+exception exists*. An exception with no
 recorded justification is a bug in this checker.
 
 Run standalone::
@@ -104,9 +100,7 @@ def _is_as_authored(path: str) -> bool:
 # RULE 1 / RULE 7 -- implicit SI units
 # ---------------------------------------------------------------------------
 #
-# Decision: loft-sim_config_audit_decisions.md section F.1 ("我的建议是全剥,
-# 之后我们可以在 documentation website 里面去标注它的单位") and F.2 ("我的建议
-# 是都不要加入这个单位"). SI base units are implicit everywhere -- seconds,
+# SI base units are implicit everywhere -- seconds,
 # metres, m/s, m/s^2, radians, kilograms, hertz, watts, joules. A name spells
 # out a unit ONLY when the quantity is not in an SI base unit, and then it is
 # spelled out in full (``arrival_rate_per_hour``, ``energy_megajoules``,
@@ -395,8 +389,6 @@ def check_units(violations: list[Violation]) -> None:
 # RULE 2 -- CNS abbreviations
 # ---------------------------------------------------------------------------
 #
-# Decision: loft-sim_config_audit_decisions.md section F, final paragraph
-# ("communication 前缀不统一的问题，我们统一改成这种短的 COMM 形式").
 # ``communication`` / ``navigation`` / ``surveillance`` never appear as an
 # identifier, class name, config key, OSM tag or output column -- only
 # ``comm`` / ``nav`` / ``surv``. Prose in docs, comments and docstrings may
@@ -464,9 +456,7 @@ def check_cns_abbreviations(violations: list[Violation]) -> None:
 # RULE 3 -- deleted legacy fields have zero live occurrences
 # ---------------------------------------------------------------------------
 #
-# Decision: loft-sim_network_schema_decision.md ("六个删除候选") and
-# loft-sim_config_audit_decisions.md section C, which found the approved
-# deletions still alive and asked for them to be removed for real.
+# Fields that were removed from the schema must not come back.
 #
 # A rejection path that NAMES a removed key in order to reject it, migrate it,
 # or explain its removal is allowed -- that is the opposite of the defect.
@@ -502,12 +492,9 @@ _DELETED_FIELDS = {
 # retired vocabulary.
 _DELETED_FIELD_CODE_EXCEPTIONS: dict[tuple[str, str], str] = {}
 
-# ``service_class`` is DELIBERATELY NOT in the list above. The decision that
-# removed it (config_audit_decisions.md section C) scoped it to the WAY tag --
-# "``service_class`` / ``priority_level``（**走廊上的**，与 flow 的同名字段无
-# 关）". The demand flow's ``service_class`` is a different, live field that
-# the preflight scheduler and DCB both read, and section A-1 of the same
-# document treats losing it as a bug. The way-tag form is covered because it
+# ``service_class`` is DELIBERATELY NOT in the list above. Only the WAY tag of
+# that name was removed. The demand flow's ``service_class`` is a different,
+# live field that the preflight scheduler and DCB both read. The way-tag form is covered because it
 # can only appear as an OSM tag, which is checked below.
 _DELETED_OSM_TAGS = {"service_class", "priority_level", "resource_type",
                      "comm_level", "nav_level", "surveillance_level",
@@ -654,10 +641,8 @@ def check_deleted_fields(violations: list[Violation]) -> None:
 # RULE 4 -- corridor_type does not appear at all
 # ---------------------------------------------------------------------------
 #
-# Decision history: loft-sim_config_audit_decisions.md section B-1 first
-# demoted corridor_type to an inert free-form label ("no value-branching
-# reader"); the schema-retirement batch then retired the FIELD itself. The
-# rule is therefore no longer "drives nothing" but "does not exist": the name
+# ``corridor_type`` was first an inert free-form label and was then retired
+# as a field. The rule is therefore "does not exist": the name
 # may appear only where retirements are recorded -- CHANGELOG/history files,
 # retired-vocabulary registry containers (RETIRED/REMOVED/LEGACY/... named
 # assignments), and the one-time migration tool, whose job is to recognise
@@ -706,10 +691,9 @@ def check_corridor_type(violations: list[Violation]) -> None:
 # RULE 5 -- uniform identity naming
 # ---------------------------------------------------------------------------
 #
-# Decision: loft-sim_network_schema_decision.md, which fixes the semantic-ID
-# vocabulary at ``node_id`` / ``corridor_id`` / ``route_id`` and the type
-# vocabulary at ``node_type`` / ``way_type``; loft-sim_release_note.md section
-# (1) confirms "每个对象只有一个语义 ID". A bare ``id`` or ``type`` in one of
+# The semantic-ID vocabulary is ``node_id`` / ``corridor_id`` / ``route_id``
+# and the type vocabulary is ``node_type`` / ``way_type``; every object has
+# exactly one semantic ID. A bare ``id`` or ``type`` in one of
 # OUR file formats or dataclasses is the drift this rule exists to catch.
 #
 # Scope, deliberately: our own file formats (authored XML documents, authored
@@ -786,8 +770,7 @@ def check_identity_naming(violations: list[Violation]) -> None:
 # RULE 6 -- no XML element text carries a value
 # ---------------------------------------------------------------------------
 #
-# Decision: loft-sim_config_audit_decisions.md section D -- every value lives
-# in an attribute and nesting is only for grouping. The shipped documents say
+# Every value lives in an attribute and nesting is only for grouping. The shipped documents say
 # so in their own header comments ("Values are XML attributes; nesting only
 # groups"), and the loader actively rejects child-element values.
 
@@ -852,8 +835,8 @@ def check_xml_element_text(violations: list[Violation]) -> None:
 # RULE 11 -- identity leads, and a reference is not an _id
 # ---------------------------------------------------------------------------
 #
-# Decision: the owner's configuration-format review, on seeing
-# ``<flow route_id="..." flow_id="..." .../>``: identity leads. A reader scanning
+# In a row such as ``<flow flow_id="..." route_id="..." .../>``, identity
+# leads. A reader scanning
 # a demand file is looking for WHICH flow a row is, not what it points at, so the
 # row's own identity is its FIRST attribute.
 #
@@ -997,8 +980,7 @@ def check_identity_leads(violations: list[Violation]) -> None:
 # RULE 10 -- the .sumocfg exception is scoped to simulation_config.xml
 # ---------------------------------------------------------------------------
 #
-# Decision: the owner's configuration-format review asked for
-# ``simulation_config.xml`` to go back to nested child elements, one setting per
+# ``simulation_config.xml`` uses nested child elements, one setting per
 # line, matching a SUMO ``.sumocfg``::
 #
 #     <input>
@@ -1121,11 +1103,9 @@ _AUTHORED_CONFIG_ROOTS = {
 # RULE 9 -- a clamp on a configured value reports
 # ---------------------------------------------------------------------------
 #
-# Decision: loft-sim_audit_verification.md, pattern 3 ("a silent clamp on a
-# configured quantity", 6 instances). Commit 3e6fe09 built the reporting
-# channel (``loft/safety/saturation.py``) and wired the first few call sites;
-# this rule is the half that stops the pattern regrowing. It converts "someone
-# must remember to report" into "CI says no".
+# A clamp on a configured quantity must be reported through the reporting
+# channel (``loft/safety/saturation.py``). This rule converts "someone must
+# remember to report" into "CI says no".
 #
 # The rule: a ``min(`` or ``max(`` whose arguments include BOTH a literal
 # number and an expression rooted at a CONFIGURED value is a clamp on a
@@ -1442,7 +1422,7 @@ def check_configured_clamps(violations: list[Violation]) -> None:
 # RULE 12 -- randomness goes through the named-stream registry
 # ---------------------------------------------------------------------------
 #
-# Decision: the unify-rng round. Randomness was process-global -- one
+# Randomness used to be process-global -- one
 # ``np.random.seed`` plus one ``random.seed`` at session start, and forty-six
 # call sites drawing from those two shared streams. That made every
 # subsystem's numbers a function of how many draws every other subsystem

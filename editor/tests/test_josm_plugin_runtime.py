@@ -191,7 +191,7 @@ def test_manifest_names_the_plugin_class_and_the_pinned_josm() -> None:
     assert source.is_file(), plugin_class
     assert manifest["Plugin-Mainversion"] == build_plugin.pinned_josm_revision()
     assert manifest["Plugin-Date"] == "2000-01-01"
-    assert manifest["Plugin-Link"] == "https://github.com/michigan-traffic-lab/LOFT-Edit"
+    assert manifest["Plugin-Link"] == "https://github.com/michigan-traffic-lab/LOFT-Sim"
     assert build_plugin.PLUGIN_JAR.name == "loft-edit.jar"
 
 

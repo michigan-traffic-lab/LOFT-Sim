@@ -8,7 +8,7 @@ rem
 rem Resolution order:
 rem   1. LOFT_EDIT_PYTHON (LOFT_AIRSPACE_PYTHON, deprecated, only when unset)
 rem   2. runtime\python_environment.json, the interpreter chosen in the launcher
-rem   3. .venv in this checkout, then in the sibling LOFT-Sim checkout
+rem   3. .venv in the editor folder, then in the repository root above it
 rem   4. common conda locations
 rem   5. the py launcher, then python, from PATH
 
@@ -44,7 +44,7 @@ if not defined PYTHON_EXE (
   if exist "%REPO_ROOT%\.venv\Scripts\python.exe" set "PYTHON_EXE=%REPO_ROOT%\.venv\Scripts\python.exe"
 )
 if not defined PYTHON_EXE (
-  if exist "%REPO_ROOT%\..\LOFT-Sim\.venv\Scripts\python.exe" set "PYTHON_EXE=%REPO_ROOT%\..\LOFT-Sim\.venv\Scripts\python.exe"
+  if exist "%REPO_ROOT%\..\.venv\Scripts\python.exe" set "PYTHON_EXE=%REPO_ROOT%\..\.venv\Scripts\python.exe"
 )
 if not defined PYTHON_EXE (
   if exist "%USERPROFILE%\anaconda3\python.exe" set "PYTHON_EXE=%USERPROFILE%\anaconda3\python.exe"

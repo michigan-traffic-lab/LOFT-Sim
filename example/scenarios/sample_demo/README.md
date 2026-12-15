@@ -7,9 +7,8 @@ infrastructure layer, and standalone contingency landing sites. Of the
 maintained scenarios it exercises the most input features, so it is the one
 to read when you want to see every document kind in use.
 
-Created in LOFT-Edit; its editable project lives in the
-[LOFT-Edit repository](https://github.com/michigan-traffic-lab/LOFT-Edit) under
-`examples/sample_demo/`. This copy is the simulator-side import: the
+Created in LOFT-Edit; its editable project is
+[`editor/examples/sample_demo/`](../../../editor/examples/sample_demo/README.md). This copy is the simulator-side import: the
 editor-only project files (`scenario.json`, the `export/` tree) are not part
 of the simulator input contract and are not imported, and
 `background_osm_file` points at the shared

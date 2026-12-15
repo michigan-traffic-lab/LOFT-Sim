@@ -12,21 +12,19 @@ own page, [LOFT-Edit Troubleshooting]({{ '/airspace-editor/troubleshooting/' | r
 
 | Symptom | Check | Resolution |
 | --- | --- | --- |
-| `loft-sim` is not recognized | `python -m pip show loft-sim` | Activate the intended environment and run `python -m pip install -e ../LOFT-Sim`. |
-| `loft-edit` or `loft-edit-launch` is not recognized | `python -m pip show loft-edit` | Activate the intended environment and run `python -m pip install -e .` from `LOFT-Edit`. |
+| `loft-sim` is not recognized | `python -m pip show loft-sim` | Activate the intended environment and run `python -m pip install -e .` from the repository root. |
+| `loft-edit` or `loft-edit-launch` is not recognized | `python -m pip show loft-edit` | Activate the intended environment and run `python -m pip install -e editor` from the repository root. |
 | `import loft` fails | `python -c "import loft; print(loft.__file__)"` | Install LOFT-Sim in the same environment used by LOFT-Edit. |
 | The wrong simulator checkout is imported | `loft-edit doctor` | Remove a stale editable install or set `LOFT_SIM_PATH` to the intended checkout. |
-| `Setup is usable.` is not reported, or the launcher says the simulator binding is not usable | Read the complete `loft-edit doctor` output | Each finding names its fix. Usually: update both repositories and reinstall both into the launcher's environment. |
+| `Setup is usable.` is not reported, or the launcher says the simulator binding is not usable | Read the complete `loft-edit doctor` output | Each finding names its fix. Usually: pull the repository and reinstall both packages into the launcher's environment. |
 | Java cannot be found | `java -version` | Install Java 17+ or set `JAVA_HOME`/`JAVA`. |
-| The launcher reports that the JOSM plugin build failed | `python plugin/build_plugin.py` | Install a JDK 17+ or set `JAVA_HOME`/`JAVAC`. |
+| The launcher reports that the JOSM plugin build failed | `python editor/plugin/build_plugin.py` | Install a JDK 17+ or set `JAVA_HOME`/`JAVAC`. |
 | JOSM cannot be found | Check the installed JOSM path | Set `JOSM_JAR`, `JOSM_HOME`, or `JOSM_APP`. |
 | JOSM opens without the LOFT-Edit menus | Was JOSM started by a LOFT-Edit launcher? | Start JOSM through a launcher; only its dedicated profile loads the plugin. |
 | Browser viewer files are unavailable | `loft-sim ui status` | Run `loft-sim ui fetch` while online, or point `LOFT_UI_DIR` at a folder with a built viewer. Headless runs do not require the viewer bundle. |
 
-The commands with `../LOFT-Sim` assume the side-by-side layout of
-[Installation]({{ '/installation/' | relative_url }}), run from the
-`LOFT-Edit` checkout. With the simulator installed alone, run
-`python -m pip install -e .` from the `LOFT-Sim` checkout instead.
+The commands are run from the repository root, as in
+[Installation]({{ '/installation/' | relative_url }}).
 
 ### Which Python version do I need?
 

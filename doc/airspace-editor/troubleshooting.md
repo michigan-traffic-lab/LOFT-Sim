@@ -17,10 +17,10 @@ not the LOFT-Edit plugin jar. See
 The launcher builds the LOFT-Edit plugin, `plugin/dist/loft-edit.jar`, with the
 local JDK on the first launch and whenever the plugin sources change. When it
 reports that the JOSM plugin build failed, run the build by hand from the
-`LOFT-Edit` checkout to see the reason:
+repository root to see the reason:
 
 ```bash
-python plugin/build_plugin.py
+python editor/plugin/build_plugin.py
 ```
 
 The usual cause is a missing JDK: install Java 17 or newer as a JDK, or set
@@ -31,8 +31,8 @@ close the running JOSM and launch again.
 ## LOFT-Sim Import or Contract Error
 
 LOFT-Edit and LOFT-Sim share one Python vocabulary and must be updated
-together. Pull both repositories, install the current simulator checkout into
-the launcher's Python environment, and run from the `LOFT-Edit` checkout:
+together. Pull the repository, install both packages into the launcher's
+Python environment, and run:
 
 ```bash
 loft-edit doctor

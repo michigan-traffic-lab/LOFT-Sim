@@ -2,12 +2,9 @@
 
 Why this exists
 ---------------
-The scale-fragility audit's central structural finding was not any single
-clamp, but that **nothing in the simulator ever notices one**. A configured
+Without this channel, nothing in the simulator notices a clamp. A configured
 quantity that is floored, capped, quantized or replaced by a fallback simply
-produces a different number, with no error, no warning and no record. The
-audit pinned that on :mod:`loft.safety.contingency` being a no-op -- the one
-layer whose job would have been to notice.
+produces a different number, with no error, no warning and no record.
 
 Why the channel is not *inside* the contingency layer
 -----------------------------------------------------
@@ -23,8 +20,8 @@ code that must not import the vehicle stack.
 So the *channel* is this module: a dependency-free, process-level registry
 that any layer can report into (it imports nothing from ``loft``, so there is
 no cycle to any subsystem). :class:`~loft.safety.contingency.ContingencyLayer`
-remains its owner and its vehicle-command reporter: it is the safety layer the
-audit named, it is where a silently altered *command* becomes observable per
+remains its owner and its vehicle-command reporter: it is the safety layer,
+it is where a silently altered *command* becomes observable per
 vehicle, and it exposes the whole registry to the runtime and to the public
 ACI read model.
 
@@ -34,12 +31,11 @@ Contract
 computed before and then, only when the clamp actually bound, describes what
 happened. Removing every ``report_saturation`` call must leave every number
 identical -- that property is what makes it safe to add these calls to hot
-paths and to a frozen reproduction artifact.
+paths.
 
 Records are aggregated by ``(channel, kind)`` with a count and the most
-extreme requested value, never appended one-per-event: an unbounded event log
-is the failure mode of ``policy_manager.decision_log`` (audit C15), and a
-per-step clamp would flood it within seconds.
+extreme requested value, never appended one-per-event: a per-step clamp would
+flood an event log within seconds.
 """
 
 from __future__ import annotations

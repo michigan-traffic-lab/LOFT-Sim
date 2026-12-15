@@ -6,10 +6,10 @@ permalink: /installation/
 
 # Installation
 
-LOFT-Sim and LOFT-Edit are maintained as separate repositories but operate as
-one platform. Install them into the same Python environment and keep their
-checkouts side by side. This ensures that LOFT-Edit creates network, demand,
-and configuration files using the exact schema understood by LOFT-Sim.
+LOFT-Sim and LOFT-Edit live in one repository: the simulator at its root and
+the editor in the `editor/` folder. Install both into the same Python
+environment. This ensures that LOFT-Edit creates network, demand, and
+configuration files using the exact schema understood by LOFT-Sim.
 
 To run simulations without the editor, the shorter
 [Install the Simulator Only](#install-the-simulator-only) is enough.
@@ -18,17 +18,17 @@ To run simulations without the editor, the shorter
 
 - **Python 3.12 or newer.** Python 3.12 and 3.13 are supported by the current
   LOFT-Sim package metadata.
-- **Git** for cloning and updating both repositories.
+- **Git** for cloning and updating the repository.
 - **Java 17 or newer, as a full JDK**, to run JOSM. The LOFT-Edit launcher
   builds the editor's JOSM plugin with the JDK; a Java runtime alone is not
   enough (see [The JOSM plugin jar](#the-josm-plugin-jar)).
 - **JOSM**, installed from the [official JOSM website](https://josm.openstreetmap.de/).
   The LOFT-Edit plugin requires JOSM revision 19481 or newer.
-- Internet access for cloning the repositories and downloading the browser Web
+- Internet access for cloning the repository and downloading the browser Web
   UI bundle on its first use.
 
 LOFT-Edit runs on Windows, macOS and Linux. Each platform has a launcher in the
-`launchers/` folder of the LOFT-Edit repository.
+`editor/launchers/` folder.
 
 ## Install the Simulator Only
 
@@ -54,41 +54,38 @@ loft-sim validate -c example/scenarios/sample_demo/config/simulation_config.xml
 
 Run `loft-sim` from the repository root: the bundled scenarios and example
 configurations are referenced relative to it. The rest of this page installs
-LOFT-Edit as well. To add it later, clone LOFT-Edit next to this checkout and
-continue with [Create a Python environment](#create-a-python-environment); you
-can keep the LOFT-Sim clone you already have.
+LOFT-Edit as well. To add it later, continue with
+[Install LOFT-Edit](#install-loft-edit) in the same environment.
 
-## Clone the repositories
-
-Clone LOFT-Sim and LOFT-Edit into the same parent folder:
+## Clone the repository
 
 ```bash
 git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
-git clone https://github.com/michigan-traffic-lab/LOFT-Edit.git
+cd LOFT-Sim
 ```
 
-The resulting layout should be:
+The checkout contains both the simulator and the editor:
 
 ```text
-your-workspace/
-  LOFT-Sim/      the simulator
-  LOFT-Edit/     the editor
+LOFT-Sim/
+  loft/        the simulator package
+  editor/      LOFT-Edit
+  example/     bundled scenarios and tutorials
+  ui/          source of the browser viewer
 ```
 
-LOFT-Edit looks for a sibling `LOFT-Sim` checkout automatically. Keeping this
-layout avoids additional path configuration and makes simulator updates
-immediately available to the editor.
+LOFT-Edit uses the simulator of the checkout it is part of, so no path
+configuration is needed.
 
 ## Create a Python environment
 
 A dedicated virtual environment prevents unrelated Python packages from
-changing the simulator or editor dependencies. Create it inside `LOFT-Edit`:
-the LOFT-Edit launchers find `LOFT-Edit/.venv` without any configuration.
+changing the simulator or editor dependencies. Create it in the repository
+root: the LOFT-Edit launchers find `.venv` there without any configuration.
 
 ### Windows PowerShell
 
 ```powershell
-cd LOFT-Edit
 py -3.13 -m venv .venv    # or py -3.12: any installed Python 3.12 or newer
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -97,39 +94,37 @@ python -m pip install --upgrade pip
 ### macOS or Linux
 
 ```bash
-cd LOFT-Edit
 python3.13 -m venv .venv  # or python3.12: any Python 3.12 or newer
 source .venv/bin/activate
 python -m pip install --upgrade pip
 ```
 
 If you use Conda instead, activate the intended environment before installing
-both repositories, and select it in the project launcher or with
+the two packages, and select it in the project launcher or with
 `LOFT_EDIT_PYTHON` (see
 [Select a different Python interpreter](#select-a-different-python-interpreter)).
 
 ## Install LOFT-Sim
 
-With the environment active and the two repositories side by side, install the
-simulator in editable mode. From `LOFT-Edit`:
+With the environment active, install the simulator in editable mode from the
+repository root:
 
 ```bash
-python -m pip install -e ../LOFT-Sim
+python -m pip install -e .
 ```
 
 The core installation provides the simulation engine, `loft-sim` command, and
 default browser-based Web UI server. Editable installation is recommended
-because updates pulled into the LOFT-Sim checkout become available without
+because updates pulled into the checkout become available without
 reinstalling the package.
 
 ### Optional LOFT-Sim components
 
 The `dev` extra adds the test runner and the schema validator. Install it only
-when you want to run the test suite. From `LOFT-Edit`, with the same
-environment active:
+when you want to run the test suite:
 
 ```bash
-python -m pip install -e "../LOFT-Sim[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 The browser viewer is the default interface and needs no optional extra.
@@ -150,15 +145,15 @@ recommended), use `loft-sim ui build`; see
 
 ## Install LOFT-Edit
 
-Still in `LOFT-Edit`, with the same environment active, install the editor in
-editable mode:
+Still in the repository root, with the same environment active, install the
+editor in editable mode:
 
 ```bash
-python -m pip install -e .
+python -m pip install -e editor
 ```
 
 Install LOFT-Sim first. The editor declares `loft-sim` as a dependency, and the
-sibling checkout installed in the previous step is what satisfies it; installing
+simulator installed in the previous step is what satisfies it; installing
 the editor first makes pip look for a published `loft-sim` package instead of
 your checkout. The editor imports the simulator's current tag vocabulary,
 configuration definitions, and schema, so it cannot operate correctly without
@@ -177,7 +172,7 @@ The editor resolves the simulator in this order:
 
 1. The checkout specified by `LOFT_SIM_PATH`. It must be the checkout that
    `import loft` resolves to; a mismatch is a startup error.
-2. A sibling `LOFT-Sim` checkout.
+2. The checkout that contains the `editor/` folder.
 3. The installed `loft-sim` distribution.
 
 Normally no variable is needed. To bind the editor to a specific checkout for
@@ -236,13 +231,13 @@ Set these only when the normal installation cannot be detected.
 
 ### The JOSM plugin jar
 
-LOFT-Edit runs inside JOSM as a plugin, `plugin/dist/loft-edit.jar` in the
-LOFT-Edit checkout. The jar is not committed to the repository. On the first
-launch the launcher builds it with the local JDK, and it rebuilds the jar
-whenever the plugin sources change. To build it by hand:
+LOFT-Edit runs inside JOSM as a plugin, `editor/plugin/dist/loft-edit.jar`.
+The jar is not committed to the repository. On the first launch the launcher
+builds it with the local JDK, and it rebuilds the jar whenever the plugin
+sources change. To build it by hand:
 
 ```bash
-python plugin/build_plugin.py
+python editor/plugin/build_plugin.py
 ```
 
 LOFT-Edit does not publish a prebuilt `loft-edit.jar` yet, so a JDK is
@@ -256,7 +251,7 @@ First verify that the simulator command is available:
 loft-sim --help
 ```
 
-From the `LOFT-Sim` repository, validate and run the sample scenario without
+From the repository root, validate and run the sample scenario without
 the GUI. The run simulates one hour, takes about 2 to 3 minutes, and writes
 its output files to `example/scenarios/sample_demo/outputs/`:
 
@@ -265,7 +260,7 @@ loft-sim validate -c example/scenarios/sample_demo/config/simulation_config.xml
 loft-sim run -c example/scenarios/sample_demo/config/simulation_config.xml --nogui
 ```
 
-Then run the editor's setup check from `LOFT-Edit`:
+Then run the editor's setup check:
 
 ```bash
 loft-edit doctor
@@ -287,13 +282,13 @@ fails; correct the environment or simulator binding instead.
 
 ## Launch LOFT-Edit
 
-Start a launcher from the `LOFT-Edit` checkout:
+Start a launcher from the `editor/launchers/` folder:
 
 | Platform | Launcher |
 | --- | --- |
-| Windows | Double-click `launchers\loft-edit.cmd`, or run it from a terminal. |
-| macOS | `open launchers/LOFT-Edit.app` |
-| Linux | `launchers/loft-edit.sh`. Run `launchers/install_linux_desktop_entry.sh` once to add a desktop menu entry. |
+| Windows | Double-click `editor\launchers\loft-edit.cmd`, or run it from a terminal. |
+| macOS | `open editor/launchers/LOFT-Edit.app` |
+| Linux | `editor/launchers/loft-edit.sh`. Run `editor/launchers/install_linux_desktop_entry.sh` once to add a desktop menu entry. |
 | Any | `loft-edit-launch`, with the editor's environment active. |
 
 Every launcher runs the same check as `loft-edit doctor` first and does not
@@ -303,25 +298,26 @@ to the wrong simulator writes files the simulator cannot read.
 The project launcher allows you to create a synthetic, real-world OSM, or Ann
 Arbor sample project; open an existing project; select a Python interpreter;
 check or install missing dependencies; and then open the project in JOSM. JOSM
-starts with a dedicated profile under `runtime/` that carries the plugin,
-presets, map style and validator rules; your personal JOSM settings are not
-touched. New projects are created under `workspace/` in the LOFT-Edit checkout.
+starts with a dedicated profile under `editor/runtime/` that carries the
+plugin, presets, map style and validator rules; your personal JOSM settings are
+not touched. New projects are created under `editor/workspace/`.
 
 ### Open the sample project
 
-`examples/sample_demo` is the maintained Ann Arbor North Campus sample project.
-Open it with **Open Existing Project**, or bypass the project launcher and open
-it directly in JOSM:
+`editor/examples/sample_demo` is the maintained Ann Arbor North Campus sample
+project. Open it with **Open Existing Project**, or bypass the project launcher
+and open it directly in JOSM:
 
 ```bash
-loft-edit-launch --josm --scenario examples/sample_demo
+loft-edit-launch --josm --scenario editor/examples/sample_demo
 ```
 
-The scripts in `launchers/` accept the same options, for example
-`launchers\loft-edit.cmd --josm --scenario examples/sample_demo` on Windows.
+The scripts in `editor/launchers/` accept the same options, for example
+`editor\launchers\loft-edit.cmd --josm --scenario editor/examples/sample_demo`
+on Windows.
 Opening the sample this way edits the copy tracked in the repository. To
 experiment freely, create a new project from **Ann Arbor sample project**
-instead. It starts a project under `workspace/` from the sample's network, CNS
+instead. It starts a project under `editor/workspace/` from the sample's network, CNS
 layer and base map, with empty demand and default configuration.
 
 ### Select a different Python interpreter
@@ -331,46 +327,44 @@ The launchers choose the Python interpreter in this order:
 1. `LOFT_EDIT_PYTHON`. The previous name, `LOFT_AIRSPACE_PYTHON`, is still
    accepted with a deprecation notice.
 2. The interpreter selected in the project launcher, saved in
-   `runtime/python_environment.json`.
-3. The `.venv` in the `LOFT-Edit` checkout, then the `.venv` in the sibling
-   `LOFT-Sim` checkout.
+   `editor/runtime/python_environment.json`.
+3. The `.venv` in the `editor/` folder, then the `.venv` in the repository
+   root.
 4. Common Anaconda/Miniconda locations, then Python on `PATH`.
 
 For a temporary Windows override:
 
 ```powershell
 $env:LOFT_EDIT_PYTHON = "C:\path\to\env\python.exe"
-.\launchers\loft-edit.cmd
+.\editor\launchers\loft-edit.cmd
 ```
 
 On macOS or Linux:
 
 ```bash
-LOFT_EDIT_PYTHON=/path/to/env/bin/python launchers/loft-edit.sh
+LOFT_EDIT_PYTHON=/path/to/env/bin/python editor/launchers/loft-edit.sh
 ```
 
 The interpreter selected in the project launcher is saved for the checkout and
 reused on later launches. The JOSM plugin runs the editor's file operations
 with the same interpreter, so it must have both packages installed; the
-launcher's **Install Dependencies** button installs both checkouts into it.
+launcher's **Install Dependencies** button installs both into it.
 
-## Update both repositories
+## Update
 
-The editor and simulator share one vocabulary and should be updated together.
-From `LOFT-Edit`:
+The editor and the simulator are updated together. From the repository root:
 
 ```bash
-git -C ../LOFT-Sim pull
 git pull
 loft-edit doctor
 ```
 
 Both packages are editable installs, so a pull takes effect without
-reinstalling. If either repository changed its dependencies, rerun:
+reinstalling. If the dependencies changed, rerun:
 
 ```bash
-python -m pip install -e ../LOFT-Sim
 python -m pip install -e .
+python -m pip install -e editor
 ```
 
 When a pull changes the plugin sources, the launcher rebuilds the plugin jar on

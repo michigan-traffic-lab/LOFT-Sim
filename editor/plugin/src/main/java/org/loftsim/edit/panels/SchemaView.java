@@ -11,7 +11,7 @@ import org.openstreetmap.josm.data.osm.OsmPrimitive;
  * an element class, its rows, and the objects an edit writes to - OR an
  * idle message. Never both, and never neither.
  *
- * <p>Owner feedback, fourth batch item 4, second half: after clicking a
+ * <p>User feedback, fourth batch item 4, second half: after clicking a
  * flow the panel went on displaying the LAST airspace object's table,
  * which from the user's seat is indistinguishable from a frozen panel.
  * Every "there is nothing to show" branch used to be its own early return

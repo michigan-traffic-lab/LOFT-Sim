@@ -169,9 +169,9 @@ public final class DemandMirrorHarness {
     }
 
     /**
-     * THE OWNER'S "Relation type is unknown (6)" FINDING, measured.
+     * THE USER'S "Relation type is unknown (6)" FINDING, measured.
      *
-     * <p>The owner's screenshot showed six of them, one per route relation.
+     * <p>The user's screenshot showed six of them, one per route relation.
      * Two different JOSM rules were involved and only one of them was about the
      * gate's spelling:
      *
@@ -258,7 +258,7 @@ public final class DemandMirrorHarness {
                                 && preset.getRawName().endsWith("Route")));
 
         List<String> after = coreFindings(ds);
-        check("THE OWNER'S FINDING IS GONE: RELATION_UNKNOWN no longer fires "
+        check("THE USER'S FINDING IS GONE: RELATION_UNKNOWN no longer fires "
                         + "on a route relation " + after,
                 after.stream().noneMatch(
                         finding -> finding.contains("/" + RelationChecker.RELATION_UNKNOWN + " ")));

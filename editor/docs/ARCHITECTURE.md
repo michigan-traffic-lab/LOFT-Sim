@@ -383,8 +383,8 @@ Nothing else in the package imports `loft` directly. The gate does two jobs.
 It decides which simulator is imported and says so. `import loft` is easy to
 satisfy from the wrong place: a stale `pip install -e` registers a finder that
 keeps answering for `loft` long after its checkout has been superseded. So the
-pin is explicit: `LOFT_SIM_PATH` wins; otherwise a `LOFT-Sim` checkout beside
-this repository; with `LOFT_SIM_PATH=installed`, or with neither available,
+pin is explicit: `LOFT_SIM_PATH` wins; otherwise the LOFT-Sim repository that
+contains this `editor/` folder; with `LOFT_SIM_PATH=installed`, or with neither available,
 the installed distribution is accepted as-is. The resolved package is compared
 against the pin at import time, and a mismatch is a startup error.
 

@@ -12,16 +12,16 @@ and opens existing ones in JOSM.
 
 ## Start the Launcher
 
-Run the launcher from the `LOFT-Edit` checkout: `launchers\loft-edit.cmd`
-on Windows, `open launchers/LOFT-Edit.app` on macOS,
-`launchers/loft-edit.sh` on Linux, or `loft-edit-launch` from any terminal
+Run the launcher from the repository root: `editor\launchers\loft-edit.cmd`
+on Windows, `open editor/launchers/LOFT-Edit.app` on macOS,
+`editor/launchers/loft-edit.sh` on Linux, or `loft-edit-launch` from any terminal
 where the editor's Python environment is active. See
 [Installation]({{ '/installation/' | relative_url }}#launch-loft-edit).
 
 ## Create a New Project
 
 1. Click **New Project** and enter a project name. The project is created
-   under `workspace/` in the LOFT-Edit checkout.
+   under `editor/workspace/`.
 2. In **Project Map Mode**, choose how the project is georeferenced (see the
    table below).
 3. Click **Open Project** to open the new project in JOSM.

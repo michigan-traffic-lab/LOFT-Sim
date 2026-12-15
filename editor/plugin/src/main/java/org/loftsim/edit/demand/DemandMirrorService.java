@@ -80,7 +80,7 @@ public final class DemandMirrorService {
      * patched mirror would drift from the file it mirrors.
      *
      * <h2>Why it refuses to rebuild an unchanged mirror</h2>
-     * This is the fix for the owner's fourth-batch item 1, the JOSM bug dialog
+     * This is the fix for the user's fourth-batch item 1, the JOSM bug dialog
      * on the native Validate button, and the mechanism is worth recording
      * because nothing about it is obvious from the call site.
      *
@@ -103,7 +103,7 @@ public final class DemandMirrorService {
      * {@link PythonBridge#collectValidatorFindings()} and, through
      * {@code requireCurrentLayerFile -> refreshSidePanels -> refreshDemandList},
      * arrived HERE and cleared it out from under JOSM. The two errors in the
-     * owner's status report - an NPE on {@code getDataSet()} and, ten seconds
+     * user's status report - an NPE on {@code getDataSet()} and, ten seconds
      * later, {@code Primitive must be part of the dataset} on a negative-id
      * tagged node sitting at the network centroid - are that one orphan, twice.
      *

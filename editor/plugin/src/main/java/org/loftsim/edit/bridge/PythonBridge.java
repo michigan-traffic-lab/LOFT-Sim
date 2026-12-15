@@ -122,7 +122,7 @@ public final class PythonBridge {
 
     /** The interpreter that runs {@code -m loft_edit}. */
     public static final String PREF_PYTHON = "loft.edit.python";
-    /** The LOFT-Edit repository: the working directory of every subprocess, and the
+    /** The LOFT-Edit folder ({@code editor/}): the working directory of every subprocess, and the
      *  root the resource fallbacks below resolve against. */
     public static final String PREF_REPO = "loft.edit.repo";
     /** Absolute path of the {@code airspace_schema.json} the launcher staged. */

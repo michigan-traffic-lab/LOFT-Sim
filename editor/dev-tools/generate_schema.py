@@ -1716,7 +1716,7 @@ def build_preset(schema: dict) -> str:
         "         radius would switch the site off, not inherit a default. -->",
         # RECORDED EXCEPTION to "no product name on the editor's own surfaces"
         # (tests/test_schema_generation.py::
-        # test_no_editor_facing_label_carries_the_product_name): the owner named
+        # test_no_editor_facing_label_carries_the_product_name): the user named
         # this root "LOFT-Edit Objects" in the UI-simplification round. The rule
         # is about the editor's OWN chrome - panel, menu, dialog, layer and
         # button names - and this group is not chrome, it is the PRODUCT'S
@@ -1791,7 +1791,7 @@ def build_preset(schema: dict) -> str:
 
     lines.append("    </group>")
     lines.append("")
-    # "Infrastructure", not "CNS Infrastructure": the owner's UI-simplification
+    # "Infrastructure", not "CNS Infrastructure": the user's UI-simplification
     # round. Infrastructure will not stay CNS-only - contingency landing sites
     # are coming - so the category is named for the class of object, and the CNS
     # dimensions stay where they belong, on the site types inside it.
@@ -1880,7 +1880,7 @@ def demand_flow_ignore_keys(schema: dict) -> list[str]:
     "Presets do not contain property key" for each one it cannot find - measured
     against the installed jar, a selected flow drew one finding PER KEY.
 
-    The owner's UI-simplification round deleted that item, and the whole
+    The user's UI-simplification round deleted that item, and the whole
     ``Demand`` preset category with it: a flow is a row in
     ``config/demand_config.xml``, it is authored in the Demand panel's Add/Edit
     dialog, and a reference-only entry in the Presets menu is a menu entry that
@@ -2122,7 +2122,7 @@ def build_ignore_tags(preset_text: str, schema: dict | None = None) -> str:
     ``plugin/src/test/java/org/loftsim/edit/PresetValueProbe.java``, which runs JOSM's own
     TagChecker over controlled preset variants and over this file.
 
-    The owner's screenshot had 59 ``Presets do not contain property value``
+    The user's screenshot had 59 ``Presets do not contain property value``
     findings on a network whose every value is legal, and no file anywhere
     declared a value list for ``altitude``. The mechanism turned out to be one
     line of JOSM: ``TaggingPresets.cachePresetItem`` puts every

@@ -20,7 +20,7 @@ its exported package is kept, in the LOFT-Sim repository.
 
 ## Ann Arbor North Campus
 
-`examples/sample_demo` in the LOFT-Edit repository is the default real-world
+`editor/examples/sample_demo` is the default real-world
 sample project. It uses an Ann Arbor North Campus background map and
 demonstrates the full LOFT-Edit workflow on a compact urban campus network.
 The scenario is motivated by campus-scale medical and research logistics, where
@@ -45,12 +45,12 @@ demonstrations, regression checks, and end-to-end simulation tests. It should be
 treated as a workflow and capability demonstration rather than a calibrated
 capacity estimate for real Ann Arbor operations.
 
-To explore it, copy `examples/sample_demo` into `workspace/` and open the copy
-from the project launcher with **Open Existing Project**. Opening
-`examples/sample_demo` itself also works, but saving then changes the example
-tracked in the repository. Choosing
+To explore it, copy `editor/examples/sample_demo` into `editor/workspace/` and
+open the copy from the project launcher with **Open Existing Project**. Opening
+`editor/examples/sample_demo` itself also works, but saving then changes the
+example tracked in the repository. Choosing
 **Ann Arbor sample project** when you create a new project starts a project
-under `workspace/` from the sample's network, CNS layer and base map, with
+under `editor/workspace/` from the sample's network, CNS layer and base map, with
 empty demand and default configuration. The LOFT-Sim repository carries the
 complete sample's exported package as the scenario
 `example/scenarios/sample_demo/`.

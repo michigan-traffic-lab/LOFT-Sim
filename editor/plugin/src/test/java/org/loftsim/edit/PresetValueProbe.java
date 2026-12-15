@@ -34,7 +34,7 @@ import org.openstreetmap.josm.spi.preferences.MemoryPreferences;
  * the fix on the real editor preset over the real sample_demo network.
  *
  * <h2>Why a probe and not a reading of the source</h2>
- * Two rounds of explanation for the owner's 59 {@code Presets do not contain
+ * Two rounds of explanation for the user's 59 {@code Presets do not contain
  * property value} findings were wrong, and both were wrong in the same way: they
  * reasoned about which file declares a value list instead of measuring what JOSM
  * does with a declaration. Nobody declares a value list for {@code altitude} -
@@ -59,7 +59,7 @@ import org.openstreetmap.josm.spi.preferences.MemoryPreferences;
  *       every other authored altitude is "not in presets".</li>
  *   <li>{@code TagChecker.isTagIgnored} returns true when the preset value set
  *       exists and is EMPTY - so a {@code <text>} with no {@code default} opts
- *       the key out of value checking altogether. The owner's hypothesis (an
+ *       the key out of value checking altogether. The user's hypothesis (an
  *       empty collection registers the key and then every value trips) is right
  *       about the registration and wrong about the consequence: empty is the
  *       SAFE state, and {@code default=} is what breaks it.</li>
@@ -67,7 +67,7 @@ import org.openstreetmap.josm.spi.preferences.MemoryPreferences;
  *       entries, and {@code TagChecker} compares the RAW tag value against them
  *       with no delimiter awareness. A {@code <multiselect>} key can therefore
  *       never carry a legal combination, which is the
- *       {@code vehicle_access=hybrid,quadrotor} row of the owner's screenshot.
+ *       {@code vehicle_access=hybrid,quadrotor} row of the user's screenshot.
  *       No preset attribute opts out of this - {@code values_searchable} exists
  *       but only feeds the preset search index, measured below.</li>
  *   <li>{@code TagChecker.initializeData} reads its ignore files from
@@ -165,7 +165,7 @@ public final class PresetValueProbe {
 
         // The preference key TagChecker reads its ignore sources from, MEASURED
         // rather than typed: the launcher writes this key, so a JOSM rename must
-        // surface here and not in the owner's window.
+        // surface here and not in the user's window.
         System.out.println("      TagChecker ignore-source preference key: "
                 + TagChecker.PREF_SOURCES);
         check("the ignore-source preference key is a validator.TagChecker.* list",
@@ -246,7 +246,7 @@ public final class PresetValueProbe {
         System.out.println();
         // The rows that establish the mechanism. Each is an assertion, so a JOSM
         // upgrade that changes any of them fails the suite instead of quietly
-        // changing what the owner sees.
+        // changing what the user sees.
         check("an UNDECLARED key is not in presets, and draws a KEY finding, not a value one",
                 !absent.keyInPresets && absent.invalidValue == 0 && absent.invalidKey == 1);
         check("THE MECHANISM: <text default=\"0\"> declares exactly the one value \"0\"",
@@ -362,7 +362,7 @@ public final class PresetValueProbe {
         // And the second control: the shipped ignore file must be DERIVED from
         // the preset, i.e. it must name every free-value and delimited key the
         // preset declares. A hand-maintained list would drift the moment a key
-        // was added, and the owner would see the findings come back one key at a
+        // was added, and the user would see the findings come back one key at a
         // time. This is an INDEPENDENT reading of the preset - a cross-check of
         // the generator's claim, not a second producer of the file.
         Set<String> derived = new TreeSet<>();
@@ -372,11 +372,11 @@ public final class PresetValueProbe {
             }
         }
         System.out.println("      derived ignore keys: " + derived);
-        check("the derived ignore file covers the free-numeric key the owner hit",
+        check("the derived ignore file covers the free-numeric key the user hit",
                 derived.contains("altitude"));
-        check("...and the delimited key the owner hit",
+        check("...and the delimited key the user hit",
                 derived.contains("vehicle_access"));
-        // containsAll, not equals: the file has a SECOND block since the owner's
+        // containsAll, not equals: the file has a SECOND block since the user's
         // UI-simplification round deleted the Demand preset category. The
         // demand flow keys used to be declared by a reference-only preset item;
         // now nothing declares them, so they are ignored BY KEY instead

@@ -14,9 +14,9 @@ requires-python = ">=3.12"
 dependencies = [
     "networkx>=3.0",
     # The simulator package. The editor imports its tag vocabulary through
-    # loft_edit.contract and authors every document against it. It is normally
-    # installed from the sibling checkout (pip install -e ../LOFT-Sim) so that
-    # the two repositories move together; see README.md (Install).
+    # loft_edit.contract and authors every document against it. It is installed
+    # from the repository root above this folder (pip install -e ..); see
+    # README.md (Build and installation).
     "loft-sim>=1.0.0rc1",
 ]
 

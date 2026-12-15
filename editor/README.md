@@ -2,8 +2,8 @@
 
 ## What is LOFT-Edit?
 
-LOFT-Edit is the airspace network editor of the
-[LOFT-Sim](https://github.com/michigan-traffic-lab/LOFT-Sim) platform. It runs
+LOFT-Edit is the airspace network editor of the [LOFT-Sim](../README.md)
+platform; it lives in the `editor/` folder of the LOFT-Sim repository. It runs
 as a plugin inside [JOSM](https://josm.openstreetmap.de/), the OpenStreetMap
 editor, and is used to draw an airspace network on a map: corridors,
 intersections, vertiports, routes and CNS infrastructure sites. It also
@@ -16,39 +16,39 @@ scenario files using the definitions of the installed LOFT-Sim.
 
 ## Where to get it
 
-- Source code: <https://github.com/michigan-traffic-lab/LOFT-Edit>
-- Simulator: <https://github.com/michigan-traffic-lab/LOFT-Sim>
+- Source code: <https://github.com/michigan-traffic-lab/LOFT-Sim> (this folder, `editor/`)
 - Documentation: <https://michigan-traffic-lab.github.io/LOFT-Sim/airspace-editor/>
 
 ## Build and installation
 
-LOFT-Edit needs Python 3.12 or newer, a Java 17 or newer JDK,
-[JOSM](https://josm.openstreetmap.de/) (revision 19481 or newer) and a LOFT-Sim
-checkout next to this one.
+LOFT-Edit needs Python 3.12 or newer, a Java 17 or newer JDK and
+[JOSM](https://josm.openstreetmap.de/) (revision 19481 or newer). It is
+installed after the simulator, into the same environment, from the repository
+root:
 
 ```bash
 git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
-git clone https://github.com/michigan-traffic-lab/LOFT-Edit.git
-cd LOFT-Edit
+cd LOFT-Sim
 python3 -m venv .venv           # Windows: py -3.13 -m venv .venv
 source .venv/bin/activate       # Windows PowerShell: .\.venv\Scripts\Activate.ps1
-python -m pip install -e ../LOFT-Sim
-python -m pip install -e .
+python -m pip install -e .      # the simulator
+python -m pip install -e editor # LOFT-Edit
 loft-edit doctor                # checks the setup and names the fix for any problem
 ```
 
 [Installation](https://michigan-traffic-lab.github.io/LOFT-Sim/installation/)
 has the details for each operating system, including how to install Java and
-JOSM and how to use a different folder layout.
+JOSM.
 
 ## Getting started
 
-Start the editor with the launcher for your operating system
-(`launchers\loft-edit.cmd` on Windows, `launchers/LOFT-Edit.app` on macOS,
-`launchers/loft-edit.sh` on Linux), or with `loft-edit-launch` in the activated
+Start the editor with the launcher for your operating system in
+[`launchers/`](launchers) (`loft-edit.cmd` on Windows, `LOFT-Edit.app` on
+macOS, `loft-edit.sh` on Linux), or with `loft-edit-launch` in the activated
 environment. The first launch builds the JOSM plugin.
 
-On the start screen, open the sample project `examples/sample_demo`. The
+On the start screen, open the sample project
+[`examples/sample_demo`](examples/sample_demo/README.md). The
 [End-to-End Workflow](https://michigan-traffic-lab.github.io/LOFT-Sim/airspace-editor/user-guide/end-to-end/)
 then goes from a new project to an exported package and a simulator run.
 
@@ -61,14 +61,14 @@ then goes from a new project to an exported package and a simulator run.
 ## Improving LOFT-Edit
 
 Bug reports, questions and pull requests are welcome on the
-[issue tracker](https://github.com/michigan-traffic-lab/LOFT-Edit/issues).
+[issue tracker](https://github.com/michigan-traffic-lab/LOFT-Sim/issues).
 [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) describes the development setup,
 the tests and what to rerun after each kind of change.
 
 ## Citation
 
 If you use LOFT-Edit in your research, please cite the LOFT-Sim paper listed in
-[`CITATION.cff`](CITATION.cff).
+[`CITATION.cff`](../CITATION.cff).
 
 ## Contact
 

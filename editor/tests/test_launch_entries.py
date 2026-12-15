@@ -109,12 +109,14 @@ def _git(*args: str) -> subprocess.CompletedProcess | None:
 
 def _git_index() -> dict[str, tuple[str, str]] | None:
     """``{repo-relative path: (mode, blob id)}`` for the POSIX launchers as the
-    git index records them, or ``None`` when this checkout is not the top of a
-    git work tree (no history yet, a source archive, or git not installed)."""
+    git index records them, or ``None`` when this folder is not inside a git
+    work tree (no history yet, a source archive, or git not installed)."""
     top = _git("rev-parse", "--show-toplevel")
     if top is None or top.returncode != 0:
         return None
-    if Path(top.stdout.decode("utf-8").strip()).resolve() != REPO_ROOT.resolve():
+    toplevel = Path(top.stdout.decode("utf-8").strip()).resolve()
+    here = REPO_ROOT.resolve()
+    if toplevel != here and toplevel not in here.parents:
         return None
     relative = [path.relative_to(REPO_ROOT).as_posix() for path in POSIX_LAUNCHERS]
     listed = _git("ls-files", "-s", "--", *relative)

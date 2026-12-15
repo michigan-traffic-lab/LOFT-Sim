@@ -111,8 +111,8 @@ by step.
 
 ## 5. Build your own scenario
 
-Scenarios are built in **LOFT-Edit**, a JOSM-based editor maintained in its
-own [repository](https://github.com/michigan-traffic-lab/LOFT-Edit). The design workflow has five stages: define the study area on
+Scenarios are built in **LOFT-Edit**, a JOSM-based editor in the `editor/`
+folder of the repository. The design workflow has five stages: define the study area on
 an OpenStreetMap base map, create the airspace elements, smooth the corridor
 geometry, place the support services, then validate and export.
 
@@ -121,11 +121,10 @@ geometry, place the support services, then validate and export.
   <figcaption>The LOFT-Edit design workflow on the Ann Arbor case-study network: element creation (left), smoothed corridor geometry (right), and the five stages from study area to export.</figcaption>
 </figure>
 
-1. If you installed the simulator alone, clone LOFT-Edit next to your
-   LOFT-Sim checkout and install both into one environment, as described
-   under [Installation]({{ '/installation/' | relative_url }}#clone-the-repositories);
-   you can keep the LOFT-Sim clone you already have. Then verify the setup
-   with `loft-edit doctor`.
+1. If you installed the simulator alone, install LOFT-Edit into the same
+   environment, as described under
+   [Installation]({{ '/installation/' | relative_url }}#install-loft-edit).
+   Then verify the setup with `loft-edit doctor`.
 2. Follow the [End-to-End Workflow]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }})
    in the LOFT-Edit manual: create a project, draw the network, create
    corridors, vertiports and routes, add demand, write the simulation

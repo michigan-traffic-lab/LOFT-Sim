@@ -27,7 +27,7 @@ public final class NetworkLayers {
     /**
      * The data set the airspace checks run against, whatever is active.
      *
-     * <p>Owner feedback, third batch, item 1: with a flow selected the
+     * <p>User feedback, third batch, item 1: with a flow selected the
      * validation window showed nothing of ours. Selecting a flow ACTIVATES the
      * demand mirror - that is what makes the native Tags/Memberships panel show
      * the flow - and validation used to resolve "the layer" as the ACTIVE layer
@@ -110,7 +110,7 @@ public final class NetworkLayers {
         //    last, so it is on TOP and ACTIVE the moment a project opens,
         //    and it was handed back as "the network layer". networkDataSet()
         //    then rejected it - correctly, it holds no corridors - and every
-        //    LOFT check silently returned nothing until the owner switched
+        //    LOFT check silently returned nothing until the user switched
         //    layers by hand. The mirror was never the special case; it was
         //    one instance of "the active layer is not the network layer".
         if (isNetworkCandidate(active)
@@ -164,7 +164,7 @@ public final class NetworkLayers {
     /**
      * The file behind the network layer, WITHOUT ever opening a chooser.
      *
-     * <p>Owner feedback, third batch, item 4: clicking a flow raised a
+     * <p>User feedback, third batch, item 4: clicking a flow raised a
      * "Save OSM file" chooser. This is where it came from.
      * {@code SaveAction.getFile(layer)} is not a getter - verified in the
      * jar, it falls through to {@code layer.createAndOpenSaveFileChooser()}

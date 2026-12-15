@@ -139,10 +139,10 @@ def test_the_import_gate_has_no_fallback_defaults():
         "import these names directly so a stale simulator fails at startup: "
         + "; ".join(offenders)
     )
-    # The sibling-checkout rule: a LOFT-Sim beside this repository is the
-    # intended simulator, so no environment variable is needed in the normal
-    # side-by-side layout.
-    assert '_REPO_ROOT.parent / "LOFT-Sim"' in source
+    # The containing-repository rule: the LOFT-Sim repository this editor
+    # folder sits in is the intended simulator, so no environment variable is
+    # needed in the normal layout.
+    assert "containing = _REPO_ROOT.parent" in source
 
 
 def test_only_output_corrupting_findings_stop_the_editor_from_opening():

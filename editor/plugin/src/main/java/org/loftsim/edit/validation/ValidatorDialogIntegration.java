@@ -40,7 +40,7 @@ public final class ValidatorDialogIntegration {
      *
      * <p>The HTML report is the ONLY place the soft diagnostic checks
      * ({@code LOFT-V-S*}) are reported, so a user who cannot find it cannot read
-     * those checks at all. The owner opened the panel, read
+     * those checks at all. The user opened the panel, read
      * {@code Select | Lookup | Validation | Fix | Ignore | Manage Ignore}, and
      * found no route to the report. This adds the seventh button in that row.
      *

@@ -334,7 +334,7 @@ public final class NativeValidationHarness {
         }
 
         // 10. Hard checks belong in this window, soft checks in the HTML
-        //     report. Owner ruling; see LoftValidationTest.isHardCheck.
+        //     report. Design decision; see LoftValidationTest.isHardCheck.
         check("hard family -> native window", LoftValidationTest.isHardCheck("LOFT-V-H01"));
         check("soft family -> report only", !LoftValidationTest.isHardCheck("LOFT-V-S08"));
         check("lowercase soft family too", !LoftValidationTest.isHardCheck("LOFT-V-s08"));
@@ -378,7 +378,7 @@ public final class NativeValidationHarness {
                 layers.getActiveDataSet() == mirror.getDataSet());
         check("...and JOSM would hand its primitives to every test",
                 layers.getActiveLayer() == mirror);
-        // The regression the owner hit: this used to be null, so none of the
+        // The regression the user hit: this used to be null, so none of the
         // airspace checks ran and Validate Airspace Network did nothing.
         check("BUT validation still resolves the NETWORK layer's data set",
                 NetworkLayers.networkDataSet() == ds);
@@ -412,7 +412,7 @@ public final class NativeValidationHarness {
         //     selected, and nothing may escape into JOSM's validator thread:
         //     PleaseWaitRunnable.doRealRun hands whatever escapes to
         //     BugReportExceptionHandler, which IS the "You have encountered a
-        //     bug in JOSM" dialog the owner saw.
+        //     bug in JOSM" dialog the user saw.
         //
         //     The mechanism, measured against this jar before the fix:
         //     DataSet.clear() sets every one of its primitives' data set to
@@ -574,7 +574,7 @@ public final class NativeValidationHarness {
                         realMirror.getDataSet()));
         // JOSM's own integrity check accepts every one of them: referrers()
         // routes through OsmPrimitive.checkDataset, which is what threw
-        // DataIntegrityProblemException on the owner's orphan.
+        // DataIntegrityProblemException on the user's orphan.
         check("JOSM's own integrity check accepts every flow object",
                 josmAcceptsAll(rebuilt));
 
@@ -612,7 +612,7 @@ public final class NativeValidationHarness {
         //     A flow's mirror object is a Node carrying no node_type, so it used
         //     to fall through to "a node with no node_type is a waypoint" and
         //     the panel rendered a waypoint table whose every row was blank -
-        //     which from the owner's seat looked like the panel had frozen on
+        //     which from the user's seat looked like the panel had frozen on
         //     the previous object. It must render the DEMAND FLOW record, and a
         //     selection it has no record for must render an explicit idle state
         //     rather than the table the last selection left behind.
@@ -621,7 +621,7 @@ public final class NativeValidationHarness {
         //     ToggleDialog needs a display. SchemaView is the
         //     value the panel renders and the panel has exactly one render step,
         //     so a view with no rows cannot leave a table on screen. Whether it
-        //     READS well is the owner's call, in JOSM.
+        //     READS well is the user's call, in JOSM.
         List<OsmPrimitive> mirrored = DemandMirrorService.demandMirrorFlowObjects();
         OsmPrimitive flowObject = mirrored.get(0);
         onEdt(() -> realMirror.getDataSet().setSelected(flowObject));
@@ -730,7 +730,7 @@ public final class NativeValidationHarness {
 
         // THE STALE-PANEL FINDING. An unrecognised selection must produce an
         // idle view - no class, no rows, and a reason - in the SAME data set
-        // that just produced the route table. That is the shape of the owner's
+        // that just produced the route table. That is the shape of the user's
         // complaint: the panel went on displaying the last object's table.
         Relation notARoute = new Relation();
         notARoute.put("name", "not an airspace object");
@@ -764,13 +764,13 @@ public final class NativeValidationHarness {
         check("a mixed selection is idle, not one of the two tables",
                 mixedView.isIdle() && mixedView.rowKeys().isEmpty());
 
-        // 17. LAYER ORDER MUST NOT DECIDE WHETHER THE CHECKS RUN. The owner's
+        // 17. LAYER ORDER MUST NOT DECIDE WHETHER THE CHECKS RUN. The user's
         //     root cause: infrastructure.osm is downloaded LAST, so it is the
         //     ACTIVE layer the moment a project opens, and networkDataLayer()
         //     handed it back merely because it was not the demand mirror.
         //     networkDataSet() then rejected it - correctly, a CNS layer holds
         //     no corridors - so every LOFT check silently found nothing until
-        //     the owner switched layers by hand.
+        //     the user switched layers by hand.
         for (Layer open : new ArrayList<>(layers.getLayers())) {
             layers.removeLayer(open);
         }
@@ -827,7 +827,7 @@ public final class NativeValidationHarness {
         // WHICH position does JOSM activate? The launcher (loft_edit.launcher.josm)
         // orders its --download arguments from this answer, so it is measured
         // here rather than assumed - and if a JOSM upgrade ever changes it, this
-        // is where it surfaces instead of in the owner's validation window.
+        // is where it surfaces instead of in the user's validation window.
         for (Layer open : new ArrayList<>(layers.getLayers())) {
             layers.removeLayer(open);
         }
@@ -843,7 +843,7 @@ public final class NativeValidationHarness {
                         + "), so the launcher must pass the network LAST",
                 activated == loadedLast);
 
-        // 18. THE SEVERITY CONSEQUENCE (owner's item 1). The complaint was
+        // 18. THE SEVERITY CONSEQUENCE (user's item 1). The complaint was
         //      that every finding sat under "Other (91)", so nothing said which
         //      of them mattered - and Severity.OTHER is exactly the band
         //      ValidationTask.finish() DELETES when validator.other is off
@@ -938,7 +938,7 @@ public final class NativeValidationHarness {
                 (LoftValidationTest) OsmValidator.getTest(LoftValidationTest.class);
         TestError pointer = pointerTest.softReportPointer(7);
         // Informational, always. It is not a claim about the network, so an ERROR
-        // or a WARNING here would be telling the owner something is wrong when
+        // or a WARNING here would be telling the user something is wrong when
         // nothing is - the same rule the soft family itself is held to.
         check("the pointer row is informational, never an error or a warning",
                 pointer.getSeverity() == Severity.OTHER);
@@ -1154,7 +1154,7 @@ public final class NativeValidationHarness {
         check("...and the next real run clears the failure mark",
                 !PythonBridge.lastValidationFailed());
 
-        // 21. THE TWO DOORS TO THE REPORT (owner's report: the panel's button row
+        // 21. THE TWO DOORS TO THE REPORT (user's report: the panel's button row
         //     read Select | Lookup | Validation | Fix | Ignore | Manage Ignore and
         //     there was no route to the report at all).
         //
@@ -1201,7 +1201,7 @@ public final class NativeValidationHarness {
         // an inner row panel per button collection, real SideButtons in the row -
         // plus a decoy panel of ordinary JButtons, because "a panel with buttons
         // in it" is the wrong rule and this proves the code does not use it.
-        // Whether the button then APPEARS in JOSM is the owner's to confirm.
+        // Whether the button then APPEARS in JOSM is the user's to confirm.
         // The plugin's glyph, put where ImageProvider will find it. In the running
         // editor it comes out of the plugin jar at images/dialogs/<name>.svg, found
         // because PluginHandler registers the plugin class loader with
@@ -1337,7 +1337,7 @@ public final class NativeValidationHarness {
         //     showing anything unless the click landed on a tree row AND that
         //     row's user object is a TestError. Group rows and empty space open
         //     nothing, so the entry the plugin used to register there was
-        //     unreachable in every state the owner was in.
+        //     unreachable in every state the user was in.
         //
         //     The decisive case is measurable, and it is the worst one: when a
         //     network has soft findings but no hard ones, the tree holds no
@@ -1367,7 +1367,7 @@ public final class NativeValidationHarness {
         //     so what is measured is the search and the replacement against a title
         //     bar of the shape ToggleDialog builds - a child panel of the dialog,
         //     holding several icon buttons that differ only by tooltip. Whether the
-        //     page reads well in a browser is the owner's call.
+        //     page reads well in a browser is the user's call.
         String helpTip = org.openstreetmap.josm.tools.I18n.tr("Open help for this panel");
         javax.swing.JPanel fakePanel = new javax.swing.JPanel(new java.awt.BorderLayout());
         javax.swing.JPanel fakeTitleBar = new javax.swing.JPanel();
@@ -1652,7 +1652,7 @@ public final class NativeValidationHarness {
         for (OsmPrimitive primitive : primitives) {
             try {
                 // OsmPrimitive.referrers -> checkDataset, the exact call that
-                // threw DataIntegrityProblemException on the owner's orphan.
+                // threw DataIntegrityProblemException on the user's orphan.
                 ((Node) primitive).getParentWays();
             } catch (Exception | Error ex) {
                 return false;

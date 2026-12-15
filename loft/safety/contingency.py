@@ -23,10 +23,8 @@ class ContingencyLayer:
     """Evaluate contingency intervention logic and optionally override commands.
 
     It also owns the simulator's clamp/saturation reporting channel
-    (:mod:`loft.safety.saturation`). The scale-fragility audit's structural
-    finding was that this class being a no-op is *why* the many silent clamps
-    elsewhere in the codebase are never noticed: nothing observes that a
-    configured quantity was floored, capped, quantized or replaced.
+    (:mod:`loft.safety.saturation`), which records when a configured quantity
+    was floored, capped, quantized or replaced.
 
     The registry itself lives in a separate, dependency-free module because
     ``evaluate`` only ever sees one vehicle's motion target -- the last link

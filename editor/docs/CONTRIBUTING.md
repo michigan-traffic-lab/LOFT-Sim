@@ -8,26 +8,27 @@ read the manual on the LOFT-Sim site:
 ## Development setup
 
 Install the prerequisites listed in the [README](../README.md#build-and-installation)
-(Python 3.12+, a JDK 17+, JOSM). Then clone LOFT-Sim and LOFT-Edit side by
-side, install both in editable mode into one Python environment, add the test
-runner, and verify the binding:
+(Python 3.12+, a JDK 17+, JOSM). Then clone the repository, install the
+simulator and the editor in editable mode into one Python environment, add the
+test runner, and verify the binding:
 
 ```bash
 git clone https://github.com/michigan-traffic-lab/LOFT-Sim.git
-git clone https://github.com/michigan-traffic-lab/LOFT-Edit.git
-cd LOFT-Edit
+cd LOFT-Sim
 python3.13 -m venv .venv               # or python3.12; Windows: py -3.13 -m venv .venv
 source .venv/bin/activate              # Windows: .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -e ../LOFT-Sim
-python -m pip install -e .
-python -m pip install pytest
+python -m pip install -e ".[dev]"
+python -m pip install -e editor
+cd editor
 loft-edit doctor
 ```
 
+The commands in the rest of this page are run from the `editor/` folder.
+
 `loft-edit doctor` must end with `Setup is usable.` before you change
 anything. It names the `loft` checkout that is imported; if that is not
-`../LOFT-Sim`, fix the environment (a stale `pip install -e` is the usual
+the repository this folder is in, fix the environment (a stale `pip install -e` is the usual
 cause) rather than the code.
 
 The plugin build and the headless harnesses need a JDK 17+ and a JOSM jar.
@@ -40,9 +41,10 @@ turns that last step into an error). There is no Gradle or Maven: the build is
 with fixed entry order and timestamps, so two builds of the same sources on
 the same `Plugin-Date` are byte-identical. `--force` rebuilds a fresh jar.
 
-Pull both repositories together. The editor imports the simulator's
-vocabulary, so an editor ahead of its simulator fails at import with the
-missing names listed. That failure is correct; update the simulator.
+The editor imports the simulator's vocabulary, so an editor that is bound to
+an older simulator (through `LOFT_SIM_PATH` or a stale install) fails at
+import with the missing names listed. That failure is correct; fix the
+binding.
 
 ## What to rerun after a change
 
@@ -135,7 +137,7 @@ push to `main` and every pull request.
 
 ## Release checklist
 
-1. Both checkouts on the commits you intend to release; `loft-edit doctor`
+1. The checkout on the commit you intend to release; `loft-edit doctor`
    prints `Setup is usable.`; `python -m pytest -q` is green with
    `LOFT_EDIT_REQUIRE_JOSM_HARNESS=1`, so the harnesses ran rather than
    skipped.
@@ -143,7 +145,7 @@ push to `main` and every pull request.
    `plugin/MANIFEST.MF` to the same value. `Plugin-Mainversion` must equal
    `plugin/josm_version.txt` (the build refuses a mismatch); raise both only
    after testing against the newer JOSM. Update `version` and `date-released`
-   in `CITATION.cff`.
+   in `../CITATION.cff`.
 3. `python dev-tools/generate_schema.py --check` passes and
    `python dev-tools/build_sample_demo.py` leaves the tree clean.
 4. Build the release jar from a clean tree:
@@ -157,8 +159,8 @@ push to `main` and every pull request.
    jar yet, so the README and the LOFT-Sim installation page say a JDK is
    required. With the first release that has the asset, add download steps
    for users without a JDK to both pages.
-7. Update the manual on the LOFT-Sim site (`LOFT-Sim/doc/airspace-editor/`
-   and `doc/installation.md`) for anything the release changed for users, and
+7. Update the manual on the LOFT-Sim site (`../doc/airspace-editor/`
+   and `../doc/installation.md`) for anything the release changed for users, and
    publish the site.
 8. If the release depends on a simulator change, say in the release notes
    which LOFT-Sim version or commit it requires.

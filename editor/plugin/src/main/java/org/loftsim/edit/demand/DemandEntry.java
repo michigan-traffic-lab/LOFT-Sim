@@ -165,7 +165,7 @@ public class DemandEntry {
 
     @Override
     public String toString() {
-        // Owner ruling: the list entry is the flow IDENTITY and nothing
+        // Design decision: the list entry is the flow IDENTITY and nothing
         // else - "(flow) <flow_id>". A route can host many flows, so
         // leading with the route it references was wrong, and the arrival/vehicle
         // attributes belong in the details view, not the list.

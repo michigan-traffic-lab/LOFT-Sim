@@ -128,7 +128,7 @@ node[node_type][node_type!=vertiport][node_type!=intersection][node_type!=diverg
  * pattern distinguish the STRUCTURAL class, plus the geofence casing and the
  * direction arrows.
  *
- * There is NO per-corridor ID text. Owner feedback, fourth batch item 3: this
+ * There is NO per-corridor ID text. User feedback, fourth batch item 3: this
  * rule carried `text: eval(tag("corridor_id"))`, so every corridor drew its own
  * id, and a real network has dozens - it read as visual noise over the map
  * rather than as information. The id is one click away in Tags/Memberships and

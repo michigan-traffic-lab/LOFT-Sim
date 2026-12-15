@@ -195,7 +195,7 @@ DEFAULT_SIMULATION_CONFIG = {
     # Every row's path attribute is ``file`` and its sampling window is
     # ``begin`` / ``end`` / ``interval``: SUMO's own per-output definition
     # shape (``<edgeData id="..." file="..." begin="..." end="..."
-    # period="..."/>`` in an additional file).  ``interval`` is the owner's
+    # period="..."/>`` in an additional file).  ``interval`` is the user's
     # spelling of what SUMO calls ``period``.
     "output": {
         "summary_output": {

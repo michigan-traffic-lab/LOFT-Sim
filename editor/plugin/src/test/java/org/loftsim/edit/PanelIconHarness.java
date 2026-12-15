@@ -43,7 +43,7 @@ import org.openstreetmap.josm.tools.ImageResource;
  * </ul>
  *
  * <p>What this CANNOT measure is whether the icons look good. That is the
- * owner's call and nobody else's; this only proves they arrive intact.
+ * user's call and nobody else's; this only proves they arrive intact.
  */
 public final class PanelIconHarness {
 

@@ -9,7 +9,7 @@ meta {
  *
  * It used to hold ~30 rules, and every one of them restated a condition
  * the Python validator (loft_edit.validation) already checks. Both engines report into
- * the SAME window, so the owner saw each condition twice: "corridor has no
+ * the SAME window, so the user saw each condition twice: "corridor has no
  * nominal_speed" (4 lines) and "corridor has no vehicle_access" (26 lines)
  * beside LOFT-V-H12, which says exactly that and says it once as a count.
  *
@@ -71,7 +71,7 @@ relation[type=route] {
 /* ---------- retired and dead CNS tags ------------------------------------
  *
  * The Python validator reports the CNS-site cases as LOFT-V-S30, a SOFT
- * diagnostic, and the owner's ruling is that the soft family stays in the HTML
+ * diagnostic, and the user's ruling is that the soft family stays in the HTML
  * report and out of this window (LoftValidationTest.isHardCheck). The
  * WAY-level cases it does not report at all: comm_level on a corridor is not
  * in the simulator's RETIRED_NETWORK_TAGS_BY_KIND, so LOFT-V-H36 never sees
