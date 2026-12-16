@@ -135,7 +135,7 @@ def test_every_declared_exception_is_load_bearing(monkeypatch) -> None:
 
 
 def test_the_unit_rule_matches_the_simulators_unit_rule() -> None:
-    """The two repositories must not disagree about what a unit suffix is."""
+    """The two packages must not disagree about what a unit suffix is."""
     import importlib.util
 
     from loft_edit.contract import SIMULATOR_ROOT

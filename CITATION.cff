@@ -21,8 +21,9 @@ authors:
   - family-names: Liu
     given-names: Henry X.
     affiliation: "University of Michigan"
-version: 1.0.0rc1
-date-released: 2026-07-28
+version: 1.0.0
+date-released: 2026-12-15
+license: BSD-3-Clause
 preferred-citation:
   type: article
   title: "LOFT-Sim: A Fast-Time Traffic Simulator for Structured Urban Air Mobility Operations"

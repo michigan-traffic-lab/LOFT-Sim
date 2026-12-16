@@ -101,6 +101,5 @@ on the [project page](https://michigan-traffic-lab.github.io/LOFT-Sim/).
 
 ## License
 
-The license is being finalized (expected BSD-3-Clause); see [`LICENSE`](LICENSE).
-Until then, please contact the maintainers before redistributing or reusing
-this code.
+LOFT-Sim and LOFT-Edit are released under the BSD 3-Clause License; see
+[`LICENSE`](LICENSE).

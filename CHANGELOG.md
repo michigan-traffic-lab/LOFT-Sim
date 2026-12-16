@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-15)
 
 First public release.
 
@@ -22,8 +22,10 @@ First public release.
 - Airspace Control Interface (ACI) for reading states and applying controls
   while the simulation runs.
 - Browser viewer (source in `ui/`), batch replication, XML outputs and safety
-  metrics.
+  metrics. The viewer is downloaded on first use from the `ui-v0.10.1` release
+  of this repository.
 - XSD schemas for every configuration file type (`schema/`).
+- BSD 3-Clause License.
 
 The development history before this release is in the Git log. The simulator
 version used for the experiments in the paper is commit `c187ca0`.

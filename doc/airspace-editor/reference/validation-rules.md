@@ -16,7 +16,7 @@ This page follows the current validator. Use it when a validation report shows a
 | `LOFT-V-Hxx` | Hard validation group. These checks mirror the simulator loader, schema contract, route-demand consistency, and strict safety constraints. The message level can still be `info`, `warning`, or `error`. |
 | `LOFT-V-Sxx` | Soft diagnostic group. These checks are engineering review aids for geometry, speed, capacity ranges, CNS-site parameters, and spacing margins. |
 
-Severity is decided by the check, not by the `H` or `S` prefix alone, and it is decided by one question: **does the condition make the simulator's loader reject the network?** The classification lives in `CHECK_SEVERITY` in `src/loft_edit/validation/tag_level.py` in the LOFT-Edit repository, one row per rule, naming the rejecting line of the simulator's own loader for every `error`. Every validation report carries that table and any message that disagrees with it, so a misclassification shows up where the findings are.
+Severity is decided by the check, not by the `H` or `S` prefix alone, and it is decided by one question: **does the condition make the simulator's loader reject the network?** The classification lives in `CHECK_SEVERITY` in `editor/src/loft_edit/validation/tag_level.py`, one row per rule, naming the rejecting line of the simulator's own loader for every `error`. Every validation report carries that table and any message that disagrees with it, so a misclassification shows up where the findings are.
 
 * `error` -- `AirspaceNetwork.load_osm` raises. The network does not load at all.
 * `warning` -- the network loads; something is probably not as intended, or the finding is a judgement you have to make.

@@ -209,7 +209,7 @@ _TEXT_SCAN_RETIRED_TAGS = frozenset(_ALL_RETIRED_TAGS) - set(_TEXT_SCAN_EXCLUSIO
 # not drift the way a tag vocabulary does -- so they are stated here rather
 # than imported. ``tests/test_conventions.py`` cross-checks them against
 # the simulator's own checker whenever a LOFT-Sim checkout is available, so the
-# two repositories cannot quietly disagree about what a unit suffix is.
+# two packages cannot quietly disagree about what a unit suffix is.
 
 #: SI unit suffixes. SI base units are implicit everywhere; a name spells out a
 #: unit ONLY when the quantity is not in an SI base unit, and then it is spelled

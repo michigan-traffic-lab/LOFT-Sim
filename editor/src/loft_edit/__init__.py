@@ -7,4 +7,4 @@ profile and opens it. The simulator's tag vocabulary is imported through
 :mod:`loft_edit.contract`; the editor keeps no copy of it.
 """
 
-__version__ = "1.0.0rc1"
+__version__ = "1.0.0"

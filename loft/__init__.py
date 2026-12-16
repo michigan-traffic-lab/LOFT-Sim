@@ -12,8 +12,8 @@ try:  # pragma: no cover - trivial packaging glue
     try:
         __version__ = _dist_version("loft-sim")
     except PackageNotFoundError:
-        __version__ = "1.0.0rc1+source"
+        __version__ = "1.0.0+source"
 except ImportError:  # pragma: no cover
-    __version__ = "1.0.0rc1+source"
+    __version__ = "1.0.0+source"
 
 __all__ = ["__version__"]

@@ -27,6 +27,5 @@ Because both tests are about *what this specific file already contains*,
 regenerating it from a current editor would defeat its purpose. Leave it
 alone.
 
-LOFT-Edit's maintained sample project lives in the LOFT-Edit repository under
-`examples/sample_demo/`; its simulator-side import is
-`example/scenarios/sample_demo/`.
+LOFT-Edit's maintained sample project is `editor/examples/sample_demo/`; its
+simulator-side import is `example/scenarios/sample_demo/`.

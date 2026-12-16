@@ -1,23 +1,22 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "loft-edit"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "JOSM-based editor for LOFT-Sim digital airspace networks."
 readme = "README.md"
 requires-python = ">=3.12"
-# License: to be finalized before public release (expected BSD-3-Clause,
-# matching LOFT-Sim). See LICENSE.
-# license = {file = "LICENSE"}
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 dependencies = [
     "networkx>=3.0",
     # The simulator package. The editor imports its tag vocabulary through
     # loft_edit.contract and authors every document against it. It is installed
     # from the repository root above this folder (pip install -e ..); see
     # README.md (Build and installation).
-    "loft-sim>=1.0.0rc1",
+    "loft-sim>=1.0.0",
 ]
 
 [project.scripts]

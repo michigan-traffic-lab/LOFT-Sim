@@ -129,10 +129,9 @@ python -m pip install -e ".[dev]"
 ```
 
 The browser viewer is the default interface and needs no optional extra.
-Its frontend bundle is downloaded from a GitHub release on first use
-(currently from the `zihaooo/LOFT-Sim-UI` repository, where the viewer was
-first published; `loft-sim ui fetch` prints the full URL). It can also be
-prepared explicitly:
+Its frontend bundle is downloaded from a GitHub release of the LOFT-Sim
+repository on first use (`loft-sim ui fetch` prints the full URL). It can also
+be prepared explicitly:
 
 ```bash
 loft-sim ui fetch

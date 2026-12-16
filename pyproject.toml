@@ -1,15 +1,15 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "loft-sim"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "LOFT-Sim: an open-source fast-time traffic simulator for structured urban air mobility (UAM) operations"
 readme = "README.md"
 requires-python = ">=3.12"
-# License: to be finalized before public release (expected BSD-3-Clause).
-# license = {file = "LICENSE"}
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 authors = [
     { name = "Xingyi He" },
     { name = "Xingmin Wang" },

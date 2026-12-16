@@ -116,18 +116,11 @@ class WebUIFetchTest(unittest.TestCase):
 
 
 class WebUIReleaseUrlTest(unittest.TestCase):
-    def test_current_pin_is_the_published_v0_10_0_asset(self):
-        # Must stay byte-identical to the asset loft-sim has been downloading. When
-        # the pin moves to a ui-v* release of this repository, update it here too.
+    def test_current_pin_is_the_ui_v0_10_1_release_of_this_repository(self):
+        # Update this URL together with the pin.
         self.assertEqual(
             web_ui_pin.web_ui_url(),
-            "https://github.com/zihaooo/LOFT-Sim-UI/releases/download/v0.10.0/loft-ui-v0.10.0.tar.gz",
-        )
-
-    def test_legacy_repository_tags_releases_with_the_bare_version(self):
-        self.assertEqual(
-            web_ui_pin.web_ui_url("v0.9.12", repo="zihaooo/LOFT-Sim-UI"),
-            "https://github.com/zihaooo/LOFT-Sim-UI/releases/download/v0.9.12/loft-ui-v0.9.12.tar.gz",
+            "https://github.com/michigan-traffic-lab/LOFT-Sim/releases/download/ui-v0.10.1/loft-ui-v0.10.1.tar.gz",
         )
 
     def test_releases_from_this_repository_use_ui_prefixed_tags(self):
@@ -138,7 +131,7 @@ class WebUIReleaseUrlTest(unittest.TestCase):
             "ui-v0.11.0/loft-ui-v0.11.0.tar.gz",
         )
         self.assertEqual(
-            web_ui_pin.web_ui_release_tag("v0.11.0", repo="michigan-traffic-lab/LOFT-Sim"),
+            web_ui_pin.web_ui_release_tag("v0.11.0"),
             "ui-v0.11.0",
         )
 

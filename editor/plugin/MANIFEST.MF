@@ -1,7 +1,7 @@
 Manifest-Version: 1.0
 Plugin-Class: org.loftsim.edit.LoftEditPlugin
 Plugin-Description: LOFT-Edit airspace network editor for the LOFT-Sim simulator
-Plugin-Version: 1.0.0rc1
+Plugin-Version: 1.0.0
 Plugin-Mainversion: 19481
 Plugin-Early: false
 Plugin-Link: https://github.com/michigan-traffic-lab/LOFT-Sim

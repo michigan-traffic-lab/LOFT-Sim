@@ -77,8 +77,7 @@ is on the [project page](https://michigan-traffic-lab.github.io/LOFT-Sim/).
 
 ## License
 
-The license is being finalized (expected BSD-3-Clause, matching LOFT-Sim); see
-[`LICENSE`](LICENSE). Until then, please contact the maintainers before
-redistributing or reusing this code. JOSM is licensed under the GPL and is not
+LOFT-Edit is released under the BSD 3-Clause License, the same license as
+LOFT-Sim; see [`LICENSE`](LICENSE). JOSM is licensed under the GPL and is not
 distributed with this repository. The sample base map is OpenStreetMap data
 under the ODbL.

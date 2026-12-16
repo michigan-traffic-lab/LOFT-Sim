@@ -155,8 +155,7 @@ not committed; a web-viewer run uses the first of these that holds one:
 | `loft-sim ui clear` | Remove the managed install |
 | `loft-sim ui build` | Build the viewer from `ui/` of a source checkout (below) |
 
-The download comes from a GitHub release (currently in the
-`zihaooo/LOFT-Sim-UI` repository, where the viewer was first published), so a
+The download comes from a GitHub release of the LOFT-Sim repository, so a
 machine behind a firewall needs access to `github.com`; `loft-sim ui fetch`
 prints the full URL. Without network access, run `loft-sim ui fetch` on a
 connected machine and copy the installed folder across, or extract the release
