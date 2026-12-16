@@ -12,7 +12,7 @@ and simulation settings separate:
 | File | Typical path | Owns |
 | --- | --- | --- |
 | Simulation configuration | `example/scenarios/default/config/simulation_config.xml` | Input references, run time, vehicle/environment/physical settings, viewer, and outputs |
-| Airspace network | `example/scenarios/default/network/airspace_network_enriched.osm` | [Element]({{ '/glossary/' | relative_url }}#airspace-element) IDs, classes, 3D geometry, topology, physical/resource attributes, and vehicle eligibility |
+| Airspace network | `example/scenarios/default/network/airspace_network_enriched.osm` | [Airspace resource]({{ '/glossary/' | relative_url }}#airspace-resource) IDs, classes, 3D geometry, topology, physical/resource attributes, and vehicle eligibility |
 | Demand configuration | `example/scenarios/default/config/demand_config.xml` | OD/route request streams ([flows]({{ '/glossary/' | relative_url }}#flow), `<flows>`), [arrival models]({{ '/glossary/' | relative_url }}#arrival-model), rates, time windows, and [vehicle types]({{ '/glossary/' | relative_url }}#vehicle-type) (`<vTypes>`) |
 | Operation strategy | `example/scenarios/default/config/operation_strategy.xml` | [Strategic model]({{ '/glossary/' | relative_url }}#strategic-layer), local [tactical rules]({{ '/glossary/' | relative_url }}#tactical-layer), and [contingency model]({{ '/glossary/' | relative_url }}#contingency-layer) |
 
@@ -112,7 +112,7 @@ strategy: following/sequencing, active headway, queues, reservations, DCB
 ```
 
 The runtime ignores policy tags such as `min_headway` in a network file:
-loading prints one warning per affected element and never applies the tag
+loading prints one warning per affected network object and never applies the tag
 values, and `loft-sim validate` does not report them. Set a local rule in the
 operation strategy's `<element_overrides>`.
 

@@ -16,7 +16,7 @@ This page is a lookup table for the current schema, based on the generated schem
 | `network/infrastructure.osm` | CNS service sites as OSM nodes with `node_id`, `node_type`, model key, position, and the model parameters set on each site. | Corridors, vertiports, route relations, sampled support points. |
 | `config/demand_config.xml` | Vehicle-type definitions plus route and OD flows. | Route relation geometry. |
 | `config/additional.xml` | Network smoothing settings and supported additional records. | CNS sites and vehicle-type definitions. |
-| `config/operation_strategy.xml` | Tactical/strategic element defaults and overrides such as headway and node sequencing, when used by the simulator scenario. | Ordinary OSM tags on nodes or ways. |
+| `config/operation_strategy.xml` | Tactical/strategic resource defaults and overrides such as headway and node sequencing, when used by the simulator scenario. | Ordinary OSM tags on nodes or ways. |
 | `config/simulation_config.xml` | Runtime duration, inputs, outputs, and strategic-layer selection. | The actual network geometry or site records. |
 
 ## Typed Identifiers

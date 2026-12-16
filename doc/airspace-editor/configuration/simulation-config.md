@@ -144,7 +144,7 @@ disabled.
 | `tripinfo_output` | One completion record per vehicle. |
 | `preflight_schedule` | Resolved schedule for 4D volume and optimized DCB modes. |
 | `corridor_output` | Per-corridor traffic snapshots. |
-| `element_output` | Monitored network-element states. |
+| `element_output` | Monitored airspace-resource states. |
 | `safety_metrics_output` | End-of-run separation metrics. |
 
 The dialog exposes three intervals: **Summary interval**, **FCD interval**, and

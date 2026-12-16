@@ -107,7 +107,7 @@ ACI method.
 Use `clearDecisionOverride(requestID)` to return a request to the current
 internal result.
 
-## 4. Apply Element or Vehicle Overrides
+## 4. Apply Resource or Vehicle Overrides
 
 Nothing is airborne yet at t=0, so first advance the clock until a vehicle is
 flying the [corridor]({{ '/glossary/' | relative_url }}#corridor) you want to [close]({{ '/glossary/' | relative_url }}#closure) (in the

@@ -148,7 +148,7 @@ of the group uses.
 `loft-sim dump-effective-config` prints the default of every key in these
 groups.
 
-Stable per-element physical values belong in the network. For example,
+Stable per-resource physical values belong in the network. For example,
 `nominal_speed`, `capacity`, `vehicle_access`, geometry, and containment are
 network properties. Local operational rules such as `min_headway`,
 `queue_gap`, sequencing, and reservation buffers belong in the operation
@@ -241,7 +241,7 @@ An output element is a record: its parameters are attributes. The path is
 | `tripinfo_output` | `file`, `begin`, `end` (s) | Completed-mission summaries |
 | `preflight_schedule` | `file` | Strategic 4D schedule metadata |
 | `corridor_output` | `file`, `begin`, `end`, `interval` (s, default `60`) | Per-corridor state rows |
-| `element_output` | `file`, `begin`, `end`, `interval` (s, default `60`) | Monitored network-operation element state |
+| `element_output` | `file`, `begin`, `end`, `interval` (s, default `60`) | Monitored network-operation resource state |
 | `safety_metrics_output` | `file`, `begin`, `end` (s), `separation_threshold` (m) | Separation and queueing diagnostics; the threshold, the distance below which two vehicles count as a separation violation, defaults to `separation.safe_headway` |
 
 ### Where output files are written

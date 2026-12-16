@@ -90,12 +90,12 @@ on it.
 
 ### Contingency Timing
 
-An override that crosses a contingency threshold does not close elements at
+An override that crosses a contingency threshold does not close airspace resources at
 once. The threshold-closure policy evaluates every `evaluation_interval` and
-closes an element after `contingency_count_threshold` consecutive violations:
+closes a resource after `contingency_count_threshold` consecutive violations:
 15 s with the default values. A closure it has issued lasts for
 `closure_duration` (60 s by default). `clearOverride()` stops new closures,
 but the closures already issued run to their end, so admission is not
-restored at once. To reopen an element earlier, use the element domain's
+restored at once. To reopen a resource earlier, use the resource domain's
 `open()` (for example `aci.corridor.open(corridorID)`). Then call
 `clearClosureOverride()` after the internal closure has expired.

@@ -20,7 +20,7 @@ from the repository root. They follow on from
 3. [Toy Simulation with ACI](./toy-simulation/): submit one request through
    ACI, advance the simulator, and read state.
 4. [Build an ACI Controller](./aci-runtime-control/): build a controller that
-   observes requests, elements and vehicles and applies runtime overrides.
+   observes requests, airspace resources and vehicles and applies runtime overrides.
 5. [Build Your First Scenario (LOFT-Edit)]({{ '/airspace-editor/user-guide/end-to-end/' | relative_url }}):
    draw a network in LOFT-Edit, add demand and settings, validate, export a
    package and run it in LOFT-Sim, following the End-to-End Workflow of the

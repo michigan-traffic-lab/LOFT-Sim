@@ -46,9 +46,9 @@ attribute and never element text; and nesting only groups.
 
 | Concern | Authoritative input |
 | --- | --- |
-| Element identity, 3D geometry, topology, nominal physical/resource attributes | Network OSM |
+| Network object identity, 3D geometry, topology, nominal physical/resource attributes | Network OSM |
 | Request arrival process, rate, OD/route stream, service and priority defaults | Demand XML |
-| Strategic operation, tactical element rules, contingency operation | Operation-strategy XML |
+| Strategic operation, tactical resource rules, contingency operation | Operation-strategy XML |
 | Time, seed, physical models, environment, viewer, outputs | Simulation-config XML |
 | Real-time intervention | ACI Python controller; never declared in XML |
 
@@ -75,7 +75,7 @@ everywhere:
 | Change network or input paths | `simulation_config.xml` |
 | Change demand level or arrival process | `demand_config.xml` |
 | Select 4D, DCB, following, junction, or contingency behavior | `operation_strategy.xml` |
-| Add an exact local rule | `tactical.element_overrides` keyed by the element's semantic `element_id` (a `node_id` or `corridor_id`) |
+| Add an exact local rule | `tactical.element_overrides` keyed by the resource's semantic `element_id` (a `node_id` or `corridor_id`) |
 | Add a reusable class rule | `tactical.class_defaults`, as a `<class name="..."/>` row |
 | Change environment, physics or output settings, or the cruise speed | `simulation_config.xml` |
 | Change the vehicle type a flow flies | `demand_config.xml`, the `<flow>` row's `vehicle_type`; a row that sets none flies `hybrid`, whatever `vehicle.vehicle_type` says |
@@ -130,7 +130,7 @@ built-in default filled in; see
 operation strategy is resolved and bound to the loaded network only when a run
 is built. For a running ACI session, use
 `aci.simulation.getResolvedConfiguration()` to inspect the fully resolved
-runtime baseline and use each element domain to inspect the source of an active
+runtime baseline and use each airspace-resource domain to inspect the source of an active
 override.
 
 ## Reference

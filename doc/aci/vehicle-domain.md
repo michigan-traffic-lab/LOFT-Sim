@@ -75,7 +75,7 @@ a moment with the sign of `getVerticalSpeed()`. Do not treat a single
 | --- | --- |
 | Current corridor | `aci.vehicle.getCurrentCorridorID(vehicleID)` |
 | Next corridor | `aci.vehicle.getNextCorridorID(vehicleID)` |
-| Distance along the current element | `aci.vehicle.getDistanceOnElement(vehicleID)` |
+| Distance along the current corridor | `aci.vehicle.getDistanceOnElement(vehicleID)` |
 | Ordered corridor route | `aci.vehicle.getRoute(vehicleID)` |
 | Current route index | `aci.vehicle.getRouteIndex(vehicleID)` |
 | Route connectivity: consecutive corridors are connected | `aci.vehicle.getRouteValid(vehicleID)` |
@@ -113,10 +113,10 @@ A stopped vehicle's time headway can reach hundreds of seconds.
 changes immediately when `hold()` or `resume()` is called. In contrast,
 `getEffectiveHold()` reports whether the vehicle is currently held for *any*
 reason. This includes an ACI hold, controlled-junction sequencing, vertiport
-pad capacity and a closed downstream element. It also includes a vehicle that
+pad capacity and a closed downstream resource. It also includes a vehicle that
 has stopped in the queue behind such a vehicle, whether that queue is behind
 a held leader on the same corridor or behind the vehicles waiting at a closed
-element. Both return `{"active": ..., "reason": ...}`; `reason` names the
+resource. Both return `{"active": ..., "reason": ...}`; `reason` names the
 constraint and is empty while `active` is `False`.
 
 `getWaitingTime()` (and `waiting_time` in the trip output) counts only the
@@ -212,7 +212,7 @@ vehicle's route, destination, and held resources exactly as they were, so
 
 A successful route command replaces the route from the current corridor
 onward. Afterwards `getRoute()` starts at the current corridor, so its first
-element no longer starts at `getOrigin()`, and `getRouteIndex()` restarts at
+corridor no longer starts at `getOrigin()`, and `getRouteIndex()` restarts at
 0. The corridors already flown are no longer listed. Trip output still counts
 them, so `route_length`, `mean_speed`, `unimpeded` and `airborne_delay` cover
 the whole trip. Each command records its own action in the result and the

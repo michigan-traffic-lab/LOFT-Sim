@@ -113,12 +113,12 @@ by step.
 
 Scenarios are built in **LOFT-Edit**, a JOSM-based editor in the `editor/`
 folder of the repository. The design workflow has five stages: define the study area on
-an OpenStreetMap base map, create the airspace elements, smooth the corridor
+an OpenStreetMap base map, create the airspace resources, smooth the corridor
 geometry, place the support services, then validate and export.
 
 <figure>
-  <img src="{{ '/figures/landing/edit-design-workflow.webp' | relative_url }}" alt="LOFT-Edit design workflow: map-based element creation with attributes, corridor-geometry smoothing, and the five-stage pipeline from study area to validation and export">
-  <figcaption>The LOFT-Edit design workflow on the Ann Arbor case-study network: element creation (left), smoothed corridor geometry (right), and the five stages from study area to export.</figcaption>
+  <img src="{{ '/figures/landing/edit-design-workflow.webp' | relative_url }}" alt="LOFT-Edit design workflow: map-based resource creation with attributes, corridor-geometry smoothing, and the five-stage pipeline from study area to validation and export">
+  <figcaption>The LOFT-Edit design workflow on the Ann Arbor case-study network: resource creation (left), smoothed corridor geometry (right), and the five stages from study area to export.</figcaption>
 </figure>
 
 1. If you installed the simulator alone, install LOFT-Edit into the same

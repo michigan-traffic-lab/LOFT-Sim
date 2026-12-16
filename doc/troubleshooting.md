@@ -48,7 +48,7 @@ traceback; see [Errors]({{ '/simulation/cli/' | relative_url }}#errors).
 `loft-sim validate` checks the simulation configuration, the demand file and
 the operation strategy. It does not load the network or the additional files,
 so a network the loader rejects, a retired smoothing attribute, or an
-operation-strategy override that names an element the network does not have is
+operation-strategy override that names a resource the network does not have is
 reported only when a run starts. See
 [Config Validation]({{ '/simulation/cli/' | relative_url }}#config-validation).
 
@@ -145,16 +145,16 @@ flow row. The vehicle-type keys do apply to a request made with the ACI's
 `aci.request.submit()` that names no `vehicle_type`. See the
 [Strategic Parameter Reference]({{ '/configuration/operation-strategy/' | relative_url }}#strategic-parameter-reference).
 
-### An element override is rejected, or has no effect
+### A resource override is rejected, or has no effect
 
-An `element_id` that matches no element is an error when the run binds the
+An `element_id` that matches no resource is an error when the run binds the
 strategy to the network; check it against the `node_id` and `corridor_id`
-values in the network file. A `<class name>` that matches no element class
+values in the network file. A `<class name>` that matches no resource class
 applies to nothing without a message, so check class names for typos. An
 override on a corridor the loader split applies to its first piece only: add
 rows for the `__s2`, `__s3`, ... pieces, or run **Auto-Split Corridors** in
 LOFT-Edit. See
-[Class Defaults and Element Overrides]({{ '/configuration/operation-strategy/' | relative_url }}#class-defaults-and-element-overrides).
+[Class Defaults and Resource Overrides]({{ '/configuration/operation-strategy/' | relative_url }}#class-defaults-and-resource-overrides).
 
 ### A smoothing setting has no effect
 

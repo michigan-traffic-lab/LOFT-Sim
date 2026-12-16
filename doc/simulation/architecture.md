@@ -8,12 +8,12 @@ permalink: /simulation/architecture/
 
 LOFT-Sim separates scenario structure from operational behavior, then couples
 network-level resource management to vehicle-level execution. The digital
-airspace network defines the reusable elements and their baseline properties;
+airspace network defines the reusable airspace resources and their baseline properties;
 demand, operation-strategy modules, and environment/support conditions are
 independent inputs.
 
 During a run, the **network operation layer** monitors and manages airspace
-elements. The **vehicle execution layer** realizes assignments and local rules
+resources. The **vehicle execution layer** realizes assignments and local rules
 as vehicle motion, then reports vehicle states back to the network layer. Both
 layers write histories used for safety, efficiency, resilience, and
 external-impact evaluation.
@@ -27,7 +27,7 @@ external-impact evaluation.
 
 | Input | Current scenario source | Responsibility |
 | --- | --- | --- |
-| Digital airspace network | `network/airspace_network.osm` | Element identity/class, geometry, topology, direction, altitude, nominal speed, static capacity/eligibility, and control/geofence geometry |
+| Digital airspace network | `network/airspace_network.osm` | Network object identity/class, geometry, topology, direction, altitude, nominal speed, static capacity/eligibility, and control/geofence geometry |
 | Demand | `config/demand_config.xml` | OD or route requests, arrival process/rate, vehicle type, service and priority classes |
 | Operation-strategy modules | `config/operation_strategy.xml` | Strategic, tactical, and contingency model selection; class defaults and `element_id` rule overrides |
 | Operating environment/support | Environment, uncertainty, and scenario settings connected through `simulation_config.xml` | Wind, atmosphere/weather, CNS quality, and traffic-awareness support assumptions |
@@ -42,13 +42,13 @@ strategy defines **how** they are managed. See
 
 | Layer | Main responsibility | Examples |
 | --- | --- | --- |
-| Network operation | Maintain monitored element state and apply operation-strategy decisions to shared resources and flight assignments | Occupancy/flow monitoring, admission, route assignment, metering, ground hold, closures, local rule updates |
-| Vehicle execution | Turn the assigned route and active-element rules into realized motion under sensing, guidance, vehicle, and environment constraints | Traffic awareness, following/queueing, protected-node access, motion intent, envelope filtering, tracking, dynamics, estimation |
+| Network operation | Maintain monitored resource state and apply operation-strategy decisions to shared resources and flight assignments | Occupancy/flow monitoring, admission, route assignment, metering, ground hold, closures, local rule updates |
+| Vehicle execution | Turn the assigned route and active-resource rules into realized motion under sensing, guidance, vehicle, and environment constraints | Traffic awareness, following/queueing, protected-node access, motion intent, envelope filtering, tracking, dynamics, estimation |
 
 The interface is bidirectional:
 
 ```text
-network operation -> assignment, holding/routing, active-element rules
+network operation -> assignment, holding/routing, active-resource rules
 vehicle execution -> reported vehicle states
 ```
 
@@ -58,17 +58,17 @@ The current runtime performs the coupled loop in this order:
 
 1. Advance time and collect demand requests due in this interval.
 2. Add newly due demand to the request ledger and build an operation context
-   from the latest published element-state snapshot,
+   from the latest published resource-state snapshot,
    demand summary, network, and environment/support model.
 3. Evaluate registered strategic, network-tactical, and contingency modules;
-   apply element decisions and realize flight release/hold/reject decisions.
+   apply resource decisions and realize flight release/hold/reject decisions.
 4. Resolve internal decisions and ACI overrides, then realize eligible request
    release/hold/decline transitions.
 5. Update each active vehicle through tactical decisions, guidance, performance
    filtering, tracking, dynamics, estimation, and traffic awareness.
 6. Aggregate the newly reported vehicle states into the next monitored
-   element-state snapshot.
-7. Write enabled vehicle, element, summary, and risk/queueing outputs.
+   resource-state snapshot.
+7. Write enabled vehicle, resource, summary, and risk/queueing outputs.
 
 The policy cycle intentionally reads the most recently published monitored
 state. Because monitoring has its own interval, a policy observation can lag
@@ -82,16 +82,16 @@ resources rather than passive geometry.
 
 ### State monitoring
 
-The element-state monitor aggregates reported vehicle information and
-authoritative element events into records such as:
+The resource-state monitor aggregates reported vehicle information and
+authoritative resource events into records such as:
 
 - corridor occupancy, reported count and mean speed, density, entry/exit flow,
   and closure status;
 - controlled-node queue length, occupancy, closure status, and reason;
 - vertiport queue/pad usage and closure status.
 
-These records are exposed through the typed ACI element domains and can be written
-with `output.element_output` so element histories complement vehicle FCD and
+These records are exposed through the typed ACI resource domains and can be written
+with `output.element_output` so resource histories complement vehicle FCD and
 trip histories.
 
 ### Policy manager
@@ -117,21 +117,21 @@ decision log.
 Current dynamic modules include:
 
 - **Element-centric DCB** as a strategic policy. It projects a request's entry
-  times over every route element, checks time-bucket capacity envelopes, and
+  times over every resource on its route, checks time-bucket capacity envelopes, and
   returns release, hold, or reject decisions. Monitored closures and realized
   entry flow feed back into admission.
 - **Threshold closure** as a contingency policy. After consecutive degraded
   environment/CNS samples, it closes the affected corridor, controlled node, or
   vertiport for a configured duration.
 
-Declarative class/element tactical rules from `operation_strategy.xml` are bound
+Declarative class/resource tactical rules from `operation_strategy.xml` are bound
 when the scenario loads. The policy manager also provides the network-tactical
 slot for runtime rule changes as that catalog grows.
 
 ### Element operations and execution interface
 
 The element operations manager applies closures and other resource operations,
-records corridor entry/exit events, and owns the authoritative element-facing
+records corridor entry/exit events, and owns the authoritative resource-facing
 mutation path. The operation-to-execution interface gives vehicle and strategic
 modules stable access to route availability, active rules, queues, and resource
 status without reaching into lower-level objects directly.
@@ -155,12 +155,12 @@ every LOFT-Sim run.
 The canonical network is an OSM file, drawn in JOSM with LOFT-Edit, loaded through
 `AirspaceNetwork.load_osm`. The loader reads directed corridor ways, explicit
 altitude-tagged 3D waypoint paths, airspace nodes, and ordered route relations.
-Each element carries its semantic ID tag (`node_id`, `corridor_id`, `route_id`),
+Each network object carries its semantic ID tag (`node_id`, `corridor_id`, `route_id`),
 which is the identity used everywhere downstream. LOFT-Edit's **Auto-Split
 Corridors** sidebar action splits corridor ways at topology boundaries and
 assigns a stable `corridor_id` to every resulting way, so each way is one
 independent corridor and an operation-strategy `element_id` override targets
-exactly one element. Networks with unsplit interior junctions are
+exactly one resource. Networks with unsplit interior junctions are
 auto-split at load time (the first segment keeps the original ID, later
 segments get derived `__sN` IDs); run Auto-Split Corridors when downstream
 configs need a stable ID in the file for every segment. JSON and custom-XML network load/save
@@ -171,7 +171,7 @@ Network tags carry stable properties such as `way_type`, waypoint altitude,
 and vertiport `pad_count`. Following/headway/queue rules, reservation buffers,
 sequencing, node timing, and contingency thresholds live in the independent
 XML operation-strategy file. OSM policy tags and legacy runtime-geometry flags are
-ignored with one warning per element, and their values are never applied.
+ignored with one warning per network object, and their values are never applied.
 
 Optional post-load smoothing, configured with `input.additional_file`, replaces
 runtime/visualized path points without changing the OSM source file. Its
@@ -212,7 +212,7 @@ approaching the node while its primary corridor tactic remains active.
 The closed-loop execution stream is:
 
 ```text
-estimated ego state + surrounding traffic awareness + active-element rules
+estimated ego state + surrounding traffic awareness + active-resource rules
   -> tactical decision and motion intent / guidance
   -> performance-aware reference filter
   -> low-level tracking with actuator uncertainty

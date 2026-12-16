@@ -28,9 +28,9 @@ The network and operation strategy are intentionally separate inputs:
 
 | Network `.osm` | Operation-strategy `.xml` |
 | --- | --- |
-| Element identity, class, geometry, topology, and direction | Strategic admission, assignment, metering, and reservation models |
+| Network object identity, class, geometry, topology, and direction | Strategic admission, assignment, metering, and reservation models |
 | Altitude profile, nominal speed, vehicle eligibility, capacity, and stable classifications | Tactical following/sequencing models, headway, queue, and reservation rules |
-| Geofence/control-region geometry and vertiport pad count | Contingency model and thresholds; class- and element-specific rule overrides |
+| Geofence/control-region geometry and vertiport pad count | Contingency model and thresholds; class- and resource-specific rule overrides |
 
 In short, the network defines **what and where** the airspace resources are;
 the strategy defines **how** they are managed in a run. This lets users compare
@@ -38,12 +38,12 @@ strategies on an unchanged network and demand set. See
 [Operation Strategy Configuration](../configuration/operation-strategy/) for the
 schema and examples.
 
-## Element Identity
+## Semantic IDs
 
-Each network element kind carries exactly one semantic ID tag named after the
+Each network object kind carries exactly one semantic ID tag named after the
 kind:
 
-| Element | ID tag |
+| Network object | ID tag |
 | --- | --- |
 | Node (all node types, including vertiports) | `node_id` |
 | Corridor way | `corridor_id` |
@@ -56,9 +56,9 @@ transport route (bus, hiking, bicycle, railway) and it requires a
 neither, and JOSM reported the old spelling on every route relation.
 `air_route` reads as an aerial route and carries no product name.
 
-This semantic ID is **the** public identity of the element: demand configs,
+This semantic ID is **the** public identity of the network object: demand configs,
 operation-strategy `element_overrides`, ACI calls, and simulation outputs all
-reference elements by it. IDs share one uniqueness namespace across kinds; a
+reference network objects by it. IDs share one uniqueness namespace across kinds; a
 duplicate anywhere in the file is rejected. A retired shared `object_id` tag
 is ignored with one warning that names the per-kind tag to use (see
 [Tag Policy](#tag-policy)).
@@ -90,7 +90,7 @@ shared resource model does not require a separately drawn `vertiport_interface`
 corridor class.
 
 A `node_type=cont_site` node is also an airspace-network
-element, even while no corridor references it. An unreferenced site is a
+object, even while no corridor references it. An unreferenced site is a
 passive, zero-degree node. If a corridor references it later, it participates
 only as ordinary topology: it is not an OD terminal, has no derived
 arrival/departure or pad behavior, and is not an operation/ACI resource. This
@@ -153,7 +153,7 @@ The consequence to expect then: over sloping ground a constant-`altitude`
 corridor follows the terrain instead of being level, and a corridor that must be
 level has to be given per-waypoint altitudes.
 
-| Tag | Element | Unit | Datum | Default |
+| Tag | OSM element | Unit | Datum | Default |
 | --- | --- | --- | --- | --- |
 | `altitude` | node | m | AGL | required |
 | `pad_count` | vertiport node | count | — | `1` |
@@ -180,24 +180,24 @@ OSM file remains the editable source.
 - **Present but malformed optional values** (for example an unparseable
   `nominal_speed`, `geofencing_buffer`, or `pad_count`) produce one warning
   and fall back to the same default as an absent tag. Structure and geometry
-  stay strict: identity collisions among ingested elements, broken
+  stay strict: identity collisions among ingested network objects, broken
   references, and missing/invalid node coordinates or altitudes are errors.
 - **Registered non-network tags** — operation-strategy rules
   (`min_headway`, `sequencing_rule`, …), way-level `altitude` (altitude
   lives on nodes), retired geometry flags, legacy static spellings
   (`pad_counts`, `nominal_speed_mps`, `geofencing_buffer_m`, `vehicle_class`),
-  and the retired `object_id` tag — produce one warning per element and are
+  and the retired `object_id` tag — produce one warning per network object and are
   **ignored**; their values are never honored.
 - **Retired tags** — node and way `resource_type`, way `service_class` and
   `priority_level`, and a route relation's display `name` — are treated the
-  same way: one warning per element, and the value is ignored. A corridor
+  same way: one warning per network object, and the value is ignored. A corridor
   resource is always the canonical `corridor` resource, and a node resource
   derives from its `node_type`.
 - The relation gate is `type=air_route` only. `type=route` is rejected with the
   replacement named, and the retired `object_type=route` alias is gone.
 - **Genuinely unknown tags** are silently ignored.
-- Validation applies to **ingested elements only** (nodes referenced by an
-  airspace way, airspace ways, and route relations). Non-ingested elements may
+- Validation applies to **ingested network objects only** (nodes referenced by an
+  airspace way, airspace ways, and route relations). Non-ingested OSM elements may
   carry any ids or tags — they never reach the runtime. CNS infrastructure
   sites live in their own `.osm` layer
   (`input.infrastructure_file`), so a site node left in an old network file is
@@ -207,7 +207,7 @@ OSM file remains the editable source.
 
 Some tags are no longer part of the contract, such as the way tags
 `corridor_type`, `direction` and `priority_corridor`. A file that carries one
-still loads: each produces one warning per element, and its value is ignored.
+still loads: each produces one warning per network object, and its value is ignored.
 
 ## See Also
 

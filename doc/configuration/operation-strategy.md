@@ -12,9 +12,9 @@ Network and demand:
 
 | Input | Owns |
 | --- | --- |
-| Network (`.osm`) | Stable element identity, 3D geometry, topology, nominal physical/resource attributes, and vehicle eligibility |
+| Network (`.osm`) | Stable network object identity, 3D geometry, topology, nominal physical/resource attributes, and vehicle eligibility |
 | Demand (`.xml`) | Request-arrival processes and request attributes |
-| Operation strategy (`.xml`) | Strategic model selection, element-local tactical rules, and contingency model selection |
+| Operation strategy (`.xml`) | Strategic model selection, resource-local tactical rules, and contingency model selection |
 | Simulation configuration | File references, time, random seed, vehicle/environment settings, physical constraints, and output paths |
 
 This separation lets the same demand and network be evaluated under several
@@ -100,7 +100,7 @@ point and assign a distinct `strategy_id` for experiment provenance.
 | `strategy_id` | Yes | Non-empty identity propagated into runtime metadata and supporting outputs. An attribute of `<operation_strategy>` |
 | `schema_version` | Yes | `2.0` (the short spelling `2` is also accepted). An attribute of `<operation_strategy>` |
 | `strategic` | No | One internal strategic model and its parameters; empty/omitted means no strategic model |
-| `tactical` | No | Module defaults, class defaults, and exact element overrides |
+| `tactical` | No | Module defaults, class defaults, and exact resource overrides |
 | `contingency` | No | One contingency model and its parameters; empty/omitted means disabled |
 
 Unknown sections, parameters, models, and legacy names are rejected. New files
@@ -199,13 +199,13 @@ Demand-capacity balancing (`element_centric_dcb`):
 | Key | Unit | Default | Meaning |
 | --- | --- | --- | --- |
 | `dcb_capacity_per_hour` | 1/h or keyword | `auto` | Positive fixed rate, `auto`, `x<scale>` (analytic corridor-capacity scale), or `svc<scale>` (service-resource scale) |
-| `dcb_capacity_window` | s | `300` | Width of the rolling window over which each element's capacity envelope is counted; at least `1`. (The retired `dcb_bucket` is rejected with this replacement named) |
-| `dcb_horizon` | s | `900` | How far ahead feasible release times are searched; at least `1`. Every element on a request's path is checked, however far along it sits (the retired `dcb_backpressure_horizon` is rejected) |
+| `dcb_capacity_window` | s | `300` | Width of the rolling window over which each resource's capacity envelope is counted; at least `1`. (The retired `dcb_bucket` is rejected with this replacement named) |
+| `dcb_horizon` | s | `900` | How far ahead feasible release times are searched; at least `1`. Every resource on a request's path is checked, however far along it sits (the retired `dcb_backpressure_horizon` is rejected) |
 | `dcb_release_step` | s | `1` | Step when searching for the next feasible release time; at least `1`, the floor the release loop enforces |
 | `dcb_metering_interval` | s | `5` | Interval between DCB metering evaluations; at least `0.5` |
-| `dcb_default_speed` | m/s | `10` | Speed assumed for element transit-time projection when no corridor speed applies; at least `0.5` |
+| `dcb_default_speed` | m/s | `10` | Speed assumed for resource transit-time projection when no corridor speed applies; at least `0.5` |
 | `dcb_opt_smoothing_weight` | delay-s per unit utilization^2 | `0` | (`element_centric_dcb_opt`) weight of the flow-smoothing term in the order-search objective. `0` keeps the objective identical to the 4D optimizer (rejections, then total ground delay); positive values additionally prefer orders that leave fewer rolling windows quota-saturated. Legality is unchanged either way -- the quota stays a hard admission constraint |
-| `dcb_opt_spread_target` | fraction | `0` | (`element_centric_dcb_opt`) target entry spacing as a fraction of an element's ideal uniform headway `W_e / q_e`. `1` asks that every entry sit a full uniform headway from its nearest committed neighbour; `0` disables spreading. Values above `1` ask for spacing stricter than uniform and are allowed |
+| `dcb_opt_spread_target` | fraction | `0` | (`element_centric_dcb_opt`) target entry spacing as a fraction of a resource's ideal uniform headway `W_e / q_e`. `1` asks that every entry sit a full uniform headway from its nearest committed neighbour; `0` disables spreading. Values above `1` ask for spacing stricter than uniform and are allowed |
 | `dcb_opt_spread_tolerance` | s | `240` | (`element_centric_dcb_opt`) budget for spreading: the delay the rule may ADD on top of what the quota already requires. Not a rejection threshold -- a request that exhausts it is still admitted, just less evenly spaced. Has no effect unless `dcb_opt_spread_target` is positive |
 
 4D optimized scheduling (`4d_volume_opt`; the two `fourd_optimize_*` keys also
@@ -223,7 +223,7 @@ before the run and reads none of these keys:
 
 ## Tactical Layer
 
-Tactical behavior is resolved locally for each airspace element.
+Tactical behavior is resolved locally for each airspace resource.
 
 ### Module Defaults
 
@@ -241,14 +241,14 @@ element:
 | `idm_decel` | m/s^2 | `3` | Positive IDM comfortable deceleration |
 | `idm_delta` | ratio | `4` | IDM acceleration exponent, at least `1` |
 
-### Class Defaults and Element Overrides
+### Class Defaults and Resource Overrides
 
-`class_defaults` targets element classes as the network tags them. Corridor keys match the
+`class_defaults` targets resource classes as the network tags them. Corridor keys match the
 canonical structural `way_type` (`corridor`, `vertiport_terminal`); no label
 ever selects a class. Controlled-node
 keys include `intersection`, `vertiport`, `diverging_point`, and `waypoint`. `element_overrides` targets exactly one
-element by its semantic ID - an `element_id` attribute whose value is the
-element's `node_id` or `corridor_id` from the network file. The retired
+resource by its semantic ID - an `element_id` attribute whose value is the
+resource's `node_id` or `corridor_id` from the network file. The retired
 shared-ID spelling is rejected with a rename hint. Because corridors are pre-split and fully
 independent, an override on one split segment (for example `corridor_001`) never
 affects another segment (`corridor_002`). The IDs do not encode a parent/sibling
@@ -281,10 +281,10 @@ Supported local fields are:
 
 | Target | Field | Unit |
 | --- | --- | --- |
-| Corridor-like element | `control_rule` | name |
-| Corridor-like element | `min_headway` | m |
-| Corridor-like element | `queue_gap` | m |
-| Corridor-like element | `reservation_buffer` | s |
+| Corridor-like resource | `control_rule` | name |
+| Corridor-like resource | `min_headway` | m |
+| Corridor-like resource | `queue_gap` | m |
+| Corridor-like resource | `reservation_buffer` | s |
 | Controlled node | `sequencing_rule` | name |
 | Controlled node | `node_occupancy_time` | s |
 | Controlled node | `node_window` | s |
@@ -305,7 +305,7 @@ Resolution order is:
 
 ```text
 ACI runtime override
-  -> exact element override
+  -> exact resource override
   -> class default
   -> tactical module default
   -> built-in default
@@ -338,7 +338,7 @@ runs, and `<parameters enabled="..."/>` is rejected.
 
 Do not add an ACI declaration to this file. A controller attaches later from a
 Python run script. It can inspect an internal model's default decision and
-apply a request, vehicle, or element override. When no ACI command is active,
+apply a request, vehicle, or resource override. When no ACI command is active,
 the XML/internal result remains in force. See the [ACI Reference](../../aci/).
 
 ## Retired Forms
@@ -348,7 +348,7 @@ but prints one warning per file, and `schema/operation_strategy.xsd` rejects
 it.
 
 The network loader ignores operation tags in an OSM network, with one warning
-per affected element, and rejects a two-dimensional network whose corridor
+per affected network object, and rejects a two-dimensional network whose corridor
 nodes carry no altitude. The simulator does not infer an operation strategy or
 silently insert vertical geometry at runtime.
 
@@ -362,7 +362,7 @@ loft-sim run -c example/scenarios/default/config/simulation_config.xml --nogui
 Validation rejects unsupported schema versions, unknown keys, legacy model
 aliases, and model parameters placed at the wrong hierarchy. When the strategy
 is bound to the loaded network at the start of a run, an `element_id` override
-that matches no element is an error. A `<class name>` that matches no element
+that matches no resource is an error. A `<class name>` that matches no resource
 class applies to nothing and is not reported, so check class names for typos.
 
 See [Simulation Configuration](../simulation-config/) for runtime settings and

@@ -12,7 +12,7 @@ permalink: /aci/
 
 <section class="docs-intro-section" aria-labelledby="introduction-to-aci">
   <p><strong>ACI</strong>, the Airspace Control Interface, is LOFT-Sim's Python interface for observing a running simulation and applying real-time control decisions. It connects an external controller to simulation state without replacing the scenario, airspace network, or strategic-layer configuration.</p>
-  <p>The configured strategic layer provides the operating baseline. During a run, an ACI controller can inspect requests, vehicles, airspace elements, and environmental conditions, then override supported decisions or commands. If no ACI controller is connected, the scenario continues with its configured internal models.</p>
+  <p>The configured strategic layer provides the operating baseline. During a run, an ACI controller can inspect requests, vehicles, airspace resources, and environmental conditions, then override supported decisions or commands. If no ACI controller is connected, the scenario continues with its configured internal models.</p>
 
   <div class="docs-callout">
     <strong>Control boundary.</strong> ACI can override supported operational decisions, but route validity, vehicle compatibility, physical limits, and hard safety constraints remain enforced by LOFT-Sim. Clearing an override returns that property to its current configured or internally computed value.
@@ -22,7 +22,7 @@ permalink: /aci/
   <div class="aci-concept-list">
     <article>
       <h3>Control model</h3>
-      <p>The optional operation-strategy file defines the internal baseline: a strategic model can propose admission, delay, or decline; tactical defaults and per-element rules govern local movement; and a contingency model can change resource state. ACI can override those ordinary operational decisions at runtime, while hard route, vehicle-dynamics, resource-compatibility, and separation-safety constraints remain authoritative.</p>
+      <p>The optional operation-strategy file defines the internal baseline: a strategic model can propose admission, delay, or decline; tactical defaults and per-resource rules govern local movement; and a contingency model can change resource state. ACI can override those ordinary operational decisions at runtime, while hard route, vehicle-dynamics, resource-compatibility, and separation-safety constraints remain authoritative.</p>
       <p>For a runtime-controllable value, LOFT-Sim applies the built-in or XML baseline first, then the selected internal model, then an active ACI override, and finally all hard physical and safety constraints. Clearing an override restores the latest baseline or internally computed value; it does not force the opposite state.</p>
       <p>For corridor, junction, and vertiport properties, typed <code>get...Source()</code> methods and <code>getControlSources()</code> report whether the effective value came from <code>aci</code>, <code>internal</code>, <code>operation_strategy</code>, <code>network_representation</code>, <code>derived</code>, or <code>default</code>. The aggregate <code>getControlSource()</code> returns the common source only when every reported property shares one and returns <code>mixed</code> otherwise. <code>getClosure()</code> includes its source in the returned record, whereas <code>getTacticalRule()</code> returns only the effective rule value.</p>
     </article>
@@ -41,7 +41,7 @@ permalink: /aci/
     <article>
       <h3>Interface scope</h3>
       <p>ACI is a runtime override layer, not a model selected in configuration. Do not declare ACI in <code>operation_strategy.xml</code>; the same scenario configuration can run unattended or under an ACI controller.</p>
-      <p>ACI is organized into typed domains rather than a generic parameter API. Demand is represented by request objects; network state comes from the airspace-element domains or the simulation snapshot; and route information belongs to requests and vehicles. Strategic, tactical, and contingency models are observed or overridden through these object domains rather than exposed as separate command domains. There is no public network, operation, contingency, metrics, events, model, or generic parameter domain; their useful behavior is available through the typed domains, the simulation snapshot, and configured output files.</p>
+      <p>ACI is organized into typed domains rather than a generic parameter API. Demand is represented by request objects; network state comes from the airspace-resource domains or the simulation snapshot; and route information belongs to requests and vehicles. Strategic, tactical, and contingency models are observed or overridden through these object domains rather than exposed as separate command domains. There is no public network, operation, contingency, metrics, events, model, or generic parameter domain; their useful behavior is available through the typed domains, the simulation snapshot, and configured output files.</p>
       <p>Detailed offline metrics remain output-file products, while <code>aci.simulation.getStatistics()</code> provides compact live counters. ACI is the supported external real-time control interface; the browser visualization is a viewer, not another control surface.</p>
     </article>
   </div>
@@ -161,5 +161,5 @@ also decide per request, for example confirm only the requests whose
 The [Session Lifecycle]({{ '/aci/lifecycle/' | relative_url }}) page explains
 the start options, and the [Build an ACI Controller]({{ '/tutorials/aci-runtime-control/' | relative_url }})
 tutorial grows this loop into a controller that also acts on vehicles and
-airspace elements.
+airspace resources.
 </section>

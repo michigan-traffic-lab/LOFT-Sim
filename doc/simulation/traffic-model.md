@@ -83,7 +83,7 @@ Applies to standard cruise corridors.
   nominal car-following model; the hard-separation guard remains active.
 - **Safe-headway enforcement**: speed is scaled down when the gap falls below
   the active `min_headway`; the vehicle stops when the gap falls below the
-  active `queue_gap`. Strategy class defaults and element overrides can change
+  active `queue_gap`. Strategy class defaults and resource overrides can change
   both values.
 
 ### Merging Point / Intersection (`loft/tactics/intersection.py`)

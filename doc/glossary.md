@@ -63,9 +63,9 @@ tag, is a height above the ground directly below the point. There is no
 terrain model, so ground is a flat plane at 0. See
 [Tag Units]({{ '/airspace-network/' | relative_url }}#tag-units).
 
-### Airspace element
+### Airspace resource
 
-A network resource that the simulator manages and monitors during a run: a
+A part of the airspace network that the simulator manages and monitors during a run: a
 corridor, a controlled node or a vertiport. Each has a semantic ID, a
 monitored state (occupancy, queues, closure) and local tactical rules. See
 [Architecture]({{ '/simulation/architecture/' | relative_url }}#network-operation-layer).
@@ -76,7 +76,7 @@ A piece of a corridor way that the network loader splits at an interior node
 that is shared, controlled, diverging or a vertiport. The first piece keeps the
 corridor's ID and later pieces get `<id>__s2`, `<id>__s3`, and so on.
 LOFT-Edit's **Auto-Split Corridors** writes a stable ID for every piece into the
-file instead. See [Element Identity]({{ '/airspace-network/' | relative_url }}#element-identity).
+file instead. See [Semantic IDs]({{ '/airspace-network/' | relative_url }}#semantic-ids).
 
 ### CNS
 
@@ -92,7 +92,7 @@ A node with `node_type=cont_site`: an emergency-only landing location. It is
 part of the network even when no corridor references it, but it is not an
 origin or destination of normal flights, has no pad behavior, and is not an
 ACI resource. See
-[Element Identity]({{ '/airspace-network/' | relative_url }}#element-identity).
+[Semantic IDs]({{ '/airspace-network/' | relative_url }}#semantic-ids).
 
 ### Controlled node
 
@@ -159,10 +159,10 @@ relation with `type=air_route` and a `route_id`. A route flow names it with
 
 ### Semantic ID
 
-The public identity of a network element: `node_id` on nodes, `corridor_id` on
+The public identity of a network object: `node_id` on nodes, `corridor_id` on
 corridors and `route_id` on routes. Demand, the operation strategy, ACI calls
-and outputs all refer to elements by it, never by the raw OSM id. See
-[Element Identity]({{ '/airspace-network/' | relative_url }}#element-identity).
+and outputs all refer to network objects by it, never by the raw OSM id. See
+[Semantic IDs]({{ '/airspace-network/' | relative_url }}#semantic-ids).
 
 ### Smoothing
 
@@ -279,23 +279,23 @@ route or path resources allows.
 
 ### Closure
 
-A temporary state in which an airspace element is closed to traffic, set by
+A temporary state in which an airspace resource is closed to traffic, set by
 the contingency model or by an ACI command. When the contingency model closes
-an element, airborne vehicles keep flying their assigned route, and flights
+a resource, airborne vehicles keep flying their assigned route, and flights
 not yet released reroute, re-meter or stay on the ground, as their strategic
 model allows.
 
 ### Contingency layer
 
 The part of the operation strategy that reacts to degraded conditions. Its
-built-in model, `threshold_closure`, closes an element for a while after
+built-in model, `threshold_closure`, closes an airspace resource for a while after
 several consecutive samples of poor CNS quality, strong wind or high
 temperature; by default the layer is disabled.
 
 ### DCB
 
 Demand-capacity balancing: strategic models (`element_centric_dcb`,
-`element_centric_dcb_opt`) that admit a request only when every element on
+`element_centric_dcb_opt`) that admit a request only when every airspace resource on
 its path stays within its capacity, counted as entries in a rolling time
 window. A blocked request waits on the ground until it fits, and is declined
 when its delay would exceed `max_departure_delay`. Unlike 4D volume, DCB makes
@@ -362,9 +362,9 @@ FCFS sequencing at controlled nodes and no contingency model. See
 ### Override
 
 An ACI command that replaces the internal decision or setting for one
-request, vehicle or element during a run, such as confirming a request or
+request, vehicle or airspace resource during a run, such as confirming a request or
 closing a corridor. It does not change the configuration files, and clearing it
-returns the request or element to the internal result.
+returns the request or resource to the internal result.
 
 ### Preflight schedule
 
@@ -392,7 +392,7 @@ delayed, routed or scheduled before departure: `4d_volume`, `4d_volume_opt`,
 
 ### Tactical layer
 
-The local rules each airspace element applies while vehicles fly through it:
+The local rules each airspace resource applies while vehicles fly through it:
 following on corridors and in terminal zones (`newell`, `idm` or
 `constant_speed`), sequencing at controlled nodes (`fcfs` or `uncontrolled`),
 and pad admission at vertiports.

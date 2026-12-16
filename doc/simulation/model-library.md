@@ -24,7 +24,7 @@ ACI is not a model-library member and requires no XML selection.
 | `4d_volume` | Priority-aware preflight route and departure scheduling with 4D resource reservations |
 | `4d_volume_opt` | The same reservation constraints with seeded local-search optimization of request order |
 | `capacity_limited_departure` | Online ground-hold and release metering by route, origin, or network-resource capacity |
-| `element_centric_dcb` | Project requests over route elements and admit them against time-bucket capacity envelopes |
+| `element_centric_dcb` | Project requests over the resources on their routes and admit them against time-bucket capacity envelopes |
 | `element_centric_dcb_opt` | Batch (announced-ahead) element-centric DCB with the same order optimizer as `4d_volume_opt` |
 
 Omitting the `<strategic>` section selects **no strategic operation**. Requests
@@ -78,7 +78,7 @@ silently dropped.
 
 ### Element-Centric DCB
 
-`element_centric_dcb` estimates route-element entry times and accepts a request
+`element_centric_dcb` estimates the entry time at each resource on the route and accepts a request
 only when every constrained time bucket remains within its capacity envelope.
 A blocked request is shifted by `dcb_release_step` until it fits or exhausts
 `max_departure_delay`. With `dcb_capacity_per_hour=auto`, corridor capacity
@@ -141,7 +141,7 @@ groups, and a value is always an XML attribute.
 ```
 
 See [Operation Strategy Configuration](../../configuration/operation-strategy/)
-for the complete schema, class defaults, element overrides, and resolution
+for the complete schema, class defaults, resource overrides, and resolution
 order.
 
 ## Inspect the Resolved Configuration
@@ -164,7 +164,7 @@ corridor, junction, and vertiport domains.
 ## Extending the Library
 
 New ideas can be prototyped first as an ACI controller by composing request,
-vehicle, and element operations. A mature, reusable model can then be added to
+vehicle, and resource operations. A mature, reusable model can then be added to
 the internal library with a named schema, deterministic parameters, tests, and
 documentation. Rolling-horizon 4D planning already ships this way
 (`fourd_rolling` of `4d_volume_opt`, on by default). Candidate extensions include priority

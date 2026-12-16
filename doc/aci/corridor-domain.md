@@ -27,8 +27,8 @@ applies to restrictions, capacity, and tactical rules.
 | Complete JSON-compatible state | `aci.corridor.getSnapshot(corridorID)` |
 | 3D path length | `aci.corridor.getLength(corridorID)` |
 | 3D waypoint shape | `aci.corridor.getShape3D(corridorID)` |
-| Start element | `aci.corridor.getFromElementID(corridorID)` |
-| End element | `aci.corridor.getToElementID(corridorID)` |
+| Start node | `aci.corridor.getFromElementID(corridorID)` |
+| End node | `aci.corridor.getToElementID(corridorID)` |
 | Vehicles currently on the corridor | `aci.corridor.getVehicleIDs(corridorID)` |
 | Number of vehicles currently on the corridor | `aci.corridor.getOccupancy(corridorID)` |
 | Current density, occupancy / length (`vehicle/km`) | `aci.corridor.getDensity(corridorID)` |
@@ -62,7 +62,7 @@ or read `getEffectiveRestriction()`.
 
 `getOccupancy()` and `getDensity()` are live: they count the same vehicles as
 `getVehicleIDs()` at the same instant. `getFlow()` is the entry flow over the
-last 300 s, scaled to vehicles per hour. It is taken from the element-state
+last 300 s, scaled to vehicles per hour. It is taken from the resource-state
 monitor, which refreshes once per second of simulation time, so it can be up
 to 1 s old.
 

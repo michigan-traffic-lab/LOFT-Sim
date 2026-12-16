@@ -53,6 +53,6 @@ python example/tutorials/aci/02_request_override_strategy.py
 python example/tutorials/aci/03_runtime_control_strategy.py
 ```
 
-They demonstrate the lifecycle, request-ledger decisions, and typed element or
+They demonstrate the lifecycle, request-ledger decisions, and typed resource or
 vehicle overrides. See the [ACI Reference](../../aci/) and the
 [Build an ACI Controller](../../tutorials/aci-runtime-control/) tutorial.

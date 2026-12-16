@@ -59,7 +59,7 @@ apply coordinate-distance collision checks to vehicles inside vertiport
 terminal zones.
 
 `element_output` records occupancy, reported count/speed, density, entry/exit
-flow, queue/pad use, closure status, and closure reason. It is the element-side
+flow, queue/pad use, closure status, and closure reason. It is the resource-side
 history complement to vehicle-side FCD/trip outputs.
 
 `corridor_output` uses `vehicle_count` for instantaneous occupancy. The former

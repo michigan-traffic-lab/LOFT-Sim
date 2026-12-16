@@ -10,7 +10,7 @@ permalink: /simulation/
 The simulation platform loads a static airspace network built in LOFT-Edit, binds an
 independent operation-strategy profile, generates or schedules flights from the
 configured demand model, and advances the scenario in time. Its coupled
-network-operation and vehicle-execution layers exchange element assignments,
+network-operation and vehicle-execution layers exchange resource assignments,
 local rules, and reported vehicle states. Strategic, tactical, and contingency
 modules operate on monitored network state, while the performance model
 filters raw references before low-level tracking and supplies envelope and
@@ -21,7 +21,7 @@ estimation, dynamics, tactical rules, contingency logic, and outputs. For
 statistical studies, the same entry point can run independent random-seed
 replications across multiple worker processes and aggregate per-seed metrics.
 The runtime also exposes ACI, a programmable Python override layer. Controllers
-can query requests, vehicles, and airspace elements; submit demand; apply typed
+can query requests, vehicles, and airspace resources; submit demand; apply typed
 state changes; and advance the scenario without changing simulator internals or
 selecting a special configuration mode.
 
@@ -33,7 +33,7 @@ selecting a special configuration mode.
 - [Runtime and Viewer](./runtime/): execution modes, headless progress, the browser viewer's panels and controls, and where the viewer's files come from (pinned download, `LOFT_UI_DIR`, building `ui/` from source).
 - [Example Cases](./example-cases/): canonical simulator-only cases for core operating modes.
 - [Batch Replication](./batch-replication/): how to run independent random seeds in parallel, the batch output folder, and the paper benchmark.
-- [Output Files](./output-files/): optional vehicle, trip, corridor, monitored-element, summary, and risk/queueing XML outputs, and the batch metrics.
+- [Output Files](./output-files/): optional vehicle, trip, corridor, monitored-resource, summary, and risk/queueing XML outputs, and the batch metrics.
 
 **Concepts**
 

@@ -5,7 +5,7 @@ permalink: /aci/simulation-domain/
 ---
 
 The simulation domain reports session-wide runtime state. Static and dynamic
-airspace-element details remain in their corresponding element domains.
+airspace-resource details remain in their corresponding resource domains.
 
 ## Retrieve Information
 
@@ -35,7 +35,7 @@ with. It is the configuration file merged over the defaults, plus the
 keyword overrides given to `aci.start()` (step, time window, seed, input
 files), which are also listed under `session_overrides`. Runtime ACI
 overrides such as closures and speed restrictions are not part of it; read
-those from the element domains.
+those from the airspace-resource domains.
 
 At the configured end time, `getMinExpectedNumber()` returns zero even if an
 out-of-horizon request was present in malformed legacy input. This makes the
