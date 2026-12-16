@@ -5,54 +5,51 @@ permalink: /
 ---
 
 <section class="landing-hero" id="top">
-  <div class="landing-hero-bg"></div>
-  <div class="landing-hero-grid">
-    <div class="landing-hero-copy">
-      <p class="landing-kicker">Open source &middot; Urban air mobility &middot; Fast-time</p>
-      <h1>Fast-time simulation platform for <span class="landing-nowrap">low-altitude</span> air mobility</h1>
-      <p class="landing-lead">Design structured airspace in <strong>LOFT-Edit</strong>, then run and compare operating policies in <strong>LOFT-Sim</strong>, in one reproducible environment.</p>
-      <div class="landing-actions">
-        <a class="landing-button landing-button-primary landing-button-with-icon" href="{{ '/getting-started/' | relative_url }}">
-          <span>Get started</span>
-          <svg class="landing-button-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m13.16 22.19-1.66-3.84c1.6-.58 3.07-1.35 4.43-2.27l-2.78 6.11m-7.5-9.69-3.84-1.65 6.11-2.78a20 20 0 0 0-2.27 4.43M21.66 2.35S23.78 7.31 18.11 13c-2.2 2.17-4.58 3.5-6.73 4.34-.74.28-1.57.1-2.12-.46l-2.13-2.13c-.56-.56-.74-1.38-.47-2.13C7.5 10.5 8.83 8.09 11 5.89 16.69.22 21.66 2.35 21.66 2.35M6.25 22H4.84l4.09-4.1c.3.21.63.36.97.45zM2 22v-1.41l4.77-4.78 1.43 1.42L3.41 22zm0-2.84v-1.41l3.65-3.65c.09.35.24.68.45.97zM16 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/>
-          </svg>
-        </a>
-        <a class="landing-button landing-button-github" href="https://github.com/michigan-traffic-lab/LOFT-Sim">
-          <span>View source</span>
-          <svg class="landing-button-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.7.2 2.9.1 3.2.8.9 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.5A11.3 11.3 0 0 0 12 .7Z"/>
-          </svg>
-        </a>
-      </div>
-    </div>
-    <figure class="landing-hero-visual">
-      <img src="{{ '/figures/simulator/sample-demo-web-viewer.webp' | relative_url }}" alt="LOFT-Sim browser viewer running the Ann Arbor sample scenario" width="1799" height="1000" loading="eager" decoding="async">
-      <figcaption>The LOFT-Sim browser viewer running the Ann Arbor North Campus sample scenario.</figcaption>
-    </figure>
+  <h1>Fast-time simulation platform<br class="landing-br"> for low-altitude air mobility</h1>
+  <p class="landing-lead">Design structured airspace in <strong>LOFT-Edit</strong>, then run and compare operating policies in <strong>LOFT-Sim</strong>, in one reproducible environment.</p>
+  <div class="landing-actions">
+    <a class="landing-button landing-button-primary" href="{{ '/getting-started/' | relative_url }}">
+      <span>Get started</span>
+      <svg class="landing-button-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m13.16 22.19-1.66-3.84c1.6-.58 3.07-1.35 4.43-2.27l-2.78 6.11m-7.5-9.69-3.84-1.65 6.11-2.78a20 20 0 0 0-2.27 4.43M21.66 2.35S23.78 7.31 18.11 13c-2.2 2.17-4.58 3.5-6.73 4.34-.74.28-1.57.1-2.12-.46l-2.13-2.13c-.56-.56-.74-1.38-.47-2.13C7.5 10.5 8.83 8.09 11 5.89 16.69.22 21.66 2.35 21.66 2.35M6.25 22H4.84l4.09-4.1c.3.21.63.36.97.45zM2 22v-1.41l4.77-4.78 1.43 1.42L3.41 22zm0-2.84v-1.41l3.65-3.65c.09.35.24.68.45.97zM16 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/>
+      </svg>
+    </a>
+    <span class="landing-button landing-button-pending" aria-disabled="true">
+      <svg class="landing-button-icon" aria-hidden="true"><use href="#i-book"/></svg>
+      <span>Paper</span>
+      <small>(coming soon)</small>
+    </span>
+    <a class="landing-button" href="https://github.com/michigan-traffic-lab/LOFT-Sim">
+      <span>View source</span>
+      <svg class="landing-button-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2.1c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.7.2 2.9.1 3.2.8.9 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.5A11.3 11.3 0 0 0 12 .7Z"/>
+      </svg>
+    </a>
   </div>
+  <figure class="landing-hero-visual">
+    <img src="{{ '/figures/readme-overview.webp' | relative_url }}" alt="Four screenshots: an airspace network in LOFT-Edit, the LOFT-Sim browser viewer, and the editor's demand flow and CNS coverage overlays" width="2400" height="592" loading="eager" decoding="async">
+    <figcaption>From left: an airspace network in LOFT-Edit, the LOFT-Sim browser viewer, and the editor's demand flow and CNS coverage overlays.</figcaption>
+  </figure>
 </section>
 
-<section class="landing-demo" id="demo" aria-labelledby="landing-demo-title">
-  <div class="landing-demo-frame">
-    <div class="landing-demo-intro">
-      <p class="landing-kicker">Platform demo</p>
-      <h2 id="landing-demo-title">From a study area to a running scenario.</h2>
-      <p>Build the network in LOFT-Edit, add demand and a policy, validate, export, and watch it run in LOFT-Sim.</p>
-    </div>
-    <figure class="landing-video-card">
-      <button class="landing-video-facade" type="button" data-video-id="kgfXhsT57uc" aria-label="Play the LOFT-Sim demo video">
-        <img src="{{ '/figures/landing/demo-poster.webp' | relative_url }}" alt="LOFT-Sim demo video title card" width="1600" height="900" loading="lazy" decoding="async">
-        <span class="landing-video-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
-      </button>
-    </figure>
+<section class="landing-section landing-demo" id="demo" aria-labelledby="landing-demo-title">
+  <div class="landing-section-heading">
+    <p class="landing-kicker">Demo</p>
+    <h2 id="landing-demo-title">From a study area to a running scenario</h2>
+    <p>Build the network in LOFT-Edit, add demand and a policy, validate, export, and watch it run in LOFT-Sim.</p>
   </div>
+  <figure class="landing-video-card">
+    <button class="landing-video-facade" type="button" data-video-id="kgfXhsT57uc" aria-label="Play the LOFT-Sim demo video">
+      <img src="{{ '/figures/landing/demo-poster.webp' | relative_url }}" alt="LOFT-Sim demo video title card" width="1600" height="900" loading="lazy" decoding="async">
+      <span class="landing-video-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+    </button>
+  </figure>
 </section>
 
 <section class="landing-section" id="features" aria-labelledby="landing-features-title">
-  <div class="landing-section-heading landing-section-heading-center">
+  <div class="landing-section-heading">
     <p class="landing-kicker">Key features</p>
-    <h2 id="landing-features-title">Built on real geography. Operated as a network.</h2>
+    <h2 id="landing-features-title">Design airspace on real-world maps.<br class="landing-br"> Operate it as a network.</h2>
   </div>
 
   <article class="landing-spotlight">
@@ -60,9 +57,9 @@ permalink: /
       <img src="{{ '/figures/editor/sample-demo-project.webp' | relative_url }}" alt="LOFT-Edit showing corridors, vertiports and routes drawn over the Ann Arbor base map" width="1800" height="1066" loading="lazy" decoding="async">
     </figure>
     <div class="landing-spotlight-copy">
-      <p class="landing-kicker"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-map"/></svg>Real-world geography</p>
-      <h3>Airspace designed over the real world</h3>
-      <p>Networks are drawn in LOFT-Edit directly on OpenStreetMap. Land use, buildings and the road network underneath tell you where corridors, vertiports and contingency sites belong.</p>
+      <p class="landing-kicker"><svg class="landing-inline-icon" aria-hidden="true"><use href="#i-map"/></svg>Georeferenced design</p>
+      <h3>Airspace networks drawn on real-world maps</h3>
+      <p>Networks are drawn in LOFT-Edit on an OpenStreetMap base map, so corridors, vertiports and contingency landing sites are placed with the buildings, land use and road network of the study area in view.</p>
       <ul class="landing-check-list">
         <li>Start from any study area by exporting an OpenStreetMap extract</li>
         <li>Draw corridors, vertiports, crossing points, CNS sites and contingency landing sites</li>
@@ -117,10 +114,10 @@ permalink: /
 </section>
 
 <section class="landing-section" id="architecture" aria-labelledby="landing-arch-title">
-  <div class="landing-section-heading landing-section-heading-center">
+  <div class="landing-section-heading">
     <p class="landing-kicker">Architecture</p>
     <h2 id="landing-arch-title">From scenario inputs to evaluation outputs</h2>
-    <p>Four scenario inputs feed a two-layer fast-time core. Element and vehicle histories support evaluation in four dimensions.</p>
+    <p>Four scenario inputs feed a two-layer simulation core. The recorded states of airspace resources and vehicles support evaluation in four dimensions: safety, efficiency, resilience and external impact.</p>
   </div>
   <figure class="landing-arch-card">
     <img src="{{ '/figures/landing/architecture.png' | relative_url }}" alt="LOFT-Sim architecture: simulation inputs (airspace network, demand, operating policy, operating environment) feed the network operation layer and the vehicle execution layer, which produce evaluation outputs for safety, efficiency, resilience and external impact" loading="lazy" decoding="async">
@@ -150,24 +147,24 @@ permalink: /
 </section>
 
 <section class="landing-section" id="included" aria-labelledby="landing-included-title">
-  <div class="landing-section-heading landing-section-heading-center">
+  <div class="landing-section-heading">
     <p class="landing-kicker">What is included</p>
     <h2 id="landing-included-title">Everything from airspace concept to controlled experiment</h2>
   </div>
   <div class="landing-included-grid">
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-pencil"/></svg><h3>LOFT-Edit</h3><p>JOSM-based editor for networks, demand, validation and export.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-map"/></svg><h3>Digital airspace network</h3><p>Plain OSM files: 3D corridors, vertiports, nodes, routes, CNS sites.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-chart"/></svg><h3>Demand models</h3><p>Origin-destination or route flows, stochastic or scheduled.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Operation strategies</h3><p>4D reservation, capacity-limited departure, DCB, tactical rules.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-signal"/></svg><h3>Environment and CNS</h3><p>Wind, degraded navigation and communication, surveillance coverage.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-plug"/></svg><h3>Airspace Control Interface</h3><p>Python API to observe and override a running simulation.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-eye"/></svg><h3>Browser viewer</h3><p>Live telemetry over the base map; the viewer downloads itself on first run.</p></article>
-    <article><svg class="landing-included-icon" aria-hidden="true"><use href="#i-layers"/></svg><h3>Replication and outputs</h3><p>Parallel random seeds and SUMO-style XML outputs.</p></article>
+    <a href="{{ '/airspace-editor/' | relative_url }}"><svg class="landing-included-icon" aria-hidden="true"><use href="#i-pencil"/></svg><h3>LOFT-Edit</h3><p>JOSM-based editor for networks, demand, validation and export.</p></a>
+    <a href="{{ '/airspace-network/' | relative_url }}"><svg class="landing-included-icon" aria-hidden="true"><use href="#i-map"/></svg><h3>Digital airspace network</h3><p>A data model of 3D corridors, vertiports, waypoints, routes and CNS sites, stored as OSM files.</p></a>
+    <a href="{{ '/configuration/demand-config/' | relative_url }}"><svg class="landing-included-icon" aria-hidden="true"><use href="#i-chart"/></svg><h3>Demand models</h3><p>Origin-destination or route flows, stochastic or scheduled.</p></a>
+    <a href="{{ '/configuration/operation-strategy/' | relative_url }}"><svg class="landing-included-icon" aria-hidden="true"><use href="#i-sliders"/></svg><h3>Operation strategies</h3><p>4D reservation, capacity-limited departure, DCB, tactical rules.</p></a>
+    <a href="{{ '/simulation/architecture/#environment-and-cns' | relative_url }}"><svg class="landing-included-icon" aria-hidden="true"><use href="#i-signal"/></svg><h3>Environment and CNS</h3><p>Wind, degraded navigation and communication, surveillance coverage.</p></a>
+    <a href="{{ '/aci/' | relative_url }}"><svg class="landing-included-icon" aria-hidden="true"><use href="#i-plug"/></svg><h3>Airspace Control Interface</h3><p>Python API to observe and override a running simulation.</p></a>
+    <a href="{{ '/simulation/runtime/' | relative_url }}"><svg class="landing-included-icon" aria-hidden="true"><use href="#i-eye"/></svg><h3>Browser viewer</h3><p>Live telemetry over the base map; the viewer downloads itself on first run.</p></a>
+    <a href="{{ '/simulation/batch-replication/' | relative_url }}"><svg class="landing-included-icon" aria-hidden="true"><use href="#i-layers"/></svg><h3>Replication and outputs</h3><p>Parallel random seeds and SUMO-style XML outputs.</p></a>
   </div>
 </section>
 
 <section class="landing-section landing-start" id="get-started" aria-labelledby="landing-start-title">
-  <div class="landing-section-heading landing-section-heading-center">
+  <div class="landing-section-heading">
     <p class="landing-kicker">Get started</p>
     <h2 id="landing-start-title">Run a sample simulation</h2>
   </div>
@@ -195,15 +192,7 @@ loft-sim run</code></pre>
 </section>
 
 <section class="landing-section landing-cite" id="cite" aria-labelledby="landing-cite-title">
-  <div class="landing-cite-grid">
-    <div>
-      <p class="landing-kicker">Citation</p>
-      <h2 id="landing-cite-title">Paper in preparation</h2>
-      <p>A paper describing LOFT-Sim is being written. Citation details will appear here when it is published; until then, please <a href="https://github.com/michigan-traffic-lab/LOFT-Sim/blob/main/CITATION.cff">cite the repository</a>.</p>
-    </div>
-    <div class="landing-repo-grid">
-      <a href="https://github.com/michigan-traffic-lab/LOFT-Sim"><strong>LOFT-Sim</strong><span>Simulator, browser viewer, ACI, examples and documentation</span></a>
-      <a href="https://github.com/michigan-traffic-lab/LOFT-Sim/tree/main/editor"><strong>LOFT-Edit</strong><span>JOSM-based airspace network editor, in the editor/ folder</span></a>
-    </div>
-  </div>
+  <p class="landing-kicker">Citation</p>
+  <h2 id="landing-cite-title">Paper in preparation</h2>
+  <p>A paper describing LOFT-Sim is being written. Citation details will appear here when it is published; until then, please <a href="https://github.com/michigan-traffic-lab/LOFT-Sim/blob/main/CITATION.cff">cite the repository</a>.</p>
 </section>

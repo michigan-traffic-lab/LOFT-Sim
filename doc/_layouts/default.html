@@ -23,6 +23,18 @@
     {% else %}
       {% seo %}
     {% endif %}
+    {%- if page.url == '/' %}
+    <script>
+      (function () {
+        var theme;
+        try { theme = window.localStorage.getItem("loft-theme"); } catch (error) { theme = null; }
+        if (theme !== "light" && theme !== "dark") {
+          theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        }
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    {%- endif %}
     <link rel="icon" type="image/png" href="{{ '/assets/img/loft-sim-icon-256.png' | relative_url }}">
     <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}">
   </head>
@@ -59,6 +71,8 @@
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5c5 0 9 3.5 11 7-2 3.5-6 7-11 7S3 15.5 1 12c2-3.5 6-7 11-7zm0 2c-3.7 0-6.9 2.4-8.7 5 1.8 2.6 5 5 8.7 5s6.9-2.4 8.7-5c-1.8-2.6-5-5-8.7-5zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></symbol>
       <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2 9 4.5v11L12 22l-9-4.5v-11L12 2zm0 2.2L5.6 7.4 12 10.6l6.4-3.2L12 4.2zM5 9.2v7.1l6 3V12.2l-6-3zm14 0-6 3v7.1l6-3V9.2z"/></symbol>
       <symbol id="i-signal" viewBox="0 0 24 24"><path d="M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm-4.9-2.1 1.4 1.4a5 5 0 0 0 0 5.4l-1.4 1.4a7 7 0 0 1 0-8.2zm9.8 0a7 7 0 0 1 0 8.2l-1.4-1.4a5 5 0 0 0 0-5.4l1.4-1.4zM4.3 5 5.7 6.4a9 9 0 0 0 0 11.2L4.3 19a11 11 0 0 1 0-14zm15.4 0a11 11 0 0 1 0 14l-1.4-1.4a9 9 0 0 0 0-11.2L19.7 5z"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4zM4.2 5.6l1.4-1.4 2.9 2.9-1.4 1.4zm11.3 11.3 1.4-1.4 2.9 2.9-1.4 1.4zM4.2 18.4l2.9-2.9 1.4 1.4-2.9 2.9zM15.5 7.1l2.9-2.9 1.4 1.4-2.9 2.9z"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12.1 2a8 8 0 0 0 9.9 9.9A10 10 0 1 1 12.1 2zm-2.5 2.5a8 8 0 1 0 9.9 9.9 10 10 0 0 1-9.9-9.9z"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 1-4.9 14.3l-3.4 3.4-1.4-1.4 3.4-3.4A8 8 0 0 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></symbol>
       <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M21.7 7.3a6 6 0 0 1-7.9 7.6L6.4 22.3 1.7 17.6l7.4-7.4a6 6 0 0 1 7.6-7.9l-3.5 3.5 1.4 3.6 3.6 1.4 3.5-3.5z"/></symbol>
       <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 5h3v3H4zm5 0h11v3H9zM4 10.5h3v3H4zm5 0h11v3H9zM4 16h3v3H4zm5 0h11v3H9z"/></symbol>
@@ -106,6 +120,12 @@
               {% endif %}
             </div>
           </nav>
+          {%- if is_landing %}
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between the light and dark theme">
+            <svg class="theme-icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+            <svg class="theme-icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+          </button>
+          {%- endif %}
           <button class="search-toggle" type="button" data-search-open aria-controls="docs-search-modal">
             <svg class="search-toggle-icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span>
           </button>
@@ -175,8 +195,8 @@
           <h2>Product</h2>
           <a href="{{ '/' | relative_url }}#top">Overview</a>
           <a href="{{ '/' | relative_url }}#demo">Demo</a>
-          <a href="{{ '/' | relative_url }}#architecture">Architecture</a>
           <a href="{{ '/' | relative_url }}#features">Key features</a>
+          <a href="{{ '/' | relative_url }}#architecture">Architecture</a>
         </nav>
 
         <nav class="footer-column" aria-label="Documentation">

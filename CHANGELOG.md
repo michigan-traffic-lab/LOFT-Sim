@@ -5,7 +5,7 @@
 First public release.
 
 - Fast-time simulation core with two layers: a network operation layer that
-  manages airspace elements (corridors, intersections and vertiports) and a
+  manages airspace resources (corridors, intersections and vertiports) and a
   vehicle execution layer in which each vehicle flies its route with state
   estimation, guidance, performance limits and reduced-order dynamics.
 - LOFT-Edit, a JOSM-based editor for airspace networks and scenarios, in

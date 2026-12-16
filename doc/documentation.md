@@ -27,9 +27,10 @@ permalink: /documentation/
     <li><strong>Airspace network design</strong><span>Draw and validate networks with vertiports, corridors, controlled and diverging nodes, route relations, CNS infrastructure and contingency landing sites in LOFT-Edit.</span></li>
     <li><strong>Operating-policy comparison</strong><span>Configure demand and compare strategic, tactical and contingency policies, from 4D volume reservation to demand-capacity balancing, on an unchanged network.</span></li>
     <li><strong>Uncertainty and degradation studies</strong><span>Evaluate operations under wind, degraded navigation and communication quality, surveillance coverage limits, vehicle-type differences and imperfect state information.</span></li>
-    <li><strong>External controller integration</strong><span>Connect traffic-management, optimization or learning algorithms through the Airspace Control Interface (ACI), a Python runtime API.</span></li>
-    <li><strong>Quantitative evaluation</strong><span>Measure safety margins, throughput, delay, queues, closures, energy use and computation across single runs or replicated experiments.</span></li>
+    <li><strong>Capacity and scalability analysis</strong><span>Raise demand on a fixed network and policy to find the traffic level at which delay, queues and separation margins degrade, and which corridor, node or vertiport is the bottleneck.</span></li>
+    <li><strong>Traffic management algorithm development</strong><span>Test scheduling, flow-management or learning-based control algorithms in closed loop: through the Airspace Control Interface (ACI), a Python runtime API, an algorithm reads the simulation state and applies its decisions while the simulation runs.</span></li>
   </ul>
+  <p>Each use is evaluated with the same outputs: separation and geofence counts, throughput, delay, queues, closures and energy use, from a single run or from replicated runs with different random seeds.</p>
 </section>
 
 <section class="docs-intro-section" aria-labelledby="user-documentation">

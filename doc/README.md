@@ -31,8 +31,8 @@ doc/
   _layouts/page.html     docs pages without their own `# ` heading: shows `title` as the H1
   _includes/             MathJax include (currently unused by the layout)
   assets/css/style.scss  shared styling (minima base + docs), imports product styles
-  _sass/_product.scss    product-page typography, diagrams and desktop layout
-  assets/js/docs.js      navigation, landing-page tabs/reveal, section numbers, TOC, search
+  _sass/_product.scss    all product-page styles, with a light and a dark color set
+  assets/js/docs.js      navigation, theme switch, demo video, section numbers, TOC, search
   assets/img/            LOFT-Sim icons
   figures/landing/       landing-page diagrams, architecture figure and demo poster
   figures/simulator/     simulator screenshots
@@ -107,6 +107,12 @@ The product page uses small, editable SVG illustrations for airspace resources
 and vehicle execution. Resource and vehicle readouts are labeled illustrative;
 they are not live simulation telemetry. The original architecture diagram is
 retained on the product page. Desktop browser use is the primary layout target.
+The product page has a light and a dark theme: the layout sets
+`<html data-theme>` from the visitor's saved choice or system setting, and
+`_product.scss` defines one set of `--lp-*` color properties per theme. The
+two-layer figure and the terminal panel keep a dark panel in both themes, and
+the architecture card stays light, because their images are drawn for those
+backgrounds.
 Preserve the established project wording when refining visuals and typography;
 do not rewrite technical claims or add explanatory copy without checking the
 maintained project materials and the project owner's intended meaning.

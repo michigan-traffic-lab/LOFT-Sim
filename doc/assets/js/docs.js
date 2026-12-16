@@ -25,7 +25,6 @@
       var id = link.getAttribute("href").slice(1);
       return document.getElementById(id);
     }).filter(Boolean);
-    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     function setActive(id) {
       navLinks.forEach(function (link) {
@@ -59,59 +58,16 @@
     window.addEventListener("resize", requestActiveUpdate);
     window.addEventListener("hashchange", requestActiveUpdate);
     requestActiveUpdate();
-
-    if (reduceMotion || !("IntersectionObserver" in window)) {
-      sections.forEach(function (section) { section.classList.add("is-revealed"); });
-      return;
-    }
-
-    sections.forEach(function (section) { section.classList.add("is-reveal-pending"); });
-    var revealObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        entry.target.classList.toggle("is-revealed", entry.isIntersecting);
-      });
-    }, { rootMargin: "0px 0px -12% 0px", threshold: 0.08 });
-    sections.forEach(function (section) { revealObserver.observe(section); });
   }
 
-  function setupArchitectureTabs() {
-    var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-architecture-tab]"));
-    var panels = Array.prototype.slice.call(document.querySelectorAll("[data-architecture-panel]"));
-    if (!buttons.length || !panels.length) return;
-
-    function activate(button) {
-      var targetId = button.getAttribute("data-architecture-tab");
-      buttons.forEach(function (item) {
-        var active = item === button;
-        item.classList.toggle("is-active", active);
-        item.setAttribute("aria-selected", String(active));
-        item.tabIndex = active ? 0 : -1;
-      });
-      panels.forEach(function (panel) {
-        var active = panel.id === targetId;
-        panel.hidden = !active;
-        panel.classList.remove("is-visible");
-        if (active) {
-          window.requestAnimationFrame(function () {
-            window.requestAnimationFrame(function () { panel.classList.add("is-visible"); });
-          });
-        }
-      });
-    }
-
-    buttons.forEach(function (button, index) {
-      button.addEventListener("click", function () { activate(button); });
-      button.addEventListener("keydown", function (event) {
-        var nextIndex;
-        if (event.key === "ArrowRight") nextIndex = (index + 1) % buttons.length;
-        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + buttons.length) % buttons.length;
-        else if (event.key === "Home") nextIndex = 0;
-        else if (event.key === "End") nextIndex = buttons.length - 1;
-        else return;
-        event.preventDefault();
-        activate(buttons[nextIndex]);
-        buttons[nextIndex].focus();
-      });
+  function setupThemeToggle() {
+    var button = document.querySelector("[data-theme-toggle]");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      var root = document.documentElement;
+      var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+      root.setAttribute("data-theme", next);
+      try { window.localStorage.setItem("loft-theme", next); } catch (error) { /* private mode */ }
     });
   }
 
@@ -289,7 +245,7 @@
   function setup() {
     setupNavigation();
     setupLandingPage();
-    setupArchitectureTabs();
+    setupThemeToggle();
     setupVideoFacade();
     setupSectionNumbers();
     setupToc();
