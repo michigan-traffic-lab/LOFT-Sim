@@ -92,7 +92,7 @@ python -m pytest
 
 If you use LOFT-Sim in your research, please cite the paper listed in
 [`CITATION.cff`](CITATION.cff). The simulator version used for the experiments
-in the paper is kept on the `archive/paper-reproduction` branch.
+in the paper is commit `c187ca0` of this repository.
 
 ## Contact
 

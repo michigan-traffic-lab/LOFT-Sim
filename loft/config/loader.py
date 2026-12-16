@@ -328,17 +328,17 @@ _RETIRED_SIMULATION_KEYS = {
     # The nine reproduction pins. Each restored a measured defect so that the
     # published case study kept reproducing the numbers it was printed with.
     # They are gone from this branch: only the corrected path exists now, so
-    # there is nothing left for a pin to select. See _ARCHIVE_BRANCH_HINT.
+    # there is nothing left for a pin to select. See _ARCHIVE_COMMIT_HINT.
     "legacy",
 }
 
-#: The branch that still carries the nine ``<legacy>`` reproduction pins, named
+#: The commit that still carries the nine ``<legacy>`` reproduction pins, named
 #: in the rejection message so a config that sets one has somewhere to go.
-_ARCHIVE_BRANCH_HINT = (
+_ARCHIVE_COMMIT_HINT = (
     "The <legacy> reproduction pins are removed: this simulator has only the "
     "corrected behaviour, so no configuration can select the old one. To "
-    "reproduce the numbers published in the paper, check out the branch "
-    "'archive/paper-reproduction', which is frozen with the pins in place."
+    "reproduce the numbers published in the paper, check out commit "
+    "'c187ca0' of the repository, which has the pins in place."
 )
 
 #: Per-vehicle parameters that simulation_config.xml used to accept, mapped to
@@ -1689,7 +1689,7 @@ def _load_config(path, default_data, default_filename, kind, *, base_dir=None):
                         "each reads independently."
                     )
                 if "legacy" in retired:
-                    hints.append(_ARCHIVE_BRANCH_HINT)
+                    hints.append(_ARCHIVE_COMMIT_HINT)
                 vehicle_fields = [
                     (dotted, _RETIRED_VEHICLE_PROFILE_KEYS[tuple(dotted.split(".", 1))])
                     for dotted in retired

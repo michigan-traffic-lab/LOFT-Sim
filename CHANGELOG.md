@@ -26,5 +26,4 @@ First public release.
 - XSD schemas for every configuration file type (`schema/`).
 
 The development history before this release is in the Git log. The simulator
-version used for the experiments in the paper is kept on the
-`archive/paper-reproduction` branch.
+version used for the experiments in the paper is commit `c187ca0`.

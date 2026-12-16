@@ -19,8 +19,7 @@ Three golden cases:
 Neither fingerprint is frozen. Both are expected to move when a default or a
 behaviour changes; they exist to make the movement deliberate rather than
 accidental, and a commit that moves one says which change moved it. (The
-reproduction of the *published* numbers lives on the ``archive/paper-reproduction``
-branch, not here.)
+reproduction of the *published* numbers is commit ``c187ca0``, not this file.)
 
 To regenerate a golden file after an *intentional* behavior change:
 

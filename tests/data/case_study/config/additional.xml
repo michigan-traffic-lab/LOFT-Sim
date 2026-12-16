@@ -17,8 +17,7 @@
        corridors exactly as drawn, unsmoothed. This file is retained so
        the defect stays visible, not as an active input; retired/removed
        attributes have been cleaned out of it (see the smoothing note below),
-       and the faithful as-shipped copy lives on the
-       archive/paper-reproduction branch.
+       and the faithful as-shipped copy is in commit c187ca0.
 
        Do NOT "fix" this by adding additional_file="additional.xml" to
        simulation_config.xml. Loading it would enable smoothing and change
@@ -44,8 +43,7 @@
        sample count that also skipped the arc-length resample - was carried
        here for a while and is now removed: this file is not loaded by the
        scenario's entry point (see above), so the pin reproduced nothing, and
-       bit-exact reproduction lives on the archive/paper-reproduction branch,
-       not here. Without it the default `resolution` model sets the output
+       bit-exact reproduction is commit c187ca0, not this file. Without it the default `resolution` model sets the output
        spacing.
 
        Two notes on the remaining values:

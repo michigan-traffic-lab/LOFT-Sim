@@ -330,15 +330,15 @@ def test_a_legacy_pin_is_rejected_and_names_the_archive_branch(tmp_path, pin):
         load_simulation_config(cfg)
     message = str(excinfo.value)
     assert "legacy" in message
-    assert "archive/paper-reproduction" in message, (
-        "the rejection must point at the branch that still reproduces the "
+    assert "c187ca0" in message, (
+        "the rejection must point at the commit that still reproduces the "
         f"published numbers; got: {message}"
     )
 
 
 def test_an_empty_legacy_element_is_rejected_too(tmp_path):
     """Not just a set pin: the element itself is retired vocabulary."""
-    with pytest.raises(ValueError, match="archive/paper-reproduction"):
+    with pytest.raises(ValueError, match="c187ca0"):
         load_simulation_config(_config(tmp_path, "<legacy/>", name="bare.xml"))
 
 

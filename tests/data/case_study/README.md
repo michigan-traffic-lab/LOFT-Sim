@@ -12,7 +12,7 @@ It is not a maintained example. For a scenario to copy, use
 
 The simulator was corrected after the paper's experiments were run, so this
 scenario does not reproduce the published numbers. To reproduce them, check out
-the `archive/paper-reproduction` branch, which also contains the experiment
+commit `c187ca0` of the repository, which also contains the experiment
 scripts.
 
 ## What depends on it

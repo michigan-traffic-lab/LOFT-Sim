@@ -156,8 +156,8 @@ strategy.
 
 The current simulation schema is strict: unknown sections and keys are errors,
 and a retired key or section is rejected with a message. A `<legacy>` element,
-for example, is rejected with a message naming the `archive/paper-reproduction`
-branch; see
+for example, is rejected with a message naming the commit that reproduces the
+paper; see
 [How do I reproduce the numbers in the paper?](../../troubleshooting/#how-do-i-reproduce-the-numbers-in-the-paper).
 
 ### Vehicle parameters are set per vehicle type
