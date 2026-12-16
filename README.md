@@ -102,7 +102,7 @@ in the paper is commit `c187ca0` of this repository.
 - **Platform design and development:** Xingyi He and Xingmin Wang
 - **LOFT-Edit, the airspace network editor:** Zhongwei Zhao
 - **Browser viewer:** Zihao Wang
-- **Faculty advisors:** Max Z. Li and Henry X. Liu
+- **Faculty advisors:** Max Z. Li and Henry X. Liu (corresponding author of the paper)
 
 ## Contact
 
