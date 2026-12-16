@@ -34,12 +34,10 @@ DEFAULT_DEMAND_CONFIG: dict = {}
 
 # These two default input paths are repository-relative and therefore only
 # meaningful from a source checkout. An installed wheel carries ``loft/`` and
-# nothing else -- ``example/`` is not package data -- so running with no
-# ``-c/--config`` from an installed copy cannot find them. That used to end in a
-# bare ``FileNotFoundError`` naming a path built by joining a config directory
-# onto a repo-relative path, which told the user nothing. ``_require_scenario``
-# below turns that into an actionable message; keep the two in step if these
-# paths change.
+# nothing else -- ``example/`` is not package data -- so a run from an
+# installed copy names its scenario with ``-c/--config``. Importing the package
+# works there all the same: ``loft.config.settings`` skips the default demand
+# file when it does not exist.
 DEFAULT_SIMULATION_CONFIG = {
     "input": {
         "network_file": "example/scenarios/default/network/airspace_network_enriched.osm",

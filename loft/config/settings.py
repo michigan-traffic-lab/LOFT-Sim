@@ -143,9 +143,15 @@ def _build_runtime_tree(simulation: dict, path: str | None) -> SettingsNode:
     demand_file = str(simulation["input"].get("demand_file", "") or "").strip()
     if demand_file:
         resolved_demand = resolve_path(demand_file, base_dir=config_base_dir)
-        register_vehicle_types(
-            get_vehicle_types(resolved_demand), source=resolved_demand
-        )
+        # With no scenario selected (``path`` is None) the inputs are those of
+        # the repository's default scenario. A copy installed from a wheel has
+        # no ``example/`` folder, and importing the package must still work
+        # there: the built-in vehicle types are then the whole registry, and a
+        # run needs ``-c/--config``.
+        if path is not None or os.path.exists(resolved_demand):
+            register_vehicle_types(
+                get_vehicle_types(resolved_demand), source=resolved_demand
+            )
 
     # Preserve the loader's canonical hierarchy while applying the few
     # runtime normalizations previously hidden in flattened constants.
