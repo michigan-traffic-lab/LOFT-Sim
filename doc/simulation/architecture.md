@@ -97,7 +97,7 @@ trip histories.
 ### Policy manager
 
 Policy modules consume a read-only context and return explicit decision records;
-they do not mutate simulation state directly. The element operations manager is
+they do not mutate simulation state directly. The operations manager is
 the single mutation point for resource decisions, and the simulation demand
 executor realizes flight release/hold/reject decisions.
 
@@ -128,9 +128,9 @@ Declarative class/resource tactical rules from `operation_strategy.xml` are boun
 when the scenario loads. The policy manager also provides the network-tactical
 slot for runtime rule changes as that catalog grows.
 
-### Element operations and execution interface
+### Operations manager and execution interface
 
-The element operations manager applies closures and other resource operations,
+The operations manager applies closures and other resource operations,
 records corridor entry/exit events, and owns the authoritative resource-facing
 mutation path. The operation-to-execution interface gives vehicle and strategic
 modules stable access to route availability, active rules, queues, and resource

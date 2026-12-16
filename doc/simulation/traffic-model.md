@@ -66,7 +66,7 @@ The network-operation policy manager evaluates degraded-condition safeguards.
 The current `ThresholdClosurePolicy` in `loft/netops/policies.py` returns closure
 decisions when consecutive samples at a corridor, controlled node, or vertiport
 show low navigation quality, low communication quality, excessive wind, or high
-temperature. The element operations manager applies those decisions. Airborne
+temperature. The operations manager applies those decisions. Airborne
 vehicles keep flying their assigned route; flights not yet released reroute,
 re-meter, or remain in ground hold as their strategic mode allows.
 
