@@ -128,12 +128,16 @@ def configure_fonts(root: tk.Misc) -> None:
 class ProjectLauncher(tk.Tk):
     def __init__(self, *, with_imagery: bool = True) -> None:
         self._set_windows_app_id()
+        self._enable_windows_dpi_awareness()
         super().__init__()
+        self._ui_scale = self._measure_ui_scale()
         configure_fonts(self)
         self.title("LOFT-Edit Project Launcher")
         self._set_window_icon()
-        self.geometry("980x680")
-        self.minsize(840, 560)
+        width = min(self._px(980), self.winfo_screenwidth() - 80)
+        height = min(self._px(680), self.winfo_screenheight() - 120)
+        self.geometry(f"{width}x{height}")
+        self.minsize(min(self._px(840), width), min(self._px(560), height))
         self.queue: queue.Queue[str] = queue.Queue()
         self.scenario = tk.StringVar(value=str(SAMPLE_SCENARIO.resolve()))
         self.python_path = tk.StringVar(value=load_selected_python() or get_preferred_python())
@@ -158,21 +162,79 @@ class ProjectLauncher(tk.Tk):
         except Exception:
             pass
 
-    def _set_window_icon(self) -> None:
-        try:
-            if sys.platform == "win32":
-                if APP_ICON_ICO.exists():
-                    self.iconbitmap(default=str(APP_ICON_ICO))
-            if sys.platform == "win32" and APP_ICON_ICO.exists():
-                self._set_windows_window_icons()
-        except tk.TclError:
-            pass
+    @staticmethod
+    def _enable_windows_dpi_awareness() -> None:
+        """Tell Windows that this process draws at the display's own DPI.
 
-    def _set_windows_window_icons(self) -> None:
+        Without the declaration, on a display scaled above 100% Windows draws
+        the window at 96 DPI and enlarges the picture: the text is blurred,
+        and the title-bar and taskbar icons are enlarged from the 100% sizes.
+        It must run before the first window exists. System awareness is the
+        level Tk 8.6 supports: it reads the DPI once, at startup.
+        """
+        if sys.platform != "win32":
+            return
         try:
             import ctypes
 
+            try:
+                ctypes.windll.shcore.SetProcessDpiAwareness(1)
+            except (AttributeError, OSError):
+                ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+    def _measure_ui_scale(self) -> float:
+        """Display scale relative to 96 DPI; 1.0 where Tk scales the UI itself."""
+        if sys.platform != "win32":
+            return 1.0
+        try:
+            return max(1.0, round(self.winfo_fpixels("1i")) / 96.0)
+        except tk.TclError:
+            return 1.0
+
+    def _px(self, pixels: int) -> int:
+        """A pixel length of the 100% layout, at the display's scale."""
+        return round(pixels * getattr(self, "_ui_scale", 1.0))
+
+    def _set_window_icon(self) -> None:
+        try:
+            if sys.platform == "win32" and APP_ICON_ICO.exists():
+                self.iconbitmap(default=str(APP_ICON_ICO))
+                # The top-level window that owns the title bar and the taskbar
+                # button exists only once the window is shown.
+                self._icon_binding = self.bind("<Map>", self._on_first_map, add="+")
+        except tk.TclError:
+            pass
+
+    def _on_first_map(self, event: tk.Event) -> None:
+        if event.widget is not self:
+            return
+        self.unbind("<Map>", self._icon_binding)
+        self._set_windows_window_icons()
+
+    def _set_windows_window_icons(self) -> None:
+        """Give the window the icon images of the exact sizes Windows asks for.
+
+        Tk picks an image from the .ico file only when one has exactly the
+        system's icon size, and falls back to the first, smallest image
+        otherwise. Loading through Windows instead takes the image of the
+        requested size, for the title bar and for the taskbar.
+        """
+        try:
+            import ctypes
+            from ctypes import wintypes
+
             user32 = ctypes.windll.user32
+            user32.LoadImageW.restype = wintypes.HANDLE
+            user32.LoadImageW.argtypes = [
+                wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT,
+                ctypes.c_int, ctypes.c_int, wintypes.UINT,
+            ]
+            user32.SendMessageW.restype = ctypes.c_void_p
+            user32.SendMessageW.argtypes = [
+                wintypes.HWND, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p,
+            ]
             image_icon = 1
             lr_loadfromfile = 0x0010
             wm_seticon = 0x0080
@@ -182,10 +244,12 @@ class ProjectLauncher(tk.Tk):
             sm_cyicon = 12
             sm_cxsmicon = 49
             sm_cysmicon = 50
-            hwnd = self.winfo_id()
+            # wm_frame() names the top-level window; winfo_id() is the client
+            # area inside it, which has no title bar and no taskbar button.
+            hwnd = int(self.wm_frame(), 16)
             ico = str(APP_ICON_ICO)
             big = user32.LoadImageW(
-                0,
+                None,
                 ico,
                 image_icon,
                 user32.GetSystemMetrics(sm_cxicon),
@@ -193,7 +257,7 @@ class ProjectLauncher(tk.Tk):
                 lr_loadfromfile,
             )
             small = user32.LoadImageW(
-                0,
+                None,
                 ico,
                 image_icon,
                 user32.GetSystemMetrics(sm_cxsmicon),
@@ -226,7 +290,7 @@ class ProjectLauncher(tk.Tk):
                 "Create or choose a project, then open it in JOSM for map editing, "
                 "visualization, smoothing, and validation."
             ),
-            wraplength=860,
+            wraplength=self._px(860),
         ).pack(fill=tk.X, pady=(2, 12))
 
         top = ttk.Frame(root)
@@ -236,7 +300,7 @@ class ProjectLauncher(tk.Tk):
         ttk.Label(
             root,
             text="New projects are created under workspace/. Use Open Existing Project to choose another project folder.",
-            wraplength=860,
+            wraplength=self._px(860),
         ).pack(fill=tk.X, pady=(4, 0))
 
         python_frame = ttk.LabelFrame(root, text="Python Environment", padding=10)
@@ -271,7 +335,7 @@ class ProjectLauncher(tk.Tk):
                 "Ready to edit the selected project? Open it in JOSM to launch "
                 "the map editor with LOFT-Sim presets, styles, validation, and workflow tools."
             ),
-            wraplength=760,
+            wraplength=self._px(760),
         ).grid(row=0, column=0, sticky="w", padx=(0, 12))
         self.open_project_button = ttk.Button(
             editor_actions,
