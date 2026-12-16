@@ -106,8 +106,12 @@ in the paper is commit `c187ca0` of this repository.
 
 ## Contact
 
-For questions about using LOFT-Sim, open an issue. Other contact information is
-on the [project page](https://michigan-traffic-lab.github.io/LOFT-Sim/).
+For questions about using LOFT-Sim, open an
+[issue](https://github.com/michigan-traffic-lab/LOFT-Sim/issues). For other
+inquiries, contact:
+
+- Xingyi He, [hexingyi@umich.edu](mailto:hexingyi@umich.edu)
+- Henry X. Liu, [henryliu@umich.edu](mailto:henryliu@umich.edu)
 
 ## License
 
