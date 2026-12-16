@@ -97,6 +97,14 @@ If you use LOFT-Sim in your research, please cite the paper listed in
 [`CITATION.cff`](CITATION.cff). The simulator version used for the experiments
 in the paper is commit `c187ca0` of this repository.
 
+## Credits
+
+- **Platform design and development:** Xingyi He and Xingmin Wang
+- **LOFT-Edit, the airspace network editor:** Zhongwei Zhao
+- **Browser viewer:** Zihao Wang
+
+The authors of the paper are listed in [`CITATION.cff`](CITATION.cff).
+
 ## Contact
 
 For questions about using LOFT-Sim, open an issue. Other contact information is
