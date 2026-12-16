@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="doc/assets/img/loft-sim-icon.png" alt="LOFT-Sim icon" width="140">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="doc/assets/img/loft-sim-banner-dark.png">
+    <img src="doc/assets/img/loft-sim-banner.png" alt="LOFT-Sim: Low-altitude Fast-time Traffic Simulator" width="600">
+  </picture>
 </p>
 
 # LOFT-Sim
