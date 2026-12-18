@@ -110,9 +110,6 @@ If you use LOFT-Sim in your research, please cite the paper,
 }
 ```
 
-The same reference is in [`CITATION.cff`](CITATION.cff). The simulator version
-used for the experiments in the paper is commit `c187ca0` of this repository.
-
 ## Credits
 
 - **Platform design and development:** Xingyi He and Xingmin Wang
