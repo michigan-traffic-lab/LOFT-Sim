@@ -197,6 +197,8 @@ html[data-theme="light"] .theme-toggle .theme-icon-moon { display: block; }
 .landing-cite { width: min(780px, calc(100% - 64px)); margin-top: 5.5rem; padding: 2rem 2.25rem; border: 1px solid var(--lp-line); border-radius: 12px; background: var(--lp-surface); text-align: center; }
 .landing-cite h2 { font-size: 1.45rem; }
 .landing-cite > p:not(.landing-kicker) { margin: 0.8rem 0 0; color: var(--lp-muted); font-size: 0.95rem; line-height: 1.8; }
+.landing-cite .landing-bibtex { margin: 1.4rem 0 0; padding: 1rem 1.2rem; border: 1px solid var(--lp-line); border-radius: 8px; color: var(--lp-ink); background: var(--lp-bg); font-size: 0.8rem; line-height: 1.7; text-align: left; overflow-x: auto; }
+.landing-cite .landing-bibtex code { padding: 0; border: 0; color: inherit; background: transparent; font-size: inherit; white-space: pre; }
 
 @media (max-width: 1120px) {
   body.landing-page .nav-links { border-color: var(--lp-line); background: var(--lp-surface); box-shadow: var(--lp-shadow); }

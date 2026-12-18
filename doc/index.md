@@ -14,11 +14,10 @@ permalink: /
         <path d="m13.16 22.19-1.66-3.84c1.6-.58 3.07-1.35 4.43-2.27l-2.78 6.11m-7.5-9.69-3.84-1.65 6.11-2.78a20 20 0 0 0-2.27 4.43M21.66 2.35S23.78 7.31 18.11 13c-2.2 2.17-4.58 3.5-6.73 4.34-.74.28-1.57.1-2.12-.46l-2.13-2.13c-.56-.56-.74-1.38-.47-2.13C7.5 10.5 8.83 8.09 11 5.89 16.69.22 21.66 2.35 21.66 2.35M6.25 22H4.84l4.09-4.1c.3.21.63.36.97.45zM2 22v-1.41l4.77-4.78 1.43 1.42L3.41 22zm0-2.84v-1.41l3.65-3.65c.09.35.24.68.45.97zM16 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/>
       </svg>
     </a>
-    <span class="landing-button landing-button-pending" aria-disabled="true">
+    <a class="landing-button" href="https://arxiv.org/abs/2612.27525">
       <svg class="landing-button-icon" aria-hidden="true"><use href="#i-book"/></svg>
       <span>Paper</span>
-      <small>(coming soon)</small>
-    </span>
+    </a>
     <a class="landing-button" href="https://github.com/michigan-traffic-lab/LOFT-Sim">
       <span>View source</span>
       <svg class="landing-button-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -193,6 +192,17 @@ loft-sim run</code></pre>
 
 <section class="landing-section landing-cite" id="cite" aria-labelledby="landing-cite-title">
   <p class="landing-kicker">Citation</p>
-  <h2 id="landing-cite-title">Paper in preparation</h2>
-  <p>A paper describing LOFT-Sim is being written. Citation details will appear here when it is published; until then, please <a href="https://github.com/michigan-traffic-lab/LOFT-Sim/blob/main/CITATION.cff">cite the repository</a>.</p>
+  <h2 id="landing-cite-title">Cite LOFT-Sim</h2>
+  <p>If you use LOFT-Sim or LOFT-Edit in your research, please cite the paper, available as <a href="https://arxiv.org/abs/2612.27525">arXiv:2612.27525</a>.</p>
+{% raw %}<pre class="landing-bibtex"><code>@misc{he2026loftsim,
+  title         = {{LOFT-Sim}: A Fast-Time Traffic Simulator for Aggregate-Based
+                   Urban Air Mobility Operations over Structured Airspace},
+  author        = {He, Xingyi and Wang, Xingmin and Wang, Zihao and
+                   Zhao, Zhongwei and Li, Max Z. and Liu, Henry X.},
+  year          = {2026},
+  eprint        = {2612.27525},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.27525}
+}</code></pre>{% endraw %}
 </section>

@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use LOFT-Sim in your research, please cite it as below."
-title: "LOFT-Sim: A Fast-Time Traffic Simulator for Structured Urban Air Mobility Operations"
+title: "LOFT-Sim: A Fast-Time Traffic Simulator for Aggregate-Based Urban Air Mobility Operations over Structured Airspace"
 type: software
 authors:
   - family-names: He
@@ -26,7 +26,7 @@ date-released: 2026-12-15
 license: BSD-3-Clause
 preferred-citation:
   type: article
-  title: "LOFT-Sim: A Fast-Time Traffic Simulator for Structured Urban Air Mobility Operations"
+  title: "LOFT-Sim: A Fast-Time Traffic Simulator for Aggregate-Based Urban Air Mobility Operations over Structured Airspace"
   authors:
     - family-names: He
       given-names: Xingyi
@@ -40,4 +40,8 @@ preferred-citation:
       given-names: Max Z.
     - family-names: Liu
       given-names: Henry X.
+  journal: "arXiv preprint arXiv:2612.27525"
   year: 2026
+  month: 12
+  doi: 10.48550/arXiv.2612.27525
+  url: "https://arxiv.org/abs/2612.27525"

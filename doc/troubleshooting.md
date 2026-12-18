@@ -192,7 +192,8 @@ controller must handle a missing decision.
 
 ### How do I reproduce the numbers in the paper?
 
-The simulator has been corrected since the paper's experiments were run, so
+The simulator has been corrected since the experiments of the
+[paper](https://arxiv.org/abs/2612.27525) were run, so
 the current version does not reproduce the published numbers. Check out
 commit `c187ca0` of the repository (`git checkout c187ca0`), which holds the
 simulator version and the experiment scripts that produced them.

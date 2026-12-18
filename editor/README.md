@@ -67,7 +67,8 @@ the tests and what to rerun after each kind of change.
 
 ## Citation
 
-If you use LOFT-Edit in your research, please cite the LOFT-Sim paper listed in
+If you use LOFT-Edit in your research, please cite the LOFT-Sim paper,
+[arXiv:2612.27525](https://arxiv.org/abs/2612.27525); the reference is in
 [`CITATION.cff`](../CITATION.cff).
 
 ## Contact

@@ -93,9 +93,25 @@ python -m pytest
 
 ## Citation
 
-If you use LOFT-Sim in your research, please cite the paper listed in
-[`CITATION.cff`](CITATION.cff). The simulator version used for the experiments
-in the paper is commit `c187ca0` of this repository.
+If you use LOFT-Sim in your research, please cite the paper,
+[arXiv:2612.27525](https://arxiv.org/abs/2612.27525):
+
+```bibtex
+@misc{he2026loftsim,
+  title         = {{LOFT-Sim}: A Fast-Time Traffic Simulator for Aggregate-Based
+                   Urban Air Mobility Operations over Structured Airspace},
+  author        = {He, Xingyi and Wang, Xingmin and Wang, Zihao and
+                   Zhao, Zhongwei and Li, Max Z. and Liu, Henry X.},
+  year          = {2026},
+  eprint        = {2612.27525},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.27525}
+}
+```
+
+The same reference is in [`CITATION.cff`](CITATION.cff). The simulator version
+used for the experiments in the paper is commit `c187ca0` of this repository.
 
 ## Credits
 
